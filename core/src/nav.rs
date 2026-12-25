@@ -20,9 +20,25 @@ struct Rule {
     arrive_m: f64,
     /// Vorlauf für schöne Punkte.
     poi: f64,
+    /// So schnell kann die Route höchstens geplant sein (m/s).
+    top: f64,
+    /// So schnell kommt man wirklich voran: Weiteres zählt nicht als zurückgelegt.
+    real: f64,
+    /// Vorankündigungen nach Metern, wo die Zufahrt schnell ist.
+    far: &'static [f64],
+    /// Ohne GPS mit dem letzten Tempo weiterschätzen (Tunnel).
+    coasts: bool,
 }
-const FOOT: Rule = Rule { max_speed: 8.0, off_m: 30.0, off_s: 8.0, early: 45.0, now: 13.0, gap: 10.0, arrive_m: 18.0, poi: 25.0 };
-const WHEELS: Rule = Rule { max_speed: 20.0, off_m: 35.0, off_s: 5.0, early: 28.0, now: 8.0, gap: 7.0, arrive_m: 22.0, poi: 14.0 };
+const FOOT: Rule = Rule { max_speed: 8.0, off_m: 30.0, off_s: 8.0, early: 45.0, now: 13.0, gap: 10.0, arrive_m: 18.0, poi: 25.0, top: 12.0, real: 4.0, far: &[], coasts: false };
+const WHEELS: Rule = Rule { max_speed: 20.0, off_m: 35.0, off_s: 5.0, early: 28.0, now: 8.0, gap: 7.0, arrive_m: 22.0, poi: 14.0, top: 12.0, real: 15.0, far: &[], coasts: false };
+const CAR: Rule = Rule { max_speed: 60.0, off_m: 50.0, off_s: 4.0, early: 30.0, now: 7.0, gap: 6.0, arrive_m: 30.0, poi: 10.0, top: 45.0, real: 60.0, far: &[2000.0, 1000.0, 400.0], coasts: true };
+/// Ab diesem geplanten Tempo der Zufahrt (80 km/h) wird nach Metern angekündigt.
+const FAST: f64 = 22.0;
+/// Weiter wird ohne GPS nicht geschätzt, und nur, wenn man vorher zügig fuhr.
+const COAST_MS: i64 = 120_000;
+const COAST_SPEED: f64 = 8.0;
+/// `NavState::said_stage` für „jetzt“; darunter liegen die Vorankündigungen.
+const NOW: u8 = 4;
 
 /// Ohne brauchbaren Fix gilt das GPS nach dieser Zeit als schwach.
 const WEAK_MS: i64 = 10_000;
@@ -51,6 +67,8 @@ pub struct Nav {
     pois: Vec<(f64, f64, u32)>,
     state: NavState,
     last: Option<NavView>,
+    /// Geschätzter Fortschritt, solange das GPS fehlt.
+    coast: Option<f64>,
 }
 
 /// Lotpunkt auf der Route.
@@ -62,7 +80,22 @@ struct Foot {
 
 impl Nav {
     pub fn new(route: Route, profile: Profile, state: Option<NavState>) -> Nav {
-        let rule = if profile == Profile::Foot { &FOOT } else { &WHEELS };
+        let rule = match profile {
+            Profile::Foot => &FOOT,
+            Profile::Bike | Profile::Scooter => &WHEELS,
+            // Jede weitere Art fährt selbst.
+            #[allow(unreachable_patterns)]
+            _ => &CAR,
+        };
+        Nav::with(route, rule, state)
+    }
+
+    /// Für das Auto, solange `Profile` es nicht kennt.
+    pub fn car(route: Route, state: Option<NavState>) -> Nav {
+        Nav::with(route, &CAR, state)
+    }
+
+    fn with(route: Route, rule: &'static Rule, state: Option<NavState>) -> Nav {
         let mut cum = Vec::with_capacity(route.line.len());
         let mut m = 0.0;
         for (i, p) in route.line.iter().enumerate() {
@@ -85,7 +118,7 @@ impl Nav {
         }
         plan.push((m, t));
         let steps: Vec<f64> = route.steps.iter().map(|s| at(s.i)).collect();
-        let mut nav = Nav { rule, cum, plan, steps, pois: vec![], state: state.unwrap_or_default(), last: None, route };
+        let mut nav = Nav { rule, cum, plan, steps, pois: vec![], state: state.unwrap_or_default(), last: None, coast: None, route };
         nav.pois = nav.plan_pois();
         if nav.state.pace <= 0.0 || !nav.state.pace.is_finite() {
             nav.state.pace = 1.0;
@@ -144,13 +177,24 @@ impl Nav {
         let reach = self.rule.max_speed.max(speed.unwrap_or(0.0) * 1.5) * dt + 3.0 * acc + hop;
         let jump = dt * 1000.0 < WEAK_MS as f64 && moved.is_some_and(|d| d > reach);
         if !valid || jump {
-            if fix.t.saturating_sub(s.last_t) > WEAK_MS && !s.weak {
+            let gone = fix.t.saturating_sub(s.last_t);
+            if gone > WEAK_MS && !s.weak {
                 s.weak = true;
                 events.push(NavEvent::WeakGps);
+            }
+            let v = s.speed.filter(|v| *v > COAST_SPEED);
+            if let Some(v) = v.filter(|_| self.rule.coasts && !s.arrived && gone <= COAST_MS)
+                && !self.is_off()
+            {
+                let m = (self.state.m + v * gone as f64 / 1000.0).min(len);
+                self.coast = Some(m);
+                // Nur ansagen, nie ankommen oder Zustand vorrücken: geschätzt ist nicht gemessen.
+                self.announce(m, 20.0, Some(v), events);
             }
             return None;
         }
         s.weak = false;
+        self.coast = None;
         if s.arrived {
             s.last_t = fix.t;
             return Some(fix.at);
@@ -225,7 +269,7 @@ impl Nav {
             self.state.arrived = true;
             events.push(NavEvent::Arrived);
         } else {
-            self.announce(acc, speed, events);
+            self.announce(self.done_m(), acc, speed, events);
         }
         Some(fix.at)
     }
@@ -312,7 +356,13 @@ impl Nav {
         }
         if let Some(d) = moved.filter(|d| *d >= hop) {
             let way = m - self.state.mark_m;
-            self.state.walked_m += if steady { way.abs().max(d.min(way.abs() * 1.5)) } else { d };
+            let add = if steady { way.abs().max(d.min(way.abs() * 1.5)) } else { d };
+            // Ein GPS-Sprung ist weiter, als man seit der Marke gekommen sein kann: Marke halten.
+            let fastest = self.state.speed.map_or(self.rule.real, |v| (2.0 * v).clamp(2.0, self.rule.real));
+            if add > fastest * fix.t.saturating_sub(self.state.mark_t) as f64 / 1000.0 + 15.0 {
+                return;
+            }
+            self.state.walked_m += add;
             let took = fix.t.saturating_sub(self.state.mark_t) as f64 / 1000.0;
             let ratio = (self.time_at(m) - self.time_at(self.state.mark_m)) / took;
             // Pausen und Umwege sind kein Tempo.
@@ -332,25 +382,26 @@ impl Nav {
         self.state.m.max(self.state.peak_m.min(self.state.m + 25.0))
     }
     fn next_step(&self) -> usize {
-        let m = self.done_m();
+        self.step_after(self.done_m())
+    }
+    fn step_after(&self, m: f64) -> usize {
         self.steps.iter().position(|p| *p > m).unwrap_or(self.steps.len().saturating_sub(1))
     }
 
     /// Höchstens eine Ansage je Fix; Abbiegen geht vor.
-    fn announce(&mut self, acc: f64, speed: Option<f64>, events: &mut Vec<NavEvent>) {
+    fn announce(&mut self, m: f64, acc: f64, speed: Option<f64>, events: &mut Vec<NavEvent>) {
         let r = self.rule;
-        let m = self.done_m();
         let s = &self.state;
         if s.said_stage == 0 && self.route.steps.first().is_some_and(|s| s.turn == Turn::Depart) {
-            self.state.said_stage = 2;
+            self.state.said_stage = NOW;
             events.push(NavEvent::Turn { step: 0, stage: 2, dist_m: 0.0 });
             return;
         }
-        let mut k = self.next_step();
+        let mut k = self.step_after(m);
         // Wirklich weit zurückgegangen: Schritte dürfen wieder angesagt werden, sonst nicht.
-        let done = s.said_step as usize + (s.said_stage == 2) as usize;
+        let done = s.said_step as usize + (s.said_stage >= NOW) as usize;
         if done > k && s.peak_m - s.m > f64::max(70.0, 6.0 * acc) {
-            (self.state.said_step, self.state.said_stage) = (k.saturating_sub(1) as u32, 2);
+            (self.state.said_step, self.state.said_stage) = (k.saturating_sub(1) as u32, NOW);
         } else if done > k {
             k = done;
         } else if done < k && m - self.steps[k - 1] < 12.0 + 0.5 * acc {
@@ -367,8 +418,15 @@ impl Nav {
         let secs = speed.filter(|v| *v > 0.5).map_or(planned, |v| planned.min(left / v));
         let since = if k > 0 { (self.time_at(m) - self.time_at(self.steps[k - 1])) / s.pace } else { f64::MAX };
         let last = self.route.steps[k].turn == Turn::Arrive;
+        // Auf der Schnellstraße nach Metern (2 km, 1 km, 400 m), sonst einmal nach Zeit.
+        let far = (!r.far.is_empty() && self.speed_at((pos - 200.0).max(0.0)) >= FAST)
+            .then(|| r.far.iter().rposition(|d| dist_m <= *d))
+            .flatten();
         let stage = if secs <= r.now && !last {
-            2
+            NOW
+        } else if let Some(i) = far {
+            // Nur nahe an der Stufe: „in 1 km“ soll nicht gleich nach „in 2 km“ bei 1,1 km kommen.
+            if dist_m >= 0.6 * r.far[i] && since >= 3.0 { i as u8 + 1 } else { 0 }
         } else if secs <= r.early && secs > r.now + r.gap && since >= 3.0 {
             1
         } else {
@@ -376,7 +434,7 @@ impl Nav {
         };
         if stage > said {
             (self.state.said_step, self.state.said_stage) = (k as u32, stage);
-            events.push(NavEvent::Turn { step: k as u32, stage, dist_m });
+            events.push(NavEvent::Turn { step: k as u32, stage: if stage == NOW { 2 } else { 1 }, dist_m });
             return;
         }
         let now = self.time_at(m);
@@ -432,7 +490,7 @@ impl Nav {
     fn speed_at(&self, m: f64) -> f64 {
         let (a, b) = ((m - 50.0).max(0.0), (m + 50.0).min(self.len()));
         let t = self.time_at(b) - self.time_at(a);
-        if t > 0.0 { ((b - a) / t).clamp(0.5, 12.0) } else { 1.3 }
+        if t > 0.0 { ((b - a) / t).clamp(0.5, self.rule.top) } else { 1.3 }
     }
 
     fn point_at(&self, m: f64) -> LatLon {
@@ -451,19 +509,20 @@ impl Nav {
 
     fn show(&self, at: Option<LatLon>, events: Vec<NavEvent>) -> NavView {
         let s = &self.state;
-        let on = self.point_at(s.m);
+        let m = self.coast.unwrap_or(s.m);
+        let on = self.point_at(m);
         let off_route = self.is_off();
-        let step = self.next_step();
-        let left_m = if s.arrived { 0.0 } else { self.len() - s.m };
+        let step = self.coast.map_or_else(|| self.next_step(), |m| self.step_after(m));
+        let left_m = if s.arrived { 0.0 } else { self.len() - m };
         NavView {
             at: at.filter(|_| off_route).unwrap_or(on),
-            bearing: self.bearing_at(s.m),
+            bearing: self.bearing_at(m),
             off_route,
             off_m: at.map_or(0.0, |a| self.feet(a, s.m - 50.0, s.m + 50.0).map(|f| f.d).fold(f64::MAX, f64::min)).min(1e7),
             step: step as u32,
-            step_dist_m: (self.steps.get(step).copied().unwrap_or(0.0) - s.m).max(0.0),
+            step_dist_m: (self.steps.get(step).copied().unwrap_or(0.0) - m).max(0.0),
             left_m,
-            left_s: if s.arrived { 0.0 } else { (self.time_at(self.len()) - self.time_at(s.m)) / s.pace },
+            left_s: if s.arrived { 0.0 } else { (self.time_at(self.len()) - self.time_at(m)) / s.pace },
             events,
             state: s.clone(),
         }
