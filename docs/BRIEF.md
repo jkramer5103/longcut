@@ -60,3 +60,10 @@ Federnde Bewegung, verwandelnde Formen, betonte Typografie, Button-Gruppen, schw
 - **KI-Dienste freiwillig, mit eigenem Schlüssel:** Gemini, OpenAI, Anthropic und jeder OpenAI-kompatible Dienst. Wunsch in eigenen Worten wird zu einer Anfrage; Routenbeschreibung nur aus Routendaten. Ohne Schlüssel fehlt nichts vom Kern.
 - **Website** auf GitHub Pages mit dem echten Rechenkern im Browser, **README** zum Anklicken, Logo und Marke.
 - **Abschluss:** ein unabhängiger Agent benutzt App und Website wie ein normaler Mensch. Test im Emulator auf dem Laptop.
+
+## Erweiterung vom 25.12.2026, abends (geht dem Obigen vor)
+- **Karte aus dem Netz:** Die Karte kann beim Ansehen gestreamt werden, statt Speicher auf dem Handy zu belegen. Herunterladen für offline bleibt möglich. Anbieter noch offen, Recherche läuft.
+- **Schöne Stimmen:** Sprachführung mit natürlicher Stimme, männlich und weiblich wählbar.
+- **Klügere Ansagen:** Nicht immer den ganzen Straßennamen sagen. Name nur, wo er hilft (Auto in der Stadt, zu Fuß an bestimmten Stellen). Auf der Autobahn nur die Ausfahrtnummer.
+- **Ansicht an der Abbiegung:** Nähert man sich mit dem Auto, wechselt die Karte in die Draufsicht und zoomt heran. Dazu 3D-Gebäude.
+- **Das Beste der anderen:** gute Ideen aus Waze, Google Maps und Apple Karten übernehmen und verbinden, soweit sie ohne eigenen Server und ohne Tracking gehen.
