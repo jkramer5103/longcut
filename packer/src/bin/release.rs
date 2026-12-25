@@ -53,20 +53,30 @@ struct Catalog {
 /// Geländequellen je Region (mapterhorn.com/attribution); wer eine Region ergänzt, muss sie hier nennen.
 fn terrain(id: &str) -> Res<&'static str> {
     Ok(match id {
-        "denia" => "Terrain: MDT02 / MDT05, Instituto Geográfico Nacional, CC-BY 4.0 scne.es\n",
+        "denia" | "barcelona" => "Terrain: MDT02 / MDT05, Instituto Geográfico Nacional, CC-BY 4.0 scne.es\n",
         "hamburg" => concat!(
             "Terrain: Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0, ",
             "https://www.govdata.de/dl-de/by-2-0\n",
             "Terrain: © GeoBasis-DE/LVermGeo SH/CC BY 4.0\n",
             "Terrain: Landesamt für Geoinformation und Landesvermessung Niedersachsen (LGLN), CC BY 4.0\n",
         ),
+        "new-york" | "san-francisco" => "Terrain: U.S. Geological Survey, 3D Elevation Program, public domain\n",
+        "amsterdam" => "Terrain: Actueel Hoogtebestand Nederland (AHN5), AHN.nl, CC BY 4.0\n",
+        "lisbon" => "Terrain: Direção-Geral do Território, CC BY 4.0\n",
+        "prague" => "Terrain: Land Survey Office (ČÚZK), DMR 4G, CC BY 4.0\n",
+        "krakow" => "Terrain: Head Office of Geodesy and Cartography (GUGiK), Numeryczny Model Terenu\n",
+        "paris" => "Terrain: Institut national de l'information géographique et forestière (IGN), RGE ALTI and LiDAR HD, Licence Ouverte 2.0\n",
+        "edinburgh" => "Terrain: Scottish Government, LiDAR for Scotland, Open Government Licence v3.0\n",
+        // Hier deckt keine Landesquelle die Region, das Relief stammt allein aus GLO-30 (oben genannt).
+        "istanbul" | "cinque-terre" => "Terrain: Copernicus GLO-30, see above\n",
         _ => return Err(format!("no terrain credits for region {id}").into()),
     })
 }
 
 fn notice(id: &str) -> Res<String> {
     Ok(format!(
-        "This region package is made available under the Open Database License (ODbL) 1.0.
+        "graph.bin and search.bin are made available under the Open Database License (ODbL) 1.0.
+The two .pmtiles files carry the terms of the sources named at the end.
 https://opendatacommons.org/licenses/odbl/1-0/
 
 Contains information from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0.
