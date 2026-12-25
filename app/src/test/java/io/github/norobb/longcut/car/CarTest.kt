@@ -169,7 +169,7 @@ class CarTest {
         idle()
         val rows = rows(template())
         assertEquals(listOf("Most scenic", "Balanced", "Direct"), rows.map { it.title.toString() })
-        assertEquals(listOf("+8 min", "+3 min"), rows.dropLast(1).map { it.texts[1].toString() })
+        assertEquals(listOf("+8\u00A0min", "+3\u00A0min"), rows.dropLast(1).map { it.texts[1].toString() })
         assertEquals(1, rows.last().texts.size)
     }
 

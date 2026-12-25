@@ -5,6 +5,7 @@ import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.RoundReq
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RouteReq
@@ -31,8 +32,8 @@ class AppTrips(private val ctx: Context) : CarTrips {
     override suspend fun routes(from: LatLon, to: Hit?, roundMin: Int?): List<Route> {
         val s = app.store.settings()
         val now = System.currentTimeMillis() / 1000
-        return if (to == null) app.core.round(RoundReq(from, s.profile, s.taste, now, roundMin!! * 60.0)).routes
-        else app.core.route(RouteReq(from, to.at, s.profile, s.taste, now)).routes
+        return if (to == null) app.core.round(RoundReq(from, Profile.CAR, s.taste, now, roundMin!! * 60.0)).routes
+        else app.core.route(RouteReq(from, to.at, Profile.CAR, s.taste, now)).routes
     }
 }
 
