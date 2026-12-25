@@ -1,7 +1,7 @@
 //! Zeit und „Unlust“ je Wegstück. Die Unlust enthält Schönheit, Sicherheit und Tageszeit.
 
 use crate::api::{Profile, Taste};
-use crate::format::{Class, Edge, Surface, access, feat, flag};
+use crate::format::{Class, Edge, NO_LIMIT, Surface, access, feat, flag};
 use crate::sun;
 
 /// Alles, was für eine Anfrage feststeht.
@@ -56,7 +56,7 @@ impl Ctx {
     pub fn pushes(&self, e: &Edge, rev: bool) -> bool {
         let a = e.access(rev);
         match self.profile {
-            Profile::Foot => false,
+            Profile::Foot | Profile::Car => false,
             Profile::Bike => a & access::BIKE == 0,
             Profile::Scooter => !self.scooter(e, a),
         }
@@ -70,6 +70,8 @@ impl Ctx {
                 Profile::Foot => a & access::FOOT != 0,
                 Profile::Bike => a & (access::BIKE | access::PUSH) != 0,
                 Profile::Scooter => a & access::PUSH != 0 || self.scooter(e, a),
+                // `CAR_DEST` nur nahe Start oder Ziel; das entscheidet die Suche.
+                Profile::Car => a & access::CARS != 0,
             }
     }
 
@@ -112,8 +114,9 @@ impl Ctx {
         }
         let push = self.pushes(e, rev);
         let t = self.seconds(e, rev, push);
+        let car = self.profile == Profile::Car;
         let mut extra = 0.0; // Aufschlag, gilt für alle Routenarten
-        if e.has(if self.profile == Profile::Foot { flag::DANGER_FOOT } else { flag::DANGER_BIKE }) && !push {
+        if e.has(if self.profile == Profile::Foot { flag::DANGER_FOOT } else { flag::DANGER_BIKE }) && !push && !car {
             extra += 6.0;
         }
         if e.has(flag::DESTINATION) {
@@ -125,16 +128,30 @@ impl Ctx {
         if e.has(flag::STEPS) && self.profile != Profile::Foot {
             extra += 3.0;
         }
-        if self.night && !e.has(flag::LIT) {
+        if self.night && !e.has(flag::LIT) && !car {
             let remote = e.f[feat::REMOTE];
             let wild = matches!(Class::from_u8(e.class), Class::Path | Class::Track | Class::Bridleway | Class::Steps);
             extra += if wild && remote > 50 || e.sac > 0 { 12.0 } else if remote > 50 { 2.0 } else { 0.6 };
+        }
+        // Wohnstraßen und Zufahrten sind für Autos kein Schleichweg.
+        if car {
+            extra += match Class::from_u8(e.class) {
+                Class::Residential => 1.0,
+                Class::Service => 2.0,
+                Class::LivingStreet | Class::Track | Class::Pedestrian => 3.0,
+                _ => 0.0,
+            };
         }
         let mut pain = 1.0 - self.beauty(e, bearing);
         if e.has(flag::STEPS) && self.profile == Profile::Foot {
             pain += 0.1;
         }
-        Some(Cost { t, safe: t * (1.0 + extra), pain: t * (pain + extra) })
+        let mut cost = Cost { t, safe: t * (1.0 + extra), pain: t * (pain + extra) };
+        // Schön fahren heißt Landstraße: Autobahn und Schnellstraße lohnen nur, wenn die Zeit drängt.
+        if car && matches!(Class::from_u8(e.class), Class::Motorway | Class::Trunk) {
+            cost.pain += 0.4 * t;
+        }
+        Some(cost)
     }
 
     /// Nur die Dauer; schneller als `cost`, wenn die Schönheit egal ist.
@@ -151,6 +168,9 @@ impl Ctx {
         let wait = if e.has(if rev { flag::SIGNAL_A } else { flag::SIGNAL_B }) { 10.0 } else { 0.0 };
         if class == Class::Ferry {
             return m / 4.0 + 600.0;
+        }
+        if self.profile == Profile::Car {
+            return drive(e, rev, m) + wait;
         }
         if self.profile == Profile::Foot || push {
             let v = if e.has(flag::STEPS) { 0.75 } else if s(Surface::Sand) { 0.95 } else if s(Surface::Ground) || s(Surface::Gravel) { 1.25 } else { 1.35 };
@@ -170,6 +190,37 @@ impl Ctx {
         let slow = if s(Surface::Sand) { 1.0 + 1.2 * rough } else if s(Surface::Ground) || s(Surface::Gravel) { 1.0 + 0.3 * rough } else if s(Surface::Cobble) { 1.0 + 0.3 * rough } else if s(Surface::Compacted) { 1.08 } else { 1.0 };
         m / v * slow + climb * up + wait
     }
+}
+
+/// Fahrzeit im Auto: knapp unter dem Limit, je Straßenart so, wie man dort wirklich vorankommt.
+fn drive(e: &Edge, rev: bool, m: f32) -> f32 {
+    let limit = match e.speed[rev as usize] {
+        0 => 30.0,
+        NO_LIMIT => 130.0,
+        v => v as f32,
+    };
+    let cap = match Class::from_u8(e.class) {
+        Class::Motorway if e.has(flag::MOTORWAY_LINK) => 70.0,
+        Class::Motorway => 130.0,
+        Class::Trunk => 110.0,
+        Class::Primary => 90.0,
+        Class::Secondary => 80.0,
+        Class::Tertiary => 70.0,
+        Class::Unclassified => 60.0,
+        Class::Residential => 35.0,
+        Class::Service => 15.0,
+        Class::Track => 20.0,
+        Class::LivingStreet | Class::Pedestrian => 7.0,
+        _ => 30.0,
+    };
+    let v = (limit * 0.9f32).min(cap);
+    let v = match e.surface {
+        s if s == Surface::Paved as u8 => v,
+        s if s == Surface::Cobble as u8 => v * 0.8,
+        s if s == Surface::Compacted as u8 => v.min(40.0),
+        _ => v.min(25.0),
+    };
+    m * 3.6 / v.max(5.0)
 }
 
 /// Richtung von a nach b in Grad.

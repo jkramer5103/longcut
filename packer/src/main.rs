@@ -40,7 +40,7 @@ fn pack(id: &str, data: &Path, out: &Path) -> Res<()> {
     let r = all.get(id).ok_or(format!("unbekannte Region {id}"))?;
     let bbox: [f64; 4] = serde_json::from_value(r["bbox"].clone())?;
     let country = r["country"].as_str().ok_or("country")?;
-    let land = if country == "DE" { Land::De } else { Land::Es };
+    let land = Land::from_iso(country);
     let names: Vec<String> = serde_json::from_value(r["osm"].clone())?;
     let files: Vec<PathBuf> = names.iter().map(|n| data.join(format!("osm/{n}.osm.pbf"))).collect();
 
@@ -94,13 +94,13 @@ fn stats(file: &Path) -> Res<()> {
     println!("{:.1} MB, {} Knoten, {} Kanten, {} Punkte", std::fs::metadata(file)?.len() as f64 / 1e6, g.nodes().len(), g.edges().len(), g.pois().len());
     let km = |f: &dyn Fn(&Edge) -> bool| g.edges().iter().filter(|e| f(e)).map(|e| e.len_dm as f64 / 1e4).sum::<f64>();
     let ctx = |p, t| Ctx::new(p, Taste::default(), t, [0.0, 0.0]);
-    let (foot, bike, scooter, later) = (ctx(Profile::Foot, 0), ctx(Profile::Bike, 0), ctx(Profile::Scooter, 0), ctx(Profile::Scooter, flag::SCOOTER_CUTOFF));
+    let (foot, bike, scooter, later, car) = (ctx(Profile::Foot, 0), ctx(Profile::Bike, 0), ctx(Profile::Scooter, 0), ctx(Profile::Scooter, flag::SCOOTER_CUTOFF), ctx(Profile::Car, 0));
     let rides = |c: &Ctx, e: &Edge| [false, true].iter().any(|&r| c.allowed(e, r) && !c.pushes(e, r));
-    println!("\nKlasse            Kanten       km    Fuß km    Rad km  E-Scooter  ab 2027  schieben");
+    println!("\nKlasse            Kanten       km    Fuß km    Rad km  E-Scooter  ab 2027  schieben   Auto km");
     let row = |name: &str, only: &dyn Fn(&Edge) -> bool| {
         let n = g.edges().iter().filter(|e| only(e)).count();
         let c = |f: &dyn Fn(&Edge) -> bool| km(&|e| only(e) && f(e));
-        println!("{name:14} {n:9} {:8.0} {:9.0} {:9.0} {:10.0} {:8.0} {:9.0}", c(&|_| true), c(&|e| rides(&foot, e)), c(&|e| rides(&bike, e)), c(&|e| rides(&scooter, e)), c(&|e| rides(&later, e)), c(&|e| e.access & (access::PUSH | access::PUSH << 4) != 0));
+        println!("{name:14} {n:9} {:8.0} {:9.0} {:9.0} {:10.0} {:8.0} {:9.0} {:9.0}", c(&|_| true), c(&|e| rides(&foot, e)), c(&|e| rides(&bike, e)), c(&|e| rides(&scooter, e)), c(&|e| rides(&later, e)), c(&|e| e.access & (access::PUSH | access::PUSH << access::BACK) != 0), c(&|e| rides(&car, e)));
     };
     for c in 0..=17 {
         row(&format!("{:?}", Class::from_u8(c)), &|e| e.class == c);
@@ -152,7 +152,7 @@ fn geojson(file: &Path, bbox: &str) -> Res<()> {
     let [s, w, n, e] = b[..] else { return Err("--bbox S,W,N,O".into()) };
     let ll = |p: &Node| [p.lon as f64 * 1e-7, p.lat as f64 * 1e-7];
     let inside = |p: &Node| (w..=e).contains(&ll(p)[0]) && (s..=n).contains(&ll(p)[1]);
-    let bits = |a: u16| [('F', access::FOOT), ('B', access::BIKE), ('S', access::SCOOTER), ('P', access::PUSH)].iter().filter(|x| a & x.1 != 0).map(|x| x.0).collect::<String>();
+    let bits = |a: u16| [('F', access::FOOT), ('B', access::BIKE), ('S', access::SCOOTER), ('P', access::PUSH), ('C', access::CAR), ('D', access::CAR_DEST)].iter().filter(|x| a & x.1 != 0).map(|x| x.0).collect::<String>();
     let mut out = vec![];
     for (i, x) in g.edges().iter().enumerate() {
         let line = g.line(i as u32, false);
@@ -170,6 +170,7 @@ fn geojson(file: &Path, bbox: &str) -> Res<()> {
         p.insert("up".into(), json!(x.up_dm as f64 / 10.0));
         p.insert("down".into(), json!(x.down_dm as f64 / 10.0));
         p.insert("sac".into(), json!(x.sac));
+        p.insert("kmh".into(), json!(x.speed));
         p.insert("flags".into(), json!(FLAGS.iter().filter(|f| x.has(f.1)).map(|f| f.0).collect::<Vec<_>>().join(" ")));
         p.insert("beauty".into(), json!(x.beauty));
         for (k, v) in feat::NAMES.iter().zip(x.f) {

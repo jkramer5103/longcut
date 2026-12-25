@@ -4,7 +4,7 @@
 use crate::api::{Kind, LatLon, Profile, Route, RoutePoi, Seg, Step, Turn, Warn, Why};
 use crate::cost::{Ctx, bearing, dist};
 use crate::format::{Edge, PoiKind, REV, feat, flag};
-use crate::route::{Piece, Region, bearing_deg, deg, project};
+use crate::route::{Piece, Region, angle, bearing_deg, deg, project};
 
 /// Ein Kantenstück mit allem, was die folgenden Schritte brauchen.
 struct Part<'a> {
@@ -35,14 +35,13 @@ pub fn route(r: &Region, ctx: &Ctx, kind: Kind, pieces: &[Piece]) -> Route {
         let i0 = line.len().saturating_sub(1);
         line.extend(pts.into_iter().skip(usize::from(!line.is_empty())));
         let dir = bearing(r.g.nodes()[e.a as usize], r.g.nodes()[e.b as usize]);
-        let Some(c) = ctx.cost(e, p.rev, dir) else { continue };
         parts.push(Part {
             e,
             edge: p.edge,
             rev: p.rev,
             i0,
             m: e.len_dm as f64 / 10.0 * share,
-            t: c.t as f64 * share,
+            t: p.t as f64,
             share,
             beauty: ctx.beauty(e, dir) as f64,
             push: ctx.pushes(e, p.rev),
@@ -163,10 +162,10 @@ fn why(ctx: &Ctx, parts: &[Part], len: f64) -> Vec<Why> {
         ("green", sum(&|p| p.e.f[feat::GREEN] >= 140 && p.e.f[feat::FOREST] < 140), 1.2),
         ("quiet", sum(&over(feat::QUIET, 200)), 0.6),
     ];
-    if ctx.heat > 0.3 {
+    if ctx.heat > 0.3 && ctx.profile != Profile::Car {
         v.push(("shade", sum(&|p| p.shade > 0.55), 1.4));
     }
-    if ctx.night {
+    if ctx.night && ctx.profile != Profile::Car {
         v.push(("lit", sum(&|p| p.e.has(flag::LIT)), 2.5));
     }
     v.retain(|w| w.1 >= 100.0 && w.1 >= 0.06 * len);
@@ -177,10 +176,11 @@ fn why(ctx: &Ctx, parts: &[Part], len: f64) -> Vec<Why> {
 fn warnings(ctx: &Ctx, parts: &[Part]) -> Vec<Warn> {
     let sum = |f: &dyn Fn(&Part) -> bool| -> f64 { parts.iter().filter(|p| f(p)).map(|p| p.m).sum() };
     let danger = if ctx.profile == Profile::Foot { flag::DANGER_FOOT } else { flag::DANGER_BIKE };
+    let car = ctx.profile == Profile::Car;
     let mut v = vec![];
     let mut add = |yes: bool, w| if yes { v.push(w) };
-    add(sum(&|p| p.e.has(danger) && !p.push) > 20.0, Warn::Danger);
-    add(ctx.night && sum(&|p| !p.e.has(flag::LIT)) > 150.0, Warn::Dark);
+    add(!car && sum(&|p| p.e.has(danger) && !p.push) > 20.0, Warn::Danger);
+    add(!car && ctx.night && sum(&|p| !p.e.has(flag::LIT)) > 150.0, Warn::Dark);
     add(sum(&|p| p.e.has(flag::STEPS)) > 0.0, Warn::Stairs);
     add(sum(&|p| p.push) > 30.0, Warn::Push);
     add(sum(&|p| p.e.has(flag::FERRY)) > 0.0, Warn::Ferry);
@@ -247,11 +247,6 @@ fn serde_name(k: PoiKind) -> String {
     s
 }
 
-/// Differenz zweier Richtungen, −180..180, positiv = rechts.
-fn turn_angle(from: f64, to: f64) -> f64 {
-    (to - from + 540.0).rem_euclid(360.0) - 180.0
-}
-
 fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> Vec<Step> {
     let total = at.last().copied().unwrap_or(0.0);
     let look = if ctx.profile == Profile::Foot { 15.0 } else { 22.0 };
@@ -301,7 +296,7 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
             j += 1;
         }
         let end = at[parts[j].i0];
-        let angle = turn_angle(before(m), after(end));
+        let angle = angle(before(m), after(end));
         let same = !named(a).is_empty() && a.e.name == parts[j].e.name;
         let turn = match angle.abs() {
             x if x < 30.0 => None,

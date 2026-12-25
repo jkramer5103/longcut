@@ -388,7 +388,7 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
     let mut nodes: Vec<Node> = vec![];
     let mut index: HashMap<i64, u32> = HashMap::new();
     let mut d: Vec<Draft> = vec![];
-    let none = Rules { access: 0, class: Class::Path, surface: longcut_core::format::Surface::Paved, sac: 0, flags: 0 };
+    let none = Rules { access: 0, class: Class::Path, surface: longcut_core::format::Surface::Paved, sac: 0, flags: 0, speed: [0; 2] };
     let new = |a, b, pts, sig, src, block| Draft { a, b, pts, sig, src, block, r: none, name: String::new(), up: 0.0, down: 0.0 };
     let pos = |id: i64| o.coord(id).expect("Läufe enthalten nur bekannte Knoten");
     for (k, run) in crossings(src, &|id| count(id) > 0) {
@@ -426,10 +426,9 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
                     }
                     nodes.push(p);
                     let copy = nodes.len() as u32 - 1;
-                    if block != bit::FOOT | bit::BIKE | bit::SCOOTER | bit::PUSH {
-                        let mid = at(id, &mut nodes, &mut index, p);
-                        d.push(new(copy, mid, vec![p, p], vec![0, 0], k, block));
-                    }
+                    // Sperrt das Tor alles, fällt das Stück später weg.
+                    let mid = at(id, &mut nodes, &mut index, p);
+                    d.push(new(copy, mid, vec![p, p], vec![0, 0], k, block));
                     copy
                 };
                 let (a, b) = (end(part[0], pts[0]), end(part[part.len() - 1], pts[pts.len() - 1]));
@@ -611,7 +610,7 @@ fn names(src: &[Src], d: &mut [Draft]) {
     let cell = |p: Node| (p.lat.div_euclid(CELL), p.lon.div_euclid(CELL));
     let mut grid: HashMap<(i32, i32), Vec<(u32, u32)>> = HashMap::new();
     for (i, e) in d.iter().enumerate() {
-        if road(e.r.class) && e.r.class != Class::Service && !e.name.is_empty() {
+        if road(e.r.class) && !matches!(e.r.class, Class::Service | Class::Motorway) && !e.name.is_empty() {
             for (j, w) in e.pts.windows(2).enumerate() {
                 let (a, b) = (cell(w[0]), cell(w[1]));
                 for y in a.0.min(b.0)..=a.0.max(b.0) {
@@ -773,6 +772,7 @@ fn assemble(nodes: &[Node], d: Vec<Draft>) -> Raw {
             access: e.r.access,
             sac: e.r.sac,
             flags: e.r.flags,
+            speed: e.r.speed,
             ..Edge::default()
         });
     }
@@ -829,7 +829,8 @@ fn islands(raw: &mut Raw) {
     let m = raw.edges.len() - 1;
     let mut good: Vec<Vec<[bool; 2]>> = vec![];
     // Der vierte Durchgang prüft den E-Scooter nach den Regeln ab 2027.
-    for (label, profile, time) in [("Fuß", Profile::Foot, 0), ("Rad", Profile::Bike, 0), ("E-Scooter", Profile::Scooter, 0), ("E-Scooter ab 2027", Profile::Scooter, flag::SCOOTER_CUTOFF)] {
+    let passes = [("Fuß", Profile::Foot, 0), ("Rad", Profile::Bike, 0), ("E-Scooter", Profile::Scooter, 0), ("E-Scooter ab 2027", Profile::Scooter, flag::SCOOTER_CUTOFF), ("Auto", Profile::Car, 0)];
+    for (label, profile, time) in passes {
         let ctx = Ctx::new(profile, Taste::default(), time, [0.0, 0.0]);
         let ok = |e: &Edge, rev: bool| ctx.allowed(e, rev);
         let comp = components(raw, &ok);
@@ -859,9 +860,9 @@ fn islands(raw: &mut Raw) {
         good.push(g);
     }
     for (i, e) in raw.edges[..m].iter_mut().enumerate() {
-        for (rev, shift) in [(0, 0), (1, 4)] {
+        for (rev, shift) in [(0, 0), (1, bit::BACK)] {
             let a = e.access >> shift & bit::DIR;
-            let [foot, bike, scooter, later] = [0, 1, 2, 3].map(|p| good[p][i][rev]);
+            let [foot, bike, scooter, later, car] = [0, 1, 2, 3, 4].map(|p| good[p][i][rev]);
             let mut k = a;
             if !foot {
                 k &= !bit::FOOT;
@@ -875,6 +876,10 @@ fn islands(raw: &mut Raw) {
             // Schieben gilt für beide Fahrzeuge: weg erst, wenn es keines mehr braucht.
             if !scooter && !later && (!bike || a & bit::BIKE != 0) {
                 k &= !bit::PUSH;
+            }
+            if !car {
+                k &= !bit::CARS;
+                e.speed[rev] = 0;
             }
             if a & bit::BIKE != 0 && !later {
                 e.flags &= !flag::SCOOTER_LATER;

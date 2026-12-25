@@ -13,6 +13,7 @@ pub enum Profile {
     Foot,
     Bike,
     Scooter,
+    Car,
 }
 
 /// Persönliche Gewichte, −1..=1 je Merkmal (Index wie `format::feat`), 0 = neutral.

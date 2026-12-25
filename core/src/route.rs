@@ -3,10 +3,10 @@
 use crate::api::{Err, Kind, LatLon, Profile, RoundReq, RouteReq, Routes, Warn};
 use crate::cost::{Ctx, bearing, dist};
 use crate::describe;
-use crate::format::{Edge, Graph, Node, REV};
+use crate::format::{Class, Edge, Graph, Node, REV, access};
 use crate::solve::{Arc, Item, NONE, Path, Sub};
 use crate::sun;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 /// Gewicht der reinen Zeit gegenüber der Unlust: klein = Umwege lohnen sich eher.
 const LAMBDA_SCENIC: f64 = 0.25;
@@ -117,6 +117,42 @@ pub struct Piece {
     pub rev: bool,
     pub from: f32,
     pub to: f32,
+    /// Dauer in Sekunden samt Abbiegen und Stau.
+    pub t: f32,
+}
+
+/// Was für eine Anfrage beim Weiterfahren gilt.
+///
+/// Zu Fuß, mit Rad und Roller sind die Suchzustände die Knoten. Im Auto hängt das Weiterfahren davon ab,
+/// woher man kommt (Abbiegeverbote, Abbiegezeit): Zustand ist die Halbkante, an deren Ende man steht.
+struct Query<'a> {
+    ctx: &'a Ctx,
+    /// Kanten mit `CAR_DEST`, die von Start oder Ziel aus ohne freie Straße erreichbar sind.
+    local: HashSet<u32>,
+}
+
+impl Query<'_> {
+    fn car(&self) -> bool {
+        self.ctx.profile == Profile::Car
+    }
+}
+
+/// Zustand „am Ende dieser Halbkante“.
+fn state(half: u32) -> u32 {
+    (half & !REV) * 2 + u32::from(half & REV != 0)
+}
+fn half(state: u32) -> u32 {
+    (state / 2) | if state % 2 == 1 { REV } else { 0 }
+}
+
+/// Letzte Verbindung zum Ziel.
+struct Goal {
+    state: u32,
+    half: u32,
+    part: f32,
+    turn: f32,
+    /// Sekunden vom Zustand bis zum Ziel.
+    rest: f32,
 }
 
 /// Teilgraph rund um Start und Ziel; die letzten beiden Knoten sind Start und Ziel selbst.
@@ -140,7 +176,10 @@ impl Region {
         p[0] >= s && p[0] <= n && p[1] >= w && p[1] <= e
     }
 
-    pub fn snap(&self, p: LatLon, ctx: &Ctx, max_m: f64) -> Option<Snap> {
+    /// Nächster nutzbarer Weg. `moving` ist die Fahrtrichtung beim Neuberechnen: nur dann
+    /// kann man im Auto auf der Autobahn stehen, und nur auf der Fahrbahn in diese Richtung.
+    pub fn snap(&self, p: LatLon, ctx: &Ctx, max_m: f64, moving: Option<f64>) -> Option<Snap> {
+        let car = ctx.profile == Profile::Car;
         let me = Node { lat: (p[0] * 1e7) as i32, lon: (p[1] * 1e7) as i32 };
         let (cy, cx) = self.grid.cell(me);
         let mut best: Option<Snap> = None;
@@ -155,10 +194,11 @@ impl Region {
                 for x in (cx - ring..=cx + ring).step_by(step as usize) {
                     for &i in self.grid.at(y, x) {
                         let e = &self.g.edges()[i as usize];
-                        if !ctx.allowed(e, false) && !ctx.allowed(e, true) {
+                        let ways = [ctx.allowed(e, false), ctx.allowed(e, true)];
+                        if ways == [false; 2] || car && moving.is_none() && e.class == Class::Motorway as u8 {
                             continue;
                         }
-                        self.snap_edge(p, i, &mut best);
+                        self.snap_edge(p, i, moving.filter(|_| car).map(|h| (h, ways)), &mut best);
                     }
                 }
             }
@@ -166,14 +206,18 @@ impl Region {
         best.filter(|b| b.off_m <= max_m)
     }
 
-    fn snap_edge(&self, p: LatLon, i: u32, best: &mut Option<Snap>) {
+    fn snap_edge(&self, p: LatLon, i: u32, moving: Option<(f64, [bool; 2])>, best: &mut Option<Snap>) {
         let line = self.g.line(i, false);
         let (mut m, mut hit) = (0.0, None);
         for w in line.windows(2) {
             let (a, b) = (deg(w[0]), deg(w[1]));
             let (t, off) = project(p, a, b);
             let len = dist(a, b);
-            if best.is_none_or(|b| off < b.off_m) {
+            let fits = moving.is_none_or(|(head, ways)| {
+                let dir = bearing_deg(a, b);
+                ways[0] && angle(dir, head).abs() < 90.0 || ways[1] && angle(dir + 180.0, head).abs() < 90.0
+            });
+            if fits && best.is_none_or(|b| off < b.off_m) {
                 let at = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
                 *best = Some(Snap { edge: i, frac: 0.0, at, off_m: off });
                 hit = Some(m + t * len);
@@ -185,9 +229,127 @@ impl Region {
         }
     }
 
-    /// Dauer von (oder mit `back` zu) den Startpunkten je Knoten. `limit` darf sich beim Suchen verkleinern.
-    fn reach(&self, ctx: &Ctx, seeds: &[(u32, f32)], back: bool, mut limit: impl FnMut(u32, f32) -> bool) -> Option<Vec<f32>> {
-        let mut d = vec![f32::INFINITY; self.g.nodes().len()];
+    fn head(&self, h: u32) -> u32 {
+        let e = &self.g.edges()[(h & !REV) as usize];
+        if h & REV != 0 { e.a } else { e.b }
+    }
+    fn tail(&self, h: u32) -> u32 {
+        self.head(h ^ REV)
+    }
+
+    fn open(&self, q: &Query, h: u32) -> bool {
+        let e = &self.g.edges()[(h & !REV) as usize];
+        let rev = h & REV != 0;
+        q.ctx.allowed(e, rev) && (!q.car() || e.access(rev) & access::CAR != 0 || q.local.contains(&(h & !REV)))
+    }
+
+    /// Sekunden für diese Halbkante, falls befahrbar.
+    fn time(&self, q: &Query, h: u32) -> Option<f32> {
+        if !self.open(q, h) {
+            return None;
+        }
+        q.ctx.time(&self.g.edges()[(h & !REV) as usize], h & REV != 0)
+    }
+
+    /// Fahrtrichtung am Anfang (`end` = am Ende) der Halbkante.
+    fn heading(&self, h: u32, end: bool) -> Option<f32> {
+        let (i, rev) = (h & !REV, h & REV != 0);
+        let e = &self.g.edges()[i as usize];
+        let (a, b) = (self.g.nodes()[e.a as usize], self.g.nodes()[e.b as usize]);
+        let geom = self.g.geom(i);
+        // In Speicherrichtung betrachten, am Schluss drehen.
+        let (p, q) = if end != rev { (geom.last().copied().unwrap_or(a), b) } else { (a, geom.first().copied().unwrap_or(b)) };
+        (p != q).then(|| (bearing(p, q) + if rev { 180.0 } else { 0.0 }) % 360.0)
+    }
+
+    /// Abbiegezeit im Auto von `from` nach `to`, `None` = verboten.
+    fn turn(&self, q: &Query, from: u32, to: u32) -> Option<f32> {
+        if self.g.banned(from, to) {
+            return None;
+        }
+        let via = self.head(from);
+        let choice = self.g.out(via).iter().any(|x| x.edge != to && x.edge != from ^ REV && self.open(q, x.edge));
+        // Wenden nur, wo es nicht weitergeht.
+        if to == from ^ REV {
+            return (!choice).then_some(30.0);
+        }
+        if !choice {
+            return Some(0.0);
+        }
+        let (Some(a), Some(b)) = (self.heading(from, true), self.heading(to, false)) else { return Some(0.0) };
+        // shortcut: Rechtsverkehr; im Linksverkehr sind die Werte für links und rechts zu tauschen.
+        Some(match angle(a as f64, b as f64) {
+            x if x.abs() < 30.0 => 0.0,
+            x if x.abs() >= 150.0 => 12.0,
+            x if x > 0.0 => 4.0,
+            _ => 8.0,
+        })
+    }
+
+    /// Nachbarzustände. Vorwärts: (Zustand, gefahrene Halbkante, Abbiegezeit, Fahrzeit). Mit `back` die
+    /// Vorgänger; die Zeiten sind dann die des Schritts von dort hierher.
+    fn next(&self, q: &Query, at: u32, back: bool, mut f: impl FnMut(u32, u32, f32, f32)) {
+        if !q.car() {
+            for x in self.g.out(at) {
+                let h = if back { x.edge ^ REV } else { x.edge };
+                if let Some(t) = self.time(q, h) {
+                    f(x.to, h, 0.0, t);
+                }
+            }
+            return;
+        }
+        let here = half(at);
+        if !back {
+            for x in self.g.out(self.head(here)) {
+                if let Some(t) = self.time(q, x.edge)
+                    && let Some(turn) = self.turn(q, here, x.edge)
+                {
+                    f(state(x.edge), x.edge, turn, t);
+                }
+            }
+        } else if let Some(t) = self.time(q, here) {
+            for x in self.g.out(self.tail(here)) {
+                let before = x.edge ^ REV;
+                if self.open(q, before)
+                    && let Some(turn) = self.turn(q, before, here)
+                {
+                    f(state(before), here, turn, t);
+                }
+            }
+        }
+    }
+
+    fn states(&self, q: &Query) -> usize {
+        if q.car() { self.g.edges().len() * 2 } else { self.g.nodes().len() }
+    }
+    /// Wegegraph-Knoten, an dem ein Zustand steht.
+    fn node(&self, q: &Query, at: u32) -> u32 {
+        if q.car() { self.head(half(at)) } else { at }
+    }
+
+    /// Anliegerwege, die zu Start oder Ziel gehören.
+    fn local_ways(&self, seeds: &[u32]) -> HashSet<u32> {
+        let only = |i: u32| {
+            let e = &self.g.edges()[i as usize];
+            (e.access(false) | e.access(true)) & access::CAR_DEST != 0
+        };
+        let mut found: HashSet<u32> = seeds.iter().copied().filter(|&i| only(i)).collect();
+        let mut todo: Vec<u32> = found.iter().copied().collect();
+        while let Some(i) = todo.pop() {
+            let e = &self.g.edges()[i as usize];
+            for x in self.g.out(e.a).iter().chain(self.g.out(e.b)) {
+                let j = x.edge & !REV;
+                if only(j) && found.insert(j) {
+                    todo.push(j);
+                }
+            }
+        }
+        found
+    }
+
+    /// Dauer von (oder mit `back` zu) den Startpunkten je Zustand. `limit` darf sich beim Suchen verkleinern.
+    fn reach(&self, q: &Query, seeds: &[(u32, f32)], back: bool, mut limit: impl FnMut(u32, f32) -> bool) -> Option<Vec<f32>> {
+        let mut d = vec![f32::INFINITY; self.states(q)];
         let mut heap = BinaryHeap::new();
         for &(n, t) in seeds {
             if t < d[n as usize] {
@@ -195,7 +357,8 @@ impl Region {
                 heap.push(Item(t as f64, n));
             }
         }
-        let mut count = 0;
+        // Im Auto gibt es etwa doppelt so viele Zustände wie Knoten.
+        let (mut count, most) = (0, self.max_nodes * if q.car() { 2 } else { 1 });
         while let Some(Item(t, n)) = heap.pop() {
             let t = t as f32;
             if t > d[n as usize] {
@@ -206,29 +369,29 @@ impl Region {
                 continue;
             }
             count += 1;
-            if count > self.max_nodes {
+            if count > most {
                 return None;
             }
-            for h in self.g.out(n) {
-                let rev = (h.edge & REV != 0) != back;
-                let e = &self.g.edges()[(h.edge & !REV) as usize];
-                let Some(c) = ctx.time(e, rev) else { continue };
-                if t + c < d[h.to as usize] {
-                    d[h.to as usize] = t + c;
-                    heap.push(Item((t + c) as f64, h.to));
+            self.next(q, n, back, |to, _, turn, time| {
+                let new = t + turn + time;
+                if new < d[to as usize] {
+                    d[to as usize] = new;
+                    heap.push(Item(new as f64, to));
                 }
-            }
+            });
         }
         Some(d)
     }
 
     /// Kosten einer Halbkante mit Richtung für den Schatten.
-    fn arc(&self, ctx: &Ctx, half: u32, from: u32, to: u32, part: f32) -> Option<Arc> {
+    fn arc(&self, q: &Query, half: u32, from: u32, to: u32, part: f32, turn: f32) -> Option<Arc> {
         let (i, rev) = (half & !REV, half & REV != 0);
         let e: &Edge = &self.g.edges()[i as usize];
+        let ctx = q.ctx;
         let dir = if ctx.heat > 0.0 { bearing(self.g.nodes()[e.a as usize], self.g.nodes()[e.b as usize]) } else { 0.0 };
         let c = ctx.cost(e, rev, dir)?;
-        Some(Arc { from, to, t: c.t * part, safe: c.safe * part, pain: c.pain * part, id: half })
+        // Abbiegen ist verlorene Zeit, schön ist daran nichts.
+        Some(Arc { from, to, t: c.t * part + turn, safe: c.safe * part + turn, pain: c.pain * part + turn, id: half })
     }
 
     /// Bögen vom Einrastpunkt zu den Kantenenden (bzw. umgekehrt): (Knoten, Halbkante, Anteil).
@@ -241,29 +404,58 @@ impl Region {
         }
     }
 
-    fn seeds(&self, ctx: &Ctx, s: Snap, leaving: bool) -> Vec<(u32, f32)> {
-        self.ends(s, leaving)
-            .into_iter()
-            .filter_map(|(n, h, part)| ctx.time(&self.g.edges()[s.edge as usize], h & REV != 0).map(|t| (n, t * part)))
-            .collect()
+    /// Erste Zustände nach dem Losfahren: (Zustand, Sekunden, Halbkante, Anteil).
+    fn starts(&self, q: &Query, s: Snap) -> Vec<(u32, f32, u32, f32)> {
+        self.ends(s, true).into_iter().filter_map(|(n, h, part)| self.time(q, h).map(|t| (if q.car() { state(h) } else { n }, t * part, h, part))).collect()
+    }
+
+    fn goals(&self, q: &Query, s: Snap) -> Vec<Goal> {
+        let mut out = vec![];
+        for (n, h, part) in self.ends(s, false) {
+            let Some(t) = self.time(q, h) else { continue };
+            if !q.car() {
+                out.push(Goal { state: n, half: h, part, turn: 0.0, rest: t * part });
+                continue;
+            }
+            for x in self.g.out(n) {
+                let before = x.edge ^ REV;
+                if self.open(q, before)
+                    && let Some(turn) = self.turn(q, before, h)
+                {
+                    out.push(Goal { state: state(before), half: h, part, turn, rest: turn + t * part });
+                }
+            }
+        }
+        out
+    }
+
+    fn query<'a>(&self, ctx: &'a Ctx, ends: &[u32]) -> Query<'a> {
+        let local = if ctx.profile == Profile::Car { self.local_ways(ends) } else { HashSet::new() };
+        Query { ctx, local }
     }
 
     /// Alle Wege, die Start und Ziel innerhalb des Budgets verbinden können.
-    fn local(&self, ctx: &Ctx, from: Snap, to: Snap, budget: impl Fn(f64) -> f64, heading: Option<f64>) -> Result<Local, Err> {
-        let ends = self.seeds(ctx, to, false);
+    fn local(&self, q: &Query, from: Snap, to: Snap, budget: impl Fn(f64) -> f64, heading: Option<f64>) -> Result<Local, Err> {
+        let goals = self.goals(q, to);
         let same = (from.edge == to.edge).then(|| {
-            let half = if from.frac <= to.frac { from.edge } else { from.edge | REV };
-            ctx.time(&self.g.edges()[from.edge as usize], half & REV != 0).map(|t| (half, t * (from.frac - to.frac).abs()))
+            let h = if from.frac <= to.frac { from.edge } else { from.edge | REV };
+            self.time(q, h).map(|t| t * (from.frac - to.frac).abs())
         });
-        let mut quickest = same.flatten().map_or(f32::INFINITY, |s| s.1);
+        let mut quickest = same.flatten().unwrap_or(f32::INFINITY);
         let mut cap = if quickest.is_finite() { budget(quickest as f64) as f32 } else { f32::INFINITY };
+        let mut rest: HashMap<u32, f32> = HashMap::new();
+        for g in &goals {
+            let r = rest.entry(g.state).or_insert(g.rest);
+            *r = r.min(g.rest);
+        }
+        let seeds: Vec<(u32, f32)> = self.starts(q, from).iter().map(|s| (s.0, s.1)).collect();
         let tf = self
-            .reach(ctx, &self.seeds(ctx, from, true), false, |n, t| {
-                for &(e, rest) in &ends {
-                    if e == n && t + rest < quickest {
-                        quickest = t + rest;
-                        cap = budget(quickest as f64) as f32;
-                    }
+            .reach(q, &seeds, false, |n, t| {
+                if let Some(r) = rest.get(&n)
+                    && t + r < quickest
+                {
+                    quickest = t + r;
+                    cap = budget(quickest as f64) as f32;
                 }
                 t <= cap
             })
@@ -271,61 +463,61 @@ impl Region {
         if !quickest.is_finite() {
             return Err(Err::NoRoute);
         }
-        let tb = self.reach(ctx, &ends, true, |n, t| t + tf[n as usize] <= cap).ok_or(Err::TooFar)?;
-        self.build(ctx, from, to, &tf, &tb, cap, heading)
+        let back: Vec<(u32, f32)> = goals.iter().map(|g| (g.state, g.rest)).collect();
+        let tb = self.reach(q, &back, true, |n, t| t + tf[n as usize] <= cap).ok_or(Err::TooFar)?;
+        self.build(q, from, to, &tf, &tb, cap, heading)
     }
 
-    fn build(&self, ctx: &Ctx, from: Snap, to: Snap, tf: &[f32], tb: &[f32], cap: f32, heading: Option<f64>) -> Result<Local, Err> {
-        let mut index = vec![NONE; self.g.nodes().len()];
-        let mut nodes = vec![];
+    #[allow(clippy::too_many_arguments)]
+    fn build(&self, q: &Query, from: Snap, to: Snap, tf: &[f32], tb: &[f32], cap: f32, heading: Option<f64>) -> Result<Local, Err> {
+        let mut index = vec![NONE; self.states(q)];
+        let mut states = vec![];
         for n in 0..index.len() {
             if tf[n] + tb[n] <= cap {
-                index[n] = nodes.len() as u32;
-                nodes.push(n as u32);
+                index[n] = states.len() as u32;
+                states.push(n as u32);
             }
         }
-        let (s, e) = (nodes.len() as u32, nodes.len() as u32 + 1);
+        let (s, e) = (states.len() as u32, states.len() as u32 + 1);
         let mut arcs = vec![];
-        for (i, &n) in nodes.iter().enumerate() {
-            for h in self.g.out(n) {
-                let to = index[h.to as usize];
-                if to == NONE || h.to == n {
-                    continue;
-                }
-                if let Some(a) = self.arc(ctx, h.edge, i as u32, to, 1.0)
-                    && tf[n as usize] + a.t + tb[h.to as usize] <= cap
+        for (i, &n) in states.iter().enumerate() {
+            self.next(q, n, false, |m, h, turn, _| {
+                let j = index[m as usize];
+                if j != NONE
+                    && m != n
+                    && let Some(a) = self.arc(q, h, i as u32, j, 1.0, turn)
+                    && tf[n as usize] + a.t + tb[m as usize] <= cap
                 {
                     arcs.push(a);
                 }
-            }
+            });
         }
-        for (n, h, part) in self.ends(from, true) {
+        for (n, _, h, part) in self.starts(q, from) {
             if index[n as usize] != NONE
-                && let Some(mut a) = self.arc(ctx, h, s, index[n as usize], part)
+                && let Some(mut a) = self.arc(q, h, s, index[n as usize], part, 0.0)
             {
-                if let Some(head) = heading {
-                    let ed = &self.g.edges()[(h & !REV) as usize];
-                    let (p, q) = (self.g.nodes()[ed.a as usize], self.g.nodes()[ed.b as usize]);
-                    let dir = if h & REV == 0 { bearing(p, q) } else { bearing(q, p) } as f64;
-                    if ((dir - head + 540.0).rem_euclid(360.0) - 180.0).abs() > 110.0 {
-                        // Umdrehen kostet etwa eine halbe Minute Überwindung.
-                        a.safe += 30.0;
-                        a.pain += 30.0;
-                    }
+                if let Some(head) = heading
+                    && let Some(dir) = self.heading(h, false)
+                    && angle(head, dir as f64).abs() > 110.0
+                {
+                    // Umdrehen kostet etwa eine halbe Minute Überwindung.
+                    a.safe += 30.0;
+                    a.pain += 30.0;
                 }
                 arcs.push(a);
             }
         }
-        for (n, h, part) in self.ends(to, false) {
-            if index[n as usize] != NONE {
-                arcs.extend(self.arc(ctx, h, index[n as usize], e, part));
+        for g in self.goals(q, to) {
+            if index[g.state as usize] != NONE {
+                arcs.extend(self.arc(q, g.half, index[g.state as usize], e, g.part, g.turn));
             }
         }
-        if from.edge == to.edge {
-            let half = if from.frac <= to.frac { from.edge } else { from.edge | REV };
-            arcs.extend(self.arc(ctx, half, s, e, (from.frac - to.frac).abs()));
+        let direct = if from.frac <= to.frac { from.edge } else { from.edge | REV };
+        if from.edge == to.edge && self.open(q, direct) {
+            arcs.extend(self.arc(q, direct, s, e, (from.frac - to.frac).abs(), 0.0));
         }
-        Ok(Local { sub: Sub::new(nodes.len() + 2, arcs), s, e, from, to, nodes })
+        let nodes = states.iter().map(|&n| self.node(q, n)).collect();
+        Ok(Local { sub: Sub::new(states.len() + 2, arcs), s, e, from, to, nodes })
     }
 
     fn pieces(&self, l: &Local, p: &[u32]) -> Vec<Piece> {
@@ -339,6 +531,7 @@ impl Region {
                     rev,
                     from: if a.from == l.s { l.from.frac } else { start },
                     to: if a.to == l.e { l.to.frac } else { end },
+                    t: a.t,
                 }
             })
             .collect()
@@ -350,10 +543,14 @@ impl Region {
         }
         let air = dist(r.from, r.to);
         // Tageslicht zur Mitte der Strecke, nicht nur beim Losgehen.
-        let speed = if r.profile == Profile::Foot { 1.1 } else { 3.5 };
+        let speed = match r.profile {
+            Profile::Foot => 1.1,
+            Profile::Bike | Profile::Scooter => 3.5,
+            Profile::Car => 12.0,
+        };
         let ctx = Ctx::new(r.profile, r.taste, r.time + (air / speed * 0.6) as i64, r.from);
-        let from = self.snap(r.from, &ctx, 1500.0).ok_or(Err::NoWayStart)?;
-        let to = self.snap(r.to, &ctx, 1500.0).ok_or(Err::NoWayEnd)?;
+        let from = self.snap(r.from, &ctx, 1500.0, r.heading).ok_or(Err::NoWayStart)?;
+        let to = self.snap(r.to, &ctx, 1500.0, None).ok_or(Err::NoWayEnd)?;
         if dist(from.at, to.at) < 10.0 {
             return Err(Err::TooClose);
         }
@@ -363,7 +560,8 @@ impl Region {
             Some(m) => m.min(4.0 * t + 1800.0).max(t),
             None => limit(t),
         };
-        let l = self.local(&ctx, from, to, widest, r.heading)?;
+        let q = self.query(&ctx, &[from.edge, to.edge]);
+        let l = self.local(&q, from, to, widest, r.heading)?;
         let direct = {
             let t = l.sub.tree(l.s, false, l.e, |a| a.safe as f64);
             l.sub.path(&t, l.e, false).ok_or(Err::NoRoute)?
@@ -418,11 +616,14 @@ impl Region {
             return Err(Err::BadRequest);
         }
         let ctx = Ctx::new(r.profile, r.taste, r.time + (r.dur_s * 0.6) as i64, r.from);
-        let at = self.snap(r.from, &ctx, 1500.0).ok_or(Err::NoWayStart)?;
+        let at = self.snap(r.from, &ctx, 1500.0, None).ok_or(Err::NoWayStart)?;
         let cap = r.dur_s as f32;
-        let tf = self.reach(&ctx, &self.seeds(&ctx, at, true), false, |_, t| t <= cap * 0.6).ok_or(Err::TooFar)?;
-        let tb = self.reach(&ctx, &self.seeds(&ctx, at, false), true, |n, t| t + tf[n as usize] <= cap).ok_or(Err::TooFar)?;
-        let l = self.build(&ctx, at, at, &tf, &tb, cap, None)?;
+        let q = self.query(&ctx, &[at.edge]);
+        let seeds: Vec<(u32, f32)> = self.starts(&q, at).iter().map(|s| (s.0, s.1)).collect();
+        let tf = self.reach(&q, &seeds, false, |_, t| t <= cap * 0.6).ok_or(Err::TooFar)?;
+        let back: Vec<(u32, f32)> = self.goals(&q, at).iter().map(|g| (g.state, g.rest)).collect();
+        let tb = self.reach(&q, &back, true, |n, t| t + tf[n as usize] <= cap).ok_or(Err::TooFar)?;
+        let l = self.build(&q, at, at, &tf, &tb, cap, None)?;
         let w = |a: &Arc| a.pain as f64 + LAMBDA_SCENIC * a.t as f64;
         let there = l.sub.tree(l.s, false, NONE, w);
         let sunset = sun::next_sunset(r.time, r.from[0], r.from[1]).map(|s| (s - r.time) as f64);
@@ -509,9 +710,193 @@ pub fn bearing_deg(a: LatLon, b: LatLon) -> f64 {
     ((b[1] - a[1]) * k).atan2(b[0] - a[0]).to_degrees().rem_euclid(360.0)
 }
 
+/// Differenz zweier Richtungen, −180..180, positiv = rechts.
+pub fn angle(from: f64, to: f64) -> f64 {
+    (to - from + 540.0).rem_euclid(360.0) - 180.0
+}
+
 fn hash(a: u32, b: u32) -> u32 {
     let mut x = (a.wrapping_mul(0x9E37_79B9)) ^ b.wrapping_mul(0x85EB_CA6B);
     x ^= x >> 15;
     x = x.wrapping_mul(0x2C1B_3C6D);
     x ^ (x >> 13)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::format::{Ban, Meta, Raw};
+    use proptest::prelude::*;
+
+    const N: u32 = 3;
+
+    /// Kleines Raster mit Lücken, Einbahnen, Anliegerwegen und Abbiegeverboten.
+    fn town(bits: &[u32]) -> Raw {
+        let mut r = Raw { meta: Meta { id: "test".into(), ..Meta::default() }, ..Raw::default() };
+        for i in 0..N * N {
+            let j = (bits[i as usize] & 0x7fff) as i32;
+            r.nodes.push(Node { lat: 535_500_000 + (i / N) as i32 * 12_000 + j % 3000, lon: 99_900_000 + (i % N) as i32 * 20_000 + j % 5000 });
+        }
+        let mut k = 0;
+        for i in 0..N * N {
+            for to in [(i % N + 1 < N).then_some(i + 1), (i / N + 1 < N).then_some(i + N)].into_iter().flatten() {
+                k += 1;
+                let b = bits[(k + 9) % bits.len()].rotate_left(k as u32);
+                if b % 9 == 0 {
+                    continue;
+                }
+                let all = access::FOOT | access::BIKE | access::SCOOTER;
+                let fwd = all | if (b >> 3) % 9 == 0 { access::CAR_DEST } else { access::CAR };
+                let back = if (b >> 7) % 4 == 0 { access::FOOT } else { fwd };
+                let len = dist(deg(r.nodes[i as usize]), deg(r.nodes[to as usize]));
+                r.edges.push(Edge {
+                    a: i,
+                    b: to,
+                    len_dm: (len * 10.0) as u32,
+                    class: if b % 5 == 0 { Class::Residential } else { Class::Tertiary } as u8,
+                    access: fwd | back << access::BACK,
+                    speed: [30 + (b % 70) as u8; 2],
+                    beauty: (b >> 8) as u8,
+                    ..Edge::default()
+                });
+            }
+        }
+        r.link();
+        for n in 0..r.nodes.len() {
+            let leaving = &r.halves[r.first[n] as usize..r.first[n + 1] as usize];
+            for x in leaving {
+                for y in leaving {
+                    if (x.edge.wrapping_mul(2_654_435_761) ^ y.edge.wrapping_mul(40_503) ^ bits[n]) % 5 == 0 {
+                        r.bans.push(Ban { from: x.edge ^ REV, via: n as u32, to: y.edge });
+                    }
+                }
+            }
+        }
+        r.bans.sort_unstable_by_key(|b| (b.from, b.to));
+        r
+    }
+
+    /// Alle erlaubten Fahrten, die keine Halbkante zweimal benutzen, mit eigener Fassung der Regeln.
+    struct Full<'a> {
+        r: &'a Region,
+        q: &'a Query<'a>,
+        goals: Vec<Goal>,
+        budget: f64,
+        lambda: f64,
+        /// Bestes `pain + lambda·t` im Budget und bestes `safe` ohne Budget.
+        best: (f64, f64),
+        seen: Vec<u32>,
+    }
+
+    impl Full<'_> {
+        fn usable(&self, h: u32) -> bool {
+            let (e, rev) = (&self.r.g.edges()[(h & !REV) as usize], h & REV != 0);
+            self.q.ctx.allowed(e, rev) && (!self.q.car() || e.access(rev) & access::CAR != 0 || self.q.local.contains(&(h & !REV)))
+        }
+
+        fn end(&mut self, a: Arc, t: f64, value: f64, safe: f64) {
+            self.best.1 = self.best.1.min(safe + a.safe as f64);
+            if t + a.t as f64 <= self.budget {
+                self.best.0 = self.best.0.min(value + a.pain as f64 + self.lambda * a.t as f64);
+            }
+        }
+
+        /// Am Ende der Halbkante `h`.
+        fn go(&mut self, h: u32, t: f64, value: f64, safe: f64) {
+            let here = if self.q.car() { state(h) } else { self.r.head(h) };
+            for i in 0..self.goals.len() {
+                let g = &self.goals[i];
+                if g.state == here {
+                    let a = self.r.arc(self.q, g.half, 0, 0, g.part, g.turn).expect("Ziele sind befahrbar");
+                    self.end(a, t, value, safe);
+                }
+            }
+            if value >= self.best.0 && safe >= self.best.1 {
+                return;
+            }
+            let via = self.r.head(h);
+            let dead_end = !self.r.g.out(via).iter().any(|y| y.edge != h ^ REV && self.usable(y.edge));
+            for x in self.r.g.out(via).to_vec() {
+                let x = x.edge;
+                if !self.usable(x) || self.seen.contains(&x) {
+                    continue;
+                }
+                let car = self.q.car();
+                if car && (self.r.g.bans().contains(&Ban { from: h, via, to: x }) || x == h ^ REV && !dead_end) {
+                    continue;
+                }
+                let turn = if car { self.r.turn(self.q, h, x).expect("eben geprüft: erlaubt") } else { 0.0 };
+                let a = self.r.arc(self.q, x, 0, 0, 1.0, turn).expect("befahrbar");
+                let after = t + a.t as f64;
+                let value = if after <= self.budget && value.is_finite() { value + a.pain as f64 + self.lambda * a.t as f64 } else { f64::INFINITY };
+                if value >= self.best.0 && safe + a.safe as f64 >= self.best.1 {
+                    continue;
+                }
+                self.seen.push(x);
+                self.go(x, after, value, safe + a.safe as f64);
+                self.seen.pop();
+            }
+        }
+    }
+
+    fn spot() -> impl Strategy<Value = LatLon> {
+        (0.0..1.0f64, 0.0..1.0f64).prop_map(|(y, x)| [53.55 + y * 0.0026, 9.99 + x * 0.0045])
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1500))]
+
+        /// Teilgraph, Abbiegeverbote und Budget zusammen: so gut wie alle Fahrten durchprobiert.
+        #[test]
+        fn region_search_equals_full_search(
+            bits in prop::collection::vec(any::<u32>(), 24),
+            a in spot(),
+            b in spot(),
+            profile in prop_oneof![Just(Profile::Car), Just(Profile::Car), Just(Profile::Foot), Just(Profile::Bike), Just(Profile::Scooter)],
+            budget in 20.0..600.0f64,
+            lambda in 0.0..2.0f64,
+        ) {
+            let r = Region::new(Graph::from_raw(&town(&bits)), 1_000_000);
+            let ctx = Ctx::new(profile, Default::default(), 1_782_040_000, a);
+            let (Some(from), Some(to)) = (r.snap(a, &ctx, 1500.0, None), r.snap(b, &ctx, 1500.0, None)) else { return Ok(()) };
+            let q = r.query(&ctx, &[from.edge, to.edge]);
+            let mut full = Full { r: &r, q: &q, goals: r.goals(&q, to), budget, lambda, best: (f64::INFINITY, f64::INFINITY), seen: vec![] };
+            let direct = if from.frac <= to.frac { from.edge } else { from.edge | REV };
+            if from.edge == to.edge && full.usable(direct) {
+                let a = r.arc(&q, direct, 0, 0, (from.frac - to.frac).abs(), 0.0).expect("befahrbar");
+                full.end(a, 0.0, 0.0, 0.0);
+            }
+            for (_, _, h, part) in r.starts(&q, from) {
+                let a = r.arc(&q, h, 0, 0, part, 0.0).expect("befahrbar");
+                full.seen = vec![h];
+                let value = if a.t as f64 <= budget { a.pain as f64 + lambda * a.t as f64 } else { f64::INFINITY };
+                full.go(h, a.t as f64, value, a.safe as f64);
+            }
+            let near = |x: f64, y: f64| (x - y).abs() <= 1e-3 * y.max(1.0);
+
+            // Ohne Budget: die direkte Fahrt.
+            let got = r.local(&q, from, to, |_| 1e9, None).ok().and_then(|l| {
+                let t = l.sub.tree(l.s, false, l.e, |a| a.safe as f64);
+                l.sub.path(&t, l.e, false).map(|_| t.dist[l.e as usize])
+            });
+            match got {
+                Some(v) => prop_assert!(near(v, full.best.1), "direkt {v} statt {}", full.best.1),
+                None => prop_assert!(full.best.1.is_infinite(), "Fahrt übersehen: {}", full.best.1),
+            }
+
+            // Mit Budget: die schöne.
+            let got = r.local(&q, from, to, |_| budget, None).ok().and_then(|l| {
+                let s = l.sub.constrained(l.s, l.e, lambda, budget, 1_000_000)?;
+                Some((l.sub.sum(&s.path, |a| a.pain as f64 + lambda * a.t as f64), l.sub.sum(&s.path, |a| a.t as f64), s.gap))
+            });
+            match got {
+                Some((value, t, gap)) => {
+                    prop_assert!(t <= budget + 1e-2, "Budget überschritten: {t} > {budget}");
+                    prop_assert!(near(value, full.best.0), "{value} statt {}", full.best.0);
+                    prop_assert!(gap < 1e-6);
+                }
+                None => prop_assert!(full.best.0.is_infinite(), "Fahrt übersehen: {}", full.best.0),
+            }
+        }
+    }
 }

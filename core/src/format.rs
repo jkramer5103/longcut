@@ -70,6 +70,7 @@ pub mod access {
     pub const CAR: u16 = 1 << 8;
     /// Auto nur, wenn Start oder Ziel dort liegen (privat, Anlieger, Zufahrt).
     pub const CAR_DEST: u16 = 1 << 9;
+    pub const CARS: u16 = CAR | CAR_DEST;
     pub const BACK: u32 = 4;
     pub const DIR: u16 = 0x0F0F;
 }
@@ -172,7 +173,7 @@ pub struct Edge {
     pub sac: u8,
     /// Schönheit aus dem Modell, 0..=255, schon auf die Region übertragen.
     pub beauty: u8,
-    /// Tempolimit fürs Auto in km/h, a→b und b→a; 0 = kein Autoweg, `NO_LIMIT` = frei.
+    /// Tempolimit fürs Auto in km/h, a→b und b→a; 0 = kein Autoweg (oder Fähre), `NO_LIMIT` = frei.
     pub speed: [u8; 2],
     pub f: [u8; feat::COUNT],
 }

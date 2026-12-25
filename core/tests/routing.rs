@@ -3,14 +3,14 @@
 use proptest::prelude::*;
 use longcut_core::api::{Err, Kind, Profile, RoundReq, RouteReq, Taste, Turn};
 use longcut_core::cost::dist;
-use longcut_core::format::{Class, Edge, Graph, Meta, Node, Raw, access, feat, flag};
+use longcut_core::format::{Ban, Class, Edge, Graph, Meta, Node, REV, Raw, access, feat, flag};
 use longcut_core::route::Region;
 
 const N: i32 = 9;
 const LAT: i32 = 535_500_000;
 const LON: i32 = 99_900_000;
 
-/// Straßenraster mit Lücken, Einbahnen, Sperren, Treppen und zufälligen Merkmalen.
+/// Straßenraster mit Lücken, Einbahnen, Sperren, Treppen, Abbiegeverboten und zufälligen Merkmalen.
 fn city(bits: &[u32]) -> Raw {
     let mut r = Raw { meta: Meta { id: "test".into(), bbox: [53.5, 9.9, 53.7, 10.1], ..Meta::default() }, ..Raw::default() };
     for y in 0..N {
@@ -42,6 +42,12 @@ fn city(bits: &[u32]) -> Raw {
                     _ => access::FOOT | access::BIKE | access::SCOOTER,
                 };
                 let back = if b % 7 == 0 { acc & access::FOOT } else { acc };
+                let car = match (b >> 3) % 12 {
+                    0 => 0,
+                    1 => access::CAR_DEST,
+                    _ => access::CAR,
+                };
+                let (acc, back) = (acc | car, back | if (b >> 7) % 6 == 0 { 0 } else { car });
                 let mut f = [0; feat::COUNT];
                 for (i, v) in f.iter_mut().enumerate() {
                     *v = b.rotate_left(i as u32 * 3) as u8;
@@ -56,6 +62,7 @@ fn city(bits: &[u32]) -> Raw {
                     down_dm: (b / 40 % 40) as u16,
                     class: if b % 13 == 0 { Class::Steps } else { Class::Residential } as u8,
                     access: acc | back << access::BACK,
+                    speed: [30 + (b % 70) as u8; 2],
                     sac: if b % 17 == 0 { 4 } else { 0 },
                     flags: if b % 13 == 0 { flag::STEPS } else { 0 } | if b % 5 == 0 { flag::DANGER_FOOT } else { 0 } | if b % 2 == 0 { flag::LIT } else { 0 },
                     beauty: (b >> 8) as u8,
@@ -66,7 +73,84 @@ fn city(bits: &[u32]) -> Raw {
         }
     }
     r.link();
+    for n in 0..r.nodes.len() {
+        let leaving = &r.halves[r.first[n] as usize..r.first[n + 1] as usize];
+        for x in leaving {
+            for y in leaving {
+                if x != y && (x.edge.wrapping_mul(2_654_435_761) ^ y.edge ^ bits[n % bits.len()]) % 7 == 0 {
+                    r.bans.push(Ban { from: x.edge ^ REV, via: n as u32, to: y.edge });
+                }
+            }
+        }
+    }
+    r.bans.sort_unstable_by_key(|b| (b.from, b.to));
     r
+}
+
+fn deg(n: Node) -> [f64; 2] {
+    [n.lat as f64 * 1e-7, n.lon as f64 * 1e-7]
+}
+
+/// Halbkante, auf der das Linienstück p→q liegt. Im Raster ist sie eindeutig.
+fn under(g: &Graph, p: [f64; 2], q: [f64; 2]) -> Option<u32> {
+    g.edges().iter().enumerate().find_map(|(i, _)| {
+        let l = g.line(i as u32, false);
+        let (a, b) = (deg(l[0]), deg(l[l.len() - 1]));
+        let on = |x| longcut_core::route::project(x, a, b).1 < 0.3;
+        let forward = (q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1]) > 0.0;
+        (on(p) && on(q)).then_some(i as u32 | if forward { 0 } else { REV })
+    })
+}
+
+/// Halbkanten der Route der Reihe nach.
+fn halves(g: &Graph, line: &[[f64; 2]]) -> Vec<u32> {
+    let mut out: Vec<u32> = line.windows(2).filter(|w| dist(w[0], w[1]) > 0.5).filter_map(|w| under(g, w[0], w[1])).collect();
+    out.dedup();
+    out
+}
+
+/// Kein verbotenes Abbiegen, kein Wenden außer am Ende einer Sackgasse, Anliegerwege nur an den Enden.
+fn car_rules(g: &Graph, line: &[[f64; 2]]) -> Result<(), String> {
+    let path = halves(g, line);
+    let edge = |h: u32| &g.edges()[(h & !REV) as usize];
+    for w in path.windows(2) {
+        if g.banned(w[0], w[1]) {
+            return Err(format!("verbotenes Abbiegen {w:?}"));
+        }
+        if w[1] == w[0] ^ REV {
+            let e = edge(w[0]);
+            let via = if w[0] & REV != 0 { e.a } else { e.b };
+            let other = g.out(via).iter().any(|x| x.edge != w[1] && edge(x.edge).sac <= 2 && edge(x.edge).access(x.edge & REV != 0) & access::CAR != 0);
+            if other {
+                return Err(format!("Wenden mitten im Netz {w:?}"));
+            }
+        }
+    }
+    let only = |h: &u32| edge(*h).access(*h & REV != 0) & access::CAR == 0;
+    let head = path.iter().position(|h| !only(h)).unwrap_or(path.len());
+    let tail = path.iter().rposition(|h| !only(h)).map_or(path.len(), |i| i + 1);
+    // Zwischen dem ersten und letzten freien Stück höchstens noch Anliegerwege, die zu einem Ende gehören.
+    let ends: Vec<u32> = path[..head].iter().chain(&path[tail.max(head)..]).map(|h| h & !REV).collect();
+    let near = |h: u32| {
+        let mut seen = vec![h & !REV];
+        let mut i = 0;
+        while i < seen.len() {
+            let e = &g.edges()[seen[i] as usize];
+            for x in g.out(e.a).iter().chain(g.out(e.b)) {
+                let j = x.edge & !REV;
+                let f = &g.edges()[j as usize];
+                if (f.access(false) | f.access(true)) & access::CAR_DEST != 0 && !seen.contains(&j) {
+                    seen.push(j);
+                }
+            }
+            i += 1;
+        }
+        ends.iter().any(|e| seen.contains(e))
+    };
+    match path.iter().find(|h| only(h) && !near(**h)) {
+        Some(h) => Err(format!("Anliegerweg {h} mitten in der Route")),
+        None => Ok(()),
+    }
 }
 
 fn spot() -> impl Strategy<Value = [f64; 2]> {
@@ -89,6 +173,7 @@ fn on_allowed(g: &Graph, p: Profile, line: &[[f64; 2]]) -> bool {
                     Profile::Foot => bits & access::FOOT != 0,
                     Profile::Bike => bits & (access::BIKE | access::PUSH) != 0,
                     Profile::Scooter => bits & (access::SCOOTER | access::PUSH) != 0,
+                    Profile::Car => bits & access::CARS != 0,
                 }
         })
     })
@@ -101,7 +186,7 @@ proptest! {
     fn routes_are_legal_and_in_budget(
         bits in prop::collection::vec(any::<u32>(), 200),
         from in spot(), to in spot(),
-        prof in prop_oneof![Just(Profile::Foot), Just(Profile::Bike), Just(Profile::Scooter)],
+        prof in prop_oneof![Just(Profile::Foot), Just(Profile::Bike), Just(Profile::Scooter), Just(Profile::Car)],
         time in 1_780_000_000i64..1_810_000_000,
         taste in prop::array::uniform12(-1f32..1.0),
         max_s in prop::option::of(100f64..4000.0),
@@ -119,6 +204,9 @@ proptest! {
         let direct = r.route(&RouteReq { only: Some(Kind::Direct), ..req.clone() }).unwrap().routes.remove(0);
         for x in &out.routes {
             prop_assert!(on_allowed(&r.g, prof, &x.line), "{:?} benutzt gesperrten Weg", x.kind);
+            if prof == Profile::Car {
+                prop_assert_eq!(car_rules(&r.g, &x.line), Ok(()), "{:?}", x.kind);
+            }
             let cap = match max_s {
                 Some(m) if m >= direct.dur_s => m,
                 _ => direct.dur_s * 1.6 + 300.0,
@@ -138,14 +226,22 @@ proptest! {
     }
 
     #[test]
-    fn rounds_come_home(bits in prop::collection::vec(any::<u32>(), 200), from in spot(), dur in 600f64..2400.0, seed in 0u32..5) {
+    fn rounds_come_home(
+        bits in prop::collection::vec(any::<u32>(), 200), from in spot(), dur in 600f64..2400.0, seed in 0u32..5,
+        profile in prop_oneof![Just(Profile::Foot), Just(Profile::Car)],
+    ) {
         let r = Region::new(Graph::from_raw(&city(&bits)), 1_000_000);
-        let req = RoundReq { from, dur_s: dur, seed, time: 1_782_040_000, ..RoundReq::default() };
+        // Im Auto ist das Raster in wenigen Minuten durchfahren.
+        let dur = if profile == Profile::Car { dur / 4.0 } else { dur }.max(300.0);
+        let req = RoundReq { from, profile, dur_s: dur, seed, time: 1_782_040_000, ..RoundReq::default() };
         if let Ok(out) = r.round(&req) {
             for x in out.routes {
                 prop_assert!((x.dur_s - dur).abs() <= 0.21 * dur, "{} statt {dur}", x.dur_s);
                 prop_assert!(dist(x.line[0], *x.line.last().unwrap()) < 1.0);
-                prop_assert!(on_allowed(&r.g, Profile::Foot, &x.line));
+                prop_assert!(on_allowed(&r.g, profile, &x.line));
+                if profile == Profile::Car {
+                    prop_assert_eq!(car_rules(&r.g, &x.line), Ok(()));
+                }
             }
         }
     }
@@ -154,17 +250,19 @@ proptest! {
 /// Schutz davor, dass die Tests oben nur Fehlschläge sehen.
 #[test]
 fn most_requests_find_a_way() {
-    let (mut routes, mut kinds, mut rounds) = (0, 0, 0);
-    for s in 0..100u32 {
-        let bits: Vec<u32> = (0..200u32).map(|i| (s * 1000 + i).wrapping_mul(2_654_435_761).rotate_left(i % 13)).collect();
-        let r = Region::new(Graph::from_raw(&city(&bits)), 1_000_000);
-        let req = RouteReq { from: [53.5502, 9.9902], to: [53.5590, 10.0050], time: 1_782_040_000, ..RouteReq::default() };
-        if let Ok(o) = r.route(&req) {
-            routes += 1;
-            kinds += usize::from(o.routes.len() > 1);
+    for (profile, round_s, want) in [(Profile::Foot, 1500.0, (70, 30, 50)), (Profile::Car, 400.0, (40, 15, 40))] {
+        let (mut routes, mut kinds, mut rounds) = (0, 0, 0);
+        for s in 0..100u32 {
+            let bits: Vec<u32> = (0..200u32).map(|i| (s * 1000 + i).wrapping_mul(2_654_435_761).rotate_left(i % 13)).collect();
+            let r = Region::new(Graph::from_raw(&city(&bits)), 1_000_000);
+            let req = RouteReq { from: [53.5502, 9.9902], to: [53.5590, 10.0050], profile, time: 1_782_040_000, ..RouteReq::default() };
+            if let Ok(o) = r.route(&req) {
+                routes += 1;
+                kinds += usize::from(o.routes.len() > 1);
+            }
+            rounds += usize::from(r.round(&RoundReq { from: [53.5545, 9.997], profile, dur_s: round_s, time: 1_782_040_000, ..RoundReq::default() }).is_ok());
         }
-        rounds += usize::from(r.round(&RoundReq { from: [53.5545, 9.997], dur_s: 1500.0, time: 1_782_040_000, ..RoundReq::default() }).is_ok());
+        println!("{profile:?}: {routes} Routen, {kinds} mit Auswahl, {rounds} Rundwege von 100");
+        assert!(routes > want.0 && kinds > want.1 && rounds > want.2, "{profile:?}: {routes} {kinds} {rounds}");
     }
-    println!("{routes} Routen, {kinds} mit Auswahl, {rounds} Rundwege von 100");
-    assert!(routes > 70 && kinds > 30 && rounds > 50, "{routes} {kinds} {rounds}");
 }
