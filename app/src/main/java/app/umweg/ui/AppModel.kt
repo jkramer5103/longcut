@@ -58,6 +58,8 @@ data class Plan(
     val err: Err? = null,
     /** Diese Berechnung läuft oder lief auf dem eigenen Server. */
     val server: Boolean = false,
+    /** Rundweg: andere Zahl, andere Vorschläge. */
+    val seed: Int = 0,
 ) {
     val route get() = routes.getOrNull(picked)
 }
@@ -115,6 +117,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun roundTrip(min: Int) = compute(Plan(roundMin = min))
+    fun otherRounds() { plan?.let { compute(it.copy(seed = it.seed + 1)) } }
     fun startFrom(hit: Hit?) { plan?.let { pages.retainAll { p -> p == Page.Home }; compute(it.copy(from = hit)) } }
     fun arriveBy(unix: Long?) { plan?.let { compute(it.copy(arriveBy = unix)) } }
     fun retry(server: Boolean = false) { plan?.let { compute(it.copy(server = server)) } }
@@ -130,7 +133,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 plan = plan?.copy(status = PlanStatus.LOADING)
                 val now = System.currentTimeMillis() / 1000
                 val s = settings
-                val r = if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0))
+                val r = if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed))
                 else core.route(RouteReq(from, p.to!!.at, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }), p.server)
                 plan = if (r.routes.isEmpty()) p.copy(status = PlanStatus.FAILED, err = Err.NO_ROUTE) else p.copy(status = PlanStatus.READY, routes = r.routes, picked = 0, err = null)
             } catch (e: CoreError) {
