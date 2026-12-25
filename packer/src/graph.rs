@@ -209,6 +209,8 @@ struct Draft {
     src: u32,
     /// Bits, die hier nicht durchkommen (nur Verbindungsstücke an Toren).
     block: u16,
+    /// Zugang, den jedes Teilstück einer Überfahrt erlaubt.
+    keep: u16,
     r: Rules,
     name: String,
     up: f64,
@@ -233,7 +235,7 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
         let s = &src[e.src as usize];
         let r = if s.ferry { access::ferry(s.tags) } else { rules(s.tags, land, areas.along(&e.pts)) };
         let Some(mut r) = r else { return };
-        r.access = gate(r.access, e.block);
+        r.access = gate(r.access, e.block) & e.keep;
         if e.block == 0 && metres(&e.pts) >= 30.0 || e.sig[0] == 0 || e.sig[e.sig.len() - 1] == 0 {
             // Kurze Stücke zwischen zwei Ampeln derselben Kreuzung warten nicht doppelt.
             let inner = e.sig[1..e.sig.len() - 1].iter().fold(0, |a, b| a | b);
@@ -337,6 +339,8 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
             }
         }
     }
+    // Ausflugsstrecken tragen oft nur an der Relation ihren Namen.
+    let trips: HashSet<i64> = o.rels.iter().filter(|r| tag(&r.tags, "route") == Some("ferry") && access::tour(&r.tags)).flat_map(|r| r.ways.iter().map(|w| w.0)).collect();
     let mut v = vec![];
     for w in &o.ways {
         let own = tag(&w.tags, "route") == Some("ferry");
@@ -344,7 +348,8 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
             let long = tag(&w.tags, "duration").is_some_and(|d| d.split(':').next().and_then(|h| h.parse::<u32>().ok()).is_some_and(|h| h >= 1 && d.contains(':')));
             let tags = if access::ferry(&w.tags).is_some() { &w.tags } else { ferries.get(&w.id).copied().unwrap_or(&w.tags) };
             let ring = w.refs.first() == w.refs.last();
-            if access::ferry(tags).is_some() && whole(&w.refs) && !long && !ring {
+            let trip = trips.contains(&w.id) && !ferries.contains_key(&w.id);
+            if access::ferry(tags).is_some() && whole(&w.refs) && !long && !ring && !trip {
                 v.push(Src { id: w.id, tags, ferry: true, runs: vec![w.refs.clone()] });
             }
             continue;
@@ -389,12 +394,13 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
     let mut index: HashMap<i64, u32> = HashMap::new();
     let mut d: Vec<Draft> = vec![];
     let none = Rules { access: 0, class: Class::Path, surface: longcut_core::format::Surface::Paved, sac: 0, flags: 0, speed: [0; 2] };
-    let new = |a, b, pts, sig, src, block| Draft { a, b, pts, sig, src, block, r: none, name: String::new(), up: 0.0, down: 0.0 };
+    let new = |a, b, pts, sig, src, block| Draft { a, b, pts, sig, src, block, keep: u16::MAX, r: none, name: String::new(), up: 0.0, down: 0.0 };
     let pos = |id: i64| o.coord(id).expect("Läufe enthalten nur bekannte Knoten");
-    for (k, run) in crossings(src, &|id| count(id) > 0) {
+    let allowed: Vec<u16> = src.iter().map(|s| if s.ferry { access::ferry(s.tags).map_or(0, |r| r.access) } else { 0 }).collect();
+    for (k, keep, run) in crossings(src, &allowed, &|id| count(id) > 0) {
         let pts: Vec<Node> = run.iter().map(|&i| pos(i)).collect();
         let (a, b) = (at(run[0], &mut nodes, &mut index, pts[0]), at(run[run.len() - 1], &mut nodes, &mut index, pts[pts.len() - 1]));
-        d.push(new(a, b, pts, vec![0; run.len()], k, 0));
+        d.push(Draft { keep, ..new(a, b, pts, vec![0; run.len()], k, 0) });
     }
     for (k, s) in src.iter().enumerate().filter(|s| !s.1.ferry) {
         let k = k as u32;
@@ -479,7 +485,7 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
 
 /// Fähren als eine Kante je Überfahrt von Anleger zu Anleger: Jede Fährkante kostet eine Wartezeit,
 /// Verzweigungen der Linien mitten auf dem Wasser dürfen deshalb keine eigenen Kanten ergeben.
-fn crossings(src: &[Src], pier: &dyn Fn(i64) -> bool) -> Vec<(u32, Vec<i64>)> {
+fn crossings(src: &[Src], allowed: &[u16], pier: &dyn Fn(i64) -> bool) -> Vec<(u32, u16, Vec<i64>)> {
     let mut near: HashMap<i64, Vec<(i64, u32)>> = HashMap::new();
     for (k, s) in src.iter().enumerate().filter(|s| s.1.ferry) {
         for w in s.runs.iter().flat_map(|r| r.windows(2)) {
@@ -492,7 +498,7 @@ fn crossings(src: &[Src], pier: &dyn Fn(i64) -> bool) -> Vec<(u32, Vec<i64>)> {
     let mut out = vec![];
     for a in starts {
         // Breitensuche: die Linien sind gleichmäßig grob gezeichnet, wenige Punkte = kurzer Weg.
-        let mut via: HashMap<i64, (i64, u32)> = HashMap::from([(a, (a, 0))]);
+        let mut via: HashMap<i64, (i64, u32, u16)> = HashMap::from([(a, (a, 0, u16::MAX))]);
         let mut queue = std::collections::VecDeque::from([a]);
         while let Some(n) = queue.pop_front() {
             if n != a && pier(n) {
@@ -502,14 +508,15 @@ fn crossings(src: &[Src], pier: &dyn Fn(i64) -> bool) -> Vec<(u32, Vec<i64>)> {
                         at = via[&at].0;
                         run.push(at);
                     }
-                    out.push((via[&n].1, run));
+                    out.push((via[&n].1, via[&n].2, run));
                 }
                 continue;
             }
+            let so_far = via[&n].2;
             for &(m, k) in &near[&n] {
                 via.entry(m).or_insert_with(|| {
                     queue.push_back(m);
-                    (n, k)
+                    (n, k, so_far & allowed[k as usize])
                 });
             }
         }
@@ -1001,6 +1008,16 @@ mod tests {
         let (bans, skipped) = restrictions(&o, &raw, &[10, 11, 12, 13], &|id| (id == 100).then_some(0));
         assert_eq!(skipped, 0);
         bans.iter().map(|b| (b.from & !REV, b.to & !REV)).collect()
+    }
+
+    /// Drei Anleger, deren Linien sich mitten auf dem Wasser treffen.
+    #[test]
+    fn one_edge_per_crossing() {
+        let none = vec![];
+        let src: Vec<Src> = [vec![1, 9], vec![2, 9], vec![3, 8, 9]].into_iter().map(|run| Src { id: 0, tags: &none, ferry: true, runs: vec![run] }).collect();
+        let got = crossings(&src, &[11, 11, 1], &|id| id < 8);
+        // Je Paar eine Kante; über die reine Fußlinie bleibt nur der Fußgänger.
+        assert_eq!(got.iter().map(|c| (c.2[c.2.len() - 1], c.2[0], c.1)).collect::<Vec<_>>(), [(1, 2, 11), (1, 3, 1), (2, 3, 1)]);
     }
 
     #[test]

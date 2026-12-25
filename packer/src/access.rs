@@ -796,15 +796,19 @@ pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
     Some(Rules { access: bits, class: shown, surface: surface(tags, shown), sac: sac(tags), flags, speed })
 }
 
+/// Ausflugsschiff statt Verbindung?
+pub fn tour(tags: &Tags) -> bool {
+    let name = tag(tags, "name").unwrap_or("").to_lowercase();
+    ["rundfahrt", "kreuzfahrt", "shuttle", "circle"].iter().any(|n| name.contains(n))
+}
+
 /// Fähre: nur öffentliche Überfahrten, keine Rundfahrten für Gäste.
 pub fn ferry(tags: &Tags) -> Option<Rules> {
     let v = |k| tag(tags, k);
     let public = v("foot").or(v("access")) == Some("yes");
     // Autos nur, wo es ausdrücklich steht.
     let car = v("motorcar").or(v("motor_vehicle")).or(v("vehicle")) == Some("yes");
-    let name = v("name").unwrap_or("").to_lowercase();
-    let tour = ["rundfahrt", "kreuzfahrt", "shuttle", "circle"].iter().any(|n| name.contains(n));
-    if tour || !(public || car) || ["abandoned", "disused"].iter().any(|k| v(k) == Some("yes")) {
+    if tour(tags) || !(public || car) || ["abandoned", "disused"].iter().any(|k| v(k) == Some("yes")) {
         return None;
     }
     let bike = v("bicycle") == Some("yes");
