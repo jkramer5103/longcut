@@ -126,7 +126,16 @@ enum class Turn {
 }
 
 @Serializable
-data class Step(val i: Int, val m: Double, val turn: Turn, val name: String = "", val `class`: Int = 0, val exit: Int = 0)
+data class Step(
+    val i: Int,
+    val m: Double,
+    val turn: Turn,
+    val name: String = "",
+    val `class`: Int = 0,
+    val exit: Int = 0,
+    /** Nummer der Autobahnausfahrt; liefert der Kern erst mit dem Auto. */
+    @SerialName("exit_ref") val exitRef: String? = null,
+)
 
 @Serializable
 enum class Warn {

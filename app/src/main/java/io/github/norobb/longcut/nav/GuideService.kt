@@ -203,7 +203,7 @@ class GuideService : Service() {
                 NavEvent.BackOnRoute -> Buzz.TICK
             }
         }?.let(announcer::buzz)
-        if (s.voice) list.forEach { e -> resources.spoken(e, s.session.route)?.let(announcer::say) }
+        if (s.voice) list.forEach { e -> resources.spoken(e, s.session.route, s.session.profile, s.fix?.speed)?.let(announcer::say) }
     }
 
     private fun setVoice(on: Boolean) {
