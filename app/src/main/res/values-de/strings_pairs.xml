@@ -5,4 +5,5 @@
     <string name="pairs_done">Fertig. Deine Wege richten sich jetzt nach deiner Auswahl.</string>
     <string name="pairs_again">Von vorn</string>
     <string name="pairs_credit">Foto: %1$s, %2$s, zugeschnitten</string>
+    <string name="sources_photos">Fotos</string>
 </resources>

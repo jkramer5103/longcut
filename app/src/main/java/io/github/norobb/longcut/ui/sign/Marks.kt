@@ -24,6 +24,16 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.ui.Sign
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.progressSemantics
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 
 /** Wegzeichen einer Routenart. Die Form unterscheidet, nicht die Farbe. */
 @Composable
@@ -73,3 +83,37 @@ fun Modifier.post(x: Dp = 26.dp, width: Dp = 8.dp): Modifier {
 @Composable
 fun PostColumn(modifier: Modifier = Modifier, gap: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.post(), Arrangement.spacedBy(gap), content = content)
+
+/** Warten: drei Wegmarken leuchten nacheinander auf. Ohne Bewegung stehen sie still. */
+@Composable
+fun Waiting(modifier: Modifier = Modifier) {
+    val t = rememberInfiniteTransition(label = "Warten").animateFloat(0f, 3f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "Marke")
+    val paint = Sign.blaze
+    val ink = Sign.ink
+    Canvas(modifier.size(68.dp, 20.dp).progressSemantics()) {
+        val d = this.size.height
+        repeat(3) { i ->
+            translate(left = i * (d + 4.dp.toPx())) {
+                val p = roundedPath(listOf(Offset(d / 2, 1.dp.toPx()), Offset(d - 1.dp.toPx(), d / 2), Offset(d / 2, d - 1.dp.toPx()), Offset(1.dp.toPx(), d / 2)), d * 0.09f)
+                if (t.value.toInt() == i) drawPath(p, paint)
+                drawPath(p, ink, style = Stroke(2.dp.toPx()))
+            }
+        }
+    }
+}
+
+/** Fortschrittsbalken; ohne [progress] wandert ein Stück hin und her. */
+@Composable
+fun Bar(modifier: Modifier = Modifier, progress: Float? = null) {
+    val t = rememberInfiniteTransition(label = "Balken").animateFloat(0f, 1f, infiniteRepeatable(tween(1100), RepeatMode.Reverse), label = "Lage")
+    val track = Sign.sheetHigh
+    val ink = Sign.ink
+    Canvas(modifier.fillMaxWidth().height(6.dp).then(if (progress == null) Modifier.progressSemantics() else Modifier.progressSemantics(progress))) {
+        val w = size.width * (progress ?: 0.3f).coerceIn(0f, 1f)
+        val x = if (progress == null) (size.width - w) * t.value else 0f
+        val left = if (layoutDirection == LayoutDirection.Ltr) x else size.width - x - w
+        val r = CornerRadius(2.dp.toPx())
+        drawRoundRect(track, cornerRadius = r)
+        drawRoundRect(ink, Offset(left, 0f), Size(w, size.height), r)
+    }
+}

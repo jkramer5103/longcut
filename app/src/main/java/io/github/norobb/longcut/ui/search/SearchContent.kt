@@ -20,19 +20,15 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
@@ -70,6 +66,10 @@ import io.github.norobb.longcut.ui.place.nearbyList
 import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.placeIcon
 import io.github.norobb.longcut.ui.text
+import io.github.norobb.longcut.ui.sign.Bar
+import io.github.norobb.longcut.ui.sign.Plate
+import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.Waiting
 
 /** Das Ergebnis zur Anfrage [q]; bei einem Fehler sind die Treffer leer. */
 data class Found(val q: String, val hits: List<Hit> = emptyList(), val err: Err? = null)
@@ -115,7 +115,7 @@ fun SearchContent(
             Field(field, start, on)
             Box(Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(min = 12.dp).padding(horizontal = 24.dp), Alignment.Center) {
                 // Alte Treffer bleiben stehen, während die neue Anfrage läuft.
-                if (q.isNotBlank() && found != null && found.q != q) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                if (q.isNotBlank() && found != null && found.q != q) Bar()
             }
             LazyColumn(
                 Modifier.widthIn(max = 600.dp).fillMaxSize(),
@@ -126,7 +126,7 @@ fun SearchContent(
                     noRegion -> message(R.string.search_no_region, R.string.search_load_region, on.regions)
                     q.isBlank() && nearby != null -> nearbyList(nearby, on.openNow, on.place, on.onMap, on.retry)
                     q.isBlank() -> idle(field, recents, start, on)
-                    found == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { LoadingIndicator(Modifier.size(72.dp)) } }
+                    found == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() } }
                     found.err != null -> message(found.err.text, R.string.retry, on.retry)
                     found.hits.isEmpty() -> if (found.q == q) message(R.string.search_none)
                     else -> hits(found.hits, on.pick)
@@ -152,7 +152,7 @@ private fun Field(field: TextFieldState, start: Boolean, on: SearchActions) {
         lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         onKeyboardAction = { on.enter() },
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.small,
         colors = TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -164,13 +164,10 @@ private fun Field(field: TextFieldState, start: Boolean, on: SearchActions) {
 
 private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start: Boolean, on: SearchActions) {
     if (start) item {
-        SegmentedListItem(
-            onClick = { on.pick(null) },
-            shapes = ListItemDefaults.segmentedShapes(0, 1),
-            modifier = Modifier.padding(bottom = 8.dp),
-            leadingContent = { Icon(painterResource(R.drawable.ic_locate), null) },
-            colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-        ) { Text(stringResource(R.string.search_my_location), style = MaterialTheme.typography.titleMediumEmphasized) }
+        Plate(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { on.pick(null) }) {
+            Icon(painterResource(R.drawable.ic_locate), null)
+            Text(stringResource(R.string.search_my_location), Modifier.weight(1f))
+        }
     }
     item { Categories(on.category, SIGHTS.map { (label, _) -> stringResource(label) }) { field.setTextAndPlaceCursorAtEnd(it) } }
     if (recents.isEmpty()) return
@@ -213,7 +210,7 @@ private fun LazyListScope.message(text: Int, action: Int? = null, onAction: () -
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(stringResource(text), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-            action?.let { Button(onAction, ButtonDefaults.shapes()) { Text(stringResource(it)) } }
+            action?.let { PlainButton(onAction, filled = true) { Text(stringResource(it)) } }
         }
     }
 }

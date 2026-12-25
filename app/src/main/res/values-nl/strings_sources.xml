@@ -28,4 +28,8 @@
     <string name="sources_fst">Index voor het zoeken</string>
     <string name="sources_longcut">Broncode van Longcut</string>
     <string name="sources_web">Website openen</string>
+    <string name="sources_voice_model">Natuurlijke stem, modelgewichten</string>
+    <string name="sources_voice_code">Natuurlijke stem, voorbeeldcode</string>
+    <string name="sources_sherpa">Draait de natuurlijke stem</string>
+    <string name="sources_onnx">Berekent het stemmodel</string>
 </resources>

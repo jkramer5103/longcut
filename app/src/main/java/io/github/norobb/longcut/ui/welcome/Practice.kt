@@ -1,8 +1,6 @@
 package io.github.norobb.longcut.ui.welcome
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -17,22 +15,17 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.RouteReq
 import io.github.norobb.longcut.ui.AppModel
-import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.label
 import io.github.norobb.longcut.ui.minutes
-import io.github.norobb.longcut.ui.sign.Blaze
-import io.github.norobb.longcut.ui.sign.Plate
-import io.github.norobb.longcut.ui.sign.Point
 import io.github.norobb.longcut.ui.sign.PostColumn
+import io.github.norobb.longcut.ui.sign.KindPlate
 
 data class Example(val kind: Kind, val durS: Double, val lenM: Double)
 
@@ -67,14 +60,7 @@ internal fun PracticeStep(s: WelcomeState) {
     PostColumn(Modifier.selectableGroup()) {
         (s.examples ?: INVENTED).forEach { e ->
             val on = e.kind == picked
-            Plate(
-                Modifier.fillMaxWidth().padding(start = 14.dp).semantics { selected = on },
-                point = if (on) Point.RIGHT else Point.NONE,
-                color = if (on) Sign.blaze else Sign.sheetHigh,
-                contentColor = if (on) Sign.onBlaze else Sign.ink,
-                onClick = { picked = e.kind },
-            ) {
-                Blaze(e.kind, color = if (on) Sign.onBlaze else Sign.ink)
+            KindPlate(e.kind, on, { picked = e.kind }) {
                 val name = stringResource(e.kind.label)
                 val facts = res.minutes(e.durS) + "\n" + res.distance(e.lenM)
                 // Bei großer Schrift untereinander, sonst zerbricht der Name.

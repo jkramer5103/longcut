@@ -26,26 +26,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ButtonGroupDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -80,6 +66,17 @@ import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.icon
 import io.github.norobb.longcut.ui.label
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.ui.draw.clip
+import io.github.norobb.longcut.ui.sign.IconTap
+import io.github.norobb.longcut.ui.sign.MapButton
+import io.github.norobb.longcut.ui.sign.Option
+import io.github.norobb.longcut.ui.sign.Picker
+import io.github.norobb.longcut.ui.sign.Plate
+import io.github.norobb.longcut.ui.sign.PostColumn
+import io.github.norobb.longcut.ui.sign.Waiting
+import io.github.norobb.longcut.ui.sign.hardShadow
+import io.github.norobb.longcut.ui.sign.swingIn
 
 private val ROUND_MINUTES = listOf(30, 60, 90)
 
@@ -125,24 +122,23 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
         if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { open = false } })
 
         val top: @Composable () -> Unit = {
-            SearchButton(on.search)
+            SearchPlate(!open, on.search)
             if (ui.wish) PlainButton({ on.open(Page.Wish) }, Modifier.widthIn(max = 600.dp).fillMaxWidth().background(Sign.sheet, RoundedCornerShape(12.dp))) {
                 Text(stringResource(R.string.ai_wish_title))
             }
             NoticeBar(ui, on)
         }
         val toolbar: @Composable () -> Unit = {
-            Toolbar(ui.profile, on, Modifier.padding(bottom = 12.dp))
+            Toolbar(ui.profile, on, Modifier.padding(start = if (wide) 0.dp else 12.dp, end = if (wide) 0.dp else 12.dp, bottom = 12.dp))
         }
         val actions: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.Bottom) {
-                FloatingActionButton(
-                    on.locate,
-                    Modifier.padding(bottom = 16.dp),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    contentColor = if (ui.found) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                ) { Icon(painterResource(R.drawable.ic_locate), stringResource(R.string.home_locate)) }
-                if (ui.hasRegion) RoundMenu(open, { open = it }, on.round) else Spacer(Modifier.width(16.dp))
+                // Bei offenem Menü weicht der Knopf, sonst bricht der Kartennachweis um.
+                if (!open) MapButton(
+                    R.drawable.ic_locate, stringResource(R.string.home_locate), on.locate, Modifier.padding(end = 12.dp, bottom = 12.dp),
+                    tint = if (ui.found) Sign.ink else Sign.post,
+                )
+                if (ui.hasRegion) RoundMenu(open, { open = it }, on.round)
             }
         }
 
@@ -198,19 +194,16 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
     }
 }
 
+/** Die Suche führt irgendwohin, also ein Schild. Solange die Rundwege offen sind, tritt es zurück. */
 @Composable
-private fun SearchButton(onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().semantics { role = Role.Button },
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shadowElevation = 6.dp,
+private fun SearchPlate(lead: Boolean, onClick: () -> Unit) {
+    Plate(
+        Modifier.widthIn(max = 600.dp).fillMaxWidth(),
+        color = if (lead) Sign.blaze else Sign.sheet, contentColor = if (lead) Sign.onBlaze else Sign.ink,
+        onClick = onClick, padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
     ) {
-        Row(Modifier.heightIn(min = 72.dp).padding(horizontal = 24.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(painterResource(R.drawable.ic_search), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(stringResource(R.string.home_search), Modifier.padding(start = 16.dp), style = MaterialTheme.typography.titleLargeEmphasized)
-        }
+        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(28.dp))
+        Text(stringResource(R.string.home_search), Modifier.weight(1f))
     }
 }
 
@@ -243,38 +236,26 @@ private fun NoticeBar(ui: HomeUi, on: HomeActions) {
     AnimatedContent(ui.notice, transitionSpec = { fadeIn(spec) togetherWith fadeOut(spec) }, label = "notice") { n ->
         if (n == null) return@AnimatedContent
         val small = n == Notice.SEARCHING
-        Surface(
-            modifier = Modifier.widthIn(max = 600.dp).then(if (small) Modifier else Modifier.fillMaxWidth())
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            shape = if (small) CircleShape else MaterialTheme.shapes.extraLarge,
-            color = if (n == Notice.LONG_PRESS || small) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.secondaryContainer,
-            shadowElevation = 3.dp,
-        ) {
-            if (small) {
-                Row(Modifier.padding(start = 8.dp, end = 20.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LoadingIndicator(Modifier.size(40.dp))
-                    Text(stringResource(n.text()), Modifier.padding(start = 8.dp), style = MaterialTheme.typography.labelLarge)
+        val board = RoundedCornerShape(14.dp)
+        val base = Modifier.widthIn(max = 600.dp).then(if (small) Modifier else Modifier.fillMaxWidth())
+            .hardShadow(board).clip(board).background(Sign.sheet).semantics { liveRegion = LiveRegionMode.Polite }
+        if (small) {
+            Row(base.padding(horizontal = 16.dp, vertical = 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Waiting()
+                Text(stringResource(n.text()), style = MaterialTheme.typography.labelLarge)
+            }
+        } else {
+            Row(base.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 12.dp)) {
+                Column(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        if (n == Notice.INACCURATE) stringResource(n.text(), res.distance(ui.accuracy)) else stringResource(n.text()),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    n.action()?.let { a -> PlainButton({ on.act(n) }, filled = true) { Text(stringResource(a)) } }
                 }
-            } else {
-                Row(Modifier.padding(start = 20.dp, top = 4.dp, end = 4.dp, bottom = 12.dp)) {
-                    Column(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            if (n == Notice.INACCURATE) stringResource(n.text(), res.distance(ui.accuracy)) else stringResource(n.text()),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
-                        n.action()?.let { a ->
-                            FilledTonalButton(
-                                { on.act(n) },
-                                ButtonDefaults.shapes(),
-                                colors = ButtonDefaults.buttonColors(),
-                            ) { Text(stringResource(a)) }
-                        }
-                    }
-                    // Ohne Region geht nichts, dieser Hinweis bleibt.
-                    if (n != Notice.NO_REGION) IconButton({ on.dismiss(n) }) {
-                        Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
-                    } else Spacer(Modifier.width(16.dp))
-                }
+                // Ohne Region geht nichts, dieser Hinweis bleibt.
+                if (n != Notice.NO_REGION) IconTap(R.drawable.ic_close, stringResource(R.string.close), { on.dismiss(n) })
+                else Spacer(Modifier.width(12.dp))
             }
         }
     }
@@ -286,74 +267,62 @@ private fun Credit(open: (Page) -> Unit) {
     Surface(
         onClick = { open(Page.Sources) },
         modifier = Modifier.semantics { role = Role.Button; contentDescription = desc },
-        shape = CircleShape,
+        shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
     ) { Text(stringResource(R.string.map_credit), Modifier.padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall) }
 }
 
+/** „Einfach raus“: aufgeklappt hängen die Dauern als Schilder am Pfosten. */
 @Composable
 private fun RoundMenu(open: Boolean, setOpen: (Boolean) -> Unit, round: (Int) -> Unit) {
     val state = stringResource(if (open) R.string.home_menu_open else R.string.home_menu_closed)
-    FloatingActionButtonMenu(
-        expanded = open,
-        button = {
-            ExtendedFloatingActionButton(
-                onClick = { setOpen(!open) },
-                modifier = Modifier.heightIn(min = 72.dp).semantics { stateDescription = state },
-                shape = if (open) CircleShape else MaterialTheme.shapes.extraLarge,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(painterResource(if (open) R.drawable.ic_close else R.drawable.ic_loop), null, Modifier.size(28.dp))
-                Text(stringResource(R.string.home_round), Modifier.padding(start = 12.dp), style = MaterialTheme.typography.titleMediumEmphasized)
+    val board = RoundedCornerShape(12.dp)
+    Column(Modifier.padding(end = 16.dp, bottom = 12.dp), Arrangement.spacedBy(4.dp), Alignment.End) {
+        if (open) PostColumn(Modifier.width(IntrinsicSize.Max), gap = 0.dp) {
+            Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ROUND_MINUTES.forEachIndexed { i, min ->
+                    Plate(Modifier.fillMaxWidth().swingIn(i, Unit), onClick = { setOpen(false); round(min) }) {
+                        Icon(painterResource(R.drawable.ic_clock), null)
+                        Text(stringResource(R.string.home_minutes, min))
+                    }
+                }
             }
-        },
-    ) {
-        ROUND_MINUTES.forEach { min ->
-            FloatingActionButtonMenuItem(
-                onClick = { setOpen(false); round(min) },
-                text = { Text(stringResource(R.string.home_minutes, min), style = MaterialTheme.typography.titleMediumEmphasized) },
-                icon = { Icon(painterResource(R.drawable.ic_clock), null) },
-            )
+        }
+        PlainButton(
+            { setOpen(!open) },
+            Modifier.hardShadow(board).background(Sign.ink, board).heightIn(min = 56.dp).semantics { stateDescription = state },
+            filled = true,
+        ) {
+            Icon(painterResource(if (open) R.drawable.ic_close else R.drawable.ic_loop), null, Modifier.size(26.dp))
+            Text(stringResource(R.string.home_round), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
 
+/** Werkzeugleiste als Brett. Schmaler als vier Arten und drei Knöpfe nebeneinander: zwei Zeilen. */
 @Composable
 private fun Toolbar(active: Profile, on: HomeActions, modifier: Modifier) {
+    val board = RoundedCornerShape(14.dp)
     BoxWithConstraints(modifier.fillMaxWidth(), Alignment.Center) {
-        // Der Name der aktiven Art passt nur bei genug Platz; sonst tragen Form und Farbe die Auswahl.
-        val named = maxWidth >= 440.dp && LocalDensity.current.fontScale <= 1.15f
-        HorizontalFloatingToolbar(expanded = true, contentPadding = PaddingValues(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                Profile.entries.forEachIndexed { i, p ->
-                    val name = stringResource(p.label)
-                    ToggleButton(
-                        checked = p == active,
-                        onCheckedChange = { on.profile(p) },
-                        modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 48.dp).semantics { role = Role.RadioButton; contentDescription = name },
-                        shapes = when (i) {
-                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                            Profile.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                        },
-                        colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, checkedContainerColor = MaterialTheme.colorScheme.primary, checkedContentColor = MaterialTheme.colorScheme.onPrimary),
-                        // Vier Arten und drei Knöpfe müssen auch auf 360 dp nebeneinander passen.
-                        contentPadding = PaddingValues(horizontal = 8.dp),
-                    ) {
-                        Icon(painterResource(p.icon), null)
-                        if (named && p == active) Text(name, Modifier.padding(start = 6.dp), maxLines = 1)
-                    }
-                }
-            }
-            VerticalDivider(Modifier.padding(horizontal = 8.dp).heightIn(max = 32.dp))
+        val narrow = maxWidth < 374.dp
+        val profiles: @Composable (Modifier) -> Unit = { place ->
+            Picker(Profile.entries.map { Option(it, stringResource(it.label), it.icon) }, active, on.profile, place, iconsOnly = true)
+        }
+        val pages: @Composable () -> Unit = {
             listOf(
                 Triple(Page.Walks, R.drawable.ic_history, R.string.home_walks),
                 Triple(Page.Regions, R.drawable.ic_map, R.string.home_regions),
                 Triple(Page.Settings, R.drawable.ic_settings, R.string.home_settings),
-            ).forEach { (page, icon, text) ->
-                IconButton({ on.open(page) }) { Icon(painterResource(icon), stringResource(text)) }
-            }
+            ).forEach { (page, icon, text) -> IconTap(icon, stringResource(text), { on.open(page) }) }
+        }
+        val frame = Modifier.widthIn(max = 480.dp).fillMaxWidth().hardShadow(board).clip(board).background(Sign.sheet).padding(6.dp)
+        if (narrow) Column(frame, horizontalAlignment = Alignment.CenterHorizontally) {
+            profiles(Modifier.fillMaxWidth())
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { pages() }
+        } else Row(frame, verticalAlignment = Alignment.CenterVertically) {
+            profiles(Modifier.weight(1f))
+            Spacer(Modifier.width(6.dp))
+            pages()
         }
     }
 }

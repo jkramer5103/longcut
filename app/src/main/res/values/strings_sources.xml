@@ -25,6 +25,10 @@
     <string name="sources_android">Building blocks of the app</string>
     <string name="sources_rust">Building blocks of the route calculation</string>
     <string name="sources_fst">Index for the search</string>
+    <string name="sources_voice_model">Natural voice, model weights</string>
+    <string name="sources_voice_code">Natural voice, sample code</string>
+    <string name="sources_sherpa">Runs the natural voice</string>
+    <string name="sources_onnx">Computes the voice model</string>
     <string name="sources_longcut">Source code of Longcut</string>
     <string name="sources_web">Open website</string>
 </resources>

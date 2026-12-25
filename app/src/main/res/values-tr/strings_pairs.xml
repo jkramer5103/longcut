@@ -5,4 +5,5 @@
     <string name="pairs_done">Tamam. Rotaların artık seçimlerine göre belirleniyor.</string>
     <string name="pairs_again">Baştan başla</string>
     <string name="pairs_credit">Fotoğraf: %1$s, %2$s, kırpıldı</string>
+    <string name="sources_photos">Fotoğraflar</string>
 </resources>

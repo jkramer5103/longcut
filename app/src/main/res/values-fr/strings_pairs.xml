@@ -5,4 +5,5 @@
     <string name="pairs_done">C’est fait. Tes itinéraires suivent maintenant tes choix.</string>
     <string name="pairs_again">Recommencer</string>
     <string name="pairs_credit">Photo : %1$s, %2$s, recadrée</string>
+    <string name="sources_photos">Photos</string>
 </resources>

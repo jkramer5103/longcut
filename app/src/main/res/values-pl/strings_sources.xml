@@ -28,4 +28,8 @@
     <string name="sources_fst">Indeks wyszukiwania</string>
     <string name="sources_longcut">Kod źródłowy Longcut</string>
     <string name="sources_web">Otwórz stronę</string>
+    <string name="sources_voice_model">Naturalny głos, wagi modelu</string>
+    <string name="sources_voice_code">Naturalny głos, przykładowy kod</string>
+    <string name="sources_sherpa">Uruchamia naturalny głos</string>
+    <string name="sources_onnx">Oblicza model głosu</string>
 </resources>

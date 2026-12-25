@@ -39,10 +39,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -96,6 +94,9 @@ import io.github.norobb.longcut.ui.place.closedText
 import io.github.norobb.longcut.ui.text
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
+import io.github.norobb.longcut.ui.sign.Plate
+import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.Waiting
 
 class PlanActions(
     val close: () -> Unit = {},
@@ -193,7 +194,7 @@ fun PlanContent(
             Surface(
                 Modifier.fillMaxHeight().width(minOf(maxOf(maxWidth * 0.44f, 340.dp), 420.dp)).onSizeChanged { panelW = minOf(it.width, fullW) },
                 color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 6.dp,
-                shape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
+                shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
             ) {
                 Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
                     // Quer mit großer Schrift fräße ein fester Knopf den halben Platz: dann scrollt er mit, direkt unter Start und Ziel.
@@ -210,7 +211,7 @@ fun PlanContent(
             Surface(
                 Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged { headerH = it.height },
                 color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 4.dp,
-                shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+                shape = RoundedCornerShape(bottomStart = 20.dp, bottomEnd = 20.dp),
             ) {
                 Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     Header(plan, actions)
@@ -235,7 +236,7 @@ fun PlanContent(
             Surface(
                 Modifier.align(Alignment.BottomCenter).widthIn(max = 600.dp).fillMaxWidth().onSizeChanged { panelH = it.height },
                 color = MaterialTheme.colorScheme.surfaceContainer, shadowElevation = 8.dp,
-                shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+                shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             ) {
                 Column(
                     Modifier.heightIn(max = max).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
@@ -341,7 +342,7 @@ private fun Loading(plan: Plan) {
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(stringResource(title), style = MaterialTheme.typography.titleLargeEmphasized, textAlign = TextAlign.Center)
-        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+        Waiting()
     }
 }
 
@@ -371,26 +372,17 @@ private fun Failed(plan: Plan, actions: PlanActions) {
 
 @Composable
 private fun Action(label: Int, icon: Int, tonal: Boolean = false, onClick: () -> Unit) {
-    Button(
-        onClick = onClick, shapes = ButtonDefaults.shapes(), modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-        colors = if (tonal) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
-    ) {
+    PlainButton(onClick, Modifier.fillMaxWidth(), filled = !tonal) {
         Icon(painterResource(icon), null, Modifier.size(20.dp))
-        Text(stringResource(label), Modifier.padding(start = 8.dp), textAlign = TextAlign.Center)
+        Text(stringResource(label))
     }
 }
 
 @Composable
 private fun StartButton(plan: Plan, profile: Profile, actions: PlanActions) {
     if (plan.status != PlanStatus.READY || plan.route == null) return
-    val height = ButtonDefaults.MediumContainerHeight
-    Button(
-        onClick = actions.start,
-        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp).heightIn(min = height),
-        shapes = ButtonDefaults.shapesFor(height),
-        contentPadding = ButtonDefaults.contentPaddingFor(height),
-    ) {
-        Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
+    Plate(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), onClick = actions.start) {
+        Icon(painterResource(R.drawable.ic_play), null)
         Text(
             stringResource(
                 when (profile) {
@@ -399,7 +391,7 @@ private fun StartButton(plan: Plan, profile: Profile, actions: PlanActions) {
                     Profile.CAR -> R.string.route_go_car
                 },
             ),
-            Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(height), textAlign = TextAlign.Center,
+            Modifier.weight(1f), textAlign = TextAlign.Center,
         )
     }
 }

@@ -5,4 +5,5 @@
     <string name="pairs_done">Gotowe. Twoje trasy uwzględniają teraz ten wybór.</string>
     <string name="pairs_again">Od nowa</string>
     <string name="pairs_credit">Zdjęcie: %1$s, %2$s, przycięte</string>
+    <string name="sources_photos">Zdjęcia</string>
 </resources>

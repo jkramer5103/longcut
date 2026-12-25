@@ -43,7 +43,9 @@ data class Photo(
     @SerialName("license_url") val licenseUrl: String = "",
     @SerialName("source_url") val sourceUrl: String,
     val description: Map<String, String>,
-)
+) {
+    fun text(language: String) = description[language] ?: description.getValue("en")
+}
 
 @Serializable
 data class PhotoPair(val left: Photo, val right: Photo)
@@ -92,7 +94,7 @@ private fun Side(p: Photo, modifier: Modifier, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val res = LocalResources.current
     val id = remember(p.image) { @Suppress("DiscouragedApi") res.getIdentifier(p.image, "drawable", ctx.packageName) }
-    val text = p.description[res.configuration.locales[0].language] ?: p.description.getValue("en")
+    val text = p.text(res.configuration.locales[0].language)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Image(
             ImageBitmap.imageResource(id), null,

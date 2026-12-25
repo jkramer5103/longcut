@@ -28,4 +28,8 @@
     <string name="sources_fst">Índex de la cerca</string>
     <string name="sources_longcut">Codi font de Longcut</string>
     <string name="sources_web">Obre el web</string>
+    <string name="sources_voice_model">Veu natural, pesos del model</string>
+    <string name="sources_voice_code">Veu natural, codi d’exemple</string>
+    <string name="sources_sherpa">Fa funcionar la veu natural</string>
+    <string name="sources_onnx">Calcula el model de veu</string>
 </resources>

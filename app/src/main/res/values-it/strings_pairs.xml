@@ -5,4 +5,5 @@
     <string name="pairs_done">Fatto. Ora i tuoi percorsi seguono le tue scelte.</string>
     <string name="pairs_again">Ricomincia</string>
     <string name="pairs_credit">Foto: %1$s, %2$s, ritagliata</string>
+    <string name="sources_photos">Foto</string>
 </resources>

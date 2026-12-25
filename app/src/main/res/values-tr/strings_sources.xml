@@ -28,4 +28,8 @@
     <string name="sources_fst">Arama dizini</string>
     <string name="sources_longcut">Longcut kaynak kodu</string>
     <string name="sources_web">Web sitesini aç</string>
+    <string name="sources_voice_model">Doğal ses, model ağırlıkları</string>
+    <string name="sources_voice_code">Doğal ses, örnek kod</string>
+    <string name="sources_sherpa">Doğal sesi çalıştırır</string>
+    <string name="sources_onnx">Ses modelini hesaplar</string>
 </resources>

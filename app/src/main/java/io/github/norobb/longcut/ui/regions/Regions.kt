@@ -4,34 +4,19 @@ import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,14 +25,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -63,6 +46,11 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
+import androidx.compose.material3.HorizontalDivider
+import io.github.norobb.longcut.ui.settings.ListPage
+import io.github.norobb.longcut.ui.sign.Bar
+import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.Waiting
 
 data class RegionRow(
     val id: String,
@@ -138,22 +126,8 @@ fun RegionsPage(m: AppModel) {
 
 @Composable
 fun RegionsContent(state: RegionsState, actions: RegionActions, onBack: () -> Unit, askDelete: String? = null) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            MediumFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.region_title), Modifier.semantics { heading() }) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
-                },
-                scrollBehavior = scroll,
-            )
-        },
-    ) { inner ->
-        Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(inner), Alignment.TopCenter) {
-            RegionList(state, actions, Modifier.widthIn(max = 600.dp).padding(horizontal = 16.dp, vertical = 8.dp), askDelete)
-        }
+    ListPage(stringResource(R.string.region_title), onBack) {
+        item { RegionList(state, actions, askDelete = askDelete) }
     }
 }
 
@@ -161,23 +135,22 @@ fun RegionsContent(state: RegionsState, actions: RegionActions, onBack: () -> Un
 fun RegionList(state: RegionsState, actions: RegionActions, modifier: Modifier = Modifier, askDelete: String? = null) {
     var asking by rememberSaveable { mutableStateOf(askDelete) }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (state.rows.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-            state.rows.forEachIndexed { i, row ->
-                SegmentedListItem(
-                    shapes = ListItemDefaults.segmentedShapes(i, state.rows.size),
-                    colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-                ) { Region(row, actions) { asking = row.id } }
+        if (state.rows.isNotEmpty()) Column {
+            state.rows.forEach { row ->
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Region(row, actions) { asking = row.id }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
         val note = MaterialTheme.typography.bodyLarge
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         when (state.catalog) {
             Catalog.IDLE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = actions.retry, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_download, R.string.region_ask) }
+                PlainButton(actions.retry, filled = true) { Label(R.drawable.ic_download, R.string.region_ask) }
                 Text(stringResource(R.string.region_ask_why), style = MaterialTheme.typography.bodyMedium, color = quiet)
             }
             Catalog.LOADING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LoadingIndicator(Modifier.size(48.dp))
+                Waiting()
                 Text(stringResource(R.string.region_asking), Modifier.weight(1f), style = note, color = quiet)
             }
             Catalog.OFFLINE, Catalog.BROKEN, Catalog.NEWER -> Column {
@@ -187,18 +160,15 @@ fun RegionList(state: RegionsState, actions: RegionActions, modifier: Modifier =
                     else -> R.string.region_list_newer
                 }
                 Text(stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = note)
-                TextButton(onClick = actions.retry) { Text(stringResource(R.string.retry)) }
+                PlainButton(actions.retry, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.retry)) }
             }
             Catalog.OK -> if (state.rows.isEmpty()) Text(stringResource(R.string.region_none_offered), style = note, color = quiet)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = actions.import, enabled = !state.importing, shapes = ButtonDefaults.shapes()) {
-                Icon(painterResource(R.drawable.ic_import_file), null, Modifier.padding(end = 8.dp).size(20.dp))
-                Text(stringResource(R.string.region_import))
-            }
+            PlainButton(actions.import, enabled = !state.importing) { Label(R.drawable.ic_import_file, R.string.region_import) }
             if (state.importing) {
                 Text(stringResource(R.string.region_importing), style = note)
-                LinearWavyProgressIndicator(Modifier.fillMaxWidth())
+                Bar()
             }
             state.importError?.let {
                 Text(
@@ -234,7 +204,7 @@ private fun day(iso: String, locale: Locale) =
 @Composable
 private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit) {
     val load = row.load
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(row.name, style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onSurface)
             day(row.date, LocalConfiguration.current.locales[0])?.let { Text(stringResource(R.string.region_date, it), style = MaterialTheme.typography.bodyMedium) }
@@ -245,11 +215,7 @@ private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit)
         if (load != null) {
             val f = if (load.total > 0) (load.done.toFloat() / load.total).coerceIn(0f, 1f) else 0f
             val label = stringResource(R.string.region_progress_desc, row.name)
-            LinearWavyProgressIndicator(
-                progress = { f },
-                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).semantics { contentDescription = label },
-                amplitude = { if (load.running) 1f else 0f },
-            )
+            Bar(Modifier.padding(vertical = 4.dp).semantics { contentDescription = label }, f)
             Text(
                 when {
                     load.running && load.total > 0 && load.done >= load.total -> stringResource(R.string.region_checking)
@@ -270,23 +236,23 @@ private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit)
             }
         }
         if (row.needsApp) Text(stringResource(R.string.region_needs_app), style = MaterialTheme.typography.bodyMedium)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
-                load?.running == true -> FilledTonalButton(onClick = { actions.pause(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_pause, R.string.region_pause) }
+                load?.running == true -> PlainButton({ actions.pause(row.id) }) { Label(R.drawable.ic_pause, R.string.region_pause) }
                 load != null -> {
-                    Button(onClick = { actions.load(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_play, R.string.region_resume) }
-                    TextButton(onClick = { actions.discard(row.id) }) { Text(stringResource(R.string.region_discard)) }
+                    PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_play, R.string.region_resume) }
+                    PlainButton({ actions.discard(row.id) }, danger = true) { Text(stringResource(R.string.region_discard)) }
                 }
-                !row.installed && !row.needsApp -> Button(onClick = { actions.load(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_download, R.string.region_load) }
-                row.newer -> Button(onClick = { actions.load(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_refresh, R.string.region_update) }
+                !row.installed && !row.needsApp -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_download, R.string.region_load) }
+                row.newer -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_refresh, R.string.region_update) }
             }
-            if (row.installed) TextButton(onClick = onDelete) { Label(R.drawable.ic_delete, R.string.delete) }
+            if (row.installed) PlainButton(onDelete, danger = true) { Label(R.drawable.ic_delete, R.string.delete) }
         }
     }
 }
 
 @Composable
 private fun Label(icon: Int, text: Int) {
-    Icon(painterResource(icon), null, Modifier.padding(end = 8.dp).size(20.dp))
+    Icon(painterResource(icon), null, Modifier.size(20.dp))
     Text(stringResource(text))
 }

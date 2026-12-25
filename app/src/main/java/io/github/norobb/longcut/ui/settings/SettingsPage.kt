@@ -4,33 +4,22 @@ import android.app.LocaleManager
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings.ACTION_APP_LOCALE_SETTINGS
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -40,11 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.LocalTextStyle
 import androidx.core.net.toUri
 import io.github.norobb.longcut.BuildConfig
 import io.github.norobb.longcut.R
@@ -59,6 +44,10 @@ import io.github.norobb.longcut.ui.Page
 import io.github.norobb.longcut.ui.icon
 import io.github.norobb.longcut.ui.label
 import kotlin.math.abs
+import androidx.compose.foundation.lazy.items
+import io.github.norobb.longcut.ui.sign.Option
+import io.github.norobb.longcut.ui.sign.Picker
+import io.github.norobb.longcut.ui.sign.SwitchRow
 
 /** Merkmale, die die App deutlich mehr bzw. weniger mag, stärkste zuerst. Kleines Rauschen zählt nicht. */
 fun learnedFeats(learned: List<Float>): Pair<List<Int>, List<Int>> {
@@ -115,14 +104,25 @@ fun SettingsContent(
     onIntro: () -> Unit = {},
 ) {
     var confirm by rememberSaveable { mutableStateOf(askReset) }
-    val (more, less) = learnedFeats(settings.learned)
+    val (more, less) = learnedFeats(settings.learned.zip(settings.pictures) { a, b -> a + b / 2 })
     ListPage(stringResource(R.string.settings_title), onBack, rememberLazyListState(scrollTo)) {
         header { stringResource(R.string.settings_profile) }
-        item { Profiles(settings.profile) { p -> onChange { it.copy(profile = p) } } }
+        item {
+            val large = LocalDensity.current.fontScale > 1.3f
+            Picker(
+                Profile.entries.map { Option(it, stringResource(it.label), it.icon) }, settings.profile,
+                { p -> onChange { it.copy(profile = p) } }, Modifier.fillMaxWidth(), stacked = !large, column = large,
+            )
+        }
 
         header { stringResource(R.string.settings_likes) }
-        item {
-            Likes(settings.likes) { like -> onChange { it.copy(likes = if (like in it.likes) it.likes - like else it.likes + like) } }
+        // Dieselben Zeilen wie beim ersten Start.
+        items(Like.entries) { like ->
+            SwitchRow(
+                stringResource(like.label), like in settings.likes,
+                { onChange { it.copy(likes = if (like in it.likes) it.likes - like else it.likes + like) } },
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            )
         }
 
         header { stringResource(R.string.settings_guidance) }
@@ -249,7 +249,7 @@ fun SettingsContent(
         title = { Text(stringResource(R.string.settings_reset_title)) },
         text = { Text(stringResource(R.string.settings_reset_text)) },
         confirmButton = {
-            TextButton({ confirm = false; onChange { it.copy(learned = List(Feat.COUNT) { 0f }) } }) { Text(stringResource(R.string.settings_reset_confirm)) }
+            TextButton({ confirm = false; onChange { it.copy(learned = List(Feat.COUNT) { 0f }, pictures = List(Feat.COUNT) { 0f }) } }) { Text(stringResource(R.string.settings_reset_confirm)) }
         },
         dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
     )
@@ -257,67 +257,3 @@ fun SettingsContent(
 
 @Composable
 private fun names(feats: List<Int>): String = feats.map { stringResource(featNames.getValue(it)) }.joinToString()
-
-/** Verbundene Gruppe; bei großer Schrift untereinander, damit kein Wort zerbricht. */
-@Composable
-private fun Profiles(picked: Profile, onPick: (Profile) -> Unit) {
-    val all = Profile.entries
-    if (LocalDensity.current.fontScale > 1.3f) {
-        Column(verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            all.forEach { p -> ProfileButton(p, p == picked, onPick, Modifier.fillMaxWidth(), vertical = false) }
-        }
-    } else {
-        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            all.forEach { p -> ProfileButton(p, p == picked, onPick, Modifier.weight(1f), vertical = true) }
-        }
-    }
-}
-
-@Composable
-private fun ProfileButton(p: Profile, checked: Boolean, onPick: (Profile) -> Unit, modifier: Modifier, vertical: Boolean) {
-    ToggleButton(
-        checked = checked,
-        onCheckedChange = { onPick(p) },
-        modifier = modifier.heightIn(min = if (vertical) 72.dp else 56.dp).semantics { role = Role.RadioButton },
-        shapes = when {
-            !vertical -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
-            p.ordinal == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-            p.ordinal == Profile.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-        },
-        colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 12.dp),
-    ) {
-        if (vertical) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(painterResource(p.icon), null)
-                // „Monopattino“ passt nicht in ein Viertel der Breite und soll nicht mitten im Wort brechen.
-                Text(stringResource(p.label), maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, LocalTextStyle.current.fontSize))
-            }
-        } else {
-            Icon(painterResource(p.icon), null)
-            Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-            Text(stringResource(p.label))
-        }
-    }
-}
-
-/** Gewählte Vorlieben werden eckiger und tragen einen Haken, also nie nur Farbe. */
-@Composable
-private fun Likes(picked: Set<Like>, onToggle: (Like) -> Unit) {
-    FlowRow(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Like.entries.forEach { like ->
-            val on = like in picked
-            ToggleButton(
-                checked = on,
-                onCheckedChange = { onToggle(like) },
-                modifier = Modifier.heightIn(min = 48.dp),
-                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-            ) {
-                Icon(painterResource(if (on) R.drawable.ic_check else like.icon), null, Modifier.size(ToggleButtonDefaults.IconSize))
-                Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
-                Text(stringResource(like.label))
-            }
-        }
-    }
-}
