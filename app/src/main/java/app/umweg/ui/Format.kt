@@ -55,7 +55,7 @@ val Turn.icon get() = when (this) {
     Turn.SLIGHT_LEFT -> R.drawable.ic_t_slight_left; Turn.LEFT -> R.drawable.ic_t_left; Turn.SHARP_LEFT -> R.drawable.ic_t_sharp_left
     Turn.SLIGHT_RIGHT -> R.drawable.ic_t_slight_right; Turn.RIGHT -> R.drawable.ic_t_right; Turn.SHARP_RIGHT -> R.drawable.ic_t_sharp_right
     Turn.U_TURN -> R.drawable.ic_t_u_turn; Turn.ROUNDABOUT -> R.drawable.ic_t_roundabout
-    Turn.STEPS_UP, Turn.STEPS_DOWN -> R.drawable.ic_t_steps; Turn.PUSH -> R.drawable.ic_foot
+    Turn.STEPS_UP -> R.drawable.ic_t_steps; Turn.STEPS_DOWN -> R.drawable.ic_t_steps_down; Turn.PUSH -> R.drawable.ic_foot
     Turn.FERRY -> R.drawable.ic_t_ferry; Turn.ARRIVE -> R.drawable.ic_t_arrive
 }
 

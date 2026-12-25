@@ -1,11 +1,9 @@
 package app.umweg.map
 
-import androidx.compose.material3.ColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
-import app.umweg.ui.RouteColors
+import app.umweg.ui.SignColors
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -14,7 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Absolute Pfade der Kacheldateien einer Region; `relief` darf fehlen. */
 data class MapFiles(val id: String, val map: String, val relief: String?)
 
-/** Farben der Karte: feste Naturtöne, zum Farbschema der App hin verschoben. */
+/** Farben der Karte, abgeleitet aus Boden, Wasser und Moos der Designsprache. Die Karte ist Grund, nie Konkurrenz zum Schild. */
 data class MapColors(
     val dark: Boolean,
     val land: Color, val sea: Color, val water: Color, val shore: Color,
@@ -22,36 +20,33 @@ data class MapColors(
     val road: Color, val roadMajor: Color, val roadEdge: Color, val path: Color, val rail: Color,
     val text: Color, val textSoft: Color, val textWater: Color, val textPark: Color, val halo: Color,
     val shadow: Color, val light: Color,
+    val track: Color, val casing: Color, val done: Color, val other: Color, val me: Color,
 )
 
-fun mapColors(s: ColorScheme): MapColors {
-    val dark = s.surface.luminance() < 0.5f
-    // Ein Hauch der Akzentfarbe hält Karte und Bedienung zusammen, ohne Wasser und Wald umzufärben.
-    fun nature(light: Long, night: Long) = lerp(Color(if (dark) night else light), s.primary, 0.07f)
-    val land = if (dark) lerp(s.surfaceContainerLow, s.surfaceContainer, 0.5f) else s.surfaceContainerLow
+fun mapColors(s: SignColors): MapColors {
+    val dark = s.dark
+    val land = s.ground
+    fun ink(t: Float) = lerp(land, s.ink, t)
     return MapColors(
         dark = dark,
         land = land,
-        sea = nature(0xFFA9D3E4, 0xFF12303F),
-        water = nature(0xFF9CCBE0, 0xFF173B4D),
-        shore = nature(0xFF5E9FBA, 0xFF3F7F99),
-        park = nature(0xFFCBE5BC, 0xFF1D3524),
-        wood = nature(0xFFB2D7A6, 0xFF19301F),
-        sand = nature(0xFFF1E2B5, 0xFF3D3726),
-        built = lerp(land, s.onSurface, if (dark) 0.04f else 0.03f),
-        building = lerp(land, s.onSurface, if (dark) 0.07f else 0.075f),
-        road = if (dark) lerp(land, s.onSurface, 0.16f) else lerp(land, Color.White, 0.9f),
-        roadMajor = lerp(land, s.onSurface, if (dark) 0.2f else 0.1f),
-        roadEdge = lerp(land, s.onSurface, if (dark) 0.02f else 0.16f),
-        path = nature(0xFF9A6A3A, 0xFFC79C6C),
-        rail = lerp(land, s.onSurface, 0.22f),
-        text = s.onSurface,
-        textSoft = s.onSurfaceVariant,
-        textWater = nature(0xFF2A6480, 0xFF8CC4DC),
-        textPark = nature(0xFF2F6534, 0xFF9CCB9A),
-        halo = land,
-        shadow = if (dark) Color.Black else Color(0xFF4A5A60),
-        light = if (dark) Color(0xFF8FA6AE) else Color.White,
+        sea = lerp(land, s.water, if (dark) 0.26f else 0.30f),
+        water = lerp(land, s.water, if (dark) 0.34f else 0.38f),
+        shore = lerp(land, s.water, if (dark) 0.55f else 0.7f),
+        park = lerp(land, lerp(s.moss, Color(0xFF6DB33F), 0.35f), if (dark) 0.17f else 0.26f),
+        wood = lerp(land, lerp(s.moss, Color(0xFF6DB33F), 0.25f), if (dark) 0.25f else 0.38f),
+        sand = lerp(land, Color(0xFFE2B94A), if (dark) 0.16f else 0.32f),
+        built = ink(0.03f),
+        building = ink(if (dark) 0.07f else 0.085f),
+        road = if (dark) ink(0.16f) else Color.White,
+        roadMajor = if (dark) ink(0.2f) else lerp(Color.White, s.post, 0.12f),
+        roadEdge = ink(if (dark) 0.03f else 0.17f),
+        path = lerp(land, s.ink, if (dark) 0.6f else 0.66f),
+        rail = ink(0.24f),
+        text = s.ink, textSoft = s.post, textWater = if (dark) s.water else lerp(s.water, s.ink, 0.15f), textPark = if (dark) s.moss else lerp(s.moss, s.ink, 0.1f), halo = land,
+        shadow = if (dark) Color.Black else lerp(s.ink, s.moss, 0.25f),
+        light = if (dark) lerp(s.post, land, 0.2f) else Color.White,
+        track = s.blaze, casing = s.ink, done = s.moss, other = s.post, me = s.water,
     )
 }
 
@@ -78,8 +73,8 @@ private fun not(x: Any) = e("!", x)
 
 private val alley = all(kind("minor_road", "other"), detail("service", "alley", "driveway", "parking_aisle"))
 
-private const val REGULAR = "Noto Sans Regular"
-private const val MEDIUM = "Noto Sans Medium"
+private const val REGULAR = "National Park Regular"
+private const val MEDIUM = "National Park Bold"
 
 /** Quellen, die [UmwegMap] zur Laufzeit füllt. */
 const val SRC_ROUTES = "routes"
@@ -90,7 +85,7 @@ const val SRC_ME = "me"
  * Kartenstil aus dem Farbschema. Wege, Grün, Wasser und Küste stehen vorn, Autostraßen treten zurück.
  * Je Region ein eigenes Quellenpaar; `lang` wählt Ortsnamen, fehlt die Übersetzung, gilt der Name vor Ort.
  */
-fun mapStyle(c: MapColors, r: RouteColors, regions: List<MapFiles>, lang: String): String {
+fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String): String {
     val sources = buildMap {
         for (id in listOf(SRC_ROUTES, SRC_PLACES, SRC_ME)) put(id, mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>())))
         for (r in regions) {
@@ -105,7 +100,7 @@ fun mapStyle(c: MapColors, r: RouteColors, regions: List<MapFiles>, lang: String
         ground(c).flatMap { l -> regions.map { l.at(it) } } +
         regions.filter { it.relief != null }.map { hillshade(c, it) } +
         ways(c).flatMap { l -> regions.map { l.at(it) } } +
-        routes(r) + labels(c, lang).flatMap { l -> regions.map { l.at(it) } } + marks(c, r)
+        routes(c) + labels(c, lang).flatMap { l -> regions.map { l.at(it) } } + marks(c)
     return json(
         mapOf(
             "version" to 8,
@@ -209,31 +204,33 @@ private fun labels(c: MapColors, lang: String): List<Map<String, Any>> {
     )
 }
 
-/** Schönheit steckt doppelt in der Linie: Farbe und Breite. So bleibt sie ohne Farbsehen lesbar. */
-private fun routes(c: RouteColors): List<Map<String, Any>> {
+/**
+ * Der Weg wie gemalt: Kontur immer gleich, der gelbe Kern wächst mit der Schönheit.
+ * Gewöhnliche Strecken bleiben dadurch eine schmale dunkle Linie; die Breite allein trägt die Aussage.
+ */
+private fun routes(c: MapColors): List<Map<String, Any>> {
     fun width(plus: Number) = e("interpolate", e("exponential", 1.4), e("zoom")) +
-        listOf(11 to 0.7, 15 to 1.0, 18 to 1.9).flatMap { (z, k) ->
-            listOf(z, e("+", plus, e("*", k, e("interpolate", e("linear"), e("get", "b"), 25, 4.0, 50, 6.5, 80, 11.0))))
+        listOf(11 to 0.65, 15 to 1.0, 18 to 1.9).flatMap { (z, k) ->
+            listOf(z, e("*", k, e("+", plus, e("interpolate", e("linear"), e("get", "b"), 20, 0.0, 45, 3.0, 80, 10.0))))
         }
     fun line(id: String, role: String, color: Any, width: Any, opacity: Number = 1) = mapOf(
         "id" to id, "type" to "line", "source" to SRC_ROUTES, "filter" to e("==", e("get", "role"), role),
         "layout" to mapOf("line-cap" to "round", "line-join" to "round"),
         "paint" to mapOf("line-color" to color, "line-width" to width, "line-opacity" to opacity),
     )
-    val beauty = e("interpolate", e("linear"), e("get", "b"), 25, c.low, 50, c.mid, 80, c.high)
     return listOf(
-        line("r-other-edge", "other", c.edge, zoom(11, 5, 15, 8, 18, 13), 0.9),
-        line("r-other", "other", c.other, zoom(11, 2.5, 15, 4.5, 18, 8)),
-        line("r-done", "done", c.other, zoom(11, 2.5, 15, 4.5, 18, 8), 0.6),
-        line("r-edge", "main", c.edge, width(4)),
-        line("r-main", "main", beauty, width(0)),
+        line("r-other-edge", "other", c.halo, zoom(11, 4.5, 15, 7.5, 18, 12), 0.9),
+        line("r-other", "other", c.other, zoom(11, 2, 15, 3.5, 18, 7)),
+        line("r-done", "done", c.done, zoom(11, 2.5, 15, 5, 18, 9)),
+        line("r-edge", "main", c.casing, width(4.5)),
+        line("r-main", "main", c.track, width(0)),
     )
 }
 
-private fun marks(c: MapColors, r: RouteColors): List<Map<String, Any>> = listOf(
+private fun marks(c: MapColors): List<Map<String, Any>> = listOf(
     mapOf(
         "id" to "m-acc", "type" to "fill", "source" to SRC_ME, "filter" to e("==", e("geometry-type"), "Polygon"),
-        "paint" to mapOf("fill-color" to c.shore, "fill-opacity" to 0.16),
+        "paint" to mapOf("fill-color" to c.me, "fill-opacity" to 0.16),
     ),
     mapOf(
         "id" to "m-poi", "type" to "symbol", "source" to SRC_PLACES, "filter" to e("==", e("get", "role"), "poi"),

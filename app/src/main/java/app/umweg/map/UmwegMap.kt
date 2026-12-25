@@ -6,9 +6,6 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialShapes
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -27,14 +24,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.graphics.shapes.toPath
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.umweg.R
 import app.umweg.core.LatLon
 import app.umweg.ui.placeIcon
-import app.umweg.ui.routeColors
+import app.umweg.ui.Sign
+import app.umweg.ui.SignColors
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
@@ -83,16 +80,15 @@ fun UmwegMap(
     routes: List<MapRoute> = emptyList(),
     marks: List<Mark> = emptyList(),
     me: Me? = null,
-    dark: Boolean = isSystemInDarkTheme(),
     onLongPress: (LatLon) -> Unit = {},
     /** Karte wurde von Hand bewegt: Mitführen beenden. */
     onMoved: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
-    val scheme = MaterialTheme.colorScheme
+    val colors = Sign
     val desc = stringResource(R.string.map_desc)
     val lang = LocalConfiguration.current.locales[0].language
-    val json = remember(scheme, files, lang, dark) { mapStyle(mapColors(scheme), routeColors(dark), files, lang) }
+    val json = remember(colors, files, lang) { mapStyle(mapColors(colors), files, lang) }
     var style by remember { mutableStateOf<Style?>(null) }
     val press by rememberUpdatedState(onLongPress)
     val moved by rememberUpdatedState(onMoved)
@@ -134,7 +130,7 @@ fun UmwegMap(
         style = null
         view.getMapAsync { m ->
             m.setStyle(Style.Builder().fromJson(json)) { s ->
-                icons(ctx, scheme.primary, scheme.onPrimary, scheme.surface, scheme.onSurface, scheme.tertiary, scheme.onTertiary).forEach { (k, b) -> s.addImage(k, b) }
+                icons(ctx, colors).forEach { (k, b) -> s.addImage(k, b) }
                 style = s
             }
         }
@@ -147,29 +143,36 @@ fun UmwegMap(
 
 private val POI_KINDS = listOf("viewpoint", "beach", "park", "historic", "attraction", "water", "church", "art", "peak", "square", "cafe", "drinking_water", "toilets", "lighthouse", "bench")
 
-/** Bilder für die Karte: Standort, Zielnadel, Startpunkt und ein Symbol je Art von Ort. */
-private fun icons(ctx: Context, primary: Color, onPrimary: Color, surface: Color, onSurface: Color, accent: Color, onAccent: Color): Map<String, Bitmap> {
+/** Bilder für die Karte: Standort, Ziel als Wegweiser und eine Wegmarke je Art von Ort. */
+private fun icons(ctx: Context, c: SignColors): Map<String, Bitmap> {
     val dp = ctx.resources.displayMetrics.density
-    fun paint(c: Color) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb() }
+    fun paint(c: Color, shadow: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb(); if (shadow) setShadowLayer(0.01f, 0f, 1.5f, 0x4015181A) }
+    fun stroke(c: Color, w: Float) = paint(c).apply { style = Paint.Style.STROKE; strokeWidth = w; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
     fun bitmap(w: Float, h: Float = w, draw: Canvas.() -> Unit) = Bitmap.createBitmap((w * dp).toInt(), (h * dp).toInt(), Bitmap.Config.ARGB_8888).also { Canvas(it).apply { scale(dp, dp) }.draw() }
-    fun Canvas.shape(p: androidx.graphics.shapes.RoundedPolygon, x: Float, y: Float, size: Float, c: Color) =
-        drawPath(p.toPath(Path()).apply { transform(Matrix().apply { setScale(size, size); postTranslate(x - size / 2, y - size / 2) }) }, paint(c).apply { setShadowLayer(2f, 0f, 1f, 0x40000000) })
+    fun poly(vararg p: Float) = Path().apply { moveTo(p[0], p[1]); for (i in 2 until p.size step 2) lineTo(p[i], p[i + 1]); close() }
     fun Canvas.icon(res: Int, x: Float, y: Float, size: Float, c: Color) = ctx.getDrawable(res)!!.mutate().run {
         setTint(c.toArgb()); setBounds((x - size / 2).toInt(), (y - size / 2).toInt(), (x + size / 2).toInt(), (y + size / 2).toInt()); draw(this@icon)
     }
     fun dot(dir: Boolean) = bitmap(56f) {
-        if (dir) drawPath(Path().apply { moveTo(28f, 3f); lineTo(40f, 20f); quadTo(28f, 12f, 16f, 20f); close() }, paint(primary))
-        drawCircle(28f, 28f, 13f, paint(Color.White).apply { setShadowLayer(3f, 0f, 1f, 0x60000000) })
-        drawCircle(28f, 28f, 9.5f, paint(primary))
+        if (dir) poly(28f, 2f, 40f, 19f, 28f, 13f, 16f, 19f).let { drawPath(it, paint(c.water)); drawPath(it, stroke(c.water, 2f)) }
+        drawCircle(28f, 28f, 13f, paint(c.sheet, true)); drawCircle(28f, 28f, 9.5f, paint(c.water))
     }
-    return POI_KINDS.associate { k -> "poi-$k" to bitmap(32f) { shape(MaterialShapes.Cookie7Sided, 16f, 16f, 27f, surface); icon(placeIcon(k), 16f, 16f, 16f, onSurface) } } + mapOf(
+    val mark = poly(18f, 3f, 33f, 18f, 18f, 33f, 3f, 18f)
+    fun poi(kind: String, passed: Boolean) = bitmap(36f) {
+        val bg = if (passed) c.blaze else c.sheet
+        drawPath(mark, paint(bg, true).apply { style = Paint.Style.FILL_AND_STROKE; strokeWidth = 3f; strokeJoin = Paint.Join.ROUND })
+        drawPath(mark, stroke(c.ink, 1.8f)); icon(placeIcon(kind), 18f, 18f, 17f, if (passed) c.onBlaze else c.ink)
+    }
+    return POI_KINDS.flatMap { listOf("poi-$it" to poi(it, false), "poi-$it-done" to poi(it, true)) }.toMap() + mapOf(
         "me" to dot(false),
         "me-dir" to dot(true),
-        "start" to bitmap(24f) { drawCircle(12f, 12f, 9f, paint(Color.White).apply { setShadowLayer(2f, 0f, 1f, 0x50000000) }); drawCircle(12f, 12f, 5.5f, paint(onSurface)) },
-        "pin" to bitmap(48f, 58f) {
-            drawPath(Path().apply { moveTo(15f, 38f); lineTo(24f, 55f); lineTo(33f, 38f); close() }, paint(accent))
-            shape(MaterialShapes.Cookie9Sided, 24f, 23f, 42f, accent)
-            icon(R.drawable.ic_t_arrive, 24f, 23f, 22f, onAccent)
+        "start" to bitmap(22f) { drawRoundRect(4f, 4f, 18f, 18f, 3f, 3f, paint(c.sheet)); drawRoundRect(4f, 4f, 18f, 18f, 3f, 3f, stroke(c.ink, 3f)) },
+        // Kleiner Wegweiser: der Pfosten steht genau auf dem Ziel (Bildmitte unten).
+        "pin" to bitmap(64f, 54f) {
+            drawRoundRect(29.5f, 4f, 34.5f, 54f, 1.5f, 1.5f, paint(c.ink))
+            val plate = poly(14f, 10f, 48f, 10f, 57f, 21f, 48f, 32f, 14f, 32f)
+            drawPath(plate, paint(c.blaze).apply { style = Paint.Style.FILL_AND_STROKE; strokeWidth = 4f; strokeJoin = Paint.Join.ROUND })
+            drawPath(poly(31f, 14f, 38f, 21f, 31f, 28f, 24f, 21f), paint(c.onBlaze))
         },
     )
 }

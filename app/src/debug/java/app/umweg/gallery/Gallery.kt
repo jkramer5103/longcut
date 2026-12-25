@@ -54,7 +54,7 @@ class GalleryActivity : ComponentActivity() {
                 LocalConfiguration provides conf,
                 LocalDensity provides Density(LocalDensity.current.density, i.getStringExtra("font")?.toFloat() ?: 1f),
             ) {
-                UmwegTheme(dark = dark, dynamic = i.getStringExtra("plain") != "1") {
+                UmwegTheme(dark = dark, wallpaper = i.getStringExtra("wall") == "1") {
                     Surface(Modifier.fillMaxSize()) { key(i) { val id = i.getStringExtra("id"); all[id]?.invoke() ?: Text("? $id\n" + all.keys.joinToString()) } }
                 }
             }
@@ -97,6 +97,8 @@ private val baseShots: Shots = mapOf(
 
 private fun near(lat: Double, lon: Double, z: Double): @Composable () -> Unit = { MapBackdrop(listOf(Fake.ROUTES.getValue("scenic")), state = remember { MapState(listOf(lat, lon), z) }) {} }
 
+private val signShots: Shots = mapOf("signs" to { SignBoard() })
+
 private val nearShots: Shots = mapOf(
     "map-old-town" to near(38.8428, 0.1085, 16.0),
     "map-port" to near(38.8440, 0.1120, 17.0),
@@ -105,4 +107,4 @@ private val nearShots: Shots = mapOf(
     "map-coast" to near(38.82, 0.15, 13.0),
 )
 
-private val all: Shots by lazy { baseShots + nearShots + welcomeShots + homeShots + routeShots + guideShots + walkShots + settingsShots }
+private val all: Shots by lazy { baseShots + nearShots + signShots + welcomeShots + homeShots + routeShots + guideShots + walkShots + settingsShots }

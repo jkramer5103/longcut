@@ -1,0 +1,75 @@
+package app.umweg.ui.sign
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import app.umweg.core.Kind
+import app.umweg.ui.Sign
+
+/** Wegzeichen einer Routenart. Die Form unterscheidet, nicht die Farbe. */
+@Composable
+fun Blaze(kind: Kind, modifier: Modifier = Modifier, size: Dp = 22.dp, color: Color = Sign.onBlaze) {
+    Canvas(modifier.size(size)) {
+        val s = this.size.width
+        fun bar(y: Float) = drawRoundRect(color, Offset(s * 0.1f, y), Size(s * 0.8f, s * 0.22f), CornerRadius(s * 0.07f))
+        when (kind) {
+            Kind.SCENIC -> diamond(color, 1f)
+            Kind.BALANCED -> { bar(s * 0.2f); bar(s * 0.58f) }
+            Kind.DIRECT -> bar(s * 0.39f)
+            // Rundweg: offene Raute, der Weg läuft außen herum.
+            Kind.ROUND -> drawPath(diamondPath(s * 0.12f), color, style = Stroke(s * 0.15f))
+        }
+    }
+}
+
+private fun DrawScope.diamondPath(inset: Float): androidx.compose.ui.graphics.Path {
+    val s = size.width
+    return roundedPath(listOf(Offset(s / 2, inset), Offset(s - inset, s / 2), Offset(s / 2, s - inset), Offset(inset, s / 2)), s * 0.09f)
+}
+private fun DrawScope.diamond(color: Color, alpha: Float) = drawPath(diamondPath(0f), color, alpha)
+
+/** Wegmarke eines Höhepunkts; ausgemalt, sobald man dort war (Kennzeichen 3). */
+@Composable
+fun HighlightMark(passed: Boolean, modifier: Modifier = Modifier, size: Dp = 20.dp) {
+    val fill by animateFloatAsState(if (passed) 1f else 0f, plateSpring(), label = "Marke")
+    val ink = Sign.ink
+    val paint = Sign.blaze
+    Canvas(modifier.size(size)) {
+        diamond(paint, fill.coerceIn(0f, 1f))
+        drawPath(diamondPath(size.toPx() * 0.07f), ink, style = Stroke(2.dp.toPx()))
+    }
+}
+
+/** Pfosten: senkrechte Linie links hinter dem Inhalt, an dem die Schilder hängen. */
+@Composable
+fun Modifier.post(x: Dp = 26.dp, width: Dp = 8.dp): Modifier {
+    val c = Sign.post
+    return drawBehind {
+        val left = if (layoutDirection == LayoutDirection.Ltr) x.toPx() else size.width - x.toPx() - width.toPx()
+        drawRoundRect(c, Offset(left, 0f), Size(width.toPx(), size.height), CornerRadius(2.dp.toPx()))
+    }
+}
+
+/** Schilder untereinander am Pfosten; dieser ragt oben und unten etwas heraus. */
+@Composable
+fun PostColumn(modifier: Modifier = Modifier, gap: Dp = 8.dp, content: @Composable ColumnScope.() -> Unit) =
+    Column(modifier.post(), Arrangement.spacedBy(gap), content = content)

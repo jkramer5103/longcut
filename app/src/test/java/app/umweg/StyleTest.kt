@@ -1,9 +1,8 @@
 package app.umweg
 
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import app.umweg.map.*
-import app.umweg.ui.routeColors
+import app.umweg.ui.Day
+import app.umweg.ui.Night
 import java.io.File
 import kotlinx.serialization.json.*
 import org.junit.Assert.*
@@ -11,7 +10,7 @@ import org.junit.Test
 
 class StyleTest {
     private val files = listOf(MapFiles("denia", "/d/map.pmtiles", "/d/relief.pmtiles"), MapFiles("hamburg", "/h/map.pmtiles", null))
-    private val styles = listOf(lightColorScheme() to false, darkColorScheme() to true).map { (s, dark) -> Json.parseToJsonElement(mapStyle(mapColors(s), routeColors(dark), files, "de")).jsonObject }
+    private val styles = listOf(Day, Night).map { Json.parseToJsonElement(mapStyle(mapColors(it), files, "de")).jsonObject }
 
     @Test fun ebenenSindEindeutigUndHabenEineQuelle() = styles.forEach { s ->
         val sources = s["sources"]!!.jsonObject.keys

@@ -2,16 +2,23 @@ package app.umweg.ui
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
@@ -19,82 +26,82 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.umweg.R
 
+/** Farben aus docs/DESIGN-LANGUAGE.md. `onBlaze` ist in beiden Modi dunkel, weil das Schild gelb bleibt. */
+@Immutable
+data class SignColors(
+    val dark: Boolean,
+    val blaze: Color, val onBlaze: Color, val ink: Color, val ground: Color, val sheet: Color, val sheetHigh: Color,
+    val post: Color, val water: Color, val moss: Color, val rowan: Color,
+)
+
+internal val Day = SignColors(
+    dark = false, blaze = Color(0xFFFFCB1F), onBlaze = Color(0xFF15181A), ink = Color(0xFF15181A), ground = Color(0xFFEDF0EA), sheet = Color.White,
+    sheetHigh = Color(0xFFE0E5DC), post = Color(0xFF59615B), water = Color(0xFF1B6CA8), moss = Color(0xFF2C7548), rowan = Color(0xFFBE2F26),
+)
+internal val Night = SignColors(
+    dark = true, blaze = Color(0xFFFFCB1F), onBlaze = Color(0xFF15181A), ink = Color(0xFFF1F3EE), ground = Color(0xFF111412), sheet = Color(0xFF1C201D),
+    sheetHigh = Color(0xFF2A302B), post = Color(0xFFA3ACA4), water = Color(0xFF7DB9E8), moss = Color(0xFF83C99A), rowan = Color(0xFFFF9A8E),
+)
+
+/** Hintergrundbild als Option: nur die Schilder übernehmen seine Farbe, Flächen und Bedeutungsfarben bleiben. */
+private fun SignColors.with(s: ColorScheme) = copy(blaze = s.primaryContainer, onBlaze = s.onPrimaryContainer)
+
+/** Material-Bausteine bekommen dieselben Farben. Gelb ist nie `primary`: das wäre gelbe Schrift auf hellem Grund. */
+private fun SignColors.scheme(): ColorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+    primary = ink, onPrimary = ground, primaryContainer = blaze, onPrimaryContainer = onBlaze, inversePrimary = blaze,
+    secondary = post, onSecondary = sheet, secondaryContainer = sheetHigh, onSecondaryContainer = ink,
+    tertiary = water, onTertiary = if (dark) ground else Color.White, tertiaryContainer = lerp(sheet, water, 0.18f), onTertiaryContainer = ink,
+    error = rowan, onError = if (dark) ground else Color.White, errorContainer = lerp(sheet, rowan, 0.16f), onErrorContainer = ink,
+    background = ground, onBackground = ink, surface = ground, onSurface = ink, surfaceVariant = sheetHigh, onSurfaceVariant = post, surfaceTint = ink,
+    surfaceBright = sheet, surfaceDim = sheetHigh, surfaceContainerLowest = sheet, surfaceContainerLow = sheet, surfaceContainer = sheet,
+    surfaceContainerHigh = sheet, surfaceContainerHighest = sheetHigh, outline = post, outlineVariant = lerp(sheet, ink, 0.16f),
+    inverseSurface = ink, inverseOnSurface = ground,
+)
+
 @OptIn(ExperimentalTextApi::class)
-private fun flex(weight: Int, round: Float, width: Float = 100f) = FontFamily(
-    Font(
-        R.font.google_sans_flex,
-        FontWeight(weight),
-        variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight), FontVariation.width(width), FontVariation.Setting("ROND", round),
-        ),
-    ),
+val NationalPark = FontFamily(
+    listOf(400, 450, 600, 700, 800).map { Font(R.font.national_park, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it))) },
 )
 
-/** Überschriften breit und rund wie ein Wegweiser, Fließtext nüchtern. */
-private val Display = flex(620, 100f, 112f)
-private val DisplayStrong = flex(800, 100f, 118f)
-private val Title = flex(600, 100f)
-private val TitleStrong = flex(750, 100f)
-private val Body = flex(400, 0f)
-private val BodyStrong = flex(600, 0f)
-
-private fun TextStyle.on(f: FontFamily, w: Int) = copy(fontFamily = f, fontWeight = FontWeight(w), letterSpacing = letterSpacing * 0)
-
-private val Type = Typography().run {
-    copy(
-        displayLarge = displayLarge.on(Display, 620), displayMedium = displayMedium.on(Display, 620), displaySmall = displaySmall.on(Display, 620),
-        headlineLarge = headlineLarge.on(Display, 620), headlineMedium = headlineMedium.on(Display, 620), headlineSmall = headlineSmall.on(Display, 620),
-        titleLarge = titleLarge.on(Title, 600), titleMedium = titleMedium.on(Title, 600), titleSmall = titleSmall.on(Title, 600),
-        bodyLarge = bodyLarge.on(Body, 400), bodyMedium = bodyMedium.on(Body, 400), bodySmall = bodySmall.on(Body, 400),
-        labelLarge = labelLarge.on(BodyStrong, 600), labelMedium = labelMedium.on(BodyStrong, 600), labelSmall = labelSmall.on(BodyStrong, 600),
-        displayLargeEmphasized = displayLargeEmphasized.on(DisplayStrong, 800), displayMediumEmphasized = displayMediumEmphasized.on(DisplayStrong, 800),
-        displaySmallEmphasized = displaySmallEmphasized.on(DisplayStrong, 800), headlineLargeEmphasized = headlineLargeEmphasized.on(DisplayStrong, 800),
-        headlineMediumEmphasized = headlineMediumEmphasized.on(DisplayStrong, 800), headlineSmallEmphasized = headlineSmallEmphasized.on(DisplayStrong, 800),
-        titleLargeEmphasized = titleLargeEmphasized.on(TitleStrong, 750), titleMediumEmphasized = titleMediumEmphasized.on(TitleStrong, 750),
-        titleSmallEmphasized = titleSmallEmphasized.on(TitleStrong, 750), bodyLargeEmphasized = bodyLargeEmphasized.on(BodyStrong, 600),
-        bodyMediumEmphasized = bodyMediumEmphasized.on(BodyStrong, 600), labelLargeEmphasized = labelLargeEmphasized.on(BodyStrong, 600),
-    )
-}
-
-// Rückfall ohne dynamische Farben (Android 10 und 11): Kiefer, Küstenwasser, Ziegel.
-private val Light = lightColorScheme(
-    primary = Color(0xFF1F6650), onPrimary = Color.White, primaryContainer = Color(0xFFAAF0D3), onPrimaryContainer = Color(0xFF002117),
-    secondary = Color(0xFF2C6379), onSecondary = Color.White, secondaryContainer = Color(0xFFC2E8FC), onSecondaryContainer = Color(0xFF001F2A),
-    tertiary = Color(0xFFA03D22), onTertiary = Color.White, tertiaryContainer = Color(0xFFFFDBD1), onTertiaryContainer = Color(0xFF3B0900),
-    error = Color(0xFFB3261E), onError = Color.White, errorContainer = Color(0xFFF9DEDC), onErrorContainer = Color(0xFF410E0B),
-    background = Color(0xFFF4FBF6), onBackground = Color(0xFF161D1A), surface = Color(0xFFF4FBF6), onSurface = Color(0xFF161D1A),
-    surfaceVariant = Color(0xFFDBE5DE), onSurfaceVariant = Color(0xFF3F4944), outline = Color(0xFF6F7974), outlineVariant = Color(0xFFBFC9C2),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFEEF5F0), surfaceContainer = Color(0xFFE8F0EA),
-    surfaceContainerHigh = Color(0xFFE3EAE5), surfaceContainerHighest = Color(0xFFDDE4DF), inverseSurface = Color(0xFF2B322F),
-    inverseOnSurface = Color(0xFFEBF2ED), inversePrimary = Color(0xFF8ED4B8), surfaceDim = Color(0xFFD5DCD7), surfaceBright = Color(0xFFF4FBF6),
-)
-private val Dark = darkColorScheme(
-    primary = Color(0xFF8ED4B8), onPrimary = Color(0xFF00382A), primaryContainer = Color(0xFF00513D), onPrimaryContainer = Color(0xFFAAF0D3),
-    secondary = Color(0xFF98CDE6), onSecondary = Color(0xFF003546), secondaryContainer = Color(0xFF0C4B60), onSecondaryContainer = Color(0xFFC2E8FC),
-    tertiary = Color(0xFFFFB5A0), onTertiary = Color(0xFF5F1602), tertiaryContainer = Color(0xFF80270E), onTertiaryContainer = Color(0xFFFFDBD1),
-    background = Color(0xFF0E1512), onBackground = Color(0xFFDDE4DF), surface = Color(0xFF0E1512), onSurface = Color(0xFFDDE4DF),
-    surfaceVariant = Color(0xFF3F4944), onSurfaceVariant = Color(0xFFBFC9C2), outline = Color(0xFF89938D), outlineVariant = Color(0xFF3F4944),
-    surfaceContainerLowest = Color(0xFF09100D), surfaceContainerLow = Color(0xFF161D1A), surfaceContainer = Color(0xFF1A211E),
-    surfaceContainerHigh = Color(0xFF252B28), surfaceContainerHighest = Color(0xFF303633), inverseSurface = Color(0xFFDDE4DF),
-    inverseOnSurface = Color(0xFF2B322F), inversePrimary = Color(0xFF1F6650), surfaceDim = Color(0xFF0E1512), surfaceBright = Color(0xFF343B37),
+private fun type(size: Int, line: Int, weight: Int) = TextStyle(
+    fontFamily = NationalPark, fontWeight = FontWeight(weight), fontSize = size.sp, lineHeight = line.sp,
+    // Zeiten und Entfernungen sollen beim Zählen nicht springen.
+    fontFeatureSettings = "tnum",
+    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
 
-/** Farben der Route auf der Karte. Fest, damit sie sich von Wasser, Wald und jeder dynamischen Farbe abheben. */
-data class RouteColors(val low: Color, val mid: Color, val high: Color, val edge: Color, val other: Color)
+private val Type = Typography(
+    displayLarge = type(64, 64, 800), displayMedium = type(48, 50, 800), displaySmall = type(38, 40, 800),
+    headlineLarge = type(34, 37, 800), headlineMedium = type(29, 32, 700), headlineSmall = type(25, 29, 700),
+    titleLarge = type(22, 26, 700), titleMedium = type(18, 23, 700), titleSmall = type(16, 20, 700),
+    bodyLarge = type(17, 24, 450), bodyMedium = type(16, 22, 450), bodySmall = type(14, 19, 450),
+    labelLarge = type(16, 20, 600), labelMedium = type(14, 18, 600), labelSmall = type(13, 16, 600),
+)
 
-fun routeColors(dark: Boolean) =
-    if (dark) RouteColors(Color(0xFF9E8FA6), Color(0xFFF08A78), Color(0xFFFF5C8A), Color(0xFF0B0F12), Color(0xFF8A9297))
-    else RouteColors(Color(0xFF8A7F96), Color(0xFFDD5A55), Color(0xFFC2185B), Color.White, Color(0xFF7C858A))
+private val Corners = Shapes(
+    extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(12.dp), medium = RoundedCornerShape(12.dp),
+    large = RoundedCornerShape(14.dp), extraLarge = RoundedCornerShape(20.dp),
+    largeIncreased = RoundedCornerShape(14.dp), extraLargeIncreased = RoundedCornerShape(20.dp), extraExtraLarge = RoundedCornerShape(20.dp),
+)
+
+private val LocalSign = staticCompositionLocalOf { Day }
+
+/** Kurzform für die Farben der Designsprache: `Sign.blaze`. */
+val Sign: SignColors @Composable get() = LocalSign.current
 
 @Composable
-fun UmwegTheme(dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = true, content: @Composable () -> Unit) {
+fun UmwegTheme(dark: Boolean = isSystemInDarkTheme(), wallpaper: Boolean = false, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
-    val scheme: ColorScheme = when {
-        dynamic && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-        dark -> Dark
-        else -> Light
+    val colors = remember(dark, wallpaper) {
+        val base = if (dark) Night else Day
+        if (wallpaper && Build.VERSION.SDK_INT >= 31) base.with(if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)) else base
     }
-    MaterialExpressiveTheme(colorScheme = scheme, motionScheme = MotionScheme.expressive(), typography = Type, content = content)
+    MaterialExpressiveTheme(colorScheme = remember(colors) { colors.scheme() }, motionScheme = MotionScheme.expressive(), shapes = Corners, typography = Type) {
+        CompositionLocalProvider(LocalSign provides colors, content = content)
+    }
 }
