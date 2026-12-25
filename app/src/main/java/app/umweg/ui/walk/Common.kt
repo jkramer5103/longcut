@@ -41,8 +41,8 @@ import app.umweg.data.learn
 import app.umweg.map.cut
 import app.umweg.map.running
 import app.umweg.ui.AppModel
-import app.umweg.ui.RouteColors
-import app.umweg.ui.routeColors
+import app.umweg.ui.Sign
+import app.umweg.ui.beautyColor
 import kotlin.math.cos
 import kotlin.math.min
 
@@ -68,9 +68,6 @@ fun walkDate(ctx: Context, ms: Long): String = DateUtils.formatDateTime(
 @Composable
 fun walkName(walk: Walk) = walk.to.ifEmpty { stringResource(R.string.kind_round) }
 
-/** Gleiche Stufen wie die Linie auf der Karte. */
-private fun beautyColor(c: RouteColors, b: Int) =
-    if (b < 50) lerp(c.low, c.mid, ((b - 25) / 25f).coerceIn(0f, 1f)) else lerp(c.mid, c.high, ((b - 50) / 30f).coerceIn(0f, 1f))
 
 /** Bildet Punkte verzerrungsarm und mittig in die Zeichenfläche ab. */
 private fun DrawScope.projector(line: List<LatLon>, pad: Float): (LatLon) -> Offset {
@@ -95,7 +92,7 @@ private fun DrawScope.line(points: List<LatLon>, at: (LatLon) -> Offset, color: 
 /** Die Form eines Wegs, nach Schönheit eingefärbt. Rein dekorativ, der Text daneben trägt die Angaben. */
 @Composable
 fun RouteShape(route: Route, modifier: Modifier = Modifier) {
-    val colors = routeColors(isSystemInDarkTheme())
+    val colors = Sign
     val parts = remember(route) {
         val at = running(route.line)
         route.segs.mapIndexed { n, s -> s.beauty to cut(route.line, at, at[s.i], at[route.segs.getOrNull(n + 1)?.i ?: route.line.lastIndex]) }
@@ -103,7 +100,7 @@ fun RouteShape(route: Route, modifier: Modifier = Modifier) {
     Canvas(modifier) {
         if (route.line.size < 2) return@Canvas
         val at = projector(route.line, 4.dp.toPx())
-        parts.forEach { (b, p) -> line(p, at, beautyColor(colors, b), 4.dp.toPx()) }
+        parts.forEach { (b, p) -> line(p, at, beautyColor(b, colors), 4.dp.toPx()) }
     }
 }
 

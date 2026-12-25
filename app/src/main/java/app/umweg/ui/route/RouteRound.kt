@@ -50,7 +50,8 @@ import app.umweg.ui.Plan
 import app.umweg.ui.clock
 import app.umweg.ui.distance
 import app.umweg.ui.minutes
-import app.umweg.ui.routeColors
+import app.umweg.ui.Sign
+import app.umweg.ui.beautyColor
 import kotlinx.coroutines.launch
 
 private val DURATIONS = listOf(30, 60, 90)
@@ -125,7 +126,7 @@ internal fun RoundBody(plan: Plan, actions: PlanActions, sunset: Long?) {
 @Composable
 private fun Preview(route: Route) {
     val res = LocalResources.current
-    val colors = routeColors(isSystemInDarkTheme())
+    val colors = Sign
     val shape = stringResource(R.string.route_shape)
     Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
         Row(Modifier.padding(16.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {

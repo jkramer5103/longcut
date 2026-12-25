@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
-import app.umweg.ui.routeColors
+import app.umweg.ui.Sign
 
 /**
  * Das Bild zum Produkt: Küste, Gassen, ein gerader blasser Weg und der geschwungene schöne.
@@ -33,7 +33,7 @@ fun WayArt(walked: Float, modifier: Modifier = Modifier) {
     val t by animateFloatAsState(target, MaterialTheme.motionScheme.slowSpatialSpec(), label = "way")
     val c = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
-    val route = routeColors(dark)
+    val route = Sign
     // Fest wie auf der Karte: Wasser bleibt blau und Park grün, egal welche dynamische Farbe gerade gilt.
     val sea = if (dark) Color(0xFF12394B) else Color(0xFFB5DDEC)
     val ripple = if (dark) Color(0xFF4E8BA3) else Color(0xFF5E9FB8)
@@ -77,7 +77,7 @@ fun WayArt(walked: Float, modifier: Modifier = Modifier) {
         // Der kurze Weg
         val from = Offset(0.14f * w, 0.84f * h)
         val to = Offset(0.82f * w, 0.17f * h)
-        line(path(0.14f, 0.84f, 0.36f, 0.62f, 0.60f, 0.39f, 0.82f, 0.17f), route.other.copy(alpha = 0.6f), 4.dp.toPx())
+        line(path(0.14f, 0.84f, 0.36f, 0.62f, 0.60f, 0.39f, 0.82f, 0.17f), route.post.copy(alpha = 0.6f), 4.dp.toPx())
 
         // Der schöne Weg: erst am Park vorbei, dann an der Küste
         val scenic = path(
@@ -90,13 +90,13 @@ fun WayArt(walked: Float, modifier: Modifier = Modifier) {
         val measure = PathMeasure().apply { setPath(scenic, false) }
         val part = Path()
         measure.getSegment(0f, measure.length * t.coerceIn(0f, 1f), part, true)
-        line(part, route.edge, 14.dp.toPx())
-        line(part, route.high, 8.dp.toPx())
+        line(part, route.onBlaze, 14.dp.toPx())
+        line(part, route.blaze, 8.dp.toPx())
 
-        drawCircle(route.edge, 11.dp.toPx(), from)
+        drawCircle(route.onBlaze, 11.dp.toPx(), from)
         drawCircle(c.primary, 7.dp.toPx(), from)
-        drawCircle(route.edge, 14.dp.toPx(), to)
-        drawCircle(route.high, 10.dp.toPx(), to)
-        drawCircle(route.edge, 4.dp.toPx(), to)
+        drawCircle(route.onBlaze, 14.dp.toPx(), to)
+        drawCircle(route.blaze, 10.dp.toPx(), to)
+        drawCircle(route.onBlaze, 4.dp.toPx(), to)
     }
 }

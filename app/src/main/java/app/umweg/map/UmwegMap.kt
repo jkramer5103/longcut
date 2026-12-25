@@ -54,7 +54,7 @@ class MapState(start: LatLon, zoom: Double) {
 
     val center: LatLon? get() = map?.cameraPosition?.target?.let { listOf(it.latitude, it.longitude) }
 
-    private fun run(f: (MapLibreMap) -> Unit) { map?.let(f) ?: run { pending = f } }
+    private fun run(f: (MapLibreMap) -> Unit) { val m = map; if (m != null) f(m) else pending = f }
 
     fun go(at: LatLon, zoom: Double? = null, bearing: Double? = null, tilt: Double? = null, ms: Int = 700) = run { m ->
         val c = CameraPosition.Builder().target(LatLng(at[0], at[1])).padding(inset.map(Int::toDouble).toDoubleArray())

@@ -1,6 +1,7 @@
 package app.umweg.ui.search
 
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,6 +22,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun SearchPage(m: AppModel, start: Boolean) {
     val field = rememberTextFieldState()
+    LaunchedEffect(m.searchText) { m.searchText?.let { field.setTextAndPlaceCursorAtEnd(it); m.searchText = null } }
     val q = field.text.toString()
     var found by remember { mutableStateOf<Found?>(null) }
     var attempt by remember { mutableIntStateOf(0) }

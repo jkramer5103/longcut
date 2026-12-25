@@ -89,6 +89,9 @@ private val Corners = Shapes(
     largeIncreased = RoundedCornerShape(14.dp), extraLargeIncreased = RoundedCornerShape(20.dp), extraExtraLarge = RoundedCornerShape(20.dp),
 )
 
+/** Schönheit als Farbe, überall gleich: unscheinbar in Pfostengrau, schön in Schildgelb. */
+fun beautyColor(b: Int, c: SignColors): Color = lerp(c.post, c.blaze, ((b - 25) / 55f).coerceIn(0f, 1f))
+
 private val LocalSign = staticCompositionLocalOf { Day }
 
 /** Kurzform für die Farben der Designsprache: `Sign.blaze`. */

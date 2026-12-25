@@ -61,7 +61,7 @@ class GalleryActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); show(intent) }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); setIntent(intent); show(intent) }
 
     private fun show(i: Intent) {
         val dark = i.getStringExtra("dark") == "1"

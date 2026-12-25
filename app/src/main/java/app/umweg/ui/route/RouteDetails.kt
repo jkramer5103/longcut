@@ -70,13 +70,13 @@ import app.umweg.R
 import app.umweg.core.Route
 import app.umweg.core.Warn
 import app.umweg.ui.Plan
-import app.umweg.ui.RouteColors
+import app.umweg.ui.Sign
+import app.umweg.ui.beautyColor
 import app.umweg.ui.clock
 import app.umweg.ui.distance
 import app.umweg.ui.label
 import app.umweg.ui.minutes
 import app.umweg.ui.placeIcon
-import app.umweg.ui.routeColors
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -295,15 +295,12 @@ private fun Group(rows: List<Line>) {
     }
 }
 
-/** Dieselben Stufen wie die Linie auf der Karte. */
-internal fun beautyColor(b: Int, c: RouteColors): Color =
-    if (b <= 50) lerp(c.low, c.mid, ((b - 25) / 25f).coerceIn(0f, 1f)) else lerp(c.mid, c.high, ((b - 50) / 30f).coerceIn(0f, 1f))
 
 private fun barHeight(b: Int) = 0.2f + 0.8f * ((b - 25) / 60f).coerceIn(0f, 1f)
 
 @Composable
 private fun Course(route: Route, round: Boolean) {
-    val colors = routeColors(isSystemInDarkTheme())
+    val colors = Sign
     val res = LocalResources.current
     val (great, nice, plain) = beautyShares(route.segs)
     val desc = stringResource(R.string.route_course_desc, res.distance(great), res.distance(nice), res.distance(plain))

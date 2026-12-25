@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import app.umweg.core.Hit
 import app.umweg.geo.parseGeo
+import app.umweg.nav.Guide
 import app.umweg.ui.AppModel
 import app.umweg.ui.Page
 import app.umweg.ui.Root
@@ -78,6 +79,6 @@ class MainActivity : ComponentActivity() {
 
     private fun home() { while (model.pages.size > 1) model.back() }
 
-    override fun onStart() { super.onStart(); model.locate(true) }
+    override fun onStart() { super.onStart(); model.locate(true); Guide.resume(this) }
     override fun onStop() { model.locate(false); super.onStop() }
 }
