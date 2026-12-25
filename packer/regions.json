@@ -32,13 +32,13 @@
   "lisbon": {
     "name": {"de": "Lissabon", "en": "Lisbon", "es": "Lisboa"},
     "country": "PT",
-    "bbox": [38.685, -9.44, 38.965, -9.1],
+    "bbox": [38.66, -9.44, 38.94, -9.07],
     "osm": ["lisbon"]
   },
   "san-francisco": {
     "name": {"de": "San Francisco", "en": "San Francisco", "es": "San Francisco"},
     "country": "US",
-    "bbox": [37.635, -122.6, 37.905, -122.26],
+    "bbox": [37.635, -122.56, 37.905, -122.34],
     "osm": ["san-francisco"]
   },
   "prague": {
@@ -50,7 +50,7 @@
   "cinque-terre": {
     "name": {"de": "Cinque Terre", "en": "Cinque Terre", "es": "Cinque Terre"},
     "country": "IT",
-    "bbox": [44.06, 9.685, 44.34, 10.115],
+    "bbox": [44.03, 9.63, 44.3, 10.04],
     "osm": ["cinque-terre"]
   },
   "edinburgh": {

@@ -1,6 +1,6 @@
 //! Von zwei Punkten zu fertigen Routen: einrasten, Teilgraph bilden, lösen.
 
-use crate::api::{Camera, CameraKind, CameraReq, Err, Kind, LatLon, Live, Profile, RoundReq, RouteReq, Routes, Warn};
+use crate::api::{Camera, CameraKind, CameraReq, Err, Kind, LatLon, Live, Profile, RoundReq, Route, RouteReq, Routes, Warn};
 use crate::cost::{Ctx, bearing, dist};
 use crate::describe;
 use crate::format::{Class, Edge, Graph, Node, REV, access, camera};
@@ -742,7 +742,10 @@ impl Region {
         if dist(from.at, to.at) < 10.0 {
             return Err(Err::TooClose);
         }
-        let limit = |t: f64| (t * 1.6 + 900.0).min(t + 2700.0);
+        let limit = |t: f64| match r.profile {
+            Profile::Car => (t * 1.4 + 300.0).min(t + 2700.0),
+            _ => (t * 1.6 + 900.0).min(t + 2700.0),
+        };
         // Für jede Art derselbe Ausschnitt: sonst liefert „nur Direct“ eine andere Route als die Auswahl.
         let widest = |t: f64| match r.max_s {
             Some(m) => m.min(4.0 * t + 1800.0).max(t),
@@ -764,8 +767,14 @@ impl Region {
         };
         let mut out = Routes { region: self.g.meta.id.clone(), ..Routes::default() };
         let mut taken: Vec<Path> = vec![];
-        for kind in wanted {
-            let path = match kind {
+        // Was jede Minute über dem kürzesten Weg an Schönheit bringen muss. Am Steuer mehr, mit vorgegebener Zeit weniger.
+        let extra = match (r.profile, free) {
+            (Profile::Car, _) => 0.3,
+            (_, Some(_)) => 0.06,
+            _ => 0.1,
+        };
+        let mut find = |kind: Kind| -> Result<Path, Err> {
+            Ok(match kind {
                 Kind::Direct | Kind::Round => direct.clone(),
                 Kind::Scenic | Kind::Balanced => {
                     let (lambda, budget) = match (kind, free) {
@@ -775,14 +784,25 @@ impl Region {
                     };
                     let s = l.sub.constrained(l.s, l.e, lambda, budget.max(base), LABELS).ok_or(Err::NoRoute)?;
                     out.gap = f64::max(out.gap, s.gap);
-                    if kind == Kind::Scenic { self.detour(&l, s.path, lambda, budget.max(base)) } else { s.path }
+                    if kind == Kind::Scenic { self.detour(&l, s.path, lambda, budget.max(base), extra) } else { s.path }
                 }
-            };
+            })
+        };
+        for kind in wanted {
+            let mut path = find(kind)?;
+            let mut route = describe::route(self, &ctx, kind, &self.pieces(&l, &path));
+            // „Am schönsten“ darf nie länger und zugleich weniger schön sein als „ausgewogen“.
+            if kind == Kind::Scenic {
+                let mid = find(Kind::Balanced)?;
+                let other = describe::route(self, &ctx, kind, &self.pieces(&l, &mid));
+                if beats(&other, &route) {
+                    (path, route) = (mid, other);
+                }
+            }
             // Fast gleiche Wege nur einmal anbieten.
             if taken.iter().any(|t| overlap(&l.sub, t, &path) > 0.9 && (time(t) - time(&path)).abs() < 0.05 * base) {
                 continue;
             }
-            let mut route = describe::route(self, &ctx, kind, &self.pieces(&l, &path));
             if late {
                 route.warn.push(Warn::Late);
             }
@@ -792,12 +812,16 @@ impl Region {
             out.routes.push(route);
             taken.push(path);
         }
+        if out.routes.len() > 1 {
+            let all = out.routes.clone();
+            out.routes.retain(|a| a.kind == Kind::Scenic || !all.iter().any(|b| b.kind != a.kind && beats(b, a)));
+        }
         Ok(out)
     }
 
     /// Die kleinste Summe geht nie freiwillig ans Meer, wenn Start und Ziel abseits liegen: Jede zusätzliche
     /// Minute kostet. Darum gegen Wege über schöne Zwischenorte antreten lassen, gemessen je Minute.
-    fn detour(&self, l: &Local, plain: Path, lambda: f64, budget: f64) -> Path {
+    fn detour(&self, l: &Local, plain: Path, lambda: f64, budget: f64, extra: f64) -> Path {
         const CANDIDATES: usize = 10;
         const CELL_M: f64 = 350.0;
         let w = |a: &Arc| a.pain as f64 + lambda * a.t as f64;
@@ -805,7 +829,7 @@ impl Region {
         let (there, home) = (l.sub.tree(l.s, false, NONE, w), l.sub.tree(l.e, true, NONE, w));
         let (go, back) = (self.along(l, &there, false), self.along(l, &home, true));
         let base = time(&plain);
-        let rate = |pain: f64, t: f64| pain / t + 0.06 * (t / base - 1.0);
+        let rate = |pain: f64, t: f64| pain / t + extra * (t / base - 1.0);
         let mut cells: HashMap<(i32, i32), (f64, u32)> = HashMap::new();
         for (i, &n) in l.nodes.iter().enumerate() {
             let t = go[i] + back[i];
@@ -825,7 +849,7 @@ impl Region {
         turn.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         let pain = |p: &[u32]| l.sub.sum(p, w);
         // Der Umweg muss deutlich schöner sein, sonst bleibt es beim einfachen Weg.
-        let mut best = (0.85 * rate(pain(&plain), base), plain);
+        let mut best = (0.85 * rate(pain(&plain), base) + 1.5 * self.doubled(l, &plain) / base, plain);
         for (_, n) in turn.into_iter().take(CANDIDATES) {
             let Some(out) = l.sub.path(&there, n, false) else { continue };
             let used: HashSet<u32> = out.iter().map(|&i| l.sub.arcs[i as usize].id & !REV).collect();
@@ -835,12 +859,39 @@ impl Region {
             let twice = l.sub.sum(&rest, |a| if again(a) { a.t as f64 } else { 0.0 });
             let path: Path = out.into_iter().chain(rest).collect();
             let t = time(&path);
-            let r = rate(pain(&path), t) + 1.5 * twice / t;
+            let r = rate(pain(&path), t) + 1.5 * twice.max(self.doubled(l, &path)) / t;
             if t <= budget && r < best.0 {
                 best = (r, path);
             }
         }
         best.1
+    }
+
+    /// Sekunden, die ein Weg dicht neben sich selbst zurückläuft, etwa auf einer Mole hin und her.
+    fn doubled(&self, l: &Local, path: &[u32]) -> f64 {
+        const CELL_M: f64 = 30.0;
+        const AFTER_M: f64 = 400.0;
+        let at = |i: u32| if i == l.s { l.from.at } else if i == l.e { l.to.at } else { deg(self.g.nodes()[l.nodes[i as usize] as usize]) };
+        let (dy, dx) = (CELL_M / 111_195.0, CELL_M / 111_195.0 / l.from.at[0].to_radians().cos());
+        let mut seen: HashMap<(i32, i32), f64> = HashMap::new();
+        let (mut gone, mut sum) = (0.0, 0.0);
+        for &i in path {
+            let a = &l.sub.arcs[i as usize];
+            let (p, q) = (at(a.from), at(a.to));
+            let len = dist(p, q);
+            let n = (len / CELL_M).ceil().max(1.0) as usize;
+            for k in 1..=n {
+                gone += len / n as f64;
+                let f = k as f64 / n as f64;
+                let c = (((p[0] + (q[0] - p[0]) * f) / dy) as i32, ((p[1] + (q[1] - p[1]) * f) / dx) as i32);
+                let near = (-1..=1).flat_map(|y| (-1..=1).map(move |x| (c.0 + y, c.1 + x)));
+                if near.filter_map(|c| seen.get(&c)).any(|&m| gone - m > AFTER_M) {
+                    sum += a.t as f64 / n as f64;
+                }
+                seen.entry(c).or_insert(gone);
+            }
+        }
+        sum
     }
 
     /// Rundwege: schöner Weg zu einem Umkehrpunkt, zurück möglichst auf anderen Wegen.
@@ -937,6 +988,11 @@ impl Region {
         }
         out
     }
+}
+
+/// Nicht langsamer und mindestens so schön.
+fn beats(a: &Route, b: &Route) -> bool {
+    a.dur_s <= b.dur_s && a.beauty >= b.beauty
 }
 
 /// Anteil der Zeit von `b`, der auch in `a` vorkommt.
