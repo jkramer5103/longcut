@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,6 +27,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -72,6 +74,8 @@ import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.ui.Page
+import io.github.norobb.longcut.ui.Sign
+import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.icon
 import io.github.norobb.longcut.ui.label
@@ -87,6 +91,8 @@ data class HomeUi(
     /** Genauigkeit in Metern, nur für [Notice.INACCURATE]. */
     val accuracy: Double = 0.0,
     val found: Boolean = true,
+    /** Nur mit eingerichtetem KI-Konto gibt es den Wunsch in Worten. */
+    val wish: Boolean = false,
 )
 
 class HomeActions(
@@ -120,6 +126,9 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
 
         val top: @Composable () -> Unit = {
             SearchButton(on.search)
+            if (ui.wish) PlainButton({ on.open(Page.Wish) }, Modifier.widthIn(max = 600.dp).fillMaxWidth().background(Sign.sheet, RoundedCornerShape(12.dp))) {
+                Text(stringResource(R.string.ai_wish_title))
+            }
             NoticeBar(ui, on)
         }
         val toolbar: @Composable () -> Unit = {

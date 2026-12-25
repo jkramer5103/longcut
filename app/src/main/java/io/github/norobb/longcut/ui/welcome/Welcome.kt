@@ -1,21 +1,19 @@
 package io.github.norobb.longcut.ui.welcome
 
 import android.Manifest
-import android.os.Build
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +25,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -35,60 +34,60 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.toPath
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.graphics.shapes.Morph
-import androidx.graphics.shapes.RoundedPolygon
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.data.Like
+import io.github.norobb.longcut.data.Settings
 import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.ui.AppModel
+import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.icon
 import io.github.norobb.longcut.ui.label
 import io.github.norobb.longcut.ui.regions.RegionActions
 import io.github.norobb.longcut.ui.regions.RegionList
 import io.github.norobb.longcut.ui.regions.RegionsState
 import io.github.norobb.longcut.ui.regions.rememberRegions
+import io.github.norobb.longcut.ui.settings.featNames
+import io.github.norobb.longcut.ui.sign.IconTap
+import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.Plate
+import io.github.norobb.longcut.ui.sign.SwitchRow
+import kotlin.math.roundToInt
 
-private const val STEPS = 4
+private const val STEPS = 6
 
 /** `ASK` = noch nicht gefragt. */
 enum class Grant { ASK, GRANTED, DENIED }
@@ -101,6 +100,11 @@ data class WelcomeState(
     val location: Grant = Grant.ASK,
     /** Null = vor Android 13, dort fragt niemand. */
     val notifications: Grant? = Grant.ASK,
+    /** Was [Settings.taste] aus den Vorlieben macht. */
+    val taste: List<Float> = Settings(likes = likes).taste,
+    val hasKey: Boolean = false,
+    /** Null = es gibt noch keine Region für echte Beispielwege. */
+    val examples: List<Example>? = null,
 )
 
 class WelcomeActions(
@@ -110,6 +114,7 @@ class WelcomeActions(
     val location: () -> Unit = {},
     val notifications: () -> Unit = {},
     val done: () -> Unit = {},
+    val keys: () -> Unit = {},
     val regions: RegionActions = RegionActions(),
 )
 
@@ -135,9 +140,15 @@ fun WelcomePage(m: AppModel) {
         notifications = if (it) Grant.GRANTED else Grant.DENIED
     }
     val (regions, regionActions) = rememberRegions(m)
+    var keys by rememberSaveable { mutableStateOf(false) }
+    if (keys) {
+        KeysPage(m) { keys = false }
+        return
+    }
+    val examples by produceState<List<Example>?>(null, m.regions, m.settings.profile) { value = examples(m) }
     BackHandler(step > 0) { step-- }
     WelcomeContent(
-        WelcomeState(step, m.settings.profile, m.settings.likes, regions, location, notifications),
+        WelcomeState(step, m.settings.profile, m.settings.likes, regions, location, notifications, m.settings.taste, m.ai != null || m.tomtom != null, examples),
         WelcomeActions(
             step = { step = it },
             profile = { p -> m.update { it.copy(profile = p) } },
@@ -145,13 +156,15 @@ fun WelcomePage(m: AppModel) {
             location = { askLocation.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) },
             notifications = { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) },
             done = { m.update { it.copy(welcomed = true) } },
+            keys = { keys = true },
             regions = regionActions,
         ),
     )
 }
 
+/** `pairs` ist der Platz für die Bildpaare; ohne sie bleibt nichts davon zu sehen. */
 @Composable
-fun WelcomeContent(s: WelcomeState, a: WelcomeActions) {
+fun WelcomeContent(s: WelcomeState, a: WelcomeActions, pairs: (@Composable () -> Unit)? = null) {
     Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
             val wide = maxWidth >= 600.dp && maxWidth > maxHeight
@@ -176,8 +189,10 @@ fun WelcomeContent(s: WelcomeState, a: WelcomeActions) {
                         ) {
                             when (step) {
                                 0 -> ProfileStep(s, a, art = !wide)
-                                1 -> LikesStep(s, a)
-                                2 -> RegionStep(s, a)
+                                1 -> LikesStep(s, a, pairs)
+                                2 -> PracticeStep(s)
+                                3 -> RegionStep(s, a)
+                                4 -> KeyStep(s, a)
                                 else -> PermissionStep(s, a, art = !wide)
                             }
                         }
@@ -185,14 +200,14 @@ fun WelcomeContent(s: WelcomeState, a: WelcomeActions) {
                     val next = when {
                         s.step == STEPS - 1 -> R.string.welcome_done
                         s.step == 1 && s.likes.isEmpty() -> R.string.welcome_skip_likes
-                        s.step == 2 && s.regions.rows.none { it.installed } -> R.string.welcome_skip_region
+                        s.step == 3 && s.regions.rows.none { it.installed } -> R.string.welcome_skip_region
+                        s.step == 4 && !s.hasKey -> R.string.welcome_skip_keys
                         else -> R.string.welcome_next
                     }
-                    Button(
+                    Plate(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp),
                         onClick = { if (s.step == STEPS - 1) a.done() else a.step(s.step + 1) },
-                        shapes = ButtonDefaults.shapes(),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp).heightIn(min = ButtonDefaults.MediumContainerHeight),
-                    ) { Text(stringResource(next), style = MaterialTheme.typography.titleMediumEmphasized, textAlign = TextAlign.Center) }
+                    ) { Text(stringResource(next), Modifier.weight(1f), textAlign = TextAlign.Center) }
                 }
             }
         }
@@ -201,21 +216,26 @@ fun WelcomeContent(s: WelcomeState, a: WelcomeActions) {
 
 @Composable
 private fun Header(step: Int, a: WelcomeActions) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 12.dp, end = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (step > 0) IconButton(onClick = { a.step(step - 1) }) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) }
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (step > 0) IconTap(R.drawable.ic_back, stringResource(R.string.back), { a.step(step - 1) })
         else Spacer(Modifier.size(12.dp))
+        // Wegmarken: die gegangenen sind gefüllt, die offenen nur umrandet.
         val label = stringResource(R.string.welcome_step, step + 1, STEPS)
-        val progress by animateFloatAsState((step + 1f) / STEPS, MaterialTheme.motionScheme.slowSpatialSpec(), label = "progress")
-        LinearWavyProgressIndicator(
-            progress = { progress.coerceIn(0f, 1f) },
-            modifier = Modifier.weight(1f).padding(start = 8.dp).semantics { contentDescription = label },
-            amplitude = { 1f },
-        )
+        Row(
+            Modifier.weight(1f).padding(horizontal = 8.dp).clearAndSetSemantics { contentDescription = label },
+            Arrangement.spacedBy(4.dp),
+        ) {
+            val shape = RoundedCornerShape(2.dp)
+            repeat(STEPS) { i ->
+                Box(Modifier.weight(1f).height(8.dp).background(if (i <= step) Sign.blaze else Color.Transparent, shape).border(1.dp, Sign.post, shape))
+            }
+        }
+        if (step < STEPS - 1) TextButton(a.done, Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.welcome_skip_all)) }
     }
 }
 
 @Composable
-private fun Head(title: Int, body: Int) {
+internal fun Head(title: Int, body: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Quer ist die Höhe knapp.
         val low = LocalConfiguration.current.screenHeightDp < 500
@@ -245,64 +265,31 @@ private fun ProfileStep(s: WelcomeState, a: WelcomeActions, art: Boolean) {
     }
 }
 
-private val Like.shape: RoundedPolygon
-    get() = when (this) {
-        Like.SEA -> MaterialShapes.SoftBurst
-        Like.GREEN -> MaterialShapes.Clover4Leaf
-        Like.HISTORIC -> MaterialShapes.Arch
-        Like.VIEW -> MaterialShapes.Sunny
-        Like.QUIET -> MaterialShapes.Cookie4Sided
-        Like.SHADE -> MaterialShapes.SemiCircle
-    }
-
 @Composable
-private fun LikesStep(s: WelcomeState, a: WelcomeActions) {
+private fun LikesStep(s: WelcomeState, a: WelcomeActions, pairs: (@Composable () -> Unit)?) {
     Head(R.string.welcome_likes_title, R.string.welcome_likes_body)
-    BoxWithConstraints {
-        // Große Schrift braucht breitere Spalten, sonst brechen die Wörter.
-        val cols = (maxWidth / (104.dp * LocalDensity.current.fontScale)).toInt().coerceIn(1, 3).let { if (it == 1) 2 else it }
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Like.entries.chunked(cols).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    row.forEach { LikeTile(it, it in s.likes, { a.like(it) }, Modifier.weight(1f)) }
-                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
+    pairs?.invoke()
+    Column {
+        Like.entries.forEach { like -> SwitchRow(stringResource(like.label), like in s.likes, { a.like(like) }, Modifier.fillMaxWidth()) }
     }
+    Taste(s.taste)
 }
 
+/** Die Gewichte, mit denen der Kern rechnet, so wie sie gerade stehen. */
 @Composable
-private fun LikeTile(like: Like, on: Boolean, toggle: () -> Unit, modifier: Modifier) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val morph = remember(like) { Morph(MaterialShapes.Circle, like.shape) }
-    val shape by animateFloatAsState(if (on) 1f else 0f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "morph")
-    val scale by animateFloatAsState(if (pressed) 0.88f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
-    val c = MaterialTheme.colorScheme
-    val fill = if (on) c.primary else c.surfaceContainerHighest
-    Column(
-        modifier.toggleable(on, source, indication = null, role = Role.Checkbox) { toggle() },
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(Modifier.widthIn(max = 112.dp).fillMaxWidth().aspectRatio(1f).padding(4.dp), Alignment.Center) {
-            Box(
-                Modifier.fillMaxSize().drawBehind {
-                    val path = morph.toPath(shape)
-                    scale(scale, scale) { scale(size.width, size.height, Offset.Zero) { drawPath(path, fill) } }
-                },
-            )
-            Icon(painterResource(like.icon), null, Modifier.size(36.dp), tint = if (on) c.onPrimary else c.onSurfaceVariant)
-            if (on) Box(Modifier.align(Alignment.TopEnd).size(28.dp).background(c.tertiaryContainer, CircleShape), Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp), tint = c.onTertiaryContainer)
+private fun Taste(taste: List<Float>) {
+    val set = taste.indices.filter { taste[it] > 0f }
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(if (set.isEmpty()) R.string.welcome_taste_none else R.string.welcome_taste_title), style = MaterialTheme.typography.titleMedium)
+        set.forEach { f ->
+            val name = stringResource(featNames.getValue(f))
+            val percent = (taste[f] * 100).roundToInt()
+            val spoken = stringResource(R.string.welcome_taste_spoken, name, percent)
+            Column(Modifier.clearAndSetSemantics { contentDescription = spoken }, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(name, style = MaterialTheme.typography.bodyMedium)
+                Box(Modifier.fillMaxWidth().height(8.dp).background(Sign.sheetHigh)) { Box(Modifier.fillMaxWidth(taste[f]).fillMaxHeight().background(Sign.blaze)) }
             }
         }
-        Text(
-            stringResource(like.label),
-            style = if (on) MaterialTheme.typography.labelLargeEmphasized else MaterialTheme.typography.labelLarge,
-            textAlign = TextAlign.Center,
-        )
     }
 }
 
@@ -324,6 +311,13 @@ private fun PermissionStep(s: WelcomeState, a: WelcomeActions, art: Boolean) {
 }
 
 @Composable
+private fun KeyStep(s: WelcomeState, a: WelcomeActions) {
+    Head(R.string.welcome_keys_title, R.string.welcome_keys_body)
+    Text(stringResource(R.string.welcome_keys_without), style = MaterialTheme.typography.bodyLarge)
+    PlainButton(a.keys, Modifier.fillMaxWidth()) { Text(stringResource(if (s.hasKey) R.string.welcome_keys_change else R.string.welcome_keys_open)) }
+}
+
+@Composable
 private fun Permission(icon: Int, title: Int, why: Int, allow: Int, denied: Int, grant: Grant, ask: () -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(painterResource(icon), null, Modifier.padding(top = 2.dp), tint = MaterialTheme.colorScheme.primary)
@@ -334,7 +328,7 @@ private fun Permission(icon: Int, title: Int, why: Int, allow: Int, denied: Int,
                 Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(end = 8.dp))
                 Text(stringResource(R.string.welcome_granted), style = MaterialTheme.typography.labelLargeEmphasized)
             } else if (grant == Grant.ASK) {
-                FilledTonalButton(onClick = ask, shapes = ButtonDefaults.shapes()) { Text(stringResource(allow)) }
+                PlainButton(ask) { Text(stringResource(allow)) }
             }
         }
     }

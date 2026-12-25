@@ -63,7 +63,7 @@ fun learnedFeats(learned: List<Float>): Pair<List<Int>, List<Int>> {
     return clear.partition { learned[it] > 0 }
 }
 
-private val featNames = mapOf(
+internal val featNames = mapOf(
     Feat.SEA to R.string.settings_feat_sea, Feat.WATER to R.string.settings_feat_water, Feat.GREEN to R.string.settings_feat_green,
     Feat.FOREST to R.string.settings_feat_forest, Feat.HISTORIC to R.string.settings_feat_historic, Feat.VIEW to R.string.settings_feat_view,
     Feat.QUIET to R.string.settings_feat_quiet, Feat.TREE_SHADE to R.string.settings_feat_tree_shade,
@@ -88,6 +88,8 @@ fun SettingsPage(m: AppModel) {
         },
         onSources = { m.open(Page.Sources) },
         onBack = m::back,
+        onKeys = { m.open(Page.Keys) },
+        onIntro = { m.update { it.copy(welcomed = false) } },
     )
 }
 
@@ -104,6 +106,8 @@ fun SettingsContent(
     onBack: () -> Unit,
     askReset: Boolean = false,
     scrollTo: Int = 0,
+    onKeys: () -> Unit = {},
+    onIntro: () -> Unit = {},
 ) {
     var confirm by rememberSaveable { mutableStateOf(askReset) }
     val (more, less) = learnedFeats(settings.learned)
@@ -161,7 +165,7 @@ fun SettingsContent(
         }
 
         header { stringResource(R.string.settings_app) }
-        val rows = if (language == null) 1 else 2
+        val rows = if (language == null) 3 else 4
         item {
             SegmentedListItem(
                 onClick = onRegions,
@@ -176,11 +180,27 @@ fun SettingsContent(
         if (language != null) item {
             SegmentedListItem(
                 onClick = onLanguage,
-                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                shapes = ListItemDefaults.segmentedShapes(1, rows),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_language), null) },
                 supportingContent = { Text(language) },
             ) { Text(stringResource(R.string.settings_language)) }
+        }
+        item {
+            SegmentedListItem(
+                onClick = onKeys,
+                shapes = ListItemDefaults.segmentedShapes(rows - 2, rows),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_lock), null) },
+            ) { Text(stringResource(R.string.ai_title)) }
+        }
+        item {
+            SegmentedListItem(
+                onClick = onIntro,
+                shapes = ListItemDefaults.segmentedShapes(rows - 1, rows),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_refresh), null) },
+            ) { Text(stringResource(R.string.welcome_replay)) }
         }
 
         header { stringResource(R.string.settings_privacy) }

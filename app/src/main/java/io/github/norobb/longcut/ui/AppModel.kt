@@ -19,6 +19,9 @@ import io.github.norobb.longcut.core.Meta
 import io.github.norobb.longcut.core.RoundReq
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RouteReq
+import io.github.norobb.longcut.data.AiAccount
+import io.github.norobb.longcut.data.KeyVault
+import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.data.Settings
 import io.github.norobb.longcut.data.canLocate
@@ -29,6 +32,7 @@ import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.ui.place.Category
 import io.github.norobb.longcut.ui.place.zoneFor
 import java.time.ZoneId
+import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -45,6 +49,8 @@ sealed interface Page {
     data object Settings : Page
     data object Sources : Page
     data class Place(val id: String) : Page
+    data object Keys : Page
+    data object Wish : Page
 }
 
 enum class PlanStatus { LOCATING, LOADING, READY, FAILED }
@@ -64,6 +70,8 @@ data class Plan(
     val picked: Int = 0,
     /** Bei FAILED; null = kein Standort. */
     val err: Err? = null,
+    /** Zusätzliche Vorlieben nur für diese Planung, etwa aus einem Wunsch in Worten. */
+    val likes: Set<Like> = emptySet(),
     /** Rundweg: andere Zahl, andere Vorschläge. */
     val seed: Int = 0,
 ) {
@@ -80,6 +88,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun back() { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
     /** Suchtext aus einem Link; die Suchseite übernimmt ihn und setzt ihn auf null. */
     var searchText by mutableStateOf<String?>(null)
+
+    private val aiVault = KeyVault(File(app.filesDir, "ai.bin"))
+    private val tomtomVault = KeyVault(File(app.filesDir, "tomtom.bin"))
+    /** Das eine aktive KI-Konto; null ohne Schlüssel. */
+    var ai by mutableStateOf(aiVault.load())
+        private set
+    var tomtom by mutableStateOf(tomtomVault.loadText())
+        private set
+    fun saveAi(a: AiAccount?) { if (a == null) aiVault.delete() else aiVault.save(a); ai = a }
+    fun saveTomtom(key: String?) { if (key == null) tomtomVault.delete() else tomtomVault.saveText(key); tomtom = key }
 
     val settings get() = store.settings()
     fun update(f: (Settings) -> Settings) = store.save(f(settings))
@@ -135,7 +153,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             goTo((near ?: Hit(getApplication<App>().getString(R.string.map_point), kind = "point", at = at)).copy(at = at))
         }
     }
-    fun roundTrip(min: Int) = compute(Plan(roundMin = min))
+    fun roundTrip(min: Int, likes: Set<Like> = emptySet()) = compute(Plan(roundMin = min, likes = likes))
+    /** Ein bestätigter Wunsch: Ziel, wahlweise mit Dauer und Vorlieben nur für diese Planung. */
+    fun goTo(hit: Hit, minutes: Int?, likes: Set<Like>) {
+        store.remember(hit)
+        pages.retainAll { it == Page.Home }
+        compute(Plan(to = hit, arriveBy = minutes?.let { System.currentTimeMillis() / 1000 + it * 60L }, likes = likes))
+    }
     fun otherRounds() { plan?.let { compute(it.copy(seed = it.seed + 1)) } }
     fun startFrom(hit: Hit?) { plan?.let { pages.retainAll { p -> p == Page.Home }; compute(it.copy(from = hit)) } }
     fun arriveBy(unix: Long?) { plan?.let { compute(it.copy(arriveBy = unix)) } }
@@ -151,7 +175,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val from = p.from?.at ?: position() ?: run { plan = p.copy(status = PlanStatus.FAILED, err = null); return@launch }
                 plan = plan?.copy(status = PlanStatus.LOADING)
                 val now = System.currentTimeMillis() / 1000
-                val s = settings
+                val s = settings.let { it.copy(likes = it.likes + p.likes) }
                 val r = if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed))
                 else core.route(RouteReq(from, p.to!!.at, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }))
                 plan = if (r.routes.isEmpty()) p.copy(status = PlanStatus.FAILED, err = Err.NO_ROUTE) else p.copy(status = PlanStatus.READY, routes = r.routes, picked = 0, err = null)

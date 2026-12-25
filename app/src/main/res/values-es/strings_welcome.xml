@@ -22,4 +22,24 @@
     <string name="welcome_notify_allow">Permitir notificaciones</string>
     <string name="welcome_notify_denied">No permitidas. Solo verás los giros con la app abierta. Puedes cambiarlo en los ajustes de Android.</string>
     <string name="welcome_granted">Permitido</string>
+
+    <string name="welcome_skip_all">Omitir</string>
+    <string name="welcome_skip_keys">Seguir sin clave</string>
+    <string name="welcome_replay">Ver la introducción otra vez</string>
+    <string name="welcome_taste_title">Tus rutas ahora dan peso a</string>
+    <string name="welcome_taste_none">Nada elegido. Las rutas se valoran por su belleza en general.</string>
+    <string name="welcome_taste_spoken">%1$s, peso %2$d por ciento</string>
+    <string name="welcome_practice_title">Elige un camino</string>
+    <string name="welcome_practice_body">Para cada destino tienes hasta tres, como carteles en un poste. Pruébalo aquí.</string>
+    <string name="welcome_practice_invented">Un ejemplo. Las cifras son inventadas.</string>
+    <string name="welcome_practice_denia">Una ruta de ejemplo en Dénia.</string>
+    <string name="welcome_practice_tap">Toca uno de los carteles.</string>
+    <string name="welcome_practice_scenic">El rombo marca el camino más bonito. Suele tardar más.</string>
+    <string name="welcome_practice_balanced">Dos barras: algo de belleza por poco rodeo.</string>
+    <string name="welcome_practice_direct">Una barra: el camino corto, para cuando tienes prisa.</string>
+    <string name="welcome_keys_title">Deseos con tus palabras</string>
+    <string name="welcome_keys_body">Con una clave de un servicio de IA puedes escribir lo que te apetece y pedir que te describan una ruta. Hay una forma gratuita de conseguirla.</string>
+    <string name="welcome_keys_without">El mapa, la búsqueda, las rutas y la guía funcionan sin ninguna clave.</string>
+    <string name="welcome_keys_open">Configurar una clave</string>
+    <string name="welcome_keys_change">Tus claves</string>
 </resources>

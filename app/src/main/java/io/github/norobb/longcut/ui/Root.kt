@@ -50,7 +50,9 @@ import io.github.norobb.longcut.ui.settings.SourcesPage
 import io.github.norobb.longcut.ui.walk.ArriveOverlay
 import io.github.norobb.longcut.ui.walk.WalkPage
 import io.github.norobb.longcut.ui.walk.WalksPage
+import io.github.norobb.longcut.ui.welcome.KeysPage
 import io.github.norobb.longcut.ui.welcome.WelcomePage
+import io.github.norobb.longcut.ui.welcome.WishPage
 
 private enum class Mode { BROWSE, PLAN, GUIDE, ARRIVED }
 
@@ -113,6 +115,8 @@ fun Root(m: AppModel) {
                     Page.Settings -> SettingsPage(m)
                     Page.Sources -> SourcesPage(m)
                     is Page.Place -> PlacePage(m, page.id)
+                    Page.Keys -> KeysPage(m, m::back)
+                    Page.Wish -> WishPage(m)
                 }
             }
         })

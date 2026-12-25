@@ -22,4 +22,24 @@
     <string name="welcome_notify_allow">Benachrichtigungen erlauben</string>
     <string name="welcome_notify_denied">Nicht erlaubt. Abbiegungen siehst du dann nur in der geöffneten App. Du kannst das in den Android-Einstellungen ändern.</string>
     <string name="welcome_granted">Erlaubt</string>
+
+    <string name="welcome_skip_all">Überspringen</string>
+    <string name="welcome_skip_keys">Ohne Schlüssel weiter</string>
+    <string name="welcome_replay">Einführung noch einmal zeigen</string>
+    <string name="welcome_taste_title">Darauf achten deine Wege jetzt</string>
+    <string name="welcome_taste_none">Nichts gewählt. Die Wege richten sich nach der Schönheit insgesamt.</string>
+    <string name="welcome_taste_spoken">%1$s, Gewicht %2$d Prozent</string>
+    <string name="welcome_practice_title">Such dir einen Weg aus</string>
+    <string name="welcome_practice_body">Zu jedem Ziel bekommst du bis zu drei, wie Schilder an einem Pfosten. Probier es hier aus.</string>
+    <string name="welcome_practice_invented">Ein Beispiel. Die Zahlen sind erfunden.</string>
+    <string name="welcome_practice_denia">Ein Beispielweg in Dénia.</string>
+    <string name="welcome_practice_tap">Tippe auf eines der Schilder.</string>
+    <string name="welcome_practice_scenic">Die Raute steht für den schönsten Weg. Er dauert meist länger.</string>
+    <string name="welcome_practice_balanced">Zwei Balken: etwas Schönes für wenig Umweg.</string>
+    <string name="welcome_practice_direct">Ein Balken: der kurze Weg, wenn du es eilig hast.</string>
+    <string name="welcome_keys_title">Wünsche in eigenen Worten</string>
+    <string name="welcome_keys_body">Mit einem Schlüssel für einen KI-Dienst kannst du hinschreiben, worauf du Lust hast, und dir Wege beschreiben lassen. Es gibt einen kostenlosen Weg dorthin.</string>
+    <string name="welcome_keys_without">Karte, Suche, Wege und Führung gehen ganz ohne Schlüssel.</string>
+    <string name="welcome_keys_open">Schlüssel einrichten</string>
+    <string name="welcome_keys_change">Deine Schlüssel</string>
 </resources>

@@ -67,6 +67,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.ui.welcome.DescribeWay
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.Warn
 import io.github.norobb.longcut.ui.Plan
@@ -93,6 +94,7 @@ internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean,
     closed?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium) }
     Warnings(route.warn)
     Details(route, round = false)
+    actions.describe?.let { DescribeWay(route, it) }
 }
 
 /** Schönste, Ausgewogen, Direkt als verbundene Gruppe; bei großer Schrift untereinander. */

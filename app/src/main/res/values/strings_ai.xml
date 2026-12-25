@@ -1,0 +1,101 @@
+<resources>
+    <string name="ai_title">AI and keys</string>
+    <string name="ai_intro">All optional. Map, search, routes and guidance work without any of this. Longcut sends nothing to these services until you tap. Keys stay on this phone, encrypted.</string>
+    <string name="ai_saved">Key saved</string>
+    <string name="ai_openrouter">OpenRouter</string>
+    <string name="ai_openrouter_cost">Free models without a credit card: 20 requests a minute, 50 a day. From age 18. As of December 2026.</string>
+    <string name="ai_gemini">Google Gemini</string>
+    <string name="ai_gemini_cost">Google has a free level, but its terms allow apps for people in the EEA, Switzerland and the UK only with paid services. If you live there, set up billing at Google first or use OpenRouter. From age 18. As of December 2026.</string>
+    <string name="ai_openai">OpenAI</string>
+    <string name="ai_openai_cost">Paid in advance, at least 5 US dollars. A ChatGPT subscription is separate. As of December 2026.</string>
+    <string name="ai_anthropic">Anthropic (Claude)</string>
+    <string name="ai_anthropic_cost">Check Anthropic’s prices first. We found no free level.</string>
+    <string name="ai_own">Your own server</string>
+    <string name="ai_own_cost">Any server with an OpenAI-compatible interface. Costs are whatever your server costs.</string>
+    <string name="ai_tomtom">TomTom traffic</string>
+    <string name="ai_tomtom_cost">Free monthly requests without a credit card, 20,000 for the traffic data used to check the key. Longcut does not show TomTom traffic yet; the key is only stored for it. As of December 2026.</string>
+    <string name="ai_open_page">Open the official page</string>
+    <string name="ai_address">Server address</string>
+    <string name="ai_address_hint">With https, or http://127.0.0.1 on this phone. Usually ends in /v1.</string>
+    <string name="ai_key">Key</string>
+    <string name="ai_key_saved">Key saved, enter a new one to replace it</string>
+    <string name="ai_paste">Paste and clear the clipboard</string>
+    <string name="ai_check">Check</string>
+    <string name="ai_checking">Checking …</string>
+    <string name="ai_ok">The key works.</string>
+    <string name="ai_ok_pick">The key works. Pick a model and save.</string>
+    <string name="ai_no_models">The service offers no models for this key.</string>
+    <string name="ai_model">Model: %1$s</string>
+    <string name="ai_save">Save</string>
+    <string name="ai_delete">Delete key</string>
+    <string name="ai_replaces">Longcut uses one AI service at a time. Saving here replaces the other.</string>
+    <string name="ai_openrouter_sends">Sent: your wish as you typed it, or for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates, streets, start or destination. OpenRouter says it does not log prompts by default; what the host of a free model does with them is up to that host.</string>
+    <string name="ai_tomtom_sends">Checking sends the key and a fixed test point in Dénia to TomTom, not your location.</string>
+    <string name="ai_err_address">This address does not work. Use https.</string>
+    <string name="ai_err_net">The service did not answer. Check your connection and try again.</string>
+    <string name="ai_err_key">The service rejects the key. Copy it again, or create a new one.</string>
+    <string name="ai_err_limit">Your allowance is used up or nothing has been paid in. Try later or check your account at the service.</string>
+    <string name="ai_err_model">This model is not available. Pick another one under AI and keys.</string>
+    <string name="ai_err_refused">The service declined to answer this.</string>
+    <string name="ai_err_cut">The answer broke off before it was complete. Try again or pick another model.</string>
+    <string name="ai_err_answer">The answer was not usable. Try again or pick another model.</string>
+    <string name="ai_wish_title">Say what you feel like</string>
+    <string name="ai_wish_no_key">For this you need a key from an AI service. Everything else works without one.</string>
+    <string name="ai_setup">Set up a key</string>
+    <string name="ai_wish_label">Your wish</string>
+    <string name="ai_wish_example">An hour on foot by the sea</string>
+    <string name="ai_wish_sends">Only this text goes to %1$s. Your location does not.</string>
+    <string name="ai_wish_send">Send</string>
+    <string name="ai_waiting">Waiting for the answer …</string>
+    <string name="ai_wish_understood">Understood as</string>
+    <string name="ai_wish_mode">How</string>
+    <string name="ai_wish_time">Time</string>
+    <string name="ai_wish_to">Destination</string>
+    <string name="ai_wish_likes">Along the way</string>
+    <string name="ai_wish_unsaid">not said</string>
+    <string name="ai_wish_minutes">%1$d minutes</string>
+    <string name="ai_wish_found">Found on your map</string>
+    <string name="ai_wish_nothing">Say where you want to go or how long you want to be out.</string>
+    <string name="ai_wish_not_found">Your map has no place by that name.</string>
+    <string name="ai_wish_search">Search for it yourself</string>
+    <string name="ai_wish_go">Plan this way</string>
+    <string name="ai_wish_round">Plan a round trip</string>
+    <string name="ai_describe">Describe this way</string>
+    <string name="ai_describe_sends">Sends figures and names along the way to your AI service, no coordinates.</string>
+    <string name="ai_describe_from">Written by your AI service. It can be wrong.</string>
+    <string name="ai_sends">Sent: your wish as you typed it, or for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates, streets, start or destination. The service’s own terms say what it does with them.</string>
+    <string-array name="ai_openrouter_steps">
+        <item>Open the page below and sign in or create an account.</item>
+        <item>Create a new key and give it a name.</item>
+        <item>Copy the key, come back here and tap Paste.</item>
+        <item>Tap Check, choose a model and save. openrouter/free picks a free one for you.</item>
+    </string-array>
+    <string-array name="ai_gemini_steps">
+        <item>Open the page below and sign in with your Google account.</item>
+        <item>Tap “Create API key”.</item>
+        <item>Copy the key, come back here and tap Paste.</item>
+        <item>Tap Check, choose a model and save.</item>
+    </string-array>
+    <string-array name="ai_openai_steps">
+        <item>Open the page below and sign in. For your first key OpenAI may ask you to verify a phone number.</item>
+        <item>Add credit in your account, then create an API key.</item>
+        <item>Copy the key, come back here and tap Paste.</item>
+        <item>Tap Check, choose a model and save.</item>
+    </string-array>
+    <string-array name="ai_anthropic_steps">
+        <item>Open the page below and sign in to the Claude Console.</item>
+        <item>Tap “Create key”.</item>
+        <item>Copy the key, come back here and tap Paste.</item>
+        <item>Tap Check, choose a model and save.</item>
+    </string-array>
+    <string-array name="ai_own_steps">
+        <item>Enter the address of your server.</item>
+        <item>If it wants a key, paste it. Otherwise leave the field empty.</item>
+        <item>Tap Check, choose a model and save.</item>
+    </string-array>
+    <string-array name="ai_tomtom_steps">
+        <item>Open the page below and create a TomTom account.</item>
+        <item>Under “API &amp; SDK Keys” there is already a “My first API key”. Copy it.</item>
+        <item>Come back here, tap Paste, then Check and Save. Checking uses one request from your allowance.</item>
+    </string-array>
+</resources>
