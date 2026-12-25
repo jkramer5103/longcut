@@ -163,6 +163,7 @@ private fun ways(c: MapColors): List<Map<String, Any>> {
     val stairs = detail("steps")
     // Fußwege, Radwege, Pfade: das, wofür die App da ist.
     val paths = all(kind("path"), not(stairs), not(detail("sidewalk", "crossing", "pier")))
+    val plain = detail("footway")
     fun line(id: String, f: Any, color: Color, width: Any, min: Number, more: Map<String, Any> = emptyMap(), layout: Map<String, Any> = round) =
         layer(id, "line", "roads", f, mapOf("line-color" to color, "line-width" to width) + more, layout, min)
     return listOf(
@@ -175,8 +176,10 @@ private fun ways(c: MapColors): List<Map<String, Any>> {
         line("major-edge", major, c.roadEdge, zoom(9, 0.8, 14, 5, 18, 21), 11),
         line("major", major, c.roadMajor, zoom(8, 0.5, 14, 4, 18, 19), 8),
         line("highway", kind("highway"), c.roadMajor, zoom(6, 0.6, 14, 5, 18, 22), 6),
-        line("path-edge", paths, c.land, zoom(13, 1.5, 16, 4, 18, 8), 14, mapOf("line-opacity" to 0.8)),
-        line("path", paths, c.path, zoom(12, 0.6, 14, 1.1, 16, 2, 18, 4), 12.5, mapOf("line-dasharray" to e(3, 1.6), "line-opacity" to linear(12.5, 0.4, 14, 0.9)), mapOf("line-join" to "round")),
+        line("path-edge", all(paths, not(plain)), c.land, zoom(13, 1.5, 16, 4, 18, 8), 14, mapOf("line-opacity" to 0.8)),
+        // Gehwege liegen in Städten überall; sie bleiben zarter als Pfade, Rad- und Fußgängerwege.
+        line("footway", all(paths, plain), c.path, zoom(13, 0.5, 16, 1.1, 18, 2.5), 13, mapOf("line-dasharray" to e(3, 2), "line-opacity" to linear(13, 0.3, 15, 0.6)), mapOf("line-join" to "round")),
+        line("path", all(paths, not(plain)), c.path, zoom(12, 0.6, 14, 1.1, 16, 2, 18, 4), 12.5, mapOf("line-dasharray" to e(3, 1.6), "line-opacity" to linear(12.5, 0.4, 14, 0.9)), mapOf("line-join" to "round")),
         line("steps", all(kind("path"), stairs), c.path, zoom(14, 2, 18, 9), 14, mapOf("line-dasharray" to e(0.3, 0.3)), emptyMap()),
     )
 }
@@ -196,7 +199,7 @@ private fun labels(c: MapColors, lang: String): List<Map<String, Any>> {
         text("l-way", "roads", kind("path"), linear(15, 11, 18, 14), c.path, 15, layout = along),
         text("l-street", "roads", kind("minor_road", "other", "major_road", "medium_road"), linear(14, 10.5, 18, 14), c.textSoft, 14.5, layout = along),
         text("l-park", "pois", kind("park", "garden", "nature_reserve", "beach", "forest", "wood", "zoo"), linear(12, 11, 17, 14), c.textPark, 13, MEDIUM),
-        text("l-sight", "pois", kind("peak", "viewpoint", "attraction", "castle", "monument", "memorial", "museum", "lighthouse", "artwork"), linear(14, 11, 18, 13), c.textSoft, 15),
+        text("l-sight", "pois", kind("peak", "viewpoint", "attraction", "castle", "monument", "museum", "lighthouse"), linear(14, 11, 18, 13), c.textSoft, 15),
         text("l-quarter", "places", kind("neighbourhood", "macrohood"), linear(12, 11, 15, 14), c.textSoft, 12, layout = mapOf("text-letter-spacing" to 0.05)),
         text("l-hamlet", "places", all(kind("locality"), not(town)), linear(12, 11, 16, 14), c.textSoft, 12.5),
         text("l-town", "places", all(kind("locality"), town), e("interpolate", e("linear"), e("zoom"),

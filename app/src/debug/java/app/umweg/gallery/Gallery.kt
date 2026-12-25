@@ -95,4 +95,14 @@ private val baseShots: Shots = mapOf(
     "map-routes" to { MapBackdrop(listOf("scenic", "balanced", "direct").map(Fake.ROUTES::getValue), me = Me(listOf(38.8420, 0.1036), 20.0, 60.0)) {} },
 )
 
-private val all: Shots by lazy { baseShots + welcomeShots + homeShots + routeShots + guideShots + walkShots + settingsShots }
+private fun near(lat: Double, lon: Double, z: Double): @Composable () -> Unit = { MapBackdrop(listOf(Fake.ROUTES.getValue("scenic")), state = remember { MapState(listOf(lat, lon), z) }) {} }
+
+private val nearShots: Shots = mapOf(
+    "map-old-town" to near(38.8428, 0.1085, 16.0),
+    "map-port" to near(38.8440, 0.1120, 17.0),
+    "map-hamburg" to near(53.5605, 9.9850, 15.0),
+    "map-speicher" to near(53.5440, 9.9930, 16.3),
+    "map-coast" to near(38.82, 0.15, 13.0),
+)
+
+private val all: Shots by lazy { baseShots + nearShots + welcomeShots + homeShots + routeShots + guideShots + walkShots + settingsShots }
