@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="map_offline">Bağlantı yok. Bağlantısız, bölgelerin dışındaki harita eksik kalabilir.</string>
+    <string name="maplibre_mapActionDescription">Harita. Kaydırmak için sürükle, yakınlaştırmak için iki parmağını aç.</string>
 </resources>

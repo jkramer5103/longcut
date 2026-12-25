@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="map_offline">Pas de connexion. Sans elle, la carte hors de tes régions peut manquer.</string>
+    <string name="maplibre_mapActionDescription">Carte. Fais glisser pour la déplacer, pince pour zoomer.</string>
 </resources>

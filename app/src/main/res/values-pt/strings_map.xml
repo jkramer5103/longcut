@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="map_offline">Sem ligação. Sem ela, o mapa fora das tuas regiões pode faltar.</string>
+    <string name="maplibre_mapActionDescription">Mapa. Arrasta para mover, belisca para ampliar.</string>
 </resources>

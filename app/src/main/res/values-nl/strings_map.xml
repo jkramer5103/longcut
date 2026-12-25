@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="map_offline">Geen verbinding. Zonder kan de kaart buiten je regio’s ontbreken.</string>
+    <string name="maplibre_mapActionDescription">Kaart. Sleep om te verplaatsen, knijp om te zoomen.</string>
 </resources>

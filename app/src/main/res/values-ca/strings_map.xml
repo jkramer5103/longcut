@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="map_offline">Sense connexió. Sense ella, pot faltar el mapa fora de les regions.</string>
+    <string name="maplibre_mapActionDescription">Mapa. Arrossega per moure’l, pessiga per ampliar-lo.</string>
 </resources>
