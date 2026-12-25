@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="region_title">Regiony</string>
+    <string name="region_date">Dane mapy z %1$s</string>
+    <string name="region_installed">Na tym telefonie</string>
+    <string name="region_installed_size">Na tym telefonie, %1$s</string>
+    <string name="region_load">Pobierz</string>
+    <string name="region_update">Aktualizuj</string>
+    <string name="region_pause">Wstrzymaj</string>
+    <string name="region_resume">Wznów</string>
+    <string name="region_discard">Porzuć pobranie</string>
+    <string name="region_progress">%1$s z %2$s</string>
+    <string name="region_paused">Wstrzymane: %1$s z %2$s</string>
+    <string name="region_checking">Sprawdzam pliki</string>
+    <string name="region_progress_desc">Pobieranie: %1$s</string>
+    <string name="region_err_net">Brak połączenia. Pobrane dane zostają.</string>
+    <string name="region_err_space">Za mało miejsca. Zwolnij je i spróbuj ponownie.</string>
+    <string name="region_err_corrupt">Plik przyszedł uszkodzony. Wznów, by pobrać go jeszcze raz.</string>
+    <string name="region_err_import">Plik jest uszkodzony albo to nie region Longcut.</string>
+    <string name="region_asking">Szukam regionów</string>
+    <string name="region_unreachable">Brak połączenia, nie udało się pobrać listy regionów.</string>
+    <string name="region_none_offered">Nie opublikowano jeszcze żadnych regionów.</string>
+    <string name="region_import">Importuj z pliku</string>
+    <string name="region_importing">Czytam plik</string>
+    <string name="region_delete_title">Usunąć %1$s?</string>
+    <string name="region_delete_text">Zwolni %1$s. Bez niego nie ma tu mapy ani tras.</string>
+    <string name="region_ask">Zobacz, co można pobrać</string>
+    <string name="region_ask_why">Pobiera listę z GitHub. Nic nie idzie do sieci, zanim stukniesz.</string>
+    <string name="region_list_broken">Lista regionów przyszła uszkodzona.</string>
+    <string name="region_list_newer">Ta lista wymaga nowszej wersji Longcut.</string>
+    <string name="region_needs_app">Ten region wymaga nowszej wersji Longcut.</string>
+    <string name="region_err_gone">Tego regionu już nie ma w ofercie. Możesz porzucić pobranie.</string>
+</resources>

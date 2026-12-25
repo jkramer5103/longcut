@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search">Dove vai?</string>
+    <string name="home_locate">Mostra la mia posizione</string>
+    <string name="home_round">Esci e basta</string>
+    <string name="home_minutes">%1$d minuti</string>
+    <string name="home_menu_open">Scelta durata aperta</string>
+    <string name="home_menu_closed">Scelta durata chiusa</string>
+    <string name="home_walks">Uscite passate</string>
+    <string name="home_regions">Regioni</string>
+    <string name="home_settings">Impostazioni</string>
+    <string name="home_credit_desc">© OpenStreetMap, mostra le fonti</string>
+    <string name="home_no_region">Scarica prima una regione. Poi mappa, ricerca e percorsi funzionano offline.</string>
+    <string name="home_load_region">Scarica regione</string>
+    <string name="home_ask">Longcut usa la tua posizione per partire da dove sei e guidarti.</string>
+    <string name="home_allow">Consenti posizione</string>
+    <string name="home_blocked">L’accesso alla posizione è negato. Puoi consentirlo nelle impostazioni dell’app.</string>
+    <string name="home_app_settings">Impostazioni app</string>
+    <string name="home_approximate">È consentita solo la posizione approssimativa. Per partire da qui e per la guida serve quella precisa.</string>
+    <string name="home_allow_precise">Posizione precisa</string>
+    <string name="home_off">La posizione è disattivata.</string>
+    <string name="home_turn_on">Attiva posizione</string>
+    <string name="home_searching">Cerco la tua posizione</string>
+    <string name="home_outside">Sei fuori dalle regioni scaricate.</string>
+    <string name="home_regions_show">Mostra regioni</string>
+    <string name="home_inaccurate">La tua posizione è precisa solo a %1$s.</string>
+    <string name="home_long_press">Tieni premuto sulla mappa per scegliere la destinazione.</string>
+</resources>

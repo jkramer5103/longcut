@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="region_title">Bölgeler</string>
+    <string name="region_date">Harita verisi: %1$s</string>
+    <string name="region_installed">Bu telefonda</string>
+    <string name="region_installed_size">Bu telefonda, %1$s</string>
+    <string name="region_load">İndir</string>
+    <string name="region_update">Güncelle</string>
+    <string name="region_pause">Duraklat</string>
+    <string name="region_resume">Sürdür</string>
+    <string name="region_discard">İndirmeyi sil</string>
+    <string name="region_progress">%1$s / %2$s</string>
+    <string name="region_paused">Duraklatıldı: %1$s / %2$s</string>
+    <string name="region_checking">Dosyalar kontrol ediliyor</string>
+    <string name="region_progress_desc">İndirme: %1$s</string>
+    <string name="region_err_net">Bağlantı yok. İndirdiklerin saklanır.</string>
+    <string name="region_err_space">Depolama yetersiz. Yer açıp tekrar dene.</string>
+    <string name="region_err_corrupt">Bir dosya bozuk geldi. Yeniden indirmek için sürdür.</string>
+    <string name="region_err_import">Bu dosya bozuk ya da bir Longcut bölgesi değil.</string>
+    <string name="region_asking">Bölgeler aranıyor</string>
+    <string name="region_unreachable">Bağlantı yok, bölge listesi alınamadı.</string>
+    <string name="region_none_offered">Henüz hiç bölge yayımlanmadı.</string>
+    <string name="region_import">Dosyadan içe aktar</string>
+    <string name="region_importing">Dosya okunuyor</string>
+    <string name="region_delete_title">%1$s silinsin mi?</string>
+    <string name="region_delete_text">%1$s yer açılır. Onsuz bu alanda harita ve rota olmaz.</string>
+    <string name="region_ask">Neler indirilebilir, bak</string>
+    <string name="region_ask_why">Listeyi GitHub’dan alır. Sen dokunmadan hiçbir şey çevrimiçi olmaz.</string>
+    <string name="region_list_broken">Bölge listesi bozuk geldi.</string>
+    <string name="region_list_newer">Bu liste daha yeni bir Longcut sürümü istiyor.</string>
+    <string name="region_needs_app">Bu bölge daha yeni bir Longcut sürümü istiyor.</string>
+    <string name="region_err_gone">Bu bölge artık sunulmuyor. İndirmeyi silebilirsin.</string>
+</resources>

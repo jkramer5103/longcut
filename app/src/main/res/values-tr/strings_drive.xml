@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_say_camera_now">Şimdi hız kamerası.</string>
+    <string name="drive_say_camera">%1$d metre sonra hız kamerası.</string>
+    <string name="drive_say_camera_limit">%1$d metre sonra hız kamerası, sınır %2$d.</string>
+    <string name="drive_say_slow">Çok hızlı gidiyorsun.</string>
+    <string name="drive_offer_closed">İleride yol kapalı. Başka bir yol var.</string>
+    <string name="drive_take">Yeni yoldan git</string>
+    <string name="drive_keep">Bu yolda kal</string>
+    <string name="drive_camera">Hız kamerası</string>
+    <string name="drive_too_fast">Çok hızlı</string>
+    <string name="drive_limit">sınır</string>
+    <string name="drive_limit_assumed">olağan sınır</string>
+    <string name="drive_no_limit">sınır yok</string>
+    <string name="drive_speed">km/sa</string>
+    <plurals name="drive_offer_jam">
+        <item quantity="one">İleride trafik var. Başka yol %d dakika kazandırır.</item>
+        <item quantity="other">İleride trafik var. Başka yol %d dakika kazandırır.</item>
+    </plurals>
+    <string name="drive_exit">Çıkış %1$s</string>
+    <string name="drive_title">Sürüş</string>
+    <string name="drive_what">Ses, trafik, hız kamerası, çevrimiçi harita</string>
+    <string name="drive_voice">Ses</string>
+    <string name="drive_female">Kadın</string>
+    <string name="drive_male">Erkek</string>
+    <string name="drive_model_about">Yükledikten sonra cihazında konuşan doğal bir ses.</string>
+    <string name="drive_model_on">Doğal ses yüklü</string>
+    <string name="drive_model_off">Sistem sesi kullanılıyor</string>
+    <string name="drive_model_load">Sesi indir, %1$s</string>
+    <string name="drive_model_delete">Sesi sil</string>
+    <string name="drive_notice_title">Sesin koşulları</string>
+    <string name="drive_notice_who">%1$s GitHub’dan indirilir; GitHub IP adresini ve bu sesi aldığını görür.</string>
+    <string name="drive_error_net">İndirme başarısız. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="drive_error_space">Yeterli boş alan yok.</string>
+    <string name="drive_error_corrupt">Dosya bozuktu. Tekrar dene.</string>
+    <string name="drive_online">Çevrimiçi</string>
+    <string name="drive_map">Çevrimiçi harita</string>
+    <string name="drive_map_who">Bölgelerin dışındaki haritayı doldurur. OpenFreeMap IP adresini ve haritanın hangi kısmına baktığını görür.</string>
+    <string name="drive_traffic">Sürerken canlı trafik</string>
+    <string name="drive_traffic_who">Sürüş planlarken ve yolda üç dakikada bir. Autobahn GmbH (Almanya) rotanın otoyol numaralarını öğrenir. İspanya, Hollanda ve New York tam liste gönderir, rotan hakkında bir şey öğrenmez. Kendi TomTom anahtarınla TomTom rotanın çevresini öğrenir. Hepsi IP adresini görür.</string>
+    <string name="drive_cameras">Hız kameraları</string>
+    <string name="drive_cameras_about">Kamera konumları bölgeyle gelir ve cihazında denetlenir. Hiçbir şey gönderilmez. Yasa ülkeye göre değişir; açtıklarından sen sorumlusun.</string>
+    <string name="drive_cameras_none">Bunu ülkesine göre ayarlamak için bölge indir.</string>
+    <string name="drive_law_fixed">Sabit kameralar duyurulabilir (%1$s).</string>
+    <string name="drive_law_forbidden">Sürüş sırasında uyarı yasak (%1$s).</string>
+    <string name="drive_law_unknown">Buradaki yasayı kontrol etmedik.</string>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search">On vas?</string>
+    <string name="home_locate">Mostra on soc</string>
+    <string name="home_round">Surt i prou</string>
+    <string name="home_minutes">%1$d minuts</string>
+    <string name="home_menu_open">Tria de durada oberta</string>
+    <string name="home_menu_closed">Tria de durada tancada</string>
+    <string name="home_walks">Sortides passades</string>
+    <string name="home_regions">Regions</string>
+    <string name="home_settings">Configuració</string>
+    <string name="home_credit_desc">© OpenStreetMap, mostra les fonts</string>
+    <string name="home_no_region">Primer baixa una regió. Després mapa, cerca i rutes funcionen sense connexió.</string>
+    <string name="home_load_region">Baixa una regió</string>
+    <string name="home_ask">Longcut fa servir la teva ubicació per sortir des d’on ets i guiar-te.</string>
+    <string name="home_allow">Permet la ubicació</string>
+    <string name="home_blocked">L’accés a la ubicació està denegat. El pots permetre a la configuració de l’app.</string>
+    <string name="home_app_settings">Configuració de l’app</string>
+    <string name="home_approximate">Només es permet la ubicació aproximada. Per sortir d’aquí i per al guiatge cal la precisa.</string>
+    <string name="home_allow_precise">Ubicació precisa</string>
+    <string name="home_off">La ubicació està desactivada.</string>
+    <string name="home_turn_on">Activa la ubicació</string>
+    <string name="home_searching">Buscant la teva ubicació</string>
+    <string name="home_outside">Ets fora de les regions baixades.</string>
+    <string name="home_regions_show">Mostra les regions</string>
+    <string name="home_inaccurate">La teva ubicació només té una precisió de %1$s.</string>
+    <string name="home_long_press">Mantén premut el mapa per triar destinació.</string>
+</resources>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_step">Stap %1$d van %2$d</string>
+    <string name="welcome_next">Verder</string>
+    <string name="welcome_skip_likes">Verder zonder voorkeuren</string>
+    <string name="welcome_skip_region">Verder zonder regio</string>
+    <string name="welcome_done">Kaart openen</string>
+    <string name="welcome_profile_title">Hoe ga je op pad?</string>
+    <string name="welcome_profile_body">Longcut zoekt de mooiste weg voor je, niet de snelste.</string>
+    <string name="welcome_likes_title">Waar kom je graag langs?</string>
+    <string name="welcome_likes_body">Tik aan wat je leuk vindt. Je routes gaan die kant op.</string>
+    <string name="welcome_region_title">Download je regio</string>
+    <string name="welcome_region_body">Kaart, zoeken en routes staan dan op je telefoon en werken offline.</string>
+    <string name="welcome_region_without">Zonder regio is er geen kaart en geen route. Je kunt er later een toevoegen.</string>
+    <string name="welcome_permission_title">Mag Longcut mee?</string>
+    <string name="welcome_permission_body">Je kunt op allebei nee zeggen en toch routes plannen.</string>
+    <string name="welcome_location">Locatie</string>
+    <string name="welcome_location_why">Om te plannen vanaf waar je bent en je te leiden. Je locatie blijft op je telefoon.</string>
+    <string name="welcome_location_allow">Locatie toestaan</string>
+    <string name="welcome_location_denied">Niet toegestaan. Kies zelf je startpunt of sta het later toe in de Android-instellingen. Begeleiding vraagt precieze locatie.</string>
+    <string name="welcome_notify">Meldingen</string>
+    <string name="welcome_notify_why">Toont de volgende afslag tijdens het begeleiden, met het scherm uit.</string>
+    <string name="welcome_notify_allow">Meldingen toestaan</string>
+    <string name="welcome_notify_denied">Niet toegestaan. Je ziet afslagen alleen met de app open. Wijzig dit in de Android-instellingen.</string>
+    <string name="welcome_granted">Toegestaan</string>
+    <string name="welcome_skip_all">Overslaan</string>
+    <string name="welcome_skip_keys">Verder zonder sleutel</string>
+    <string name="welcome_replay">Introductie opnieuw tonen</string>
+    <string name="welcome_taste_title">Je routes gaan nu meer naar</string>
+    <string name="welcome_taste_none">Niets gekozen. Routes worden op hun algehele schoonheid beoordeeld.</string>
+    <string name="welcome_taste_spoken">%1$s, gewicht %2$d procent</string>
+    <string name="welcome_practice_title">Kies een weg</string>
+    <string name="welcome_practice_body">Voor elke bestemming krijg je er tot drie, opgehangen als borden aan een paal. Probeer het hier.</string>
+    <string name="welcome_practice_invented">Een voorbeeld. De cijfers zijn verzonnen.</string>
+    <string name="welcome_practice_denia">Een voorbeeldroute in Dénia.</string>
+    <string name="welcome_practice_tap">Tik op een van de borden.</string>
+    <string name="welcome_practice_scenic">De ruit markeert de mooiste weg. Die duurt meestal langer.</string>
+    <string name="welcome_practice_balanced">Twee strepen: wat moois voor een kleine omweg.</string>
+    <string name="welcome_practice_direct">Eén streep: de korte weg, voor als je haast hebt.</string>
+    <string name="welcome_keys_title">Wensen in je eigen woorden</string>
+    <string name="welcome_keys_body">Met een sleutel van een AI-dienst typ je waar je zin in hebt en laat je een route beschrijven. Er is een gratis manier om er een te krijgen.</string>
+    <string name="welcome_keys_without">Kaart, zoeken, routes en begeleiding werken zonder sleutel.</string>
+    <string name="welcome_keys_open">Sleutel instellen</string>
+    <string name="welcome_keys_change">Je sleutels</string>
+</resources>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Szukaj celu</string>
+    <string name="search_hint_start">Szukaj startu</string>
+    <string name="search_clear">Wyczyść pole</string>
+    <string name="search_my_location">Moja lokalizacja</string>
+    <string name="search_recents">Ostatnie miejsca</string>
+    <string name="search_recents_clear">Wyczyść historię</string>
+    <string name="search_cat_beach">Plaża</string>
+    <string name="search_cat_viewpoint">Punkt widokowy</string>
+    <string name="search_cat_park">Park</string>
+    <string name="search_cat_station">Stacja</string>
+    <string name="search_none">Nic nie ma. Sprawdź pisownię albo spróbuj innego słowa.</string>
+    <string name="search_no_region">Wyszukiwanie działa po pobraniu regionu.</string>
+    <string name="search_load_region">Pobierz region</string>
+</resources>

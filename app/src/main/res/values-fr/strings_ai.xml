@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">IA et clés</string>
+    <string name="ai_intro">Tout est facultatif. Carte, recherche, itinéraires et guidage marchent sans rien de tout ça. Longcut n’envoie rien à ces services tant que tu n’appuies pas. Les clés restent sur ce téléphone, chiffrées.</string>
+    <string name="ai_saved">Clé enregistrée</string>
+    <string name="ai_openrouter">OpenRouter</string>
+    <string name="ai_openrouter_cost">Modèles gratuits sans carte bancaire : 20 requêtes par minute, 50 par jour. À partir de 18 ans. En date de décembre 2026.</string>
+    <string name="ai_gemini">Google Gemini</string>
+    <string name="ai_gemini_cost">Google a une offre gratuite, mais ses conditions n’autorisent des applis pour les personnes dans l’EEE, en Suisse et au Royaume-Uni qu’avec les services payants. Si tu y habites, active d’abord la facturation chez Google ou prends OpenRouter. À partir de 18 ans. En date de décembre 2026.</string>
+    <string name="ai_openai">OpenAI</string>
+    <string name="ai_openai_cost">Payé à l’avance, au moins 5 dollars américains. Un abonnement ChatGPT est à part. En date de décembre 2026.</string>
+    <string name="ai_anthropic">Anthropic (Claude)</string>
+    <string name="ai_anthropic_cost">Regarde d’abord les prix d’Anthropic. Nous n’avons pas trouvé d’offre gratuite.</string>
+    <string name="ai_own">Ton propre serveur</string>
+    <string name="ai_own_cost">Tout serveur avec une interface compatible OpenAI. Tu paies ce que coûte ton serveur.</string>
+    <string name="ai_tomtom">Trafic TomTom</string>
+    <string name="ai_tomtom_cost">Requêtes gratuites chaque mois sans carte bancaire, 20 000 pour le trafic. Avec la clé, Longcut affiche le trafic partout où TomTom en a. Active le trafic en direct sous Conduite. En date de décembre 2026.</string>
+    <string name="ai_open_page">Ouvrir la page officielle</string>
+    <string name="ai_address">Adresse du serveur</string>
+    <string name="ai_address_hint">En https, ou http://127.0.0.1 sur ce téléphone. Finit souvent par /v1.</string>
+    <string name="ai_key">Clé</string>
+    <string name="ai_key_saved">Clé enregistrée, saisis-en une nouvelle pour la remplacer</string>
+    <string name="ai_paste">Coller et vider le presse-papiers</string>
+    <string name="ai_check">Tester</string>
+    <string name="ai_checking">Vérification …</string>
+    <string name="ai_ok">La clé fonctionne.</string>
+    <string name="ai_ok_pick">La clé fonctionne. Choisis un modèle et enregistre.</string>
+    <string name="ai_no_models">Le service ne propose aucun modèle pour cette clé.</string>
+    <string name="ai_model">Modèle : %1$s</string>
+    <string name="ai_save">Enregistrer</string>
+    <string name="ai_delete">Supprimer la clé</string>
+    <string name="ai_replaces">Longcut utilise un seul service d’IA à la fois. Enregistrer ici remplace l’autre.</string>
+    <string name="ai_openrouter_sends">Envoyé : ton souhait tel que tu l’as écrit, ou pour une description la longueur, la durée, le dénivelé, la note de beauté, ce qui borde le chemin et les noms des lieux sur le trajet. Aucune coordonnée, rue, départ ou destination. OpenRouter dit ne pas enregistrer les demandes par défaut ; ce qu’en fait l’hébergeur d’un modèle gratuit dépend de lui.</string>
+    <string name="ai_tomtom_sends">Le test envoie à TomTom la clé et un point fixe à Dénia, pas ta position. Avec le trafic en direct, TomTom reçoit la zone autour de ton trajet quand tu conduis.</string>
+    <string name="ai_err_address">Cette adresse ne marche pas. Utilise https.</string>
+    <string name="ai_err_net">Le service n’a pas répondu. Vérifie ta connexion et réessaie.</string>
+    <string name="ai_err_key">Le service refuse la clé. Recopie-la ou crées-en une nouvelle.</string>
+    <string name="ai_err_limit">Ton quota est épuisé ou rien n’a été payé. Réessaie plus tard ou vérifie ton compte chez le service.</string>
+    <string name="ai_err_model">Ce modèle n’est pas disponible. Choisis-en un autre sous IA et clés.</string>
+    <string name="ai_err_refused">Le service a refusé de répondre.</string>
+    <string name="ai_err_cut">La réponse s’est interrompue avant la fin. Réessaie ou change de modèle.</string>
+    <string name="ai_err_answer">La réponse était inutilisable. Réessaie ou change de modèle.</string>
+    <string name="ai_wish_title">Dis ce qui te tente</string>
+    <string name="ai_wish_no_key">Il te faut une clé d’un service d’IA. Tout le reste marche sans.</string>
+    <string name="ai_setup">Ajouter une clé</string>
+    <string name="ai_wish_label">Ton souhait</string>
+    <string name="ai_wish_example">Une heure à pied au bord de la mer</string>
+    <string name="ai_wish_sends">Seul ce texte part vers %1$s. Pas ta position.</string>
+    <string name="ai_wish_send">Envoyer</string>
+    <string name="ai_waiting">En attente de la réponse …</string>
+    <string name="ai_wish_understood">Compris comme</string>
+    <string name="ai_wish_mode">Comment</string>
+    <string name="ai_wish_time">Durée</string>
+    <string name="ai_wish_to">Destination</string>
+    <string name="ai_wish_likes">En chemin</string>
+    <string name="ai_wish_unsaid">pas précisé</string>
+    <string name="ai_wish_minutes">%1$d minutes</string>
+    <string name="ai_wish_found">Trouvé sur ta carte</string>
+    <string name="ai_wish_nothing">Dis où tu veux aller ou combien de temps tu veux rester dehors.</string>
+    <string name="ai_wish_not_found">Ta carte ne connaît aucun lieu de ce nom.</string>
+    <string name="ai_wish_search">Cherche-le toi-même</string>
+    <string name="ai_wish_go">Préparer le trajet</string>
+    <string name="ai_wish_round">Préparer une boucle</string>
+    <string name="ai_describe">Décrire ce chemin</string>
+    <string name="ai_describe_sends">Envoie des chiffres et des noms du trajet à ton service d’IA, aucune coordonnée.</string>
+    <string name="ai_describe_from">Écrit par ton service d’IA. Il peut se tromper.</string>
+    <string name="ai_sends">Envoyé : ton souhait tel que tu l’as écrit, ou pour une description la longueur, la durée, le dénivelé, la note de beauté, ce qui borde le chemin et les noms des lieux sur le trajet. Aucune coordonnée, rue, départ ou destination. Les conditions du service disent ce qu’il en fait.</string>
+    <string-array name="ai_openrouter_steps">
+        <item>Ouvre la page ci-dessous et connecte-toi ou crée un compte.</item>
+        <item>Crée une nouvelle clé et donne-lui un nom.</item>
+        <item>Copie la clé, reviens ici et appuie sur Coller.</item>
+        <item>Appuie sur Tester, choisis un modèle et enregistre. openrouter/free en choisit un gratuit pour toi.</item>
+    </string-array>
+    <string-array name="ai_gemini_steps">
+        <item>Ouvre la page ci-dessous et connecte-toi avec ton compte Google.</item>
+        <item>Appuie sur « Create API key ».</item>
+        <item>Copie la clé, reviens ici et appuie sur Coller.</item>
+        <item>Appuie sur Tester, choisis un modèle et enregistre.</item>
+    </string-array>
+    <string-array name="ai_openai_steps">
+        <item>Ouvre la page ci-dessous et connecte-toi. Pour ta première clé, OpenAI peut demander de vérifier un numéro de téléphone.</item>
+        <item>Ajoute du crédit à ton compte, puis crée une clé API.</item>
+        <item>Copie la clé, reviens ici et appuie sur Coller.</item>
+        <item>Appuie sur Tester, choisis un modèle et enregistre.</item>
+    </string-array>
+    <string-array name="ai_anthropic_steps">
+        <item>Ouvre la page ci-dessous et connecte-toi à la Claude Console.</item>
+        <item>Appuie sur « Create key ».</item>
+        <item>Copie la clé, reviens ici et appuie sur Coller.</item>
+        <item>Appuie sur Tester, choisis un modèle et enregistre.</item>
+    </string-array>
+    <string-array name="ai_own_steps">
+        <item>Saisis l’adresse de ton serveur.</item>
+        <item>S’il demande une clé, colle-la. Sinon laisse le champ vide.</item>
+        <item>Appuie sur Tester, choisis un modèle et enregistre.</item>
+    </string-array>
+    <string-array name="ai_tomtom_steps">
+        <item>Ouvre la page ci-dessous et crée un compte TomTom.</item>
+        <item>Sous « API &amp; SDK Keys » il y a déjà une « My first API key ». Copie-la.</item>
+        <item>Reviens ici, appuie sur Coller, puis Tester et Enregistrer. Le test consomme une requête de ton quota.</item>
+    </string-array>
+</resources>

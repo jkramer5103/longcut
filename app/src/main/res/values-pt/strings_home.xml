@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search">Para onde?</string>
+    <string name="home_locate">Mostrar onde estou</string>
+    <string name="home_round">Sair por aí</string>
+    <string name="home_minutes">%1$d minutos</string>
+    <string name="home_menu_open">Escolha de duração aberta</string>
+    <string name="home_menu_closed">Escolha de duração fechada</string>
+    <string name="home_walks">Passeios anteriores</string>
+    <string name="home_regions">Regiões</string>
+    <string name="home_settings">Definições</string>
+    <string name="home_credit_desc">© OpenStreetMap, ver fontes</string>
+    <string name="home_no_region">Descarrega primeiro uma região. Depois mapa, pesquisa e percursos funcionam sem rede.</string>
+    <string name="home_load_region">Descarregar região</string>
+    <string name="home_ask">O Longcut usa a tua localização para partir de onde estás e te guiar.</string>
+    <string name="home_allow">Permitir localização</string>
+    <string name="home_blocked">O acesso à localização está negado. Podes permiti-lo nas definições da app.</string>
+    <string name="home_app_settings">Definições da app</string>
+    <string name="home_approximate">Só a localização aproximada está permitida. Para partir daqui e para navegar é precisa a exata.</string>
+    <string name="home_allow_precise">Permitir exata</string>
+    <string name="home_off">A localização está desligada.</string>
+    <string name="home_turn_on">Ligar localização</string>
+    <string name="home_searching">A procurar a tua localização</string>
+    <string name="home_outside">Estás fora das regiões descarregadas.</string>
+    <string name="home_regions_show">Ver regiões</string>
+    <string name="home_inaccurate">A tua localização só tem precisão de %1$s.</string>
+    <string name="home_long_press">Mantém o mapa premido para escolher o destino.</string>
+</resources>

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_step">Passo %1$d di %2$d</string>
+    <string name="welcome_next">Avanti</string>
+    <string name="welcome_skip_likes">Avanti senza preferenze</string>
+    <string name="welcome_skip_region">Avanti senza regione</string>
+    <string name="welcome_done">Apri la mappa</string>
+    <string name="welcome_profile_title">Come ti muovi?</string>
+    <string name="welcome_profile_body">Longcut ti trova la via più bella, non la più veloce.</string>
+    <string name="welcome_likes_title">Cosa ti piace incontrare?</string>
+    <string name="welcome_likes_body">Tocca ciò che ti piace. I percorsi andranno da quella parte.</string>
+    <string name="welcome_region_title">Scarica la tua regione</string>
+    <string name="welcome_region_body">Mappa, ricerca e percorsi restano sul telefono e funzionano offline.</string>
+    <string name="welcome_region_without">Senza regione niente mappa né percorsi. Puoi aggiungerla dopo.</string>
+    <string name="welcome_permission_title">Longcut può venire con te?</string>
+    <string name="welcome_permission_body">Puoi dire di no a entrambi e preparare comunque percorsi.</string>
+    <string name="welcome_location">Posizione</string>
+    <string name="welcome_location_why">Per partire da dove sei e guidarti. La posizione resta sul telefono.</string>
+    <string name="welcome_location_allow">Consenti posizione</string>
+    <string name="welcome_location_denied">Non consentita. Scegli tu la partenza, o consentila dopo nelle impostazioni di Android. La guida richiede la posizione precisa.</string>
+    <string name="welcome_notify">Notifiche</string>
+    <string name="welcome_notify_why">Mostra la prossima svolta durante la guida, a schermo spento.</string>
+    <string name="welcome_notify_allow">Consenti notifiche</string>
+    <string name="welcome_notify_denied">Non consentite. Le svolte si vedono solo con l’app aperta. Puoi cambiarlo nelle impostazioni di Android.</string>
+    <string name="welcome_granted">Consentito</string>
+    <string name="welcome_skip_all">Salta</string>
+    <string name="welcome_skip_keys">Avanti senza chiave</string>
+    <string name="welcome_replay">Rivedi l’introduzione</string>
+    <string name="welcome_taste_title">Ora i tuoi percorsi puntano verso</string>
+    <string name="welcome_taste_none">Niente scelto. I percorsi si giudicano dalla bellezza complessiva.</string>
+    <string name="welcome_taste_spoken">%1$s, peso %2$d per cento</string>
+    <string name="welcome_practice_title">Scegli una via</string>
+    <string name="welcome_practice_body">Per ogni destinazione ne ricevi fino a tre, appese come cartelli a un palo. Prova qui.</string>
+    <string name="welcome_practice_invented">Un esempio. I numeri sono inventati.</string>
+    <string name="welcome_practice_denia">Un percorso di esempio a Dénia.</string>
+    <string name="welcome_practice_tap">Tocca uno dei cartelli.</string>
+    <string name="welcome_practice_scenic">Il rombo segna la via più bella. Di solito ci vuole di più.</string>
+    <string name="welcome_practice_balanced">Due barre: un po’ di bellezza per una piccola deviazione.</string>
+    <string name="welcome_practice_direct">Una barra: la via corta, quando hai fretta.</string>
+    <string name="welcome_keys_title">Desideri a parole tue</string>
+    <string name="welcome_keys_body">Con una chiave di un servizio di IA scrivi cosa ti va e ti fai descrivere un percorso. C’è un modo gratuito per averne una.</string>
+    <string name="welcome_keys_without">Mappa, ricerca, percorsi e guida funzionano senza chiave.</string>
+    <string name="welcome_keys_open">Aggiungi una chiave</string>
+    <string name="welcome_keys_change">Le tue chiavi</string>
+</resources>

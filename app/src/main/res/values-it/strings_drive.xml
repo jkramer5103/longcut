@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_say_camera_now">Autovelox adesso.</string>
+    <string name="drive_say_camera">Autovelox tra %1$d metri.</string>
+    <string name="drive_say_camera_limit">Autovelox tra %1$d metri, limite %2$d.</string>
+    <string name="drive_say_slow">Vai troppo forte.</string>
+    <string name="drive_offer_closed">Strada chiusa più avanti. C’è un’altra via.</string>
+    <string name="drive_take">Cambia via</string>
+    <string name="drive_keep">Resta su questa</string>
+    <string name="drive_camera">Autovelox</string>
+    <string name="drive_too_fast">Troppo forte</string>
+    <string name="drive_limit">limite</string>
+    <string name="drive_limit_assumed">limite usuale</string>
+    <string name="drive_no_limit">senza limite</string>
+    <string name="drive_speed">km/h</string>
+    <plurals name="drive_offer_jam">
+        <item quantity="one">Coda più avanti. Un’altra via fa risparmiare %d minuto.</item>
+        <item quantity="many">Coda più avanti. Un’altra via fa risparmiare %d minuti.</item>
+        <item quantity="other">Coda più avanti. Un’altra via fa risparmiare %d minuti.</item>
+    </plurals>
+    <string name="drive_exit">Uscita %1$s</string>
+    <string name="drive_title">Guida in auto</string>
+    <string name="drive_what">Voce, traffico, autovelox, mappa online</string>
+    <string name="drive_voice">Voce</string>
+    <string name="drive_female">Femminile</string>
+    <string name="drive_male">Maschile</string>
+    <string name="drive_model_about">Una voce naturale che parla sul tuo dispositivo, una volta scaricata.</string>
+    <string name="drive_model_on">Voce naturale installata</string>
+    <string name="drive_model_off">Uso la voce di sistema</string>
+    <string name="drive_model_load">Scarica la voce, %1$s</string>
+    <string name="drive_model_delete">Elimina la voce</string>
+    <string name="drive_notice_title">Condizioni della voce</string>
+    <string name="drive_notice_who">%1$s si scarica da GitHub, che vede il tuo indirizzo IP e che prendi questa voce.</string>
+    <string name="drive_error_net">Download non riuscito. Controlla la connessione e riprova.</string>
+    <string name="drive_error_space">Spazio libero insufficiente.</string>
+    <string name="drive_error_corrupt">Il file era danneggiato. Riprova.</string>
+    <string name="drive_online">Online</string>
+    <string name="drive_map">Mappa online</string>
+    <string name="drive_map_who">Riempie la mappa fuori dalle tue regioni. OpenFreeMap vede il tuo indirizzo IP e quale parte di mappa guardi.</string>
+    <string name="drive_traffic">Traffico in diretta in auto</string>
+    <string name="drive_traffic_who">Quando prepari un viaggio e ogni tre minuti in marcia. Autobahn GmbH (Germania) viene a sapere i numeri delle autostrade del percorso. Spagna, Paesi Bassi e New York mandano elenchi completi e non sanno nulla del percorso. Con la tua chiave TomTom, TomTom sa la zona attorno al percorso. Tutti vedono il tuo indirizzo IP.</string>
+    <string name="drive_cameras">Autovelox</string>
+    <string name="drive_cameras_about">Le posizioni arrivano con la regione e si controllano sul dispositivo. Non parte nulla. La legge cambia da paese a paese e sei tu responsabile di ciò che attivi.</string>
+    <string name="drive_cameras_none">Scarica una regione per impostarlo per il suo paese.</string>
+    <string name="drive_law_fixed">Gli autovelox fissi si possono annunciare (%1$s).</string>
+    <string name="drive_law_forbidden">Gli avvisi durante la guida sono vietati (%1$s).</string>
+    <string name="drive_law_unknown">Qui non abbiamo controllato la legge.</string>
+</resources>

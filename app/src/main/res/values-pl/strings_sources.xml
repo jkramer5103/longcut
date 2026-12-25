@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Źródła</string>
+    <string name="sources_regions">Twoje regiony</string>
+    <string name="sources_date">Dane mapy z %1$s</string>
+    <string name="sources_map">Mapa i trasy</string>
+    <string name="sources_relief">Rzeźba terenu</string>
+    <string name="sources_software">Czcionki i oprogramowanie</string>
+    <string name="sources_own">Ta aplikacja</string>
+    <string name="sources_osm">Drogi, miejsca i wyszukiwanie</string>
+    <string name="sources_protomaps">Kafelki mapy</string>
+    <string name="sources_openfreemap">Kafelki z internetu, jeśli je włączysz</string>
+    <string name="sources_worldcover">Pokrycie terenu</string>
+    <string name="sources_canopy">Wysokość drzew dla cienia</string>
+    <string name="sources_scenic">Oceny, na których uczył się wskaźnik urody</string>
+    <string name="sources_mapterhorn">Rzeźba na mapie, zbudowana z poniższych źródeł</string>
+    <string name="sources_copernicus">Wysokości na świecie</string>
+    <string name="sources_dem_hh">Wysokości w Hamburgu</string>
+    <string name="sources_dem_sh">Wysokości w Szlezwiku-Holsztynie</string>
+    <string name="sources_dem_ni">Wysokości w Dolnej Saksonii</string>
+    <string name="sources_dem_es">Wysokości w Hiszpanii</string>
+    <string name="sources_font_ui">Czcionka aplikacji</string>
+    <string name="sources_font_map">Czcionka na mapie</string>
+    <string name="sources_symbols">Ikony</string>
+    <string name="sources_maplibre">Rysuje mapę</string>
+    <string name="sources_android">Elementy aplikacji</string>
+    <string name="sources_rust">Elementy liczenia tras</string>
+    <string name="sources_fst">Indeks wyszukiwania</string>
+    <string name="sources_longcut">Kod źródłowy Longcut</string>
+    <string name="sources_web">Otwórz stronę</string>
+</resources>

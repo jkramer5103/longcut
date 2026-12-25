@@ -66,6 +66,7 @@
     <string name="route_shape">Forma de la ruta circular</string>
     <plurals name="route_found">
         <item quantity="one">%d ruta encontrada</item>
+        <item quantity="many">%d rutas encontradas</item>
         <item quantity="other">%d rutas encontradas</item>
     </plurals>
 </resources>

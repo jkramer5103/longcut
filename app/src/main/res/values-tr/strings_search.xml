@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Hedef ara</string>
+    <string name="search_hint_start">Başlangıç ara</string>
+    <string name="search_clear">Metni temizle</string>
+    <string name="search_my_location">Konumum</string>
+    <string name="search_recents">Son yerler</string>
+    <string name="search_recents_clear">Geçmişi temizle</string>
+    <string name="search_cat_beach">Plaj</string>
+    <string name="search_cat_viewpoint">Seyir noktası</string>
+    <string name="search_cat_park">Park</string>
+    <string name="search_cat_station">İstasyon</string>
+    <string name="search_none">Sonuç yok. Yazımı kontrol et ya da başka kelime dene.</string>
+    <string name="search_no_region">Arama bir bölge indirince çalışır.</string>
+    <string name="search_load_region">Bölge indir</string>
+</resources>

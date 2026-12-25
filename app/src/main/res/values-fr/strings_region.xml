@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="region_title">Régions</string>
+    <string name="region_date">Données du %1$s</string>
+    <string name="region_installed">Sur ce téléphone</string>
+    <string name="region_installed_size">Sur ce téléphone, %1$s</string>
+    <string name="region_load">Télécharger</string>
+    <string name="region_update">Mettre à jour</string>
+    <string name="region_pause">Pause</string>
+    <string name="region_resume">Reprendre</string>
+    <string name="region_discard">Abandonner</string>
+    <string name="region_progress">%1$s sur %2$s</string>
+    <string name="region_paused">En pause à %1$s sur %2$s</string>
+    <string name="region_checking">Vérification des fichiers</string>
+    <string name="region_progress_desc">Téléchargement de %1$s</string>
+    <string name="region_err_net">Pas de connexion. Ce que tu as téléchargé est conservé.</string>
+    <string name="region_err_space">Pas assez de stockage. Libère de la place et réessaie.</string>
+    <string name="region_err_corrupt">Un fichier est arrivé abîmé. Reprends pour le retélécharger.</string>
+    <string name="region_err_import">Ce fichier est abîmé ou n’est pas une région Longcut.</string>
+    <string name="region_asking">Recherche des régions</string>
+    <string name="region_unreachable">Pas de connexion, la liste des régions n’a pas pu être chargée.</string>
+    <string name="region_none_offered">Aucune région n’est encore publiée.</string>
+    <string name="region_import">Importer un fichier</string>
+    <string name="region_importing">Lecture du fichier</string>
+    <string name="region_delete_title">Supprimer %1$s ?</string>
+    <string name="region_delete_text">Libère %1$s. Sans elle, ni carte ni trajet dans cette zone.</string>
+    <string name="region_ask">Voir ce qu’on peut télécharger</string>
+    <string name="region_ask_why">Charge la liste depuis GitHub. Rien ne part en ligne avant que tu appuies.</string>
+    <string name="region_list_broken">La liste des régions est arrivée abîmée.</string>
+    <string name="region_list_newer">Cette liste demande une version plus récente de Longcut.</string>
+    <string name="region_needs_app">Cette région demande une version plus récente de Longcut.</string>
+    <string name="region_err_gone">Cette région n’est plus proposée. Tu peux abandonner le téléchargement.</string>
+</resources>

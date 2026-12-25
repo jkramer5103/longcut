@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Cerca destinazione</string>
+    <string name="search_hint_start">Cerca partenza</string>
+    <string name="search_clear">Cancella testo</string>
+    <string name="search_my_location">La mia posizione</string>
+    <string name="search_recents">Posti recenti</string>
+    <string name="search_recents_clear">Cancella cronologia</string>
+    <string name="search_cat_beach">Spiaggia</string>
+    <string name="search_cat_viewpoint">Belvedere</string>
+    <string name="search_cat_park">Parco</string>
+    <string name="search_cat_station">Stazione</string>
+    <string name="search_none">Nessun risultato. Controlla come è scritto o prova un’altra parola.</string>
+    <string name="search_no_region">La ricerca funziona dopo che hai scaricato una regione.</string>
+    <string name="search_load_region">Scarica regione</string>
+</resources>

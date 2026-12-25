@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="places_food">Boodschappen</string>
+    <string name="places_bakery">Bakker</string>
+    <string name="places_cafe">Café</string>
+    <string name="places_restaurant">Restaurant</string>
+    <string name="places_pharmacy">Apotheek</string>
+    <string name="places_atm">Bank of automaat</string>
+    <string name="places_toilets">Toiletten</string>
+    <string name="places_water">Drinkwater</string>
+    <string name="places_bike">Fietsenwinkel</string>
+    <string name="places_fuel">Tankstation</string>
+    <string name="places_shops">Alle winkels</string>
+    <string name="places_kind_supermarket">Supermarkt</string>
+    <string name="places_kind_shop">Winkel</string>
+    <string name="places_kind_mall">Winkelcentrum</string>
+    <string name="places_kind_other">Plek</string>
+    <string name="places_shop_of">Winkel (%s)</string>
+    <string name="places_open">Open</string>
+    <string name="places_closed">Dicht</string>
+    <string name="places_unknown">Tijden onbekend</string>
+    <string name="places_open_now">Nu open</string>
+    <string name="places_open_now_detail">Plekken zonder leesbare tijden vallen af.</string>
+    <string name="places_on_map">Toon op kaart</string>
+    <string name="places_none">Niets van dit soort op de geladen kaarten.</string>
+    <string name="places_none_open">Hier is niets waarvan we weten dat het nu open is. Zet ‘Nu open’ uit om alles te zien.</string>
+    <string name="places_no_location">Wachten op je locatie.</string>
+    <string name="places_open_sentence">Nu open.</string>
+    <string name="places_open_always">Dag en nacht open.</string>
+    <string name="places_open_until">Open tot %s.</string>
+    <string name="places_opens">Dicht. Opent %s.</string>
+    <string name="places_closed_sentence">Nu dicht.</string>
+    <string name="places_hours_missing">Openingstijden staan niet op de kaart.</string>
+    <string name="places_hours_unread">Uit de openingstijden blijkt niet of het open is.</string>
+    <string name="places_tomorrow">morgen om %s</string>
+    <string name="places_on_day">%1$s om %2$s</string>
+    <string name="places_closed_arrival">Dicht tegen de tijd dat je er bent.</string>
+    <string name="places_closed_arrival_opens">Dicht tegen de tijd dat je er bent. Opent %s.</string>
+    <string name="places_route">Route erheen</string>
+    <string name="places_away">%s hiervandaan</string>
+    <string name="places_call">Bel %s</string>
+    <string name="places_website">Open %s</string>
+    <string name="places_no_app">Geen app op deze telefoon kan dat openen.</string>
+    <string name="places_wheelchair_yes">Rolstoeltoegankelijk.</string>
+    <string name="places_wheelchair_limited">Deels rolstoeltoegankelijk.</string>
+    <string name="places_wheelchair_no">Niet rolstoeltoegankelijk.</string>
+    <string name="places_hours">Openingstijden</string>
+    <string name="places_hours_raw">Zoals op OpenStreetMap ingevoerd:</string>
+    <string name="places_today">Vandaag</string>
+    <string name="places_day_unknown">Onbekend</string>
+    <string name="places_all_day">Hele dag</string>
+    <string name="places_gone">Deze plek staat niet meer op de kaart.</string>
+    <plurals name="places_list">
+        <item quantity="one">Lijst (%d plek)</item>
+        <item quantity="other">Lijst (%d plekken)</item>
+    </plurals>
+</resources>

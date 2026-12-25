@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Bronnen</string>
+    <string name="sources_regions">Jouw regio’s</string>
+    <string name="sources_date">Kaartgegevens van %1$s</string>
+    <string name="sources_map">Kaart en routes</string>
+    <string name="sources_relief">Reliëf</string>
+    <string name="sources_software">Lettertypen en software</string>
+    <string name="sources_own">Deze app</string>
+    <string name="sources_osm">Paden, plekken en zoeken</string>
+    <string name="sources_protomaps">Kaarttegels</string>
+    <string name="sources_openfreemap">Kaarttegels van internet, als je ze aanzet</string>
+    <string name="sources_worldcover">Landbedekking</string>
+    <string name="sources_canopy">Boomhoogtes voor schaduw</string>
+    <string name="sources_scenic">Beoordelingen waarmee de schoonheidsscore is getraind</string>
+    <string name="sources_mapterhorn">Reliëf op de kaart, gemaakt uit de bronnen hieronder</string>
+    <string name="sources_copernicus">Hoogte wereldwijd</string>
+    <string name="sources_dem_hh">Hoogte in Hamburg</string>
+    <string name="sources_dem_sh">Hoogte in Sleeswijk-Holstein</string>
+    <string name="sources_dem_ni">Hoogte in Nedersaksen</string>
+    <string name="sources_dem_es">Hoogte in Spanje</string>
+    <string name="sources_font_ui">Lettertype van de app</string>
+    <string name="sources_font_map">Lettertype op de kaart</string>
+    <string name="sources_symbols">Pictogrammen</string>
+    <string name="sources_maplibre">Tekent de kaart</string>
+    <string name="sources_android">Bouwstenen van de app</string>
+    <string name="sources_rust">Bouwstenen van de routeberekening</string>
+    <string name="sources_fst">Index voor het zoeken</string>
+    <string name="sources_longcut">Broncode van Longcut</string>
+    <string name="sources_web">Website openen</string>
+</resources>

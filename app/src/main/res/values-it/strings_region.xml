@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="region_title">Regioni</string>
+    <string name="region_date">Dati mappa del %1$s</string>
+    <string name="region_installed">Su questo telefono</string>
+    <string name="region_installed_size">Su questo telefono, %1$s</string>
+    <string name="region_load">Scarica</string>
+    <string name="region_update">Aggiorna</string>
+    <string name="region_pause">Pausa</string>
+    <string name="region_resume">Riprendi</string>
+    <string name="region_discard">Annulla download</string>
+    <string name="region_progress">%1$s di %2$s</string>
+    <string name="region_paused">In pausa a %1$s di %2$s</string>
+    <string name="region_checking">Controllo dei file</string>
+    <string name="region_progress_desc">Download di %1$s</string>
+    <string name="region_err_net">Nessuna connessione. Quello che hai scaricato resta.</string>
+    <string name="region_err_space">Spazio insufficiente. Libera memoria e riprova.</string>
+    <string name="region_err_corrupt">Un file è arrivato danneggiato. Riprendi per riscaricarlo.</string>
+    <string name="region_err_import">Il file è danneggiato o non è una regione Longcut.</string>
+    <string name="region_asking">Cerco le regioni</string>
+    <string name="region_unreachable">Nessuna connessione, l’elenco delle regioni non si è potuto scaricare.</string>
+    <string name="region_none_offered">Non è stata ancora pubblicata nessuna regione.</string>
+    <string name="region_import">Importa da file</string>
+    <string name="region_importing">Lettura del file</string>
+    <string name="region_delete_title">Eliminare %1$s?</string>
+    <string name="region_delete_text">Libera %1$s. Senza, in questa zona niente mappa né percorsi.</string>
+    <string name="region_ask">Vedi cosa puoi scaricare</string>
+    <string name="region_ask_why">Scarica l’elenco da GitHub. Niente va in rete prima che tocchi.</string>
+    <string name="region_list_broken">L’elenco delle regioni è arrivato danneggiato.</string>
+    <string name="region_list_newer">Questo elenco richiede una versione più recente di Longcut.</string>
+    <string name="region_needs_app">Questa regione richiede una versione più recente di Longcut.</string>
+    <string name="region_err_gone">Questa regione non è più offerta. Puoi annullare il download.</string>
+</resources>

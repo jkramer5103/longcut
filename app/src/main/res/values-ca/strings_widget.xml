@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Surt i prou</string>
+    <string name="widget_description">Comença un circuit de 30, 60 o 90 minuts.</string>
+    <string name="widget_round">Circuit de %1$d minuts</string>
+</resources>

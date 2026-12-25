@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Ustawienia</string>
+    <string name="settings_profile">Czym się poruszasz</string>
+    <string name="settings_likes">Lubisz</string>
+    <string name="settings_guidance">Wskazówki</string>
+    <string name="settings_voice">Komunikaty głosowe</string>
+    <string name="settings_voice_hint">Zapowiada skręty i ładne miejsca</string>
+    <string name="settings_learned">Wyuczone</string>
+    <string name="settings_learned_more">Bardziej: %1$s</string>
+    <string name="settings_learned_less">Mniej: %1$s</string>
+    <string name="settings_learned_how">Z twoich ocen i dróg, które wybierasz. Zostaje na urządzeniu.</string>
+    <string name="settings_learned_nothing">Jeszcze nic</string>
+    <string name="settings_learned_nothing_hint">Oceń wyjście, a Longcut dopasuje się do ciebie.</string>
+    <string name="settings_reset">Wyzeruj naukę</string>
+    <string name="settings_reset_title">Wyzerować naukę?</string>
+    <string name="settings_reset_text">Longcut zapomni, czego nauczyły go oceny i trasy. Preferencje i zapisane wyjścia zostają.</string>
+    <string name="settings_reset_confirm">Wyzeruj</string>
+    <string name="settings_feat_sea">morze</string>
+    <string name="settings_feat_water">woda</string>
+    <string name="settings_feat_green">zieleń</string>
+    <string name="settings_feat_forest">las</string>
+    <string name="settings_feat_historic">zabytki</string>
+    <string name="settings_feat_view">widoki</string>
+    <string name="settings_feat_quiet">spokojne drogi</string>
+    <string name="settings_feat_tree_shade">cień drzew</string>
+    <string name="settings_feat_canyon">cień między budynkami</string>
+    <string name="settings_feat_lively">ruchliwe ulice</string>
+    <string name="settings_feat_remote">odludzie</string>
+    <string name="settings_feat_ugly">brzydkie odcinki</string>
+    <string name="settings_app">Mapy i język</string>
+    <string name="settings_regions">Regiony</string>
+    <string name="settings_regions_none">Nic jeszcze nie pobrano</string>
+    <string name="settings_language">Język aplikacji</string>
+    <string name="settings_privacy">Prywatność</string>
+    <string name="settings_privacy_text">Wszystko zostaje na urządzeniu. Longcut łączy się z siecią tylko na twoją prośbę, na przykład by pobrać region.</string>
+    <string name="settings_about">O aplikacji</string>
+    <string name="settings_sources">Źródła i licencje</string>
+    <string name="settings_version">Wersja</string>
+</resources>

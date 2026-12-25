@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search">Waarheen?</string>
+    <string name="home_locate">Toon mijn locatie</string>
+    <string name="home_round">Gewoon eropuit</string>
+    <string name="home_minutes">%1$d minuten</string>
+    <string name="home_menu_open">Duurkeuze open</string>
+    <string name="home_menu_closed">Duurkeuze dicht</string>
+    <string name="home_walks">Eerdere tochten</string>
+    <string name="home_regions">Regio’s</string>
+    <string name="home_settings">Instellingen</string>
+    <string name="home_credit_desc">© OpenStreetMap, bronnen tonen</string>
+    <string name="home_no_region">Download eerst een regio. Kaart, zoeken en routes werken dan offline.</string>
+    <string name="home_load_region">Regio downloaden</string>
+    <string name="home_ask">Longcut gebruikt je locatie om vanaf waar je bent te plannen en je te leiden.</string>
+    <string name="home_allow">Locatie toestaan</string>
+    <string name="home_blocked">Locatietoegang is geweigerd. Sta het toe in de app-instellingen.</string>
+    <string name="home_app_settings">App-instellingen</string>
+    <string name="home_approximate">Alleen je globale locatie is toegestaan. Routes vanaf hier en begeleiding vragen de precieze.</string>
+    <string name="home_allow_precise">Precieze locatie</string>
+    <string name="home_off">Locatie staat uit.</string>
+    <string name="home_turn_on">Locatie aanzetten</string>
+    <string name="home_searching">Je locatie zoeken</string>
+    <string name="home_outside">Je bent buiten je gedownloade regio’s.</string>
+    <string name="home_regions_show">Regio’s tonen</string>
+    <string name="home_inaccurate">Je locatie is maar op %1$s nauwkeurig.</string>
+    <string name="home_long_press">Houd de kaart ingedrukt om een bestemming te kiezen.</string>
+</resources>

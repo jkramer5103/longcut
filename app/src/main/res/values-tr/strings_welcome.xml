@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_step">Adım %1$d / %2$d</string>
+    <string name="welcome_next">İleri</string>
+    <string name="welcome_skip_likes">Tercihsiz devam et</string>
+    <string name="welcome_skip_region">Bölgesiz devam et</string>
+    <string name="welcome_done">Haritayı aç</string>
+    <string name="welcome_profile_title">Nasıl gidiyorsun?</string>
+    <string name="welcome_profile_body">Longcut sana en hızlı değil, en güzel yolu bulur.</string>
+    <string name="welcome_likes_title">Nerelerden geçmeyi seversin?</string>
+    <string name="welcome_likes_body">Sevdiklerine dokun. Rotaların oraya yönelir.</string>
+    <string name="welcome_region_title">Bölgeni indir</string>
+    <string name="welcome_region_body">Harita, arama ve rotalar telefonunda kalır ve çevrimdışı çalışır.</string>
+    <string name="welcome_region_without">Bölge olmadan harita ve rota yok. Sonra ekleyebilirsin.</string>
+    <string name="welcome_permission_title">Longcut sana eşlik etsin mi?</string>
+    <string name="welcome_permission_body">İkisine de hayır diyebilir, yine de rota planlayabilirsin.</string>
+    <string name="welcome_location">Konum</string>
+    <string name="welcome_location_why">Bulunduğun yerden planlamak ve yönlendirmek için. Konumun telefonda kalır.</string>
+    <string name="welcome_location_allow">Konuma izin ver</string>
+    <string name="welcome_location_denied">İzin yok. Başlangıcı kendin seç ya da sonra Android ayarlarından izin ver. Yönlendirme kesin konum ister.</string>
+    <string name="welcome_notify">Bildirimler</string>
+    <string name="welcome_notify_why">Yönlendirme sırasında ekran kapalıyken sonraki dönüşü gösterir.</string>
+    <string name="welcome_notify_allow">Bildirimlere izin ver</string>
+    <string name="welcome_notify_denied">İzin yok. Dönüşleri yalnızca uygulama açıkken görürsün. Android ayarlarından değiştirebilirsin.</string>
+    <string name="welcome_granted">İzin verildi</string>
+    <string name="welcome_skip_all">Atla</string>
+    <string name="welcome_skip_keys">Anahtarsız devam et</string>
+    <string name="welcome_replay">Tanıtımı yeniden göster</string>
+    <string name="welcome_taste_title">Rotaların artık şuna yöneliyor</string>
+    <string name="welcome_taste_none">Bir şey seçilmedi. Rotalar genel güzelliğe göre değerlendirilir.</string>
+    <string name="welcome_taste_spoken">%1$s, ağırlık yüzde %2$d</string>
+    <string name="welcome_practice_title">Bir yol seç</string>
+    <string name="welcome_practice_body">Her hedef için en fazla üç yol gelir, direğe asılı tabelalar gibi. Burada dene.</string>
+    <string name="welcome_practice_invented">Bir örnek. Sayılar uydurma.</string>
+    <string name="welcome_practice_denia">Dénia’da örnek bir rota.</string>
+    <string name="welcome_practice_tap">Tabelalardan birine dokun.</string>
+    <string name="welcome_practice_scenic">Baklava işareti en güzel yolu gösterir. Genelde daha uzun sürer.</string>
+    <string name="welcome_practice_balanced">İki çizgi: küçük bir sapmayla biraz güzellik.</string>
+    <string name="welcome_practice_direct">Tek çizgi: acelen varken kısa yol.</string>
+    <string name="welcome_keys_title">Kendi sözlerinle istek</string>
+    <string name="welcome_keys_body">Bir yapay zekâ hizmetinin anahtarıyla canının istediğini yazar, rotayı anlattırırsın. Anahtar almanın ücretsiz bir yolu var.</string>
+    <string name="welcome_keys_without">Harita, arama, rota ve yönlendirme anahtarsız çalışır.</string>
+    <string name="welcome_keys_open">Anahtar ekle</string>
+    <string name="welcome_keys_change">Anahtarların</string>
+</resources>

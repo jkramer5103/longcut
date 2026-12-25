@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search">Où vas-tu ?</string>
+    <string name="home_locate">Afficher ma position</string>
+    <string name="home_round">Juste sortir</string>
+    <string name="home_minutes">%1$d minutes</string>
+    <string name="home_menu_open">Choix de durée ouvert</string>
+    <string name="home_menu_closed">Choix de durée fermé</string>
+    <string name="home_walks">Balades passées</string>
+    <string name="home_regions">Régions</string>
+    <string name="home_settings">Réglages</string>
+    <string name="home_credit_desc">© OpenStreetMap, voir les sources</string>
+    <string name="home_no_region">Télécharge d’abord une région. Carte, recherche et trajets marchent ensuite hors ligne.</string>
+    <string name="home_load_region">Télécharger</string>
+    <string name="home_ask">Longcut utilise ta position pour partir d’où tu es et te guider.</string>
+    <string name="home_allow">Autoriser la position</string>
+    <string name="home_blocked">L’accès à la position est refusé. Tu peux l’autoriser dans les réglages de l’appli.</string>
+    <string name="home_app_settings">Réglages de l’appli</string>
+    <string name="home_approximate">Seule ta position approximative est autorisée. Les trajets d’ici et le guidage exigent la précise.</string>
+    <string name="home_allow_precise">Position précise</string>
+    <string name="home_off">La localisation est désactivée.</string>
+    <string name="home_turn_on">Activer la localisation</string>
+    <string name="home_searching">Recherche de ta position</string>
+    <string name="home_outside">Tu es hors des régions téléchargées.</string>
+    <string name="home_regions_show">Voir les régions</string>
+    <string name="home_inaccurate">Ta position n’est précise qu’à %1$s.</string>
+    <string name="home_long_press">Appuie longuement sur la carte pour choisir une destination.</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0dk</string>
+    <string name="unit_h">%1$d\u00A0sa</string>
+    <string name="unit_h_min">%1$d\u00A0sa %2$d\u00A0dk</string>
+    <string name="profile_foot">Yürüyüş</string>
+    <string name="profile_bike">Bisiklet</string>
+    <string name="profile_scooter">E-scooter</string>
+    <string name="profile_car">Araba</string>
+    <string name="like_sea">Deniz ve su</string>
+    <string name="like_green">Orman ve park</string>
+    <string name="like_historic">Eski şehirler</string>
+    <string name="like_view">Manzara</string>
+    <string name="like_quiet">Trafikten uzak</string>
+    <string name="like_shade">Gölge</string>
+    <string name="kind_scenic">En güzel</string>
+    <string name="kind_balanced">Dengeli</string>
+    <string name="kind_direct">Kısa yol</string>
+    <string name="kind_round">Tur</string>
+    <string name="err_outside">Bu yer indirdiğin bölgelerin dışında.</string>
+    <string name="err_no_way_start">Başlangıç noktanın yakınında yol yok.</string>
+    <string name="err_no_way_end">Hedefinin yakınında yol yok.</string>
+    <string name="err_no_route">Bu iki yeri bağlayan izinli bir rota yok.</string>
+    <string name="err_too_close">Zaten oradasın.</string>
+    <string name="err_too_far">Bu rota telefonda hesaplanamayacak kadar uzun.</string>
+    <string name="err_internal">Hesaplama başarısız. Tekrar dene.</string>
+    <string name="back">Geri</string>
+    <string name="close">Kapat</string>
+    <string name="cancel">Vazgeç</string>
+    <string name="retry">Tekrar dene</string>
+    <string name="delete">Sil</string>
+    <string name="map_desc">Harita</string>
+    <string name="map_credit">© OpenStreetMap</string>
+    <string name="map_point">Haritada nokta</string>
+</resources>

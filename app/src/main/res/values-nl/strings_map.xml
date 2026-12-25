@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_offline">Geen verbinding. Zonder kan de kaart buiten je regio’s ontbreken.</string>
+</resources>

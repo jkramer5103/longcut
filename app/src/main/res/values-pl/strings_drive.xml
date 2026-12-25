@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_say_camera_now">Teraz fotoradar.</string>
+    <string name="drive_say_camera">Fotoradar za %1$d metrów.</string>
+    <string name="drive_say_camera_limit">Fotoradar za %1$d metrów, limit %2$d.</string>
+    <string name="drive_say_slow">Jedziesz za szybko.</string>
+    <string name="drive_offer_closed">Droga przed tobą zamknięta. Jest inna.</string>
+    <string name="drive_take">Jedź nową</string>
+    <string name="drive_keep">Zostań na tej</string>
+    <string name="drive_camera">Fotoradar</string>
+    <string name="drive_too_fast">Za szybko</string>
+    <string name="drive_limit">limit</string>
+    <string name="drive_limit_assumed">zwykły limit</string>
+    <string name="drive_no_limit">bez limitu</string>
+    <string name="drive_speed">km/h</string>
+    <plurals name="drive_offer_jam">
+        <item quantity="one">Korek przed tobą. Inna droga oszczędzi %d minutę.</item>
+        <item quantity="few">Korek przed tobą. Inna droga oszczędzi %d minuty.</item>
+        <item quantity="many">Korek przed tobą. Inna droga oszczędzi %d minut.</item>
+        <item quantity="other">Korek przed tobą. Inna droga oszczędzi %d minuty.</item>
+    </plurals>
+    <string name="drive_exit">Zjazd %1$s</string>
+    <string name="drive_title">Jazda autem</string>
+    <string name="drive_what">Głos, ruch, fotoradary, mapa online</string>
+    <string name="drive_voice">Głos</string>
+    <string name="drive_female">Żeński</string>
+    <string name="drive_male">Męski</string>
+    <string name="drive_model_about">Naturalny głos, który po pobraniu mówi na twoim urządzeniu.</string>
+    <string name="drive_model_on">Naturalny głos zainstalowany</string>
+    <string name="drive_model_off">Używam głosu systemu</string>
+    <string name="drive_model_load">Pobierz głos, %1$s</string>
+    <string name="drive_model_delete">Usuń głos</string>
+    <string name="drive_notice_title">Warunki głosu</string>
+    <string name="drive_notice_who">%1$s pobiera się z GitHub, który widzi twój adres IP i to, że bierzesz ten głos.</string>
+    <string name="drive_error_net">Pobieranie nieudane. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="drive_error_space">Za mało wolnego miejsca.</string>
+    <string name="drive_error_corrupt">Plik był uszkodzony. Spróbuj ponownie.</string>
+    <string name="drive_online">Online</string>
+    <string name="drive_map">Mapa online</string>
+    <string name="drive_map_who">Uzupełnia mapę poza twoimi regionami. OpenFreeMap widzi twój adres IP i oglądany fragment mapy.</string>
+    <string name="drive_traffic">Ruch na żywo w aucie</string>
+    <string name="drive_traffic_who">Gdy planujesz przejazd i co trzy minuty w drodze. Autobahn GmbH (Niemcy) poznaje numery autostrad z twojej trasy. Hiszpania, Holandia i Nowy Jork wysyłają pełne listy i nie wiedzą nic o trasie. Z własnym kluczem TomTom poznaje okolicę trasy. Wszyscy widzą twój adres IP.</string>
+    <string name="drive_cameras">Fotoradary</string>
+    <string name="drive_cameras_about">Pozycje fotoradarów przychodzą z regionem i są sprawdzane na urządzeniu. Nic nie jest wysyłane. Prawo różni się między krajami, a za to, co włączysz, odpowiadasz ty.</string>
+    <string name="drive_cameras_none">Pobierz region, by ustawić to dla jego kraju.</string>
+    <string name="drive_law_fixed">Stałe fotoradary wolno zapowiadać (%1$s).</string>
+    <string name="drive_law_forbidden">Ostrzeżenia w czasie jazdy są zakazane (%1$s).</string>
+    <string name="drive_law_unknown">Tutejszego prawa nie sprawdziliśmy.</string>
+</resources>
