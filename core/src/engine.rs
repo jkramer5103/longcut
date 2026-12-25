@@ -202,6 +202,7 @@ impl Engine {
             "sun" => {
                 let a: At = arg(c.p)?;
                 valid(a.at)?;
+                clock(Some(a.time), 0)?;
                 let (az, alt) = sun::position(a.time, a.at[0], a.at[1]);
                 ok(json!({ "az": az, "alt": alt, "sunset": sun::next_sunset(a.time, a.at[0], a.at[1]) }))
             }
