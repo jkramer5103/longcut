@@ -86,6 +86,8 @@ import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
 import io.github.norobb.longcut.ui.Plan
 import io.github.norobb.longcut.ui.PlanStatus
+import io.github.norobb.longcut.ui.place.closedOnArrival
+import io.github.norobb.longcut.ui.place.closedText
 import io.github.norobb.longcut.ui.text
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
@@ -117,7 +119,13 @@ fun PlanOverlay(m: AppModel, map: MapState) {
             arriveBy = { m.arriveBy(it) }, start = m::start, round = { m.roundTrip(it) }, otherRounds = m::otherRounds,
         )
     }
-    PlanContent(plan, map, actions, m.settings.profile, sunset)
+    // Schließt das Ziel vor der Ankunft? Nur sagen, wenn der Kern es sicher weiß.
+    val closed by produceState<String?>(null, plan.to?.id, plan.route) {
+        val to = plan.to
+        val route = plan.route
+        value = if (to?.id == null || route == null) null else closedOnArrival(m.core, to.id, route.durS, m.zone(to.at))
+    }
+    PlanContent(plan, map, actions, m.settings.profile, sunset, closed = closed?.let { closedText(it) })
 }
 
 /** Bis zu welchem Meter die gewählte Route gezeichnet wird; `Double.MAX_VALUE` = ganz. */
@@ -144,6 +152,7 @@ fun PlanContent(
     sunset: Long? = null,
     startExpanded: Boolean = false,
     startTimeOpen: Boolean = false,
+    closed: String? = null,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp || maxWidth > maxHeight
@@ -181,7 +190,7 @@ fun PlanContent(
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         Header(plan, actions)
                         if (!pinned) StartButton(plan, profile, actions)
-                        Body(plan, actions, sunset, startTimeOpen)
+                        Body(plan, actions, sunset, startTimeOpen, closed)
                     }
                     if (pinned) StartButton(plan, profile, actions)
                 }
@@ -223,7 +232,7 @@ fun PlanContent(
                 ) {
                     Handle(expanded) { expanded = it }
                     Column(Modifier.weight(1f, fill = false).nestedScroll(pull).verticalScroll(scroll)) {
-                        Body(plan, actions, sunset, startTimeOpen)
+                        Body(plan, actions, sunset, startTimeOpen, closed)
                     }
                     StartButton(plan, profile, actions)
                 }
@@ -289,7 +298,7 @@ private fun Place(icon: Int, name: String, spoken: String, action: String, stron
 }
 
 @Composable
-private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean) {
+private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean, closed: String?) {
     plan.roundMin?.let { RoundChoice(it, actions.round) }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -301,7 +310,7 @@ private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, st
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when {
                 status != plan.status -> Unit // ausblendender Zustand: seine Daten sind schon ersetzt
-                status == PlanStatus.READY -> if (plan.roundMin != null) RoundBody(plan, actions, sunset) else RouteBody(plan, actions, startTimeOpen)
+                status == PlanStatus.READY -> if (plan.roundMin != null) RoundBody(plan, actions, sunset) else RouteBody(plan, actions, startTimeOpen, closed)
                 status == PlanStatus.FAILED -> Failed(plan, actions)
                 else -> Loading(plan)
             }

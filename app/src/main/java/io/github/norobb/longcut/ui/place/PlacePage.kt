@@ -1,0 +1,199 @@
+package io.github.norobb.longcut.ui.place
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.CoreError
+import io.github.norobb.longcut.core.Open
+import io.github.norobb.longcut.core.Place
+import io.github.norobb.longcut.core.PlaceReq
+import io.github.norobb.longcut.ui.AppModel
+import io.github.norobb.longcut.ui.Sign
+import io.github.norobb.longcut.ui.distance
+import io.github.norobb.longcut.ui.settings.ListPage
+import io.github.norobb.longcut.ui.settings.header
+import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.Plate
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import java.util.Locale
+
+/** Alles zu einem Ort; `place` null = lädt noch oder gibt es nicht mehr. */
+data class PlaceUi(val loading: Boolean = true, val place: Place? = null, val week: List<Day> = emptyList(), val now: LocalDateTime = LocalDateTime.now())
+
+@Composable
+fun PlacePage(m: AppModel, id: String) {
+    var ui by remember { mutableStateOf(PlaceUi()) }
+    val res = LocalResources.current
+    val ctx = LocalContext.current
+    LaunchedEffect(id) {
+        ui = try {
+            val bare = m.core.place(PlaceReq(id))
+            if (bare == null) PlaceUi(false) else {
+                val zone: ZoneId = m.zone(bare.at)
+                val now = System.currentTimeMillis() / 1000
+                val local = LocalDateTime.ofInstant(java.time.Instant.ofEpochSecond(now), zone)
+                val here = m.here?.at
+                val p = m.core.place(PlaceReq(id, now, zone.offsetAt(now)))
+                val week = if (bare.openingHours.isEmpty()) emptyList() else week(local.toLocalDate(), zone) { t, tz -> m.core.place(PlaceReq(id, t, tz)) }
+                PlaceUi(false, p?.copy(distM = here?.let { meters(it, p.at) }), week, local)
+            }
+        } catch (_: CoreError) {
+            PlaceUi(false)
+        }
+    }
+    PlaceContent(
+        ui, back = m::back,
+        go = { ui.place?.let { m.goTo(it.hit(res)) } },
+        call = { open(ctx, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) },
+        web = { open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
+    )
+}
+
+private fun meters(a: List<Double>, b: List<Double>) = FloatArray(1).also { android.location.Location.distanceBetween(a[0], a[1], b[0], b[1], it) }[0].toDouble()
+
+private fun open(ctx: Context, i: Intent) {
+    try { ctx.startActivity(i) } catch (_: ActivityNotFoundException) { Toast.makeText(ctx, R.string.places_no_app, Toast.LENGTH_LONG).show() }
+}
+
+private fun time(t: LocalTime, locale: Locale): String = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(t)
+
+/** „18:00“, „morgen um 09:00“ oder „Montag um 09:00“. */
+@Composable
+private fun whenText(t: LocalDateTime, today: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val clock = time(t.toLocalTime(), locale)
+    return when (t.toLocalDate()) {
+        today -> clock
+        today.plusDays(1) -> stringResource(R.string.places_tomorrow, clock)
+        else -> stringResource(R.string.places_on_day, DateTimeFormatter.ofPattern(if (t.toLocalDate() < today.plusDays(7)) "EEEE" else "d MMMM", locale).format(t), clock)
+    }
+}
+
+/** Offen-Stand als Satz. Unbekannt ist nicht geschlossen. */
+@Composable
+private fun sentence(p: Place, today: LocalDate): String {
+    val next = localTime(p.next)
+    return when (p.open) {
+        Open.OPEN -> when {
+            next != null -> stringResource(R.string.places_open_until, whenText(next, today))
+            p.openingHours == "24/7" -> stringResource(R.string.places_open_always)
+            else -> stringResource(R.string.places_open_sentence)
+        }
+        Open.CLOSED -> if (next != null) stringResource(R.string.places_opens, whenText(next, today)) else stringResource(R.string.places_closed_sentence)
+        else -> stringResource(if (p.openingHours.isEmpty()) R.string.places_hours_missing else R.string.places_hours_unread)
+    }
+}
+
+/** Hinweis auf der Routenansicht; `next` ist die Ortszeit der nächsten Öffnung oder leer. */
+@Composable
+fun closedText(next: String): String {
+    val t = localTime(next) ?: return stringResource(R.string.places_closed_arrival)
+    return stringResource(R.string.places_closed_arrival_opens, whenText(t, LocalDate.now()))
+}
+
+private val WHEELCHAIR = mapOf("yes" to R.string.places_wheelchair_yes, "limited" to R.string.places_wheelchair_limited, "no" to R.string.places_wheelchair_no)
+
+@Composable
+fun PlaceContent(ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: (String) -> Unit = {}, web: (String) -> Unit = {}) {
+    val res = LocalResources.current
+    val p = ui.place
+    ListPage(p?.title(res).orEmpty(), back) {
+        if (p == null) {
+            if (!ui.loading) item { Text(stringResource(R.string.places_gone), Modifier.padding(16.dp), style = MaterialTheme.typography.titleMedium) }
+            return@ListPage
+        }
+        item {
+            Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val kind = stringResource(kindLabel(p.kind))
+                // Bei sonstigen Läden sagt erst der OSM-Wert, was es dort gibt.
+                val detail = p.sub.takeIf { p.kind == "shop" && it.startsWith("shop=") }?.removePrefix("shop=")?.replace('_', ' ')
+                // Ohne Namen steht die Art schon als Titel da.
+                val line = if (detail == null) kind else stringResource(R.string.places_shop_of, detail)
+                if (line != p.title(res)) Text(line, style = MaterialTheme.typography.bodyLarge, color = Sign.post)
+                listOf(p.addr, p.area).filter { it.isNotEmpty() }.distinct().forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
+                Text(
+                    sentence(p, ui.now.toLocalDate()), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall,
+                    color = when (p.open) { Open.OPEN -> Sign.moss; Open.CLOSED -> Sign.rowan; else -> Sign.ink },
+                )
+            }
+        }
+        item {
+            Plate(Modifier.fillMaxWidth().padding(vertical = 12.dp), onClick = go) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.places_route))
+                    p.distM?.let { Text(stringResource(R.string.places_away, res.distance(it)), style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
+        }
+        val phone = dialable(p.phone)
+        val site = openable(p.website)
+        if (phone != null) item {
+            PlainButton({ call(phone) }, Modifier.fillMaxWidth().padding(bottom = 8.dp)) { Text(stringResource(R.string.places_call, p.phone.substringBefore(';').trim())) }
+        }
+        if (site != null) item {
+            PlainButton({ web(site) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.places_website, Uri.parse(site).host.orEmpty())) }
+        }
+        WHEELCHAIR[p.wheelchair]?.let { item { Text(stringResource(it), Modifier.padding(horizontal = 4.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge) } }
+        if (p.openingHours.isEmpty()) return@ListPage
+        header { stringResource(R.string.places_hours) }
+        val read = ui.week.any { it.spans != null }
+        if (read) ui.week.forEach { day -> item { DayRow(day, ui.now.toLocalDate()) } }
+        // Was der Kern nicht sicher liest, steht so da, wie es eingetragen ist.
+        if (!read || ui.week.any { it.spans == null } || p.open == Open.UNKNOWN) item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(stringResource(R.string.places_hours_raw), style = MaterialTheme.typography.bodyMedium, color = Sign.post)
+                Text(p.openingHours, style = MaterialTheme.typography.bodyLarge)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayRow(day: Day, today: LocalDate) {
+    val locale = LocalConfiguration.current.locales[0]
+    val name = if (day.date == today) stringResource(R.string.places_today) else DateTimeFormatter.ofPattern("EEEE", locale).format(day.date)
+    fun clock(min: Int) = if (min == 1440) "24:00" else time(LocalTime.of(min / 60 % 24, min % 60), locale)
+    val hours = when {
+        day.spans == null -> stringResource(R.string.places_day_unknown)
+        day.spans.isEmpty() -> stringResource(R.string.places_closed)
+        day.spans == listOf(0 to 1440) -> stringResource(R.string.places_all_day)
+        else -> day.spans.joinToString("\n") { "${clock(it.first)}–${clock(it.second)}" }
+    }
+    val m = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp, vertical = 6.dp)
+    val style = if (day.date == today) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge
+    // Bei großer Schrift untereinander, sonst bricht die Uhrzeit mitten durch.
+    if (LocalDensity.current.fontScale > 1.3f) Column(m) { Text(name, style = style); Text(hours, style = style) }
+    else Row(m) { Text(name, Modifier.weight(1f), style = style); Text(hours, style = style) }
+}

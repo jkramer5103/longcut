@@ -8,10 +8,7 @@
     <string name="search_cat_beach">Playa</string>
     <string name="search_cat_viewpoint">Mirador</string>
     <string name="search_cat_park">Parque</string>
-    <string name="search_cat_cafe">Café</string>
     <string name="search_cat_station">Estación</string>
-    <string name="search_cat_water">Agua potable</string>
-    <string name="search_cat_toilets">Aseos</string>
     <string name="search_none">No se ha encontrado nada. Revisa la ortografía o prueba otra palabra.</string>
     <string name="search_no_region">La búsqueda funciona cuando hayas descargado una región.</string>
     <string name="search_load_region">Descargar región</string>

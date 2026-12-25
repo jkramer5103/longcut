@@ -82,7 +82,7 @@ import java.time.ZoneId
 import kotlin.math.roundToInt
 
 @Composable
-internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean) {
+internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean, closed: String? = null) {
     val route = plan.route ?: return
     val found = pluralStringResource(R.plurals.route_found, plan.routes.size, plan.routes.size)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -90,6 +90,7 @@ internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean)
         Choice(plan, actions.pick)
         ArriveBy(plan.arriveBy, actions.arriveBy, startTimeOpen)
     }
+    closed?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium) }
     Warnings(route.warn)
     Details(route, round = false)
 }

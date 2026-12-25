@@ -38,6 +38,9 @@ import io.github.norobb.longcut.map.LongcutMap
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.ui.guide.GuideOverlay
 import io.github.norobb.longcut.ui.home.HomeOverlay
+import io.github.norobb.longcut.ui.place.PlacePage
+import io.github.norobb.longcut.ui.place.PlacesOverlay
+import io.github.norobb.longcut.ui.place.placeMark
 import io.github.norobb.longcut.ui.regions.RegionsPage
 import io.github.norobb.longcut.ui.route.PlanOverlay
 import io.github.norobb.longcut.ui.route.rememberReveal
@@ -71,6 +74,8 @@ fun Root(m: AppModel) {
     val shown = guide?.session?.route ?: finished?.route ?: plan?.route
     val to = guide?.session?.to ?: plan?.to
 
+    val places = if (mode == Mode.BROWSE) m.mapPlaces else emptyList()
+
     AskLocation(m)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -82,8 +87,9 @@ fun Root(m: AppModel) {
                 Mode.PLAN -> plan!!.routes.mapIndexed { i, r -> MapRoute(r, i == plan.picked, to = if (i == plan.picked) reveal else Double.MAX_VALUE) }
                 Mode.BROWSE -> emptyList()
             },
-            marks = remember(shown, to) {
-                shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + listOfNotNull(to?.let { Mark(it.at, "pin", pin = true) })
+            marks = remember(shown, to, places) {
+                shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + listOfNotNull(to?.let { Mark(it.at, "pin", pin = true) }) +
+                    places.map(::placeMark)
             },
             me = guide?.let { g -> g.view?.let { v -> Me(if (v.offRoute) g.fix?.at ?: v.at else v.at, g.fix?.acc ?: 0.0, g.heading) } } ?: m.here?.let { Me(it.at, it.acc, it.bearing) },
             onLongPress = { if (mode == Mode.BROWSE || mode == Mode.PLAN) m.goTo(it) },
@@ -94,7 +100,7 @@ fun Root(m: AppModel) {
                 when (page) {
                     Page.Home -> AnimatedContent(shownMode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "Lage") {
                         when (it) {
-                            Mode.BROWSE -> HomeOverlay(m, map)
+                            Mode.BROWSE -> if (m.mapPlaces.isEmpty()) HomeOverlay(m, map) else PlacesOverlay(m, map)
                             Mode.PLAN -> PlanOverlay(m, map)
                             Mode.GUIDE -> GuideOverlay(m, map)
                             Mode.ARRIVED -> ArriveOverlay(m, map)
@@ -106,6 +112,7 @@ fun Root(m: AppModel) {
                     Page.Regions -> RegionsPage(m)
                     Page.Settings -> SettingsPage(m)
                     Page.Sources -> SourcesPage(m)
+                    is Page.Place -> PlacePage(m, page.id)
                 }
             }
         })

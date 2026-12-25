@@ -8,10 +8,7 @@
     <string name="search_cat_beach">Beach</string>
     <string name="search_cat_viewpoint">Viewpoint</string>
     <string name="search_cat_park">Park</string>
-    <string name="search_cat_cafe">Cafe</string>
     <string name="search_cat_station">Station</string>
-    <string name="search_cat_water">Drinking water</string>
-    <string name="search_cat_toilets">Toilets</string>
     <string name="search_none">Nothing found. Check the spelling or try another word.</string>
     <string name="search_no_region">Search works once you have downloaded a region.</string>
     <string name="search_load_region">Download region</string>
