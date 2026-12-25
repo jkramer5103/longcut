@@ -54,7 +54,35 @@ data class RouteReq(
     @SerialName("max_s") val maxS: Double? = null,
     val only: Kind? = null,
     val heading: Double? = null,
+    /** Aktuelle Verkehrslage, wirkt nur aufs Auto. Ältere Kerne überlesen sie. */
+    val live: List<Live> = emptyList(),
 )
+
+/** Stau oder Sperrung als Linie in Fahrtrichtung. */
+@Serializable
+data class Live(val line: List<LatLon>, val closed: Boolean = false, @SerialName("delay_s") val delayS: Double = 0.0)
+
+/** Von der Route zählt nur die Linie. */
+@Serializable
+data class Line(val line: List<LatLon>)
+
+@Serializable
+data class CameraReq(val bbox: List<Double>? = null, val route: Line? = null)
+
+@Serializable
+enum class CameraType {
+    @SerialName("fixed") FIXED,
+    @SerialName("red_light") RED_LIGHT,
+    @SerialName("section") SECTION,
+}
+
+/** `kmh` 0 = unbekannt, `m` ab Start nur bei Anfrage mit Route. */
+@Serializable
+data class Camera(val at: LatLon, val kmh: Int = 0, val kind: CameraType = CameraType.FIXED, val dir: Int? = null, val m: Double? = null)
+
+/** `kmh` 255 = ohne Begrenzung, 0 = keine Angabe. */
+@Serializable
+data class Speed(val m: Double, val kmh: Int, val assumed: Boolean = false)
 
 @Serializable
 data class RoundReq(
@@ -64,6 +92,7 @@ data class RoundReq(
     val time: Long,
     @SerialName("dur_s") val durS: Double,
     val seed: Int = 0,
+    val live: List<Live> = emptyList(),
 )
 
 @Serializable
@@ -136,6 +165,10 @@ data class Step(
     val exit: Int = 0,
     /** Nummer der Autobahnausfahrt; liefert der Kern erst mit dem Auto. */
     @SerialName("exit_ref") val exitRef: String? = null,
+    /** Wegweiser, sonst leer. */
+    val destination: String = "",
+    /** Nur Auto: Tempolimits bis zum nächsten Schritt. */
+    val speeds: List<Speed> = emptyList(),
 )
 
 @Serializable

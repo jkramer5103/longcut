@@ -38,6 +38,8 @@ import io.github.norobb.longcut.core.Feat
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Settings
+import io.github.norobb.longcut.ui.settings.DriveContent
+import io.github.norobb.longcut.ui.settings.ModelState
 import io.github.norobb.longcut.ui.settings.SettingsContent
 import io.github.norobb.longcut.ui.settings.SourcesContent
 
@@ -93,7 +95,17 @@ private fun WidgetSheet() {
     }
 }
 
+@Composable
+private fun Drive(installed: Boolean = false, progress: Float? = null, notice: Boolean = false, scrollTo: Int = 0) {
+    var s by remember { mutableStateOf(Settings(welcomed = true)) }
+    DriveContent(s, Fake.METAS, ModelState(installed, progress), { f -> s = f(s) }, {}, {}, {}, notice, scrollTo)
+}
+
 val settingsShots: Shots = mapOf(
+    "drive" to { Drive() },
+    "drive-loading" to { Drive(progress = 0.4f) },
+    "drive-end" to { Drive(installed = true, scrollTo = 20) },
+    "drive-notice" to { Drive(notice = true) },
     "settings" to { Demo(full) },
     "settings-new" to { Demo(Settings(welcomed = true)) },
     "settings-end" to { Demo(full, scrollTo = 20) },

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_say_camera_now">Radar ahora.</string>
+    <string name="drive_say_camera">Radar a %1$d metros.</string>
+    <string name="drive_say_camera_limit">Radar a %1$d metros, límite %2$d.</string>
+    <string name="drive_say_slow">Vas demasiado rápido.</string>
+    <string name="drive_offer_closed">Carretera cortada más adelante. Hay otra ruta.</string>
+    <string name="drive_take">Usar la nueva ruta</string>
+    <string name="drive_keep">Seguir por esta ruta</string>
+    <string name="drive_camera">Radar</string>
+    <string name="drive_too_fast">Demasiado rápido</string>
+    <string name="drive_limit">límite</string>
+    <string name="drive_limit_assumed">límite habitual</string>
+    <string name="drive_no_limit">sin límite</string>
+    <string name="drive_speed">km/h</string>
+    <plurals name="drive_offer_jam">
+        <item quantity="one">Atasco más adelante. Otra ruta ahorra %d minuto.</item>
+        <item quantity="other">Atasco más adelante. Otra ruta ahorra %d minutos.</item>
+    </plurals>
+    <string name="drive_exit">Salida %1$s</string>
+    <string name="drive_title">Conducir</string>
+    <string name="drive_voice">Voz</string>
+    <string name="drive_female">Femenina</string>
+    <string name="drive_male">Masculina</string>
+    <string name="drive_model_about">Suena más natural que la voz del sistema y habla en tu dispositivo.</string>
+    <string name="drive_model_on">La voz natural está instalada</string>
+    <string name="drive_model_off">Habla la voz del sistema</string>
+    <string name="drive_model_load">Descargar voz, %1$s</string>
+    <string name="drive_model_delete">Borrar voz</string>
+    <string name="drive_notice_title">Condiciones de la voz</string>
+    <string name="drive_notice_who">La descarga de %1$s viene de GitHub, que ve tu dirección IP y que descargas esta voz.</string>
+    <string name="drive_error_net">La descarga ha fallado. Revisa la conexión e inténtalo otra vez.</string>
+    <string name="drive_error_space">No hay espacio suficiente.</string>
+    <string name="drive_error_corrupt">El archivo estaba dañado. Inténtalo otra vez.</string>
+    <string name="drive_online">En línea</string>
+    <string name="drive_map">Mapa en línea</string>
+    <string name="drive_map_who">Completa el mapa fuera de tus regiones. OpenFreeMap ve tu dirección IP y qué parte del mapa miras.</string>
+    <string name="drive_traffic">Tráfico en directo al conducir</string>
+    <string name="drive_traffic_who">Cada tres minutos durante la guía. Autobahn GmbH (Alemania) conoce los números de las autopistas de tu ruta. España, Países Bajos y Nueva York envían listas completas y no saben nada de tu ruta. Todos ven tu dirección IP.</string>
+    <string name="drive_cameras">Radares</string>
+    <string name="drive_cameras_about">Las posiciones vienen con la región y se comprueban en tu dispositivo. No se envía nada. La ley cambia según el país y eres responsable de lo que actives.</string>
+    <string name="drive_cameras_none">Descarga una región para ajustarlo en su país.</string>
+    <string name="drive_law_fixed">Se pueden avisar los radares fijos (%1$s).</string>
+    <string name="drive_law_forbidden">Está prohibido avisar durante la conducción (%1$s).</string>
+    <string name="drive_law_unknown">No hemos comprobado la ley aquí.</string>
+</resources>

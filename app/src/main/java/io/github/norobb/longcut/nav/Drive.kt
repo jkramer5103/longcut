@@ -1,0 +1,124 @@
+package io.github.norobb.longcut.nav
+
+import io.github.norobb.longcut.core.Camera
+import io.github.norobb.longcut.core.CameraType
+import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.core.Live
+import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.core.Speed
+import io.github.norobb.longcut.live.BBox
+import io.github.norobb.longcut.live.CameraDirection
+import io.github.norobb.longcut.live.CameraKind
+import io.github.norobb.longcut.live.CameraPoint
+import io.github.norobb.longcut.live.LiveEvent
+import io.github.norobb.longcut.live.LiveKind
+import io.github.norobb.longcut.map.SpeedCamera
+import io.github.norobb.longcut.map.Traffic
+import io.github.norobb.longcut.map.TrafficKind
+import io.github.norobb.longcut.map.running
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+
+/** Auto-Führung ohne Android: Verkehr auf der Route, Tempolimit, Blitzer. */
+
+const val TRAFFIC_MS = 180_000L
+
+/** Ab so viel zusätzlichem Stau, in Sekunden, lohnt sich die Frage; bei langen Fahrten ein Zehntel der Restzeit. */
+private const val JAM_S = 300
+private const val GAIN_S = 120
+/** Weiter weg liegt eine Meldung nicht mehr auf der Straße der Route. */
+private const val NEAR_M = 40.0
+
+/** Was zwischen hier und dem Ziel auf der Route liegt. */
+data class Ahead(val delayS: Int = 0, val closedIds: Set<String> = emptySet()) {
+    val closed get() = closedIds.isNotEmpty()
+}
+
+/** Meter ab Start, an denen `p` auf der Route liegt, oder null. */
+private fun project(line: List<LatLon>, at: DoubleArray, p: LatLon, fromM: Double): Double? {
+    var best = NEAR_M
+    var found: Double? = null
+    val east = cos(Math.toRadians(p[0]))
+    for (i in 1 until line.size) {
+        if (at[i] < fromM) continue
+        val ax = (line[i - 1][1] - p[1]) * east * 111_195
+        val ay = (line[i - 1][0] - p[0]) * 111_195
+        val dx = (line[i][1] - line[i - 1][1]) * east * 111_195
+        val dy = (line[i][0] - line[i - 1][0]) * 111_195
+        val len = dx * dx + dy * dy
+        val t = if (len > 0) (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0) else 0.0
+        val off = hypot(ax + t * dx, ay + t * dy)
+        val m = at[i - 1] + t * (at[i] - at[i - 1])
+        if (off <= best && m >= fromM) {
+            best = off
+            found = m
+        }
+    }
+    return found
+}
+
+/** Eine Linie zählt nur, wenn sie in Fahrtrichtung mitläuft: Gegenfahrbahn und Querstraße sind nicht gemeint. */
+private fun onRoute(line: List<LatLon>, route: List<LatLon>, at: DoubleArray, fromM: Double): Boolean {
+    val hits = line.mapNotNull { project(route, at, it, fromM) }
+    return if (line.size == 1) hits.size == 1 else hits.size >= 2 && hits.last() > hits.first()
+}
+
+fun ahead(events: List<LiveEvent>, route: List<LatLon>, fromM: Double): Ahead {
+    val at = running(route)
+    val mine = events.filter { onRoute(it.line, route, at, fromM) }
+    return Ahead(mine.sumOf { it.delayS ?: 0 }, mine.filter { it.closed }.map { it.id }.toSet())
+}
+
+/** Neue Sperrung oder deutlich mehr Stau als beim letzten Mal. */
+fun worthAsking(now: Ahead, baselineS: Int, knownClosed: Set<String>, leftS: Double) =
+    (now.closedIds - knownClosed).isNotEmpty() || now.delayS - baselineS >= max(JAM_S.toDouble(), leftS / 10)
+
+/** Ersparnis des neuen Wegs in Sekunden, oder null, wenn er nicht angeboten werden soll. */
+fun gain(current: Ahead, leftS: Double, other: Ahead, otherS: Double): Int? {
+    if (other.closed) return null
+    val saved = (leftS + current.delayS - otherS - other.delayS).toInt()
+    // Um eine Sperrung führt man auch herum, wenn es länger dauert.
+    return saved.takeIf { current.closed || it >= GAIN_S }
+}
+
+fun liveFor(events: List<LiveEvent>) = events.filter { it.closed || (it.delayS ?: 0) > 0 }
+    .map { Live(it.line, it.closed, (it.delayS ?: 0).toDouble()) }
+
+/** Autobahnnummern aus Namen und Wegweisern, als `A7`. */
+fun roads(route: Route, fromStep: Int): List<String> = route.steps.drop(fromStep)
+    .flatMap { Regex("\\bA ?([0-9]{1,3})\\b").findAll("${it.name} ${it.destination}").map { m -> "A" + m.groupValues[1] }.toList() }
+    .distinct()
+
+/** Rechteck um den Rest der Route. */
+fun boxAhead(line: List<LatLon>, fromM: Double): BBox? {
+    val at = running(line)
+    val rest = line.filterIndexed { i, _ -> at[i] >= fromM }
+    if (rest.isEmpty()) return null
+    return BBox(rest.minOf { it[0] }, rest.minOf { it[1] }, rest.maxOf { it[0] }, rest.maxOf { it[1] })
+}
+
+fun limitAt(route: Route, m: Double): Speed? = route.steps.asSequence().flatMap { it.speeds }.lastOrNull { it.m <= m }
+
+/** `kmh` 255 (frei) und 0 (keine Angabe) taugen nicht zum Vergleichen. */
+val Speed?.limitKmh get() = this?.kmh?.takeIf { it in 1..254 } ?: 0
+
+/** Der Kern hat schon nach Fahrtrichtung gefiltert; Abschnitte liefert er ohne Ende, also wie feste Anlagen. */
+fun cameraPoints(cameras: List<Camera>) = cameras.mapNotNull { c ->
+    CameraPoint(
+        "${c.at}", c.m ?: return@mapNotNull null, c.kmh,
+        if (c.kind == CameraType.SECTION) CameraKind.Average else CameraKind.Fixed, CameraDirection.Both,
+    )
+}
+
+fun countryAt(regions: List<Meta>, at: LatLon) = regions.firstOrNull { r ->
+    r.bbox.size == 4 && at[0] in r.bbox[0]..r.bbox[2] && at[1] in r.bbox[1]..r.bbox[3]
+}?.country.orEmpty()
+
+/** Für die Karte. */
+fun GuideState.mapTraffic() = traffic.map {
+    Traffic(it.line, if (it.closed) TrafficKind.CLOSED else if (it.kind == LiveKind.Works) TrafficKind.ROADWORKS else TrafficKind.JAM)
+}
+
+fun GuideState.mapCameras() = cameras.map { SpeedCamera(it.at) }

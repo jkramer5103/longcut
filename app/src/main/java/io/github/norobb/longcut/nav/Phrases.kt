@@ -73,3 +73,22 @@ fun Resources.spoken(e: NavEvent, route: Route, profile: Profile, speed: Double?
     NavEvent.WeakGps -> getString(R.string.guide_weak_gps)
     NavEvent.Arrived -> getString(R.string.guide_say_arrived)
 }
+
+/** Gesprochene Blitzerwarnung; `near` ist die zweite, kurze. */
+fun Resources.cameraSentence(near: Boolean, m: Double, limitKmh: Int, speeding: Boolean): String {
+    val base = when {
+        near -> getString(R.string.drive_say_camera_now)
+        limitKmh > 0 -> getString(R.string.drive_say_camera_limit, spokenMeters(m), limitKmh)
+        else -> getString(R.string.drive_say_camera, spokenMeters(m))
+    }
+    return if (speeding) "$base ${getString(R.string.drive_say_slow)}" else base
+}
+
+/** Nur eigene Worte: Texte der Meldungen kommen aus fremden Quellen und werden nie vorgelesen. */
+fun Resources.offerSentence(o: Offer): String {
+    val min = o.savedS / 60
+    return when {
+        o.closed -> getString(R.string.drive_offer_closed)
+        else -> getQuantityString(R.plurals.drive_offer_jam, min, min)
+    }
+}

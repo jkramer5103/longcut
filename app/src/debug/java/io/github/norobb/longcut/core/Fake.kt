@@ -1,5 +1,7 @@
 package io.github.norobb.longcut.core
 
+import io.github.norobb.longcut.map.pointAt
+import io.github.norobb.longcut.map.running
 import java.io.File
 import kotlin.math.cos
 import kotlin.math.hypot
@@ -30,6 +32,12 @@ class Fake(private val root: File, private val native: (ByteArray) -> ByteArray?
                 enc(ListSerializer(Hit.serializer()), HITS.filter { r.q.lowercase() in it.name.lowercase() || it.kind == r.q.lowercase() }.map { h -> h.copy(distM = r.near?.let { dist(it, h.at) }) })
             }
             "reverse" -> enc(Hit.serializer(), HITS.minBy { dist(it.at, p.getValue("at").jsonArray.map { x -> x.jsonPrimitive.double }) })
+            // Zwei feste Anlagen auf der Route, damit Warnung und Karte etwas zu zeigen haben.
+            "cameras" -> {
+                val line = AppJson.decodeFromJsonElement(CameraReq.serializer(), p).route?.line.orEmpty()
+                val at = running(line)
+                enc(ListSerializer(Camera.serializer()), listOf(700.0, 1500.0).filter { it < (at.lastOrNull() ?: 0.0) }.map { Camera(pointAt(line, at, it), 30, m = it) })
+            }
             else -> return native(req)
         }
         return buildJsonObject { put("ok", ok) }.toString().encodeToByteArray()
