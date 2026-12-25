@@ -50,3 +50,13 @@ Federnde Bewegung, verwandelnde Formen, betonte Typografie, Button-Gruppen, schw
 - **Auslieferung:** signierte Release-APK auf dem Handy, offline geprüft. Schlüssel nur außerhalb des Repos.
 - **Prüfung:** unabhängige Reviews für Korrektheit, Sicherheit/Privatsphäre und Design; bestätigte Fehler behoben.
 - Keine Zahl ohne Messung.
+
+## Erweiterung vom 25.12.2026 (geht dem Obigen vor)
+- **Name Longcut**, Paket `io.github.norobb.longcut`. Hauptsprache Englisch, dazu de, es, ca, fr, it, pt, nl, pl, tr. International, nicht nur zwei Regionen.
+- **Eigene Designsprache** „Fingerpost“ (`DESIGN-LANGUAGE.md`), auf Material 3 Expressive gebaut. Nichts darf generisch oder maschinell wirken.
+- **Auto als vierte Art unterwegs:** schöne Fahrten mit Tempolimits, Einbahnen, Abbiegeverboten. Fahrrad ohne Motor.
+- **Kein Server.** Alles rechnet auf dem Gerät. Regionspakete liegen als Downloads bei GitHub.
+- **Erster Start:** Fragen, die den Geschmack wirklich treffen (Bildpaare statt Regler), danach ein Tutorial zum Mitmachen.
+- **KI-Dienste freiwillig, mit eigenem Schlüssel:** Gemini, OpenAI, Anthropic und jeder OpenAI-kompatible Dienst. Wunsch in eigenen Worten wird zu einer Anfrage; Routenbeschreibung nur aus Routendaten. Ohne Schlüssel fehlt nichts vom Kern.
+- **Website** auf GitHub Pages mit dem echten Rechenkern im Browser, **README** zum Anklicken, Logo und Marke.
+- **Abschluss:** ein unabhängiger Agent benutzt App und Website wie ein normaler Mensch. Test im Emulator auf dem Laptop.
