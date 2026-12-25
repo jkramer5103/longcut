@@ -3,6 +3,7 @@ pub mod cost;
 pub mod describe;
 pub mod engine;
 pub mod format;
+pub mod hours;
 pub mod route;
 pub mod solve;
 pub mod sun;

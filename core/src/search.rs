@@ -1,8 +1,9 @@
 //! Offline-Suche: `search.bin` per mmap. Ein FST bildet normalisierte Wörter auf Trefferlisten ab;
 //! je Suchwort entsteht eine dichte Punktetabelle über alle Einträge (rund 100 000, unter 1 ms).
 
-use crate::api::{Hit, LatLon, SearchReq};
+use crate::api::{Hit, LatLon, Open, Place, PlacesReq, SearchReq};
 use crate::format::Node;
+use crate::hours;
 use bytemuck::{Pod, Zeroable};
 use fst::{Automaton, IntoStreamer, Map, MapBuilder, Streamer};
 use std::collections::{BTreeMap, HashMap};
@@ -10,7 +11,7 @@ use std::{io, path::Path, sync::LazyLock};
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs::File;
 
-pub const MAGIC: [u8; 8] = *b"LCFIND\0\x01";
+pub const MAGIC: [u8; 8] = *b"LCFIND\0\x02";
 /// `Entry::place` ohne übergeordneten Ort.
 pub const NONE: u32 = u32::MAX;
 /// Kennzeichnet in Trefferlisten eine Kategorie statt eines Eintrags.
@@ -36,6 +37,9 @@ pub const KINDS: &[(&str, &str)] = &[
     ("bakery", "backerei backer panaderia forn forner bakery horno konditorei pasteleria"),
     ("supermarket", "supermarkt supermercado supermercat supermarket lebensmittel groceries"),
     ("market", "markt wochenmarkt markthalle mercado mercat market"),
+    ("fuel", "tankstelle tanken gasolinera gasolineres benzin"),
+    ("charging", "ladesaule ladestation ladepunkt charger charging cargador carregador"),
+    ("parking", "parkplatz parkhaus parken parking aparcamiento aparcament"),
     ("shop", "laden geschaft tienda botiga shop store"),
     ("mall", "einkaufszentrum centro centre comercial shopping mall center"),
     ("bike_shop", "fahrradladen fahrrad fahrradwerkstatt radladen bicicletas bicicletes bike bicycle shop"),
@@ -274,7 +278,24 @@ pub struct House {
     pub _pad: u8,
 }
 
-const SECS: usize = 6;
+/// Einzelheiten eines Orts, aufsteigend nach `entry`. Texte sind Offsets in `strings`.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
+pub struct Info {
+    pub entry: u32,
+    pub sub: u32,
+    pub addr: u32,
+    pub brand: u32,
+    pub hours: u32,
+    pub phone: u32,
+    pub web: u32,
+    /// 0 unbekannt, sonst Index in `WHEELCHAIR`.
+    pub wheelchair: u8,
+    pub _pad: [u8; 3],
+}
+pub const WHEELCHAIR: [&str; 4] = ["", "yes", "limited", "no"];
+
+const SECS: usize = 7;
 const HEAD: usize = 8 + SECS * 16;
 
 /// Inhalt im Speicher, so wie der Packer ihn schreibt.
@@ -289,6 +310,7 @@ pub struct Raw {
     /// u16-Länge + UTF-8, Offset 0 reserviert (wie `format::Raw::strings`).
     pub strings: Vec<u8>,
     pub words: BTreeMap<String, Vec<u32>>,
+    pub infos: Vec<Info>,
 }
 
 impl Raw {
@@ -317,6 +339,7 @@ impl Raw {
             bytemuck::cast_slice(&self.points),
             bytemuck::cast_slice(&self.houses),
             &self.strings,
+            bytemuck::cast_slice(&self.infos),
         ];
         let mut out = MAGIC.to_vec();
         let mut at = HEAD;
@@ -392,7 +415,7 @@ impl Search {
             return Err(bad("falscher Kopf oder andere Version"));
         }
         let mut secs = [(0, 0); SECS];
-        let sizes = [1, 4, size_of::<Entry>(), 8, size_of::<House>(), 1];
+        let sizes = [1, 4, size_of::<Entry>(), 8, size_of::<House>(), 1, size_of::<Info>()];
         for (i, s) in secs.iter_mut().enumerate() {
             let num = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().expect("8 Byte")) as usize;
             let (off, len) = (num(8 + i * 16), num(16 + i * 16));
@@ -415,6 +438,10 @@ impl Search {
         {
             return Err(bad("Einträge"));
         }
+        let i = s.infos();
+        if !i.is_sorted_by_key(|i| i.entry) || i.last().is_some_and(|i| i.entry as usize >= e.len() - 1) {
+            return Err(bad("Einzelheiten"));
+        }
         Ok(s)
     }
 
@@ -436,6 +463,13 @@ impl Search {
     }
     fn houses(&self) -> &[House] {
         self.sec(4)
+    }
+    fn infos(&self) -> &[Info] {
+        self.sec(6)
+    }
+    fn info(&self, entry: usize) -> Option<&Info> {
+        let i = self.infos();
+        i.binary_search_by_key(&(entry as u32), |i| i.entry).ok().map(|k| &i[k])
     }
     pub fn entries(&self) -> &[Entry] {
         let e = self.entries_raw();
@@ -555,8 +589,11 @@ impl Search {
 
         let need = scores.iter().filter(|s| !s.optional).count();
         let mut best = self.collect(req, &scores, need);
-        if best.is_empty() && need > 1 {
-            best = self.collect(req, &scores, need - 1);
+        // Wenige Volltreffer: was bis auf ein Wort passt, folgt darunter.
+        if best.len() < 3 && need > 1 {
+            let full: Vec<usize> = best.iter().map(|b| b.1).collect();
+            let more = self.collect(req, &scores, need - 1);
+            best.extend(more.into_iter().filter(|m| !full.contains(&m.1)).map(|(score, i)| (score - 2.0, i)));
         }
 
         let mut hits: Vec<(f32, Hit)> = best
@@ -564,6 +601,7 @@ impl Search {
             .map(|&(mut score, i)| {
                 let e = &entries[i];
                 let mut hit = self.hit(e, req.near);
+                hit.id = self.info(i).map(|_| i.to_string());
                 if let Some((num, sfx)) = house {
                     let list = self.houses_of(i);
                     let near = list.iter().min_by_key(|h| {
@@ -574,6 +612,7 @@ impl Search {
                         hit.at = deg(h.lat, h.lon);
                         hit.dist_m = req.near.map(|n| dist(n, hit.at));
                         if h.num == num {
+                            hit.id = None;
                             hit.kind = "address".into();
                             hit.name = format!("{} {}", hit.name, label(h));
                             score += 0.5;
@@ -656,11 +695,75 @@ impl Search {
     fn hit(&self, e: &Entry, near: Option<LatLon>) -> Hit {
         let at = deg(e.lat, e.lon);
         Hit {
+            id: None,
             name: self.string(e.name).into(),
             area: self.string(e.area).into(),
             kind: KINDS[e.kind as usize].0.into(),
             at,
             dist_m: near.map(|n| dist(n, at)),
+        }
+    }
+
+    /// Orte nach Abstand zu `req.at`, höchstens `req.limit`. Die Kennung ist der Eintrag allein;
+    /// die Engine setzt die Region davor.
+    pub fn places(&self, req: &PlacesReq, country: &str) -> Vec<Place> {
+        let limit = if req.limit == 0 { 50 } else { req.limit.min(200) as usize };
+        let entries = self.entries();
+        // Ein Kategorienname meint nur die Kategorie: `shop=fuel` ist keine Tankstelle.
+        let category = KINDS.iter().position(|k| k.0 == req.cat);
+        let mut found: Vec<(f64, &Info)> = self
+            .infos()
+            .iter()
+            .filter_map(|i| {
+                let e = entries.get(i.entry as usize)?;
+                let at = deg(e.lat, e.lon);
+                let inside = req.bbox.is_none_or(|[s, w, n, o]| at[0] >= s && at[0] <= n && at[1] >= w && at[1] <= o);
+                let sub = self.string(i.sub);
+                let fits = match category {
+                    Some(k) => e.kind as usize == k,
+                    None => req.cat.is_empty() || req.cat == sub || sub.split_once('=').is_some_and(|(_, v)| v == req.cat),
+                };
+                (inside && fits).then(|| (dist(req.at, at), i))
+            })
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let time = req.time.or(req.open_at);
+        found
+            .into_iter()
+            .filter(|(_, i)| {
+                req.open_at.is_none_or(|t| hours::status(self.string(i.hours), t, req.tz_s, country).0 == Open::Open)
+            })
+            .take(limit)
+            .map(|(d, i)| Place { dist_m: Some(d), ..self.detail(i, time, req.tz_s, country) })
+            .collect()
+    }
+
+    pub fn place(&self, entry: usize, time: Option<i64>, tz_s: i32, country: &str) -> Option<Place> {
+        self.info(entry).map(|i| self.detail(i, time, tz_s, country))
+    }
+
+    fn detail(&self, i: &Info, time: Option<i64>, tz_s: i32, country: &str) -> Place {
+        let e = &self.entries()[i.entry as usize];
+        let spec = self.string(i.hours);
+        let (open, next) = time.map(|t| hours::status(spec, t, tz_s, country)).map_or((None, None), |(o, n)| (Some(o), n));
+        // Die Datei kommt aus dem Netz; die App öffnet, was hier steht.
+        let web = Some(self.string(i.web)).filter(|w| w.starts_with("https://") || w.starts_with("http://"));
+        Place {
+            id: i.entry.to_string(),
+            name: self.string(e.name).into(),
+            kind: KINDS[e.kind as usize].0.into(),
+            sub: self.string(i.sub).into(),
+            area: self.string(e.area).into(),
+            at: deg(e.lat, e.lon),
+            dist_m: None,
+            addr: self.string(i.addr).into(),
+            brand: self.string(i.brand).into(),
+            opening_hours: spec.into(),
+            phone: self.string(i.phone).into(),
+            website: web.unwrap_or("").into(),
+            wheelchair: WHEELCHAIR.get(i.wheelchair as usize).copied().unwrap_or("").into(),
+            open,
+            next,
         }
     }
 
@@ -791,6 +894,13 @@ mod tests {
         push("Mönckebergstraße", "Dénia", "street", 388_500_000, 0, &[]);
         push("Platja de les Marines", "Dénia", "beach", 388_600_000, 0, &[]);
         push("Café Müller", "Dénia", "cafe", 388_410_000, 0, &[]);
+        let mut info = |entry: u32, sub: &str, hours: &str, web: &str| {
+            raw.infos.push(Info {
+                entry, sub: f.add_string(sub), hours: f.add_string(hours), web: f.add_string(web), wheelchair: 1, ..Info::default()
+            });
+        };
+        info(3, "natural=beach", "", "");
+        info(4, "amenity=cafe", "Mo-Su 09:00-18:00", "javascript:alert(1)");
         raw.strings = f.strings;
         raw
     }
@@ -860,6 +970,29 @@ mod tests {
     }
 
     #[test]
+    fn places_filter_and_detail() {
+        let s = Search::from_bytes(&raw().to_bytes()).unwrap();
+        let req = |cat: &str, open_at| PlacesReq { at: [38.84, 0.0], cat: cat.into(), open_at, ..PlacesReq::default() };
+        let names = |r: PlacesReq| s.places(&r, "ES").into_iter().map(|p| p.name).collect::<Vec<_>>();
+        assert_eq!(names(req("", None)), ["Café Müller", "Platja de les Marines"]);
+        assert_eq!(names(req("cafe", None)), ["Café Müller"]);
+        assert_eq!(names(req("amenity=cafe", None)), ["Café Müller"]);
+        // 2026-12-14 12:00 und 20:00 UTC; ohne Zeiten ist nie „sicher offen“.
+        assert_eq!(names(req("", Some(1_797_249_600))), ["Café Müller"]);
+        assert!(names(req("", Some(1_797_278_400))).is_empty());
+        let mut r = req("", None);
+        r.bbox = Some([38.85, -1.0, 39.0, 1.0]);
+        assert_eq!(names(r), ["Platja de les Marines"]);
+        let cafe = s.place(4, Some(1_797_249_600), 0, "ES").unwrap();
+        assert_eq!((cafe.open, cafe.next.as_deref()), (Some(Open::Open), Some("2026-12-14T18:00")));
+        assert_eq!((cafe.website.as_str(), cafe.wheelchair.as_str()), ("", "yes"));
+        assert_eq!(s.place(3, Some(1_797_249_600), 0, "ES").unwrap().open, Some(Open::Unknown));
+        assert!(s.place(0, None, 0, "ES").is_none() && s.place(usize::MAX, None, 0, "ES").is_none());
+        let hit = s.find(&SearchReq { q: "cafe mueller".into(), near: None, limit: 1 }).remove(0);
+        assert_eq!(hit.id.as_deref(), Some("4"));
+    }
+
+    #[test]
     fn reverse_prefers_address() {
         let s = open(&raw().to_bytes(), "reverse").unwrap();
         assert_eq!(s.reverse([38.84112, 0.0]).unwrap().name, "Carrer del Marqués de Campo 12");
@@ -872,8 +1005,8 @@ mod tests {
     fn damaged_files_never_panic() {
         let good = raw().to_bytes();
         let near = Some([38.84, 0.0]);
-        for cut in (0..good.len()).step_by(7) {
-            assert!(open(&good[..cut], "cut").is_err());
+        for cut in 0..good.len() {
+            assert!(Search::from_bytes(&good[..cut]).is_err(), "{cut}");
         }
         for i in (0..good.len()).step_by(3) {
             let mut b = good.clone();
@@ -883,6 +1016,10 @@ mod tests {
                     s.find(&SearchReq { q: q.into(), near, limit: 5 });
                 }
                 s.reverse([38.841, 0.0]);
+                s.places(&PlacesReq { at: [38.84, 0.0], open_at: Some(1_797_249_600), ..PlacesReq::default() }, "ES");
+                for i in 0..6 {
+                    s.place(i, Some(1_797_249_600), 0, "ES");
+                }
             }
         }
     }

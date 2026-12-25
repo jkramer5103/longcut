@@ -2,9 +2,10 @@
 //!   search build <S,W,N,O> <ausgabe> <pbf>…
 //!   search query <search.bin> <lat,lon> <text>
 //!   search eval <hamburg|denia> <search.bin>   Prüfliste, automatische Tippfehler, Antwortzeiten
+//!   search call <regionenordner> <json>        Anfrage an die Engine, wie die App sie stellt
 
 use std::{error::Error, path::Path, time::Instant};
-use longcut_core::api::{Hit, LatLon, SearchReq};
+use longcut_core::api::{Hit, LatLon, Open, SearchReq};
 use longcut_core::search::Search;
 
 fn numbers<const N: usize>(s: &str) -> Result<[f64; N], Box<dyn Error>> {
@@ -38,6 +39,23 @@ fn check_list(s: &Search, near: LatLon, list: &str) {
         }
     }
     println!("Prüfliste: {n} Anfragen, Platz 1: {first}, unter den ersten 3: {third}");
+}
+
+/// Wie viele der echten Öffnungszeiten der Auswerter versteht (an einem Montag ohne Feiertag).
+fn check_hours(s: &Search) {
+    let all: Vec<_> = (0..s.entries().len()).filter_map(|i| s.place(i, Some(1_797_249_600), 3600, "DE")).collect();
+    let with: Vec<_> = all.iter().filter(|p| !p.opening_hours.is_empty()).collect();
+    let mut unknown: std::collections::HashMap<&str, u32> = Default::default();
+    for p in with.iter().filter(|p| p.open == Some(Open::Unknown)) {
+        *unknown.entry(&p.opening_hours).or_default() += 1;
+    }
+    println!(
+        "{} Orte, {} mit Öffnungszeiten, davon unbekannt {}",
+        all.len(), with.len(), unknown.values().sum::<u32>()
+    );
+    let mut top: Vec<_> = unknown.into_iter().collect();
+    top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    top.iter().take(15).for_each(|(spec, n)| println!("   {n} × {spec}"));
 }
 
 /// Zufällige Einträge der Datei selbst, mit ihrem Namen, einem Tippfehler oder halb getippt gesucht.
@@ -131,10 +149,19 @@ fn main() -> Result<(), Box<dyn Error>> {
             };
             let streets: Vec<bool> = s.entries().windows(2).filter(|e| e[0].kind == 1).map(|e| e[1].houses > e[0].houses).collect();
             println!("{} von {} Straßen haben Hausnummern", streets.iter().filter(|h| **h).count(), streets.len());
+            check_hours(&s);
             check_list(&s, near, list);
             check_random(&s, near);
         }
-        _ => return Err("search build|query|eval …, siehe Quelltext".into()),
+        ["call", root, ref requests @ ..] => {
+            let engine = longcut_core::engine::Engine::open(root.into(), 1);
+            for r in requests {
+                let t = Instant::now();
+                let answer = engine.call(r.as_bytes());
+                println!("{:.1} ms {}", t.elapsed().as_secs_f64() * 1e3, String::from_utf8_lossy(&answer));
+            }
+        }
+        _ => return Err("search build|query|eval|call …, siehe Quelltext".into()),
     }
     Ok(())
 }

@@ -1,6 +1,6 @@
 //! Ein Eingang für alles: `call("{"m":…,"p":…}")`. Hält die geladenen Regionen und die laufende Führung.
 
-use crate::api::{Err, LatLon, NavState, Profile, RoundReq, Route, RouteReq, Routes, SearchReq};
+use crate::api::{Err, LatLon, NavState, Place, PlaceReq, PlacesReq, Profile, RoundReq, Route, RouteReq, Routes, SearchReq};
 use crate::format::Graph;
 use crate::nav::Nav;
 use crate::route::Region;
@@ -53,6 +53,10 @@ struct NavStart {
 
 fn arg<T: DeserializeOwned>(v: Value) -> Result<T, Err> {
     serde_json::from_value(v).map_err(|_| Err::BadRequest)
+}
+/// Zeit und Versatz aus Ortsanfragen: außerhalb davon rechnet kein Kalender sinnvoll.
+fn clock(time: Option<i64>, tz_s: i32) -> Result<(), Err> {
+    if time.is_none_or(|t| (0..1 << 38).contains(&t)) && tz_s.unsigned_abs() <= 18 * 3600 { Ok(()) } else { Err(Err::BadRequest) }
 }
 fn ok(v: impl Serialize) -> Result<Value, Err> {
     serde_json::to_value(v).map_err(|_| Err::Internal)
@@ -152,13 +156,43 @@ impl Engine {
             }
             "search" => {
                 let r: SearchReq = arg(c.p)?;
-                let mut hits: Vec<_> = self.all().iter().filter_map(|l| l.search.as_ref()).flat_map(|s| s.find(&r)).collect();
+                let mut hits: Vec<_> = self.all().iter().flat_map(|l| {
+                    let id = &l.region.g.meta.id;
+                    let mut found = l.search.as_ref().map_or(vec![], |s| s.find(&r));
+                    found.iter_mut().for_each(|h| h.id = h.id.as_ref().map(|i| format!("{id}:{i}")));
+                    found
+                }).collect();
                 if r.near.is_some() && self.all().len() > 1 {
                     // Mehrere Regionen: die eigene zuerst (stabil, Rangfolge darin bleibt).
                     hits.sort_by_key(|h| h.dist_m.is_some_and(|d| d > 100_000.0));
                 }
                 hits.truncate(r.limit.clamp(1, 50) as usize);
                 ok(hits)
+            }
+            "places" => {
+                let r: PlacesReq = arg(c.p)?;
+                valid(r.at)?;
+                clock(r.open_at, r.tz_s)?;
+                clock(r.time, r.tz_s)?;
+                let mut found: Vec<Place> = vec![];
+                for l in self.all() {
+                    let meta = &l.region.g.meta;
+                    let here = l.search.as_ref().map_or(vec![], |s| s.places(&r, &meta.country));
+                    found.extend(here.into_iter().map(|p| Place { id: format!("{}:{}", meta.id, p.id), ..p }));
+                }
+                found.sort_by(|a, b| a.dist_m.unwrap_or(0.0).total_cmp(&b.dist_m.unwrap_or(0.0)));
+                found.truncate(if r.limit == 0 { 50 } else { r.limit.min(200) as usize });
+                ok(found)
+            }
+            "place" => {
+                let r: PlaceReq = arg(c.p)?;
+                clock(r.time, r.tz_s)?;
+                let (region, entry) = r.id.rsplit_once(':').ok_or(Err::BadRequest)?;
+                let entry: usize = entry.parse().map_err(|_| Err::BadRequest)?;
+                ok(self.all().iter().find(|l| l.region.g.meta.id == region).and_then(|l| {
+                    let p = l.search.as_ref()?.place(entry, r.time, r.tz_s, &l.region.g.meta.country)?;
+                    Some(Place { id: r.id.clone(), ..p })
+                }))
             }
             "reverse" => {
                 let a: At = arg(c.p)?;
