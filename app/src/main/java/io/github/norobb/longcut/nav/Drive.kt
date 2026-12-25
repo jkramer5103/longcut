@@ -1,6 +1,8 @@
 package io.github.norobb.longcut.nav
 
+import androidx.annotation.StringRes
 import io.github.norobb.longcut.App
+import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Profile
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.norobb.longcut.core.Camera
@@ -23,6 +25,7 @@ import io.github.norobb.longcut.map.running
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** Auto-Führung ohne Android: Verkehr auf der Route, Tempolimit, Blitzer. */
 
@@ -104,6 +107,13 @@ fun boxAhead(line: List<LatLon>, fromM: Double): BBox? {
 
 fun limitAt(route: Route, m: Double): Speed? = route.steps.asSequence().flatMap { it.speeds }.lastOrNull { it.m <= m }
 
+/** Schilder in Meilen je Stunde: gilt am Ort, nicht für das Gerät. Setzt der Führungsdienst mit jedem Standort. */
+@Volatile var signsMph = false
+
+fun shown(kmh: Int, mph: Boolean = signsMph) = if (mph) (kmh / 1.609344).roundToInt() else kmh
+
+@get:StringRes val speedUnit get() = if (signsMph) R.string.drive_speed_mph else R.string.drive_speed
+
 /** `kmh` 255 (frei) und 0 (keine Angabe) taugen nicht zum Vergleichen. */
 val Speed?.limitKmh get() = this?.kmh?.takeIf { it in 1..254 } ?: 0
 
@@ -114,6 +124,8 @@ fun cameraPoints(cameras: List<Camera>) = cameras.mapNotNull { c ->
         if (c.kind == CameraType.SECTION) CameraKind.Average else CameraKind.Fixed, CameraDirection.Both,
     )
 }
+
+val MPH = setOf("US", "GB")
 
 fun countryAt(regions: List<Meta>, at: LatLon) = regions.firstOrNull { r ->
     r.bbox.size == 4 && at[0] in r.bbox[0]..r.bbox[2] && at[1] in r.bbox[1]..r.bbox[3]

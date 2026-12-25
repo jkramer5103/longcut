@@ -155,6 +155,7 @@ class GuideService : Service() {
                 return
             }
             val old = Guide.state.value ?: return
+            signsMph = countryAt(regions, view.at) in MPH
             val moving = fix.bearing?.takeIf { (fix.speed ?: 0.0) > 0.7 }
             val jump = jumped(old.session.profile, old.session.state, view.state, fix.speed)
             val next = old.copy(

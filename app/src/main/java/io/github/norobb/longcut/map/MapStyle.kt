@@ -331,12 +331,12 @@ private fun labels(c: MapColors, lang: String, s: Schema): List<Map<String, Any>
 
 /**
  * Der Weg wie gemalt: Kontur immer gleich, der gelbe Kern wächst mit der Schönheit.
- * Gewöhnliche Strecken bleiben dadurch eine schmale dunkle Linie; die Breite allein trägt die Aussage.
+ * Auch gewöhnliche Strecken behalten einen gelben Kern, sonst verliert man den Weg beim Fahren aus den Augen.
  */
 private fun routes(c: MapColors): List<Map<String, Any>> {
     fun width(plus: Number) = e("interpolate", e("exponential", 1.4), e("zoom")) +
         listOf(11 to 0.65, 15 to 1.0, 18 to 1.9).flatMap { (z, k) ->
-            listOf(z, e("*", k, e("+", plus, e("interpolate", e("linear"), e("get", "b"), 20, 0.0, 45, 3.0, 80, 10.0))))
+            listOf(z, e("*", k, e("+", plus, e("interpolate", e("linear"), e("get", "b"), 20, 3.0, 45, 5.0, 80, 10.0))))
         }
     fun line(id: String, role: String, color: Any, width: Any, opacity: Number = 1) = mapOf(
         "id" to id, "type" to "line", "source" to SRC_ROUTES, "filter" to e("==", e("get", "role"), role),

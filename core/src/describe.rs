@@ -325,7 +325,7 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
             x if x < 165.0 => Some(if angle < 0.0 { Turn::SharpLeft } else { Turn::SharpRight }),
             _ => Some(Turn::UTurn),
         };
-        if let Some(t) = turn {
+        if let Some(t) = turn.or_else(|| fork(r, ctx, a, b)) {
             v.push(step(b.i0, t, &parts[j], 0));
         }
         k = j + 1;
@@ -376,6 +376,26 @@ fn special(a: &Part, b: &Part, ctx: &Ctx) -> Option<Turn> {
         return Some(if b.push { Turn::Push } else { Turn::Ride });
     }
     None
+}
+
+/// Flache Gabelung im Auto: verlässt die Route die Straße, sagt der Winkel allein nichts.
+fn fork(r: &Region, ctx: &Ctx, a: &Part, b: &Part) -> Option<Turn> {
+    if ctx.profile != Profile::Car || a.e.name == b.e.name && !r.g.string(a.e.name).is_empty() {
+        return None;
+    }
+    let (from, to) = (f64::from(r.heading(half(a), true)?), f64::from(r.heading(half(b), false)?));
+    let node = if b.rev { b.e.b } else { b.e.a };
+    r.g.out(node).iter().find_map(|h| {
+        let i = h.edge & !REV;
+        let e = &r.g.edges()[i as usize];
+        let big = (Class::Tertiary as u8..=Class::Trunk as u8).contains(&e.class) || e.class == Class::Motorway as u8;
+        if i == a.edge || i == b.edge || !big || !ctx.allowed(e, h.edge & REV != 0) {
+            return None;
+        }
+        let other = f64::from(r.heading(h.edge, false)?);
+        let side = angle(other, to);
+        (angle(from, other).abs() < 40.0 && side.abs() > 1.0).then_some(if side < 0.0 { Turn::SlightLeft } else { Turn::SlightRight })
+    })
 }
 
 /// Gibt es an der Kreuzung zwischen `a` und `b` überhaupt etwas zu entscheiden?

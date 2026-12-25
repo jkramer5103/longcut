@@ -1,5 +1,8 @@
 package io.github.norobb.longcut.nav
 
+import io.github.norobb.longcut.ui.smallImperial
+import io.github.norobb.longcut.ui.small
+import java.util.Locale
 import io.github.norobb.longcut.core.Camera
 import io.github.norobb.longcut.core.CameraType
 import io.github.norobb.longcut.core.CoreError
@@ -94,5 +97,15 @@ class DriveTest {
             Core.decode("""{"err":"bad_request"}""".encodeToByteArray(), ListSerializer(Camera.serializer()))
         }
         assertEquals(Err.BAD_REQUEST, e.err)
+    }
+
+    @Test fun miles_only_for_english_in_us_and_gb() {
+        assertNull(smallImperial(Locale.GERMANY))
+        assertNull(smallImperial(Locale.CANADA))
+        assertEquals(500, small(152.0, smallImperial(Locale.US)!!.first))
+        assertEquals(90, small(82.0, smallImperial(Locale.UK)!!.first))
+        // Die Schilder: 25, 40, 55, 65, 70 mph stehen gerundet in km/h in der Karte.
+        assertEquals(listOf(25, 40, 55, 65, 70), listOf(40, 64, 89, 105, 113).map { shown(it, true) })
+        assertEquals(50, shown(50, false))
     }
 }

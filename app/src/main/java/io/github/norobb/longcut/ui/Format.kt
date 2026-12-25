@@ -11,11 +11,30 @@ import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Turn
 import io.github.norobb.longcut.data.Like
 import java.text.NumberFormat
+import java.util.Locale
 import kotlin.math.roundToInt
 
-/** Unter 1 km auf 10 m gerundet, darüber mit einer Nachkommastelle. */
+const val MILE = 1609.344
+
+/** Kleine Einheit neben der Meile: Fuß in den USA, Yard in Großbritannien, sonst null = metrisch. */
+fun smallImperial(l: Locale): Pair<Double, Boolean>? = when {
+    l.language != "en" -> null
+    l.country == "US" -> 0.3048 to true
+    l.country == "GB" -> 0.9144 to false
+    else -> null
+}
+
+/** Unter 0,1 Meile die kleine Einheit, auf 10 gerundet, ab 300 auf 50. */
+fun small(m: Double, unit: Double): Int = (m / unit).let { if (it < 300) (it / 10).roundToInt() * 10 else (it / 50).roundToInt() * 50 }
+
+/** Unter 1 km auf 10 m gerundet, darüber mit einer Nachkommastelle; Meilen, wo das Gerät so eingestellt ist. */
 fun Resources.distance(m: Double): String {
     val n = NumberFormat.getInstance(configuration.locales[0])
+    smallImperial(configuration.locales[0])?.let { (unit, feet) ->
+        if (m < MILE / 10) return getString(if (feet) R.string.unit_ft else R.string.unit_yd, n.format(small(m, unit)))
+        n.maximumFractionDigits = if (m < 99.5 * MILE) 1 else 0
+        return getString(R.string.unit_mi, n.format(m / MILE))
+    }
     if (m < 995) return getString(R.string.unit_m, n.format((m / 10).roundToInt() * 10))
     n.maximumFractionDigits = if (m < 99_500) 1 else 0
     return getString(R.string.unit_km, n.format(m / 1000))

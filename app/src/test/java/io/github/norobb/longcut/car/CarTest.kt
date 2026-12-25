@@ -207,7 +207,8 @@ class CarTest {
         Guide.state.value = Guide.state.value!!.copy(view = NavView(HERE, 0.0, step = 0, stepDistM = 40.0, leftM = 1500.0, leftS = 600.0))
         idle()
         val info = (template() as NavigationTemplate).navigationInfo as RoutingInfo
-        assertEquals(40.0, info.currentDistance!!.displayDistance, 0.0)
+        // Robolectric läuft als en-US, also in Fuß.
+        assertEquals(130.0, info.currentDistance!!.displayDistance, 0.0)
         assertEquals(Maneuver.TYPE_TURN_NORMAL_LEFT, info.currentStep!!.maneuver!!.type)
         assertEquals(PLACE.name, navigation.tripsSent.last().destinations.single().name.toString())
 

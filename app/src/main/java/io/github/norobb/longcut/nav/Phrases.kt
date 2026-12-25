@@ -7,6 +7,10 @@ import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
+import io.github.norobb.longcut.ui.MILE
+import io.github.norobb.longcut.ui.small
+import io.github.norobb.longcut.ui.smallImperial
+import kotlin.math.roundToInt
 
 /** Wegart wie `format::Class` in core/src/format.rs, als Richtungsangabe („auf den Fußweg“). */
 private val ONTO = intArrayOf(
@@ -45,8 +49,21 @@ fun Resources.onto(step: Step): String = when (step.turn) {
 
 fun Resources.instruction(step: Step) = "${turnText(step)} ${onto(step)}".trim()
 
+/** „a quarter mile“ klingt natürlicher als „0.3 miles“. */
+private fun spokenMiles(m: Double): String = when (val q = (m / MILE * 4).roundToInt()) {
+    1 -> "a quarter mile"
+    2 -> "half a mile"
+    3 -> "three quarters of a mile"
+    4 -> "one mile"
+    else -> "${if (q < 12) "%.1f".format(java.util.Locale.US, m / MILE).removeSuffix(".0") else "${(m / MILE).roundToInt()}"} miles"
+}
+
 private fun Resources.inDistance(m: Double, rest: String): String {
     val v = spokenMeters(m)
+    smallImperial(configuration.locales[0])?.let { (unit, feet) ->
+        return if (m < MILE / 4) getString(if (feet) R.string.guide_say_in_ft else R.string.guide_say_in_yd, small(m, unit), rest)
+        else getString(R.string.guide_say_in_mi, spokenMiles(m), rest)
+    }
     return if (v < 1000) getString(R.string.guide_say_in_m, v, rest)
     else getString(R.string.guide_say_in_km, java.text.NumberFormat.getInstance(configuration.locales[0]).apply { maximumFractionDigits = 1 }.format(m / 1000), rest)
 }
@@ -78,7 +95,8 @@ fun Resources.spoken(e: NavEvent, route: Route, profile: Profile, speed: Double?
 fun Resources.cameraSentence(near: Boolean, m: Double, limitKmh: Int, speeding: Boolean): String {
     val base = when {
         near -> getString(R.string.drive_say_camera_now)
-        limitKmh > 0 -> getString(R.string.drive_say_camera_limit, spokenMeters(m), limitKmh)
+        smallImperial(configuration.locales[0]) != null -> inDistance(m, getString(R.string.drive_camera) + if (limitKmh > 0) ", ${getString(R.string.drive_limit)} ${shown(limitKmh)}" else "")
+        limitKmh > 0 -> getString(R.string.drive_say_camera_limit, spokenMeters(m), shown(limitKmh))
         else -> getString(R.string.drive_say_camera, spokenMeters(m))
     }
     return if (speeding) "$base ${getString(R.string.drive_say_slow)}" else base

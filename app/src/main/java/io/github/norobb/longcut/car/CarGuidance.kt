@@ -27,13 +27,21 @@ import io.github.norobb.longcut.nav.GuideState
 import io.github.norobb.longcut.nav.Offer
 import io.github.norobb.longcut.nav.instruction
 import io.github.norobb.longcut.nav.offerSentence
+import io.github.norobb.longcut.nav.shown
+import io.github.norobb.longcut.nav.speedUnit
+import io.github.norobb.longcut.ui.MILE
+import io.github.norobb.longcut.ui.small
+import io.github.norobb.longcut.ui.smallImperial
 import io.github.norobb.longcut.ui.icon
+import java.util.Locale
 import java.util.TimeZone
 import io.github.norobb.longcut.core.Step as RouteStep
 
 // Übersetzt den Führungszustand des Handys in die Vorlagen des Autos.
 
-internal fun distance(m: Double): Distance = when {
+internal fun distance(m: Double, imperial: Pair<Double, Boolean>? = smallImperial(Locale.getDefault())): Distance = when {
+    imperial != null && m < MILE / 10 -> Distance.create(small(m.coerceAtLeast(0.0), imperial.first).toDouble(), if (imperial.second) Distance.UNIT_FEET else Distance.UNIT_YARDS)
+    imperial != null -> Distance.create(m / MILE, Distance.UNIT_MILES_P1)
     m < 995 -> Distance.create(Math.round(m.coerceAtLeast(0.0) / 10) * 10.0, Distance.UNIT_METERS)
     else -> Distance.create(m / 1000, Distance.UNIT_KILOMETERS_P1)
 }
@@ -101,7 +109,7 @@ internal class CarAlerts(private val ctx: CarContext) {
         if (a?.camera?.id != camera) {
             camera = a?.camera?.id
             if (a == null) { if (modern) app.dismissAlert(CAMERA) } else {
-                val limit = a.camera.limitKmh.takeIf { it > 0 }?.let { "$it ${ctx.getString(R.string.drive_speed)}" }
+                val limit = a.camera.limitKmh.takeIf { it > 0 }?.let { "${shown(it)} ${ctx.getString(speedUnit)}" }
                 show(CAMERA, ctx.getString(R.string.drive_camera), limit, 8_000) {}
             }
         }

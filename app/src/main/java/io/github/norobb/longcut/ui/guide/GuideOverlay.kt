@@ -12,6 +12,8 @@ import io.github.norobb.longcut.live.CameraAlert
 import io.github.norobb.longcut.nav.Offer
 import io.github.norobb.longcut.nav.limitAt
 import io.github.norobb.longcut.nav.limitKmh
+import io.github.norobb.longcut.nav.shown
+import io.github.norobb.longcut.nav.speedUnit
 import io.github.norobb.longcut.nav.offerSentence
 import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.sign.PlainButton
@@ -331,7 +333,7 @@ private fun CameraSign(a: CameraAlert) {
         Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Assertive }) {
             Text(stringResource(R.string.drive_camera), style = MaterialTheme.typography.headlineSmall)
         }
-        val limit = a.camera.limitKmh.takeIf { it > 0 }?.let { "${stringResource(R.string.drive_limit)} $it" }
+        val limit = a.camera.limitKmh.takeIf { it > 0 }?.let { "${stringResource(R.string.drive_limit)} ${shown(it)}" }
         Text(listOfNotNull(res.distance(a.distanceM), limit).joinToString(", "), style = MaterialTheme.typography.titleLarge)
         if (a.speeding) Text(stringResource(R.string.drive_too_fast), color = Sign.rowan, style = MaterialTheme.typography.titleLarge)
     }
@@ -427,11 +429,11 @@ private fun Speed(s: GuideState, m: Double?) {
             .semantics(mergeDescendants = true) {},
     ) {
         Capped(1.3f) {
-            Text("$kmh", color = fg, style = MaterialTheme.typography.displaySmall)
-            Text(stringResource(R.string.drive_speed), color = fg, style = MaterialTheme.typography.labelLarge)
+            Text("${shown(kmh)}", color = fg, style = MaterialTheme.typography.displaySmall)
+            Text(stringResource(speedUnit), color = fg, style = MaterialTheme.typography.labelLarge)
             val text = when {
                 limit?.kmh == 255 -> stringResource(R.string.drive_no_limit)
-                limit.limitKmh > 0 -> stringResource(if (limit!!.assumed) R.string.drive_limit_assumed else R.string.drive_limit) + " " + limit.limitKmh
+                limit.limitKmh > 0 -> stringResource(if (limit!!.assumed) R.string.drive_limit_assumed else R.string.drive_limit) + " " + shown(limit.limitKmh)
                 else -> null
             }
             text?.let { Text(it, color = fg, style = MaterialTheme.typography.titleMedium) }
