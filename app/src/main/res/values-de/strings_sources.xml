@@ -25,6 +25,10 @@
     <string name="sources_android">Bausteine der App</string>
     <string name="sources_rust">Bausteine der Routenberechnung</string>
     <string name="sources_fst">Index für die Suche</string>
+    <string name="sources_voice_model">Natürliche Stimme, Modellgewichte</string>
+    <string name="sources_voice_code">Natürliche Stimme, Beispielcode</string>
+    <string name="sources_sherpa">Führt die natürliche Stimme aus</string>
+    <string name="sources_onnx">Rechnet das Stimmmodell</string>
     <string name="sources_longcut">Quellcode von Longcut</string>
     <string name="sources_web">Website öffnen</string>
 </resources>

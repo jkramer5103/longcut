@@ -46,6 +46,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.ui.Sign
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 
 private val Box12 = RoundedCornerShape(12.dp)
 private val Box14 = RoundedCornerShape(14.dp)
@@ -68,41 +70,49 @@ fun PlainButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boo
 
 /** Quadratische Taste auf der Karte. */
 @Composable
-fun MapButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 56.dp, active: Boolean = false) {
+fun MapButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 56.dp, active: Boolean = false, tint: Color = Sign.ink) {
     Box(
         modifier.hardShadow(Box14).clip(Box14).background(if (active) Sign.ink else Sign.sheet).clickable(role = Role.Button, onClick = onClick).size(size),
         Alignment.Center,
-    ) { Icon(painterResource(icon), label, Modifier.size(26.dp), tint = if (active) Sign.ground else Sign.ink) }
+    ) { Icon(painterResource(icon), label, Modifier.size(26.dp), tint = if (active) Sign.ground else tint) }
 }
 
 /** Symboltaste ohne Fläche, z. B. Zurück. */
 @Composable
-fun IconTap(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Sign.ink) {
-    Box(modifier.minimumInteractiveComponentSize().clip(Box12).clickable(role = Role.Button, onClick = onClick).size(48.dp), Alignment.Center) {
-        Icon(painterResource(icon), label, Modifier.size(26.dp), tint = tint)
-    }
+fun IconTap(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Sign.ink, enabled: Boolean = true) {
+    Box(
+        modifier.minimumInteractiveComponentSize().alpha(if (enabled) 1f else 0.35f).clip(Box12).clickable(enabled = enabled, role = Role.Button, onClick = onClick).size(48.dp),
+        Alignment.Center,
+    ) { Icon(painterResource(icon), label, Modifier.size(26.dp), tint = tint) }
 }
 
 data class Option<T>(val value: T, val label: String, @param:DrawableRes val icon: Int? = null)
 
-/** Eine Wahl aus wenigen: Leiste aus Brettern, das gewählte steht dunkel hervor. */
+/**
+ * Eine Wahl aus wenigen: Leiste aus Brettern, das gewählte steht dunkel hervor.
+ * [stacked] setzt das Symbol über das Wort, [column] die Bretter untereinander (große Schrift).
+ */
 @Composable
-fun <T> Picker(options: List<Option<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier, iconsOnly: Boolean = false) {
-    Row(modifier.selectableGroup().clip(Box12).background(Sign.sheetHigh).padding(4.dp), Arrangement.spacedBy(4.dp)) {
-        options.forEach { o ->
-            val on = o.value == selected
-            val bg by animateColorAsState(if (on) Sign.ink else Sign.sheetHigh, sheetSpring(), label = "Wahl")
-            val fg by animateColorAsState(if (on) Sign.ground else Sign.ink, sheetSpring(), label = "Schrift")
-            Row(
-                Modifier.weight(1f).clip(RoundedCornerShape(9.dp)).background(bg).selectable(on, role = Role.RadioButton) { onSelect(o.value) }
-                    .defaultMinSize(minHeight = 48.dp).padding(horizontal = 6.dp, vertical = 8.dp),
-                Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
-            ) {
-                o.icon?.let { Icon(painterResource(it), if (iconsOnly) o.label else null, Modifier.size(24.dp), tint = fg) }
-                if (!iconsOnly) Text(o.label, color = fg, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
-            }
+fun <T> Picker(
+    options: List<Option<T>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier,
+    iconsOnly: Boolean = false, stacked: Boolean = false, column: Boolean = false,
+) {
+    val frame = modifier.selectableGroup().clip(Box12).background(Sign.sheetHigh).padding(4.dp)
+    val board: @Composable (Option<T>, Modifier) -> Unit = { o, place ->
+        val on = o.value == selected
+        val bg by animateColorAsState(if (on) Sign.ink else Sign.sheetHigh, sheetSpring(), label = "Wahl")
+        val fg by animateColorAsState(if (on) Sign.ground else Sign.ink, sheetSpring(), label = "Schrift")
+        val face = place.clip(RoundedCornerShape(9.dp)).background(bg).selectable(on, role = Role.RadioButton) { onSelect(o.value) }
+            .defaultMinSize(minHeight = 48.dp).padding(horizontal = 4.dp, vertical = 8.dp)
+        val inner: @Composable () -> Unit = {
+            o.icon?.let { Icon(painterResource(it), if (iconsOnly) o.label else null, Modifier.size(24.dp), tint = fg) }
+            if (!iconsOnly) Text(o.label, color = fg, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
+        if (stacked) Column(face, Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { inner() }
+        else Row(face, Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { inner() }
     }
+    if (column) Column(frame, Arrangement.spacedBy(4.dp)) { options.forEach { board(it, Modifier.fillMaxWidth()) } }
+    else Row(frame, Arrangement.spacedBy(4.dp)) { options.forEach { board(it, Modifier.weight(1f)) } }
 }
 
 /** An/Aus: das kleine Schild wandert und zeigt auf „an“. Die Zeile selbst ist die Tippfläche. */
@@ -127,7 +137,7 @@ fun SwitchRow(label: String, on: Boolean, onChange: (Boolean) -> Unit, modifier:
         modifier.toggleable(on, role = Role.Switch, onValueChange = onChange).defaultMinSize(minHeight = 64.dp).padding(vertical = 10.dp),
         Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
     ) {
-        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.titleMedium)
             detail?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Sign.post) }
         }

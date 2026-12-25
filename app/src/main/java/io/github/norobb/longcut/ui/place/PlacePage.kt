@@ -101,9 +101,10 @@ private fun whenText(t: LocalDateTime, today: LocalDate): String {
     }
 }
 
-/** Offen-Stand als Satz. Unbekannt ist nicht geschlossen. */
+/** Offen-Stand als Satz; null, wo Zeiten niemand erwartet. Unbekannt ist nicht geschlossen. */
 @Composable
-private fun sentence(p: Place, today: LocalDate): String {
+private fun sentence(p: Place, today: LocalDate): String? {
+    if (p.hoursIrrelevant) return null
     val next = localTime(p.next)
     return when (p.open) {
         Open.OPEN -> when {
@@ -143,10 +144,12 @@ fun PlaceContent(ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: 
                 val line = if (detail == null) kind else stringResource(R.string.places_shop_of, detail)
                 if (line != p.title(res)) Text(line, style = MaterialTheme.typography.bodyLarge, color = Sign.post)
                 listOf(p.addr, p.area).filter { it.isNotEmpty() }.distinct().forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
-                Text(
-                    sentence(p, ui.now.toLocalDate()), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall,
-                    color = when (p.open) { Open.OPEN -> Sign.moss; Open.CLOSED -> Sign.rowan; else -> Sign.ink },
-                )
+                sentence(p, ui.now.toLocalDate())?.let {
+                    Text(
+                        it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall,
+                        color = when (p.open) { Open.OPEN -> Sign.moss; Open.CLOSED -> Sign.rowan; else -> Sign.ink },
+                    )
+                }
             }
         }
         item {

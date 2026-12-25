@@ -113,6 +113,9 @@ val settingsShots: Shots = mapOf(
     "sources" to { SourcesContent(Fake.METAS, {}) },
     "sources-mid" to { SourcesContent(Fake.METAS, {}, scrollTo = 14) },
     "sources-license" to { SourcesContent(Fake.METAS, {}, open = "OpenStreetMap") },
+    "sources-voice" to { SourcesContent(Fake.METAS, {}, open = "Supertonic 3, model") },
+    "sources-font" to { SourcesContent(Fake.METAS, {}, open = "National Park") },
+    "sources-end" to { SourcesContent(Fake.METAS, {}, scrollTo = 40) },
     "widget-icon" to { IconSheet() },
     "widget" to { WidgetSheet() },
 )

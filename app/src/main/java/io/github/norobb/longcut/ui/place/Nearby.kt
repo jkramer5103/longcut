@@ -20,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
@@ -64,6 +63,7 @@ import kotlin.math.hypot
 import kotlinx.coroutines.delay
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
+import io.github.norobb.longcut.ui.sign.Waiting
 
 enum class Category(val label: Int, vararg val cats: String) {
     FOOD(R.string.places_food, "supermarket", "shop=convenience", "shop=greengrocer"),
@@ -145,7 +145,7 @@ fun LazyListScope.nearbyList(n: Nearby, openNow: (Boolean) -> Unit, pick: (Place
     }
     when {
         !n.located -> say(R.string.places_no_location)
-        result == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { LoadingIndicator(Modifier.size(72.dp)) } }
+        result == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() } }
         result.err != null -> {
             say(result.err.text)
             item { PlainButton(retry, Modifier.fillMaxWidth()) { Text(stringResource(R.string.retry)) } }
@@ -160,7 +160,7 @@ fun LazyListScope.nearbyList(n: Nearby, openNow: (Boolean) -> Unit, pick: (Place
             }
             itemsIndexed(result.places, key = { _, p -> p.id }) { i, p ->
                 val res = LocalResources.current
-                val below = listOfNotNull(p.distM?.let { res.distance(it) }, stringResource(p.open.label)).joinToString("\n")
+                val below = listOfNotNull(p.distM?.let { res.distance(it) }, if (p.hoursIrrelevant) null else stringResource(p.open.label)).joinToString("\n")
                 SegmentedListItem(
                     onClick = { pick(p) },
                     shapes = ListItemDefaults.segmentedShapes(i, result.places.size),

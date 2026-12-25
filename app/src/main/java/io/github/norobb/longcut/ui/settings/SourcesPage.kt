@@ -37,12 +37,15 @@ enum class License(val title: String, val asset: String) {
     ODBL("Open Database License 1.0", "licenses/ODbL-1.0.txt"),
     CC_BY("Creative Commons BY 4.0", "licenses/CC-BY-4.0.txt"),
     DL_DE("Datenlizenz Deutschland – Namensnennung 2.0", "licenses/DL-DE-BY-2.0.txt"),
-    OFL_FLEX("SIL Open Font License 1.1, Google Sans Flex", "fonts/OFL-GoogleSansFlex.txt"),
+    OFL_PARK("SIL Open Font License 1.1, National Park", "fonts/OFL-NationalPark.txt"),
     OFL_NOTO("SIL Open Font License 1.1, Noto Sans", "fonts/OFL-NotoSans.txt"),
     APACHE("Apache License 2.0", "licenses/Apache-2.0.txt"),
     BSD_MAPLIBRE("BSD 2-Clause, MapLibre", "licenses/BSD-2-MapLibre.txt"),
     MIT_FST("MIT License, fst", "licenses/MIT-fst.txt"),
     MITNC("MITNC-1.0", "licenses/MITNC-1.0.txt"),
+    OPENRAIL("BigScience Open RAIL-M License", "licenses/OpenRAIL-M-Supertonic.txt"),
+    MIT_SUPERTONIC("MIT License, Supertonic", "licenses/MIT-Supertonic.txt"),
+    MIT_ONNX("MIT License, ONNX Runtime", "licenses/MIT-onnxruntime.txt"),
 }
 
 /** Namen und vorgeschriebene Quellenvermerke bleiben im Original, nur die Erklärung wird übersetzt. */
@@ -90,13 +93,20 @@ private val groups: List<Pair<Int, List<Source>>> = listOf(
         ),
     ),
     R.string.sources_software to listOf(
-        Source("Google Sans Flex", R.string.sources_font_ui, "Copyright 2015 The Google Sans Flex Authors", license = License.OFL_FLEX),
+        Source("National Park", R.string.sources_font_ui, "Copyright 2025 The National Park Project Authors", "https://github.com/benhoepner/National-Park", License.OFL_PARK),
         Source("Noto Sans", R.string.sources_font_map, "Copyright 2022 The Noto Project Authors", license = License.OFL_NOTO),
         Source("Material Symbols", R.string.sources_symbols, "Google, Apache 2.0", "https://fonts.google.com/icons", License.APACHE),
         Source("MapLibre Native", R.string.sources_maplibre, "© MapLibre contributors, MapTiler.com, Mapbox. BSD 2-Clause", "https://maplibre.org", License.BSD_MAPLIBRE),
         Source("AndroidX, Jetpack Compose, Kotlin, kotlinx", R.string.sources_android, "Google, JetBrains. Apache 2.0", license = License.APACHE),
         Source("serde, memmap2, bytemuck, jni-rs", R.string.sources_rust, "Apache 2.0", license = License.APACHE),
         Source("fst", R.string.sources_fst, "© 2015 Andrew Gallant, MIT", license = License.MIT_FST),
+        Source(
+            "Supertonic 3, model", R.string.sources_voice_model, "Copyright (c) 2026 Supertone Inc., BigScience Open RAIL-M",
+            "https://huggingface.co/Supertone/supertonic-3", License.OPENRAIL,
+        ),
+        Source("Supertonic, code", R.string.sources_voice_code, "Copyright (c) 2025 Supertone Inc., MIT", "https://github.com/supertone-inc/supertonic", License.MIT_SUPERTONIC),
+        Source("sherpa-onnx", R.string.sources_sherpa, "k2-fsa, Apache 2.0", "https://github.com/k2-fsa/sherpa-onnx", License.APACHE),
+        Source("ONNX Runtime", R.string.sources_onnx, "Copyright (c) Microsoft Corporation, MIT", "https://github.com/microsoft/onnxruntime", License.MIT_ONNX),
     ),
     R.string.sources_own to listOf(Source("Longcut", R.string.sources_longcut, "Copyright (c) 2026 norobb, MITNC-1.0", license = License.MITNC)),
 )

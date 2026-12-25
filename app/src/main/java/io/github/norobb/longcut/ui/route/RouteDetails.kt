@@ -1,37 +1,24 @@
 package io.github.norobb.longcut.ui.route
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimeInput
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TimePickerDialog
-import androidx.compose.material3.ToggleButton
-import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,9 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -55,12 +39,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -81,6 +62,13 @@ import io.github.norobb.longcut.ui.placeIcon
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.selection.selectableGroup
+import io.github.norobb.longcut.ui.sign.IconTap
+import io.github.norobb.longcut.ui.sign.KindPlate
+import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.PostColumn
+import io.github.norobb.longcut.ui.sign.swingIn
 
 @Composable
 internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean, closed: String? = null) {
@@ -97,67 +85,46 @@ internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean,
     actions.describe?.let { DescribeWay(route, it) }
 }
 
-/** Schönste, Ausgewogen, Direkt als verbundene Gruppe; bei großer Schrift untereinander. */
+/** Schönste, Ausgewogen, Direkt als Schilder am Pfosten; das gewählte zeigt los. */
 @Composable
 private fun Choice(plan: Plan, pick: (Int) -> Unit) {
-    val stacked = LocalDensity.current.fontScale > 1.3f
-    val count = plan.routes.size
-    val button: @Composable (Int, Modifier) -> Unit = { i, modifier ->
-        val selected = i == plan.picked
-        ToggleButton(
-            selected, { pick(i) },
-            modifier.semantics { role = Role.RadioButton; this.selected = selected },
-            // Die runde Standardform für „gewählt“ würde bei dieser Höhe zum Ei.
-            shapes = when {
-                count == 1 || stacked -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
-                i == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                i == count - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-            }.copy(checkedShape = RoundedCornerShape(28.dp)),
-            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 14.dp),
-        ) { Option(plan.routes[i], plan.routes, stacked) }
-    }
-    if (stacked) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { for (i in 0 until count) button(i, Modifier.fillMaxWidth()) }
-    } else {
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-            for (i in 0 until count) button(i, Modifier.weight(1f).fillMaxHeight())
+    PostColumn(Modifier.selectableGroup(), gap = 0.dp) {
+        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            plan.routes.forEachIndexed { i, route ->
+                KindPlate(route.kind, i == plan.picked, { pick(i) }, Modifier.swingIn(i, plan.routes)) { Option(route, plan.routes) }
+            }
         }
     }
 }
 
 @Composable
-private fun Option(route: Route, all: List<Route>, stacked: Boolean) {
+private fun RowScope.Option(route: Route, all: List<Route>) {
     val res = LocalResources.current
     val ctx = LocalContext.current
     val arrival = remember(route) { clock(ctx, System.currentTimeMillis() + (route.durS * 1000).toLong()) }
     val extra = extraMinutes(route, all)
     val spoken = stringResource(R.string.route_arrive_at, arrival)
-    val label: @Composable () -> Unit = { Text(stringResource(route.kind.label), style = MaterialTheme.typography.labelLarge, maxLines = 2) }
-    val time: @Composable () -> Unit = { BigTime(res.minutes(route.durS)) }
-    val more: @Composable () -> Unit = {
-        // Leerzeile ohne Vergleich, damit die Spalten auf einer Linie bleiben.
-        Text(
-            when {
-                extra == null -> " "
-                extra <= 0 -> stringResource(R.string.route_same)
-                else -> stringResource(R.string.route_extra, res.minutes(extra * 60.0))
-            },
-            style = MaterialTheme.typography.titleSmallEmphasized,
-        )
-    }
+    val name: @Composable () -> Unit = { Text(stringResource(route.kind.label), style = MaterialTheme.typography.titleMedium) }
     val way: @Composable () -> Unit = {
         Text(res.distance(route.lenM), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.route_at, arrival), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodyMedium)
     }
-    if (stacked) {
-        // Untereinander zählt die Höhe: Name und Zeit links und rechts in einer Zeile.
-        FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { label(); way() }
-            Column(horizontalAlignment = Alignment.End) { time(); if (extra != null) more() }
+    val time: @Composable () -> Unit = {
+        BigTime(res.minutes(route.durS))
+        extra?.let {
+            Text(if (it <= 0) stringResource(R.string.route_same) else stringResource(R.string.route_extra, res.minutes(it * 60.0)), style = MaterialTheme.typography.titleSmall)
+        }
+    }
+    // Bei großer Schrift untereinander, sonst zerbricht der Name.
+    if (LocalDensity.current.fontScale > 1.3f) {
+        Column(Modifier.weight(1f)) {
+            name()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) { time() }
+            way()
         }
     } else {
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { label(); time(); more(); way() }
+        Column(Modifier.weight(1f)) { name(); way() }
+        Column(horizontalAlignment = Alignment.End) { time() }
     }
 }
 
@@ -179,26 +146,22 @@ private fun ArriveBy(by: Long?, set: (Long?) -> Unit, startOpen: Boolean) {
     var open by rememberSaveable { mutableStateOf(startOpen) }
     val ctx = LocalContext.current
     if (by == null) {
-        AssistChip(
-            { open = true }, { Text(stringResource(R.string.route_arrive_set)) }, Modifier.heightIn(min = 48.dp),
-            leadingIcon = { Icon(painterResource(R.drawable.ic_clock), null, Modifier.size(18.dp)) },
-        )
+        PlainButton({ open = true }) {
+            Icon(painterResource(R.drawable.ic_clock), null, Modifier.size(20.dp))
+            Text(stringResource(R.string.route_arrive_set))
+        }
     } else {
-        val clear = stringResource(R.string.route_arrive_clear)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            InputChip(
-                true, { open = true }, { Text(stringResource(R.string.route_arrive_by, clock(ctx, by * 1000))) },
-                Modifier.weight(1f, fill = false).heightIn(min = 48.dp),
-                leadingIcon = { Icon(painterResource(R.drawable.ic_clock), null, Modifier.size(18.dp)) },
-            )
-            IconButton({ set(null) }) { Icon(painterResource(R.drawable.ic_close), clear) }
+            PlainButton({ open = true }, Modifier.weight(1f, fill = false)) {
+                Icon(painterResource(R.drawable.ic_clock), null, Modifier.size(20.dp))
+                Text(stringResource(R.string.route_arrive_by, clock(ctx, by * 1000)))
+            }
+            IconTap(R.drawable.ic_close, stringResource(R.string.route_arrive_clear), { set(null) })
         }
     }
     if (!open) return
     val initial = remember { Instant.ofEpochSecond(by ?: (System.currentTimeMillis() / 1000 + 3600)).atZone(ZoneId.systemDefault()) }
     val state = rememberTimePickerState(initial.hour, initial.minute)
-    // Das Zifferblatt braucht Höhe, sonst Zahlenfelder.
-    val dial = LocalConfiguration.current.screenHeightDp >= 700 && LocalDensity.current.fontScale <= 1.3f
     TimePickerDialog(
         onDismissRequest = { open = false },
         confirmButton = {
@@ -206,23 +169,18 @@ private fun ArriveBy(by: Long?, set: (Long?) -> Unit, startOpen: Boolean) {
         },
         dismissButton = { TextButton({ open = false }) { Text(stringResource(R.string.cancel)) } },
         title = { Text(stringResource(R.string.route_arrive_title), Modifier.padding(bottom = 16.dp), style = MaterialTheme.typography.titleMedium) },
-    ) { if (dial) TimePicker(state) else TimeInput(state) }
+    ) { Box(Modifier.widthIn(min = 280.dp), Alignment.Center) { TimeInput(state) } } // Zahlenfelder: kein Zifferblatt, keine Kreise.
 }
 
 @Composable
 internal fun Warnings(warn: List<Warn>) {
     if (warn.isEmpty()) return
     val severe = warn.any { it == Warn.DANGER || it == Warn.DARK || it == Warn.LATE || it == Warn.MOUNTAIN }
-    Surface(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp),
-        color = if (severe) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHighest,
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            warn.forEach {
-                Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Icon(painterResource(R.drawable.ic_warning), null, Modifier.size(20.dp))
-                    Text(stringResource(it.text), style = MaterialTheme.typography.bodyLarge)
-                }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        warn.forEach {
+            Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                Icon(painterResource(R.drawable.ic_warning), null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (severe) Sign.rowan else Sign.ink)
+                Text(stringResource(it.text), style = if (severe) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
             }
         }
     }
@@ -259,7 +217,7 @@ internal fun Details(route: Route, round: Boolean) {
     if (pois.isNotEmpty()) {
         Section(R.string.route_highlights) { Group(pois.map { Line(placeIcon(it.kind), it.name, res.getString(R.string.route_after, res.distance(it.m))) }) }
     }
-    Row(Modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+    Row(Modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(painterResource(R.drawable.ic_elevation), null)
         Text(stringResource(R.string.route_climb, route.upM.roundToInt(), route.downM.roundToInt()), style = MaterialTheme.typography.bodyLarge)
     }
@@ -275,23 +233,19 @@ private fun Section(title: Int, content: @Composable () -> Unit) {
 
 private data class Line(val icon: Int, val text: String, val sub: String? = null)
 
-/** Gruppierte Liste im Expressive-Stil: außen runde, innen kleine Ecken. */
+/** Schlichte Zeilen auf dem Grund, keine Kärtchen. */
 @Composable
 private fun Group(rows: List<Line>) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        rows.forEachIndexed { i, row ->
-            val top = if (i == 0) 20.dp else 4.dp
-            val bottom = if (i == rows.lastIndex) 20.dp else 4.dp
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(top, top, bottom, bottom), color = MaterialTheme.colorScheme.surfaceContainerHighest) {
-                Row(
-                    Modifier.semantics(mergeDescendants = true) {}.heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Icon(painterResource(row.icon), null, tint = MaterialTheme.colorScheme.primary)
-                    Column {
-                        Text(row.text, style = MaterialTheme.typography.bodyLarge)
-                        row.sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
+    Column {
+        rows.forEach { row ->
+            Row(
+                Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Icon(painterResource(row.icon), null)
+                Column {
+                    Text(row.text, style = MaterialTheme.typography.bodyLarge)
+                    row.sub?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Sign.post) }
                 }
             }
         }

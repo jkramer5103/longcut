@@ -9,7 +9,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
@@ -49,6 +48,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import io.github.norobb.longcut.ui.sign.Bar
+import io.github.norobb.longcut.ui.sign.PlainButton
 
 /** Zustand des Sprachmodells. `progress` 0..1 während des Ladens. */
 data class ModelState(val installed: Boolean, val progress: Float? = null, val error: LoadError? = null)
@@ -122,23 +123,21 @@ fun DriveContent(
         }
         item {
             SegmentedListItem(
-                shapes = ListItemDefaults.segmentedShapes(0, 2),
+                shapes = ListItemDefaults.segmentedShapes(0, 1),
                 colors = rowColors(),
                 supportingContent = if (model.installed) null else ({ Text(stringResource(R.string.drive_model_about)) }),
             ) {
                 Column {
                     Text(stringResource(if (model.installed) R.string.drive_model_on else R.string.drive_model_off))
-                    model.progress?.let { p -> LinearProgressIndicator({ p }, Modifier.fillMaxWidth().padding(top = 8.dp)) }
+                    model.progress?.let { p -> Bar(Modifier.padding(vertical = 8.dp), p) }
                     model.error?.let { Text(stringResource(it.text), color = MaterialTheme.colorScheme.error) }
                 }
             }
         }
         item {
-            SegmentedListItem(
-                onClick = { if (model.installed) onDelete() else ask = true },
-                enabled = model.progress == null,
-                shapes = ListItemDefaults.segmentedShapes(1, 2),
-                colors = rowColors(),
+            PlainButton(
+                { if (model.installed) onDelete() else ask = true }, Modifier.fillMaxWidth().padding(top = 4.dp),
+                enabled = model.progress == null, danger = model.installed,
             ) { Text(if (model.installed) stringResource(R.string.drive_model_delete) else stringResource(R.string.drive_model_load, size)) }
         }
 

@@ -25,6 +25,10 @@
     <string name="sources_android">Componentes de la aplicación</string>
     <string name="sources_rust">Componentes del cálculo de rutas</string>
     <string name="sources_fst">Índice de la búsqueda</string>
+    <string name="sources_voice_model">Voz natural, pesos del modelo</string>
+    <string name="sources_voice_code">Voz natural, código de ejemplo</string>
+    <string name="sources_sherpa">Ejecuta la voz natural</string>
+    <string name="sources_onnx">Calcula el modelo de voz</string>
     <string name="sources_longcut">Código fuente de Longcut</string>
     <string name="sources_web">Abrir sitio web</string>
 </resources>
