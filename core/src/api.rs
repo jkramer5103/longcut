@@ -1,0 +1,282 @@
+//! Eine Schnittstelle für Handy (JNI) und Server (HTTP): JSON rein, JSON raus.
+//! Antworten sind `{"ok": …}` oder `{"err": "<code>"}`; Texte entstehen erst in der App.
+
+use serde::{Deserialize, Serialize};
+
+/// [Breite, Länge] in Grad.
+pub type LatLon = [f64; 2];
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Profile {
+    #[default]
+    Foot,
+    Bike,
+    Scooter,
+}
+
+/// Persönliche Gewichte, −1..=1 je Merkmal (Index wie `format::feat`), 0 = neutral.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct Taste(pub [f32; crate::format::feat::COUNT]);
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct RouteReq {
+    pub from: LatLon,
+    pub to: LatLon,
+    pub profile: Profile,
+    pub taste: Taste,
+    /// Startzeit in Unix-Sekunden; bestimmt Schatten, Sonnenuntergang und Nachtregeln.
+    pub time: i64,
+    /// Zeit bis zur gewünschten Ankunft in Sekunden (Obergrenze für alle Routen außer `direct`).
+    pub max_s: Option<f64>,
+    /// Bei Neuberechnung unterwegs: nur diese Art liefern.
+    pub only: Option<Kind>,
+    /// Fahrt-/Gehrichtung in Grad, vermeidet Kehrtwenden bei Neuberechnung.
+    pub heading: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct RoundReq {
+    pub from: LatLon,
+    pub profile: Profile,
+    pub taste: Taste,
+    pub time: i64,
+    /// Gewünschte Dauer in Sekunden.
+    pub dur_s: f64,
+    /// Andere Zahl = anderer Vorschlag.
+    pub seed: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Scenic,
+    Balanced,
+    Direct,
+    Round,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Route {
+    pub kind: Kind,
+    pub dur_s: f64,
+    pub len_m: f64,
+    pub up_m: f64,
+    pub down_m: f64,
+    /// Zeitgewichtete Schönheit 0..=100 (nach persönlichem Geschmack).
+    pub beauty: f64,
+    pub line: Vec<LatLon>,
+    /// Abschnitte gleicher Eigenschaften, lückenlos über `line`.
+    pub segs: Vec<Seg>,
+    /// Belegbare Gründe, wichtigste zuerst.
+    pub why: Vec<Why>,
+    pub pois: Vec<RoutePoi>,
+    pub steps: Vec<Step>,
+    /// Hinweise, die der Nutzer vor dem Start kennen muss.
+    pub warn: Vec<Warn>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Seg {
+    /// Index des ersten Punkts in `line`; das Ende ist der Anfang des nächsten Abschnitts.
+    pub i: u32,
+    /// 0..=100
+    pub beauty: u8,
+    pub len_m: f32,
+    pub dur_s: f32,
+    /// Rad/E-Scooter: hier schieben.
+    pub push: bool,
+    pub steps: bool,
+    /// Merkmale 0..=255 wie in der Kante (für Lernen und Anzeige).
+    pub f: [u8; crate::format::feat::COUNT],
+}
+
+/// Strecke, auf der ein Merkmal deutlich vorhanden ist.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Why {
+    /// `sea`, `promenade`, `water`, `forest`, `green`, `historic`, `view`, `quiet`, `shade`, `lit`
+    pub k: String,
+    pub m: f64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct RoutePoi {
+    pub at: LatLon,
+    /// Meter ab Start, an denen die Route am nächsten ist.
+    pub m: f64,
+    /// Abstand zur Route in Metern.
+    pub off_m: f64,
+    /// `format::PoiKind` in snake_case.
+    pub kind: String,
+    pub name: String,
+    pub rank: u8,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Turn {
+    Depart,
+    Straight,
+    SlightLeft,
+    Left,
+    SharpLeft,
+    SlightRight,
+    Right,
+    SharpRight,
+    UTurn,
+    Roundabout,
+    /// Treppe beginnt.
+    StepsUp,
+    StepsDown,
+    /// Ab hier schieben bzw. wieder fahren.
+    Push,
+    Ride,
+    Ferry,
+    Arrive,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Step {
+    /// Punkt in `line`, an dem gehandelt wird.
+    pub i: u32,
+    pub m: f64,
+    pub turn: Turn,
+    /// Name des Wegs danach, sonst leer.
+    pub name: String,
+    /// Wegklasse danach (`format::Class` als Zahl), für Ansagen ohne Namen.
+    pub class: u8,
+    /// Ausfahrt im Kreisverkehr, 0 = keiner.
+    pub exit: u8,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Warn {
+    /// Abschnitt an einer Straße ohne Geh-/Radweg war nicht vermeidbar.
+    Danger,
+    /// Nachts teils unbeleuchtet.
+    Dark,
+    Stairs,
+    Push,
+    Ferry,
+    /// Bergweg (sac_scale 2 oder höher).
+    Mountain,
+    /// Start oder Ziel liegt mehr als 50 m vom nächsten Weg.
+    FarSnap,
+    /// Obergrenze `max_s` ist selbst direkt nicht zu schaffen.
+    Late,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct Routes {
+    /// Ohne Doppelte: sind zwei Arten gleich, entfällt die spätere.
+    pub routes: Vec<Route>,
+    /// Bewiesene Obergrenze der Abweichung vom Optimum, 0.02 = 2 %.
+    pub gap: f64,
+    pub ms: f64,
+    /// Region, die gerechnet hat.
+    pub region: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Err {
+    /// Start oder Ziel liegt außerhalb aller geladenen Regionen.
+    OutsideRegion,
+    /// Kein Weg in der Nähe von Start bzw. Ziel.
+    NoWayStart,
+    NoWayEnd,
+    NoRoute,
+    /// Start und Ziel sind praktisch derselbe Punkt.
+    TooClose,
+    /// Für dieses Gerät zu lang; der Server kann helfen.
+    TooFar,
+    BadRequest,
+    /// Interner Fehler.
+    Internal,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SearchReq {
+    pub q: String,
+    /// Bezugspunkt für Nähe.
+    pub near: Option<LatLon>,
+    pub limit: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Hit {
+    pub name: String,
+    /// Ort oder Stadtteil, sonst leer.
+    pub area: String,
+    /// `address`, `street`, `place` oder Kategorie wie `beach`, `cafe`, `station`.
+    pub kind: String,
+    pub at: LatLon,
+    pub dist_m: Option<f64>,
+}
+
+// ---- Führung ----
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
+#[serde(default)]
+pub struct Fix {
+    pub at: LatLon,
+    /// Genauigkeit in Metern (68 %).
+    pub acc: f64,
+    /// Unix-Zeit in Millisekunden.
+    pub t: i64,
+    pub speed: Option<f64>,
+    pub bearing: Option<f64>,
+}
+
+/// Alles, was nach einem Prozess-Ende zum Weitermachen nötig ist (neben der Route selbst).
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct NavState {
+    pub m: f64,
+    pub off_since: Option<i64>,
+    pub last_t: i64,
+    /// Zuletzt angesagter Schritt und Stufe, damit nichts doppelt kommt.
+    pub said_step: u32,
+    pub said_stage: u8,
+    pub said_poi: u32,
+    pub walked_m: f64,
+    pub started: i64,
+    pub arrived: bool,
+    /// Gemessenes Tempo relativ zur Planung, 1 = wie geplant.
+    pub pace: f64,
+    pub last_at: Option<LatLon>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(tag = "e", rename_all = "snake_case")]
+pub enum NavEvent {
+    /// `stage` 1 = Vorankündigung, 2 = jetzt.
+    Turn { step: u32, stage: u8, dist_m: f64 },
+    /// Schöner Punkt gleich voraus.
+    Poi { idx: u32, dist_m: f64 },
+    OffRoute,
+    BackOnRoute,
+    WeakGps,
+    Arrived,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct NavView {
+    pub at: LatLon,
+    /// Blickrichtung entlang der Route in Grad.
+    pub bearing: f64,
+    pub off_route: bool,
+    pub off_m: f64,
+    /// Index des nächsten Schritts.
+    pub step: u32,
+    pub step_dist_m: f64,
+    pub left_m: f64,
+    pub left_s: f64,
+    pub events: Vec<NavEvent>,
+    pub state: NavState,
+}

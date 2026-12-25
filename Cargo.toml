@@ -1,0 +1,25 @@
+[workspace]
+resolver = "3"
+members = ["core", "packer", "server", "jni"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+license-file = "LICENSE"
+publish = false
+
+[workspace.dependencies]
+umweg-core = { path = "core" }
+bytemuck = { version = "1", features = ["derive"] }
+memmap2 = "0.9"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+fst = { version = "0.4", features = ["levenshtein"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1

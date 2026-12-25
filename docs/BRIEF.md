@@ -1,0 +1,52 @@
+# Auftrag: Umweg
+
+Eine Android-App für den schöneren Weg, zu Fuß und mit Fahrrad oder E-Scooter. Kein Auto, kein Motorrad. Kein Prototyp.
+Bereinigte Fassung des ursprünglichen Auftrags, ohne private Angaben.
+
+## Entschieden vom Auftraggeber
+- **Schönheit** wird automatisch von einer KI bewertet. Nur beim ersten Start gibt es ein paar Vorlieben. Keine Regler im Alltag.
+- **Berechnung** auf dem Handy ohne Internet. Der eigene Server ergänzt nur lange Strecken.
+- **Startregionen:** Dénia (Costa Blanca) und Hamburg. Beide müssen richtig gut funktionieren.
+- **Code:** privates GitHub-Repo. Lizenz MITNC-1.0; Daten unter ODbL behalten ihre Lizenz.
+
+## Kern
+1. Ziel suchen oder auf der Karte wählen, schönste Route bekommen, Schritt für Schritt geführt werden (Karte, Sprache, Vibration, Neuberechnung, Bildschirm aus).
+2. KI bewertet jeden Weg, berücksichtigt Vorlieben und lernt still dazu.
+3. Alles offline, sobald eine Region geladen ist: Karte, Suche, Routing, Führung.
+4. Durchgehend Material 3 Expressive.
+
+## Besonderes, in dieser Reihenfolge
+1. **Umweg mit Maß:** drei Karten „Schönste“, „Ausgewogen“, „Direkt“ mit Mehrzeit; optional „Ich muss um … da sein“.
+2. **„Warum schön?“:** Erklärung nur aus echten Daten; Linie nach Schönheit gefärbt.
+3. **Einfach raus:** Rundweg über 30 / 60 / 90 Minuten.
+4. **Tageszeit zählt:** Sonnenstand offline; Schatten im Sommer, Sonnenuntergang am Aussichtspunkt, nachts beleuchtet und belebt.
+5. **Handy in der Tasche:** Sprache und unterscheidbare Vibrationsmuster, Hinweis vor schönen Punkten.
+6. **Lernen ohne Fragebogen:** Ein-Tipp-Rückmeldung, Abweichungen, Abbrüche; lokal und zurücksetzbar.
+7. **Rückblick:** Karte, Höhepunkte, Strecke; lokal gespeichert.
+8. **Teilen:** Link oder GPX, Start und Ziel kürzbar, kein Konto.
+9. **Android-Extras:** Live-Benachrichtigung, Widget „Einfach raus“, `geo:`-Links.
+
+Erst der Kern in hoher Qualität, dann die Liste von oben nach unten. Lieber weglassen als halbfertig; Fehlendes steht ehrlich im Bericht.
+
+## Sicherheit geht vor Schönheit
+- Nur erlaubte und passierbare Wege: Zugangsregeln, Privatwege, Treppen fürs Rad, Militär und Hafen, `sac_scale`, Autobahnen.
+- E-Scooter als eigenes Profil nach den Regeln in Spanien und Deutschland, mit Quelle und Datum.
+- Gefährliche Straßen ohne Geh- oder Radweg hart abwerten. Nachts keine abgelegenen Klippen- oder Bergwege.
+
+## Server und Privatsphäre
+- Server nur an `127.0.0.1` und im Tailnet. Öffentlich erst nach Zustimmung, dann mit Begrenzung der Anfragen.
+- Der Server speichert keine Standorte und keine Routen. Die App sendet nur, wenn lokal nichts geht, und zeigt das an.
+- Keine Tracker. Keine privaten Adressen im Repo; Testpunkte sind öffentliche Orte.
+
+## Design
+Federnde Bewegung, verwandelnde Formen, betonte Typografie, Button-Gruppen, schwebende Werkzeugleiste, wellige Fortschrittsanzeige, dynamische Farben. Kartenstil folgt dem Farbschema, hell und dunkel. Das Erscheinen der schönen Route ist ein besonderer Moment. Führung auf einen Blick lesbar, in der Sonne, mit einer Hand. Eigenes Icon mit Themed Icon. Barrierefrei (TalkBack, 200 % Schrift, reduzierte Bewegung, nie nur Farbe). Deutsch, Englisch, Spanisch.
+
+## Fertig heißt
+- **Routing:** Eigenschaftstests (nur erlaubte Wege, Budget eingehalten, auf kleinen Graphen gleich gut wie vollständige Suche). Je 200 Zufallspaare pro Region: direkte Route gegen einen etablierten Router verglichen, große Abweichungen erklärt.
+- **Schönheit:** auf räumlich getrennten Testdaten gemessen und gegen eine einfache Regel verglichen. Ist die Regel besser, gilt die Regel. Mindestens 20 Routen je Region angesehen und beurteilt.
+- **Führung:** verrauschte GPS-Spuren mit Abweichung, GPS-Ausfall, Anruf, Bildschirm aus, beendetem Prozess.
+- **Tempo:** Ziel unter 2 s für 10 km auf dem Handy; gemessener Wert wird genannt. Akkuverbrauch gemessen.
+- **Oberfläche:** jeder Bildschirm hell, dunkel, große Schrift, quer; auch Leer-, Lade- und Fehlerzustände.
+- **Auslieferung:** signierte Release-APK auf dem Handy, offline geprüft. Schlüssel nur außerhalb des Repos.
+- **Prüfung:** unabhängige Reviews für Korrektheit, Sicherheit/Privatsphäre und Design; bestätigte Fehler behoben.
+- Keine Zahl ohne Messung.
