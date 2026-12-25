@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "packer", "jni"]
+members = ["core", "packer", "jni", "wasm"]
 
 [workspace.package]
 version = "1.0.0"

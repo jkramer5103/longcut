@@ -2,7 +2,9 @@
 //! Little-endian; Handy (arm64) und Server (arm64/x86_64) sind beide little-endian.
 
 use bytemuck::{Pod, Zeroable};
-use std::{fs::File, io, io::Write, path::Path};
+use std::{io, path::Path};
+#[cfg(not(target_arch = "wasm32"))]
+use std::{fs::File, io::Write};
 
 pub const MAGIC: [u8; 8] = *b"LONGCUT\x01";
 
@@ -328,17 +330,27 @@ impl Raw {
     }
 
     pub fn write(&self, path: &Path) -> io::Result<()> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
         File::create(path)?.write_all(&self.to_bytes())
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = path;
+            Err(io::Error::new(io::ErrorKind::Unsupported, "Dateizugriff auf wasm32 nicht verfügbar"))
+        }
     }
 }
 
 enum Bytes {
+    #[cfg(not(target_arch = "wasm32"))]
     Map(memmap2::Mmap),
     Mem(Vec<u64>, usize),
 }
 impl Bytes {
     fn get(&self) -> &[u8] {
         match self {
+            #[cfg(not(target_arch = "wasm32"))]
             Bytes::Map(m) => m,
             Bytes::Mem(v, n) => &bytemuck::cast_slice(v)[..*n],
         }
@@ -354,17 +366,29 @@ pub struct Graph {
 
 impl Graph {
     pub fn open(path: &Path) -> io::Result<Graph> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
         let file = File::open(path)?;
         // SAFETY: Regionsdateien werden nur als Ganzes ersetzt (umbenannt), nie im Betrieb verändert.
         let map = unsafe { memmap2::Mmap::map(&file)? };
         Self::from(Bytes::Map(map))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = path;
+            Err(io::Error::new(io::ErrorKind::Unsupported, "Dateizugriff auf wasm32 nicht verfügbar"))
+        }
+    }
+
+    /// Lädt eine Region aus Bytes. Die Kopie richtet alle POD-Abschnitte auf 8 Byte aus.
+    pub fn from_bytes(bytes: &[u8]) -> io::Result<Graph> {
+        let mut v = vec![0u64; bytes.len().div_ceil(8)];
+        bytemuck::cast_slice_mut(&mut v)[..bytes.len()].copy_from_slice(bytes);
+        Self::from(Bytes::Mem(v, bytes.len()))
     }
 
     pub fn from_raw(raw: &Raw) -> Graph {
-        let b = raw.to_bytes();
-        let mut v = vec![0u64; b.len().div_ceil(8)];
-        bytemuck::cast_slice_mut(&mut v)[..b.len()].copy_from_slice(&b);
-        Self::from(Bytes::Mem(v, b.len())).expect("selbst erzeugte Daten sind gültig")
+        Self::from_bytes(&raw.to_bytes()).expect("selbst erzeugte Daten sind gültig")
     }
 
     /// Prüft alles, worauf sich spätere Zugriffe verlassen: eine beschädigte Datei wird hier abgelehnt.
@@ -472,7 +496,10 @@ mod tests {
 
     #[test]
     fn roundtrip() {
-        let g = Graph::from_raw(&tiny());
+        let bytes = tiny().to_bytes();
+        let mut unaligned = vec![0];
+        unaligned.extend(&bytes);
+        let g = Graph::from_bytes(&unaligned[1..]).unwrap();
         assert_eq!(g.edges().len(), 1);
         assert_eq!(g.string(g.edges()[0].name), "Straße");
         assert_eq!(g.line(0, true).iter().map(|n| n.lat).collect::<Vec<_>>(), [3, 2, 1]);

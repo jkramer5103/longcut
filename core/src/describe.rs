@@ -59,7 +59,7 @@ pub fn route(r: &Region, ctx: &Ctx, kind: Kind, pieces: &[Piece]) -> Route {
         len_m,
         up_m: climb(true),
         down_m: climb(false),
-        beauty: 100.0 * parts.iter().map(|p| p.beauty * p.t).sum::<f64>() / dur_s.max(1e-9),
+        beauty: (100.0 * parts.iter().map(|p| p.beauty * p.t).sum::<f64>() / dur_s.max(1e-9)).clamp(0.0, 100.0),
         segs: segments(&parts),
         why: why(ctx, &parts, len_m),
         pois: pois(r, &line, &at),

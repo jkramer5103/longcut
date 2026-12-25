@@ -8,9 +8,15 @@ use crate::search::Search;
 use crate::sun;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::{io, path::PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
+#[cfg(target_arch = "wasm32")]
+#[link(wasm_import_module = "env")]
+unsafe extern "C" {
+    fn now_ms() -> f64;
+}
 
 struct Loaded {
     region: Region,
@@ -18,7 +24,7 @@ struct Loaded {
 }
 
 pub struct Engine {
-    root: PathBuf,
+    root: Option<PathBuf>,
     max_nodes: usize,
     regions: RwLock<Vec<Arc<Loaded>>>,
     nav: Mutex<Option<Nav>>,
@@ -59,14 +65,39 @@ fn valid(p: LatLon) -> Result<(), Err> {
 impl Engine {
     /// `root` enthält je Region einen Ordner mit `graph.bin` und `search.bin`.
     pub fn open(root: PathBuf, max_nodes: usize) -> Engine {
-        let e = Engine { root, max_nodes, regions: RwLock::default(), nav: Mutex::default() };
+        let e = Engine { root: Some(root), max_nodes, regions: RwLock::default(), nav: Mutex::default() };
         e.reload();
         e
     }
 
+    /// Leere Engine für Umgebungen ohne Dateisystem, etwa wasm32.
+    pub fn new(max_nodes: usize) -> Engine {
+        Engine { root: None, max_nodes, regions: RwLock::default(), nav: Mutex::default() }
+    }
+
+    /// Fügt eine vollständig geprüfte Region aus Bytes ein oder ersetzt dieselbe ID.
+    pub fn add_region(&self, id: &str, graph: &[u8], search: &[u8]) -> io::Result<()> {
+        let graph = Graph::from_bytes(graph)?;
+        if graph.meta.id != id {
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "Regions-ID stimmt nicht mit Graph überein"));
+        }
+        let search = Search::from_bytes(search)?;
+        let loaded = Arc::new(Loaded { region: Region::new(graph, self.max_nodes), search: Some(search) });
+        let mut regions = self.regions.write().unwrap_or_else(|e| e.into_inner());
+        if let Some(old) = regions.iter_mut().find(|r| r.region.g.meta.id == id) {
+            *old = loaded;
+        } else {
+            regions.push(loaded);
+        }
+        regions.sort_by(|a, b| a.region.g.meta.id.cmp(&b.region.g.meta.id));
+        Ok(())
+    }
+
     /// Beschädigte oder halb geladene Regionen werden übergangen, der Rest bleibt nutzbar.
     fn reload(&self) {
-        let mut v: Vec<_> = std::fs::read_dir(&self.root)
+        let Some(root) = &self.root else { return };
+        #[cfg(not(target_arch = "wasm32"))]
+        let mut v: Vec<_> = std::fs::read_dir(root)
             .into_iter()
             .flatten()
             .flatten()
@@ -76,8 +107,13 @@ impl Engine {
                 Some(Arc::new(Loaded { region: Region::new(g, self.max_nodes), search }))
             })
             .collect();
-        v.sort_by(|a, b| a.region.g.meta.id.cmp(&b.region.g.meta.id));
-        *self.regions.write().unwrap_or_else(|e| e.into_inner()) = v;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            v.sort_by(|a, b| a.region.g.meta.id.cmp(&b.region.g.meta.id));
+            *self.regions.write().unwrap_or_else(|e| e.into_inner()) = v;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = root;
     }
 
     fn all(&self) -> Vec<Arc<Loaded>> {
@@ -159,12 +195,19 @@ impl Engine {
 
     /// Fragt die Regionen der Reihe nach; der aussagekräftigste Fehler gewinnt.
     fn timed(&self, f: impl Fn(&Region) -> Result<Routes, Err>) -> Result<Value, Err> {
+        #[cfg(not(target_arch = "wasm32"))]
         let start = Instant::now();
+        #[cfg(target_arch = "wasm32")]
+        let start = unsafe { now_ms() };
         let mut err = Err::OutsideRegion;
         for l in self.all() {
             match f(&l.region) {
                 Ok(mut r) => {
-                    r.ms = start.elapsed().as_secs_f64() * 1000.0;
+                    #[cfg(not(target_arch = "wasm32"))]
+                    let elapsed = start.elapsed().as_secs_f64() * 1000.0;
+                    #[cfg(target_arch = "wasm32")]
+                    let elapsed = unsafe { now_ms() } - start;
+                    r.ms = elapsed;
                     return ok(r);
                 }
                 Err(Err::OutsideRegion) => {}

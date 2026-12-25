@@ -6,7 +6,9 @@ use crate::format::Node;
 use bytemuck::{Pod, Zeroable};
 use fst::{Automaton, IntoStreamer, Map, MapBuilder, Streamer};
 use std::collections::{BTreeMap, HashMap};
-use std::{fs::File, io, path::Path, sync::LazyLock};
+use std::{io, path::Path, sync::LazyLock};
+#[cfg(not(target_arch = "wasm32"))]
+use std::fs::File;
 
 pub const MAGIC: [u8; 8] = *b"LCFIND\0\x01";
 /// `Entry::place` ohne übergeordneten Ort.
@@ -333,8 +335,23 @@ impl Raw {
 }
 
 pub struct Search {
-    data: memmap2::Mmap,
+    data: SearchBytes,
     secs: [(usize, usize); SECS],
+}
+
+enum SearchBytes {
+    #[cfg(not(target_arch = "wasm32"))]
+    Map(memmap2::Mmap),
+    Mem(Vec<u64>, usize),
+}
+impl SearchBytes {
+    fn get(&self) -> &[u8] {
+        match self {
+            #[cfg(not(target_arch = "wasm32"))]
+            Self::Map(data) => data,
+            Self::Mem(data, len) => &bytemuck::cast_slice(data)[..*len],
+        }
+    }
 }
 
 /// Punkte je Suchwort.
@@ -348,19 +365,39 @@ struct Scores {
 
 impl Search {
     pub fn open(path: &Path) -> io::Result<Search> {
-        let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, format!("Suchdatei: {m}"));
+        #[cfg(not(target_arch = "wasm32"))]
+        {
         // SAFETY: Regionsdateien werden nur als Ganzes ersetzt (umbenannt), nie im Betrieb verändert.
         let data = unsafe { memmap2::Mmap::map(&File::open(path)?)? };
-        if data.len() < HEAD || data[..8] != MAGIC {
+        Self::from(SearchBytes::Map(data))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = path;
+            Err(io::Error::new(io::ErrorKind::Unsupported, "Dateizugriff auf wasm32 nicht verfügbar"))
+        }
+    }
+
+    /// Lädt eine Suchdatei aus Bytes und richtet POD-Abschnitte sicher aus.
+    pub fn from_bytes(bytes: &[u8]) -> io::Result<Search> {
+        let mut data = vec![0u64; bytes.len().div_ceil(8)];
+        bytemuck::cast_slice_mut(&mut data)[..bytes.len()].copy_from_slice(bytes);
+        Self::from(SearchBytes::Mem(data, bytes.len()))
+    }
+
+    fn from(data: SearchBytes) -> io::Result<Search> {
+        let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, format!("Suchdatei: {m}"));
+        let bytes = data.get();
+        if bytes.len() < HEAD || bytes[..8] != MAGIC {
             return Err(bad("falscher Kopf oder andere Version"));
         }
         let mut secs = [(0, 0); SECS];
         let sizes = [1, 4, size_of::<Entry>(), 8, size_of::<House>(), 1];
         for (i, s) in secs.iter_mut().enumerate() {
-            let num = |at: usize| u64::from_le_bytes(data[at..at + 8].try_into().expect("8 Byte")) as usize;
+            let num = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().expect("8 Byte")) as usize;
             let (off, len) = (num(8 + i * 16), num(16 + i * 16));
             let end = off.checked_add(len).ok_or_else(|| bad("Abschnitt zu groß"))?;
-            if off % 8 != 0 || end > data.len() || len % sizes[i] != 0 {
+            if off % 8 != 0 || end > bytes.len() || len % sizes[i] != 0 {
                 return Err(bad("Abschnitt außerhalb der Datei"));
             }
             *s = (off, end);
@@ -383,7 +420,7 @@ impl Search {
 
     fn sec<T: Pod>(&self, i: usize) -> &[T] {
         let (a, b) = self.secs[i];
-        bytemuck::cast_slice(&self.data[a..b])
+        bytemuck::cast_slice(&self.data.get()[a..b])
     }
     fn map(&self) -> Result<Map<&[u8]>, fst::Error> {
         Map::new(self.sec::<u8>(0))
@@ -811,6 +848,15 @@ mod tests {
         for q in ["", " ", "/", "xyzzy", "💥", &"ä".repeat(5000), &"a ".repeat(5000)] {
             s.find(&SearchReq { q: q.into(), near: Some([f64::NAN, 1e300]), limit: u32::MAX });
         }
+    }
+
+    #[test]
+    fn loads_unaligned_bytes() {
+        let mut unaligned = vec![0];
+        unaligned.extend(raw().to_bytes());
+        let s = Search::from_bytes(&unaligned[1..]).unwrap();
+        assert_eq!(first(&s, "cafe mueller"), ("Café Müller".into(), "cafe".into()));
+        assert!(Search::from_bytes(&unaligned[1..100]).is_err());
     }
 
     #[test]
