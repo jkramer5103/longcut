@@ -1,0 +1,27 @@
+<resources>
+    <string name="home_search">Wohin?</string>
+    <string name="home_locate">Meinen Standort zeigen</string>
+    <string name="home_round">Einfach raus</string>
+    <string name="home_minutes">%1$d Minuten</string>
+    <string name="home_menu_open">Dauerauswahl offen</string>
+    <string name="home_menu_closed">Dauerauswahl geschlossen</string>
+    <string name="home_walks">Rückblick</string>
+    <string name="home_regions">Regionen</string>
+    <string name="home_settings">Einstellungen</string>
+    <string name="home_credit_desc">© OpenStreetMap, Datenquellen anzeigen</string>
+    <string name="home_no_region">Lade zuerst eine Region. Danach gehen Karte, Suche und Wege ohne Internet.</string>
+    <string name="home_load_region">Region laden</string>
+    <string name="home_ask">Umweg braucht deinen Standort, um Wege ab hier zu planen und dich zu führen.</string>
+    <string name="home_allow">Standort erlauben</string>
+    <string name="home_blocked">Der Standortzugriff ist abgelehnt. Du kannst ihn in den App-Einstellungen erlauben.</string>
+    <string name="home_app_settings">App-Einstellungen öffnen</string>
+    <string name="home_approximate">Erlaubt ist nur der ungefähre Standort. Für Wege ab hier und die Führung braucht Umweg den genauen.</string>
+    <string name="home_allow_precise">Genauen Standort erlauben</string>
+    <string name="home_off">Der Standort ist ausgeschaltet.</string>
+    <string name="home_turn_on">Standort einschalten</string>
+    <string name="home_searching">Suche deinen Standort</string>
+    <string name="home_outside">Du bist außerhalb deiner geladenen Regionen.</string>
+    <string name="home_regions_show">Regionen ansehen</string>
+    <string name="home_inaccurate">Dein Standort ist nur auf %1$s genau.</string>
+    <string name="home_long_press">Halte die Karte gedrückt, um ein Ziel zu wählen.</string>
+</resources>
