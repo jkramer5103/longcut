@@ -81,3 +81,44 @@ if __name__ == "__main__" and "--final" not in sys.argv:
         s, c = np.polyfit(rule(f[a]), y[a], 1)
         for name, p in [("Regel", rule(f) * s + c), ("Linear", linear(x[a], y[a], weight[a])(x)), ("Boosting", boost(x[a], y[a], weight[a]).predict(x))]:
             line(f"ohne {area}: {name} ({b.sum()})", p, b)
+
+if __name__ == "__main__" and "--final" in sys.argv:
+    trees = boost(x, y, weight)
+    # Kennlinie und Mischung an den Wegen der Startregionen, nicht an den britischen Fotos.
+    parts = [load(f"{WORK}/{r}.f32")[1:3] for r in ("denia", "hamburg")]
+    wx, wf = (np.concatenate(a) for a in zip(*parts))
+    pred = trees.predict(wx)
+    # Fotos kennen den Charakter der Gegend, die Regel den einzelnen Weg (Lärm, Hässliches): gleiche Streuung für beide.
+    mid, share = pred.mean(), rule(wf).std() / pred.std()
+    raw = lambda a, b: rule(b) + (trees.predict(a) - mid) * share
+    q = np.linspace(0, 1, 21)
+    knots = np.quantile(raw(wx, wf), q)
+    keep = np.r_[True, np.diff(knots) > 1e-5]
+    curve = [[float(np.float32(a)), float(b)] for a, b in zip(knots[keep], (q * 255)[keep])]
+
+    roots, feature, value, left, right = [], [], [], [], []
+
+    def add(n):
+        i = len(feature)
+        leaf = "leaf_value" in n
+        feature.append(-1 if leaf else n["split_feature"])
+        v = np.float32(n["leaf_value"] if leaf else n["threshold"])
+        # Der Kern vergleicht in f32: abrunden, damit x <= Schwelle dasselbe ergibt.
+        if not leaf and float(v) > n["threshold"]:
+            v = np.nextafter(v, np.float32(-np.inf))
+        value.append(float(v)); left.append(0); right.append(0)
+        if not leaf:
+            assert n["decision_type"] == "<="
+            left[i], right[i] = add(n["left_child"]), add(n["right_child"])
+        return i
+
+    for t in trees.dump_model()["tree_info"]:
+        roots.append(add(t["tree_structure"]))
+    json.dump(dict(names=X, rule=[RULE.get(k, 0) for k in FEAT], rule_base=RULE_BASE, tree_mid=float(mid), tree_weight=float(share),
+                   roots=roots, feature=feature, value=value, left=left, right=right, curve=curve), open(f"{HERE}/model.json", "w"), separators=(",", ":"))
+    pick = np.random.default_rng(1).choice(len(wx), 60, replace=False)
+    r = raw(wx[pick], wf[pick])
+    out = np.clip(np.interp(r, *zip(*curve)), 0, 255)
+    json.dump([[list(map(float, a)), [int(round(v * 255)) for v in b], float(c), int(round(d))] for a, b, c, d in zip(wx[pick], wf[pick], r, out)],
+              open(f"{HERE}/points.json", "w"), separators=(",", ":"))
+    print(f"{len(roots)} Bäume, {len(feature)} Knoten, Mitte {mid:.2f}, Gewicht {share:.4f}")
