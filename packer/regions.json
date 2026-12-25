@@ -1,14 +1,80 @@
 {
   "denia": {
-    "name": { "de": "Dénia & Costa Blanca", "en": "Dénia & Costa Blanca", "es": "Dénia y Costa Blanca" },
+    "name": {"de": "Dénia & Costa Blanca", "en": "Dénia & Costa Blanca", "es": "Dénia y Costa Blanca"},
     "country": "ES",
-    "bbox": [38.50, -0.30, 39.02, 0.26],
+    "bbox": [38.5, -0.3, 39.02, 0.26],
     "osm": ["valencia"]
   },
   "hamburg": {
-    "name": { "de": "Hamburg", "en": "Hamburg", "es": "Hamburgo" },
+    "name": {"de": "Hamburg", "en": "Hamburg", "es": "Hamburgo"},
     "country": "DE",
-    "bbox": [53.36, 9.55, 53.80, 10.42],
+    "bbox": [53.36, 9.55, 53.8, 10.42],
     "osm": ["hamburg", "schleswig-holstein", "niedersachsen"]
+  },
+  "new-york": {
+    "name": {"de": "New York", "en": "New York", "es": "Nueva York"},
+    "country": "US",
+    "bbox": [40.57, -74.05, 40.88, -73.86],
+    "osm": ["new-york"]
+  },
+  "barcelona": {
+    "name": {"de": "Barcelona", "en": "Barcelona", "es": "Barcelona"},
+    "country": "ES",
+    "bbox": [41.3, 1.92, 41.6, 2.28],
+    "osm": ["barcelona"]
+  },
+  "amsterdam": {
+    "name": {"de": "Amsterdam", "en": "Amsterdam", "es": "Ámsterdam"},
+    "country": "NL",
+    "bbox": [52.26, 4.68, 52.54, 5.12],
+    "osm": ["amsterdam"]
+  },
+  "lisbon": {
+    "name": {"de": "Lissabon", "en": "Lisbon", "es": "Lisboa"},
+    "country": "PT",
+    "bbox": [38.685, -9.44, 38.965, -9.1],
+    "osm": ["lisbon"]
+  },
+  "san-francisco": {
+    "name": {"de": "San Francisco", "en": "San Francisco", "es": "San Francisco"},
+    "country": "US",
+    "bbox": [37.635, -122.6, 37.905, -122.26],
+    "osm": ["san-francisco"]
+  },
+  "prague": {
+    "name": {"de": "Prag", "en": "Prague", "es": "Praga"},
+    "country": "CZ",
+    "bbox": [49.94, 14.25, 50.21, 14.7],
+    "osm": ["prague"]
+  },
+  "cinque-terre": {
+    "name": {"de": "Cinque Terre", "en": "Cinque Terre", "es": "Cinque Terre"},
+    "country": "IT",
+    "bbox": [44.06, 9.685, 44.34, 10.115],
+    "osm": ["cinque-terre"]
+  },
+  "edinburgh": {
+    "name": {"de": "Edinburgh", "en": "Edinburgh", "es": "Edimburgo"},
+    "country": "GB",
+    "bbox": [55.82, -3.41, 56.08, -2.97],
+    "osm": ["edinburgh"]
+  },
+  "istanbul": {
+    "name": {"de": "Istanbul", "en": "Istanbul", "es": "Estambul"},
+    "country": "TR",
+    "bbox": [40.98, 28.78, 41.26, 29.18],
+    "osm": ["istanbul"]
+  },
+  "krakow": {
+    "name": {"de": "Krakau", "en": "Kraków", "es": "Cracovia"},
+    "country": "PL",
+    "bbox": [49.96, 19.65, 50.24, 20.09],
+    "osm": ["krakow"]
+  },
+  "paris": {
+    "name": {"de": "Paris", "en": "Paris", "es": "París"},
+    "country": "FR",
+    "bbox": [48.72, 2.13, 49.0, 2.57],
+    "osm": ["paris"]
   }
 }
