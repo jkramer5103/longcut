@@ -129,6 +129,10 @@ impl Ctx {
         if push {
             extra += 0.3;
         }
+        // Fahrplan und Fahrkarte kennt die App nicht: nur übersetzen, wenn es an Land viel weiter wäre.
+        if e.class == Class::Ferry as u8 {
+            extra += 3.0;
+        }
         if e.has(flag::STEPS) && self.profile != Profile::Foot {
             extra += 3.0;
         }
