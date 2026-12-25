@@ -5,7 +5,7 @@
 //!   search call <regionenordner> <json>        Anfrage an die Engine, wie die App sie stellt
 
 use std::{error::Error, path::Path, time::Instant};
-use longcut_core::api::{Hit, LatLon, Open, SearchReq};
+use longcut_core::api::{Hit, LatLon, Open, PlacesReq, SearchReq};
 use longcut_core::search::Search;
 
 fn numbers<const N: usize>(s: &str) -> Result<[f64; N], Box<dyn Error>> {
@@ -109,6 +109,16 @@ fn check_random(s: &Search, near: LatLon) {
         }
     }
     println!("je Tastendruck: {}", times(ms));
+    // Orte: ohne Filter, eine Kategorie, „jetzt offen“ und der schlechteste Fall (offen, aber nichts passt).
+    for (what, cat, open_at) in [("alle", "", None), ("cafe", "cafe", None), ("jetzt offen", "", Some(1_797_249_600)), ("nachts offen", "", Some(1_797_213_600))] {
+        let ms = (0..20).map(|i| {
+            let req = PlacesReq { at: [near[0] + i as f64 * 1e-3, near[1]], cat: cat.into(), open_at, tz_s: 3600, ..PlacesReq::default() };
+            let t = Instant::now();
+            std::hint::black_box(s.places(&req, "DE"));
+            t.elapsed().as_secs_f64() * 1e3
+        }).collect();
+        println!("Orte ({what}): {}", times(ms));
+    }
     let t = Instant::now();
     (0..50).for_each(|i| drop(std::hint::black_box(s.reverse([near[0] + i as f64 * 1e-4, near[1]]))));
     println!("rückwärts: {:.1} ms im Mittel", t.elapsed().as_secs_f64() * 20.0);

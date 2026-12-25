@@ -256,7 +256,8 @@ fn day(rules: &[Rule], day: i64, country: &str) -> Option<Vec<(i64, i64)>> {
             continue;
         }
         // An Feiertagen zählt nur, was sie ausdrücklich meint.
-        let fits = if special { r.holiday || r.dated } else { r.days & (1 << weekday) != 0 };
+        let on_weekday = r.days & (1 << weekday) != 0;
+        let fits = if special { r.holiday || r.dated && on_weekday } else { on_weekday };
         if !fits {
             continue;
         }
@@ -379,6 +380,8 @@ mod tests {
         check("Nov-Feb Sa,Su 11:00-16:00", at(2026, 1, 10, 12, 0), O, "2026-01-10T16:00");
         check("Mo-Sa 10:00-20:00; Dec 24 10:00-14:00; Dec 25 off", at(2026, 12, 24, 15, 0), C, "");
         check("Mo-Sa 10:00-20:00; Dec 25 off", at(2026, 12, 25, 12, 0), C, "");
+        // Der 26.12. ist ein Samstag: die Werktagsregel zum Datum gilt da nicht.
+        check("Mo-Sa 10:00-20:00; Dec 24-31 Mo-Fr 10:00-14:00", at(2026, 12, 26, 12, 0), U, "");
     }
 
     #[test]
