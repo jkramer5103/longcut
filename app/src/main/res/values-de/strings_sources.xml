@@ -8,6 +8,7 @@
     <string name="sources_own">Diese App</string>
     <string name="sources_osm">Wege, Orte und Suche</string>
     <string name="sources_protomaps">Kartenkacheln</string>
+    <string name="sources_openfreemap">Kartenkacheln aus dem Netz, wenn du sie einschaltest</string>
     <string name="sources_worldcover">Bodenbedeckung</string>
     <string name="sources_canopy">Baumhöhen für den Schatten</string>
     <string name="sources_scenic">Bewertungen, mit denen die Schönheitsnote trainiert wurde</string>

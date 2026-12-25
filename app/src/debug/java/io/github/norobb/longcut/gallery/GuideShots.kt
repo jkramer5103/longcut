@@ -29,6 +29,8 @@ private fun Guided(
     waiting: Boolean = false,
     following: Boolean = true,
     armed: Boolean = false,
+    speed: Double? = null,
+    online: Boolean = false,
     profile: Profile = Profile.FOOT,
     change: (GuideState) -> GuideState = { it },
 ) {
@@ -40,10 +42,10 @@ private fun Guided(
     val step = route.steps.indexOfFirst { it.m > m }.let { if (it < 0) route.steps.lastIndex else it }
     val left = route.lenM - m
     val view = NavView(on, look, off, if (off) 64.0 else 0.0, step, route.steps[step].m - m, left, left / 1.3, state = NavState(m = m))
-    val s = change(GuideState(Session(route, profile, Fake.HITS[0], null, 0), view.takeUnless { waiting }, fix = Fix(here, 8.0, 0), heading = look))
+    val s = change(GuideState(Session(route, profile, Fake.HITS[0], null, 0), view.takeUnless { waiting }, fix = Fix(here, 8.0, 0, speed), heading = look))
     val map = remember { MapState(on, 16.0) }
     var inset by remember { mutableStateOf<List<Int>?>(null) }
-    MapBackdrop(listOf(route), from = m, me = Me(here, 8.0, look), state = map) {
+    MapBackdrop(listOf(route), from = m, me = Me(here, 8.0, look), state = map, online = online) {
         FollowCamera(map, s, following, inset)
         // Feste Uhrzeit, damit die Bilder vergleichbar bleiben.
         GuideContent(s, following, {}, {}, {}, { inset = it }, now = 1_766_660_000_000, armed = armed)
@@ -51,6 +53,9 @@ private fun Guided(
 }
 
 val guideShots: Shots = mapOf(
+    // Kurz vor einer Abbiegung von oben, sonst schräg nach vorn.
+    "guide-turn" to { Guided(682.0, speed = 1.4) },
+    "guide-ahead" to { Guided(420.0, speed = 1.4) },
     "guide-wait" to { Guided(0.0, waiting = true) },
     "guide-straight" to { Guided(420.0) },
     "guide-soon" to { Guided(640.0) },

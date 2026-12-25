@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="map_offline">Sin conexión. Fuera de tus regiones puede que falte el mapa.</string>
+</resources>

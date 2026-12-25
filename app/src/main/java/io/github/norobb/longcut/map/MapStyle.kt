@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import io.github.norobb.longcut.ui.SignColors
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -20,7 +21,7 @@ data class MapColors(
     val road: Color, val roadMajor: Color, val roadEdge: Color, val path: Color, val rail: Color,
     val text: Color, val textSoft: Color, val textWater: Color, val textPark: Color, val halo: Color,
     val shadow: Color, val light: Color,
-    val track: Color, val casing: Color, val done: Color, val other: Color, val me: Color,
+    val track: Color, val casing: Color, val done: Color, val other: Color, val me: Color, val alert: Color,
 )
 
 fun mapColors(s: SignColors): MapColors {
@@ -46,7 +47,7 @@ fun mapColors(s: SignColors): MapColors {
         text = s.ink, textSoft = s.post, textWater = if (dark) s.water else lerp(s.water, s.ink, 0.15f), textPark = if (dark) s.moss else lerp(s.moss, s.ink, 0.1f), halo = land,
         shadow = if (dark) Color.Black else lerp(s.ink, s.moss, 0.25f),
         light = if (dark) lerp(s.post, land, 0.2f) else Color.White,
-        track = s.blaze, casing = s.ink, done = s.moss, other = s.post, me = s.water,
+        track = s.blaze, casing = s.ink, done = s.moss, other = s.post, me = s.water, alert = s.rowan,
     )
 }
 
@@ -66,12 +67,95 @@ private fun json(v: Any?): JsonElement = when (v) {
 private fun e(vararg x: Any) = listOf(*x)
 private fun zoom(vararg stops: Any) = listOf("interpolate", listOf("exponential", 1.5), listOf("zoom")) + stops
 private fun linear(vararg stops: Any) = listOf("interpolate", listOf("linear"), listOf("zoom")) + stops
-private fun kind(vararg k: String) = e("in", e("get", "kind"), e("literal", k.toList()))
-private fun detail(vararg k: String) = e("in", e("coalesce", e("get", "kind_detail"), ""), e("literal", k.toList()))
+private fun has(key: String, vararg v: String) = e("in", e("coalesce", e("get", key), ""), e("literal", v.toList()))
 private fun all(vararg x: Any) = listOf("all") + x
+private fun any(vararg x: Any) = listOf("any") + x
 private fun not(x: Any) = e("!", x)
 
-private val alley = all(kind("minor_road", "other"), detail("service", "alley", "driveway", "parking_aisle"))
+/** Ein Merkmal in einem Kachelschema: Ebene und Filter. */
+private class Src(val layer: String, val filter: Any? = null)
+
+/** Was gemalt wird, je nach Herkunft der Kacheln. Farben und Linien stehen nur einmal, weiter unten. */
+private class Schema(
+    val built: Src, val green: List<Src>, val reserve: Src, val farm: Src, val wood: Src, val sand: Src, val square: Src,
+    val water: Src, val shore: Src, val river: Src, val building: Src, val height: String, val minHeight: String,
+    val rail: Src, val ferry: Src, val alley: Src, val small: Src, val major: Src, val highway: Src,
+    val paths: Src, val footway: Src, val steps: Src,
+    val waterName: Src, val riverName: Src, val wayName: Src, val streetName: Src, val parkName: Src, val sightName: List<Src>,
+    val quarter: Src, val hamlet: Src, val town: Src, val bigCity: Any, val townRank: Any,
+)
+
+private val POINT = e("==", e("geometry-type"), "Point")
+private val LINE = e("==", e("geometry-type"), "LineString")
+
+/** Protomaps Basemap: die Pakete der Regionen. */
+private val protomaps: Schema = run {
+    fun kind(vararg k: String) = has("kind", *k)
+    fun detail(vararg k: String) = has("kind_detail", *k)
+    fun land(vararg k: String) = Src("landuse", kind(*k))
+    fun roads(f: Any) = Src("roads", f)
+    val alley = all(kind("minor_road", "other"), detail("service", "alley", "driveway", "parking_aisle"))
+    val stairs = detail("steps")
+    val paths = all(kind("path"), not(stairs), not(detail("sidewalk", "crossing", "pier")))
+    val town = detail("city", "town", "village")
+    Schema(
+        built = land("residential", "industrial", "commercial", "railway", "aerodrome", "hospital", "school", "university", "college", "military"),
+        green = listOf(land("park", "garden", "grass", "meadow", "grassland", "golf_course", "cemetery", "allotments", "village_green", "recreation_ground", "scrub", "zoo")),
+        reserve = land("national_park", "protected_area", "nature_reserve"),
+        farm = land("farmland", "orchard"), wood = land("wood", "forest"), sand = land("beach", "sand"), square = land("pedestrian"),
+        water = Src("water"), shore = Src("water", kind("ocean", "lake", "water", "river")),
+        river = Src("water", not(e("==", e("get", "tunnel"), "yes"))),
+        building = Src("buildings"), height = "height", minHeight = "min_height",
+        rail = roads(kind("rail")), ferry = roads(kind("ferry")), alley = roads(alley),
+        // Alt- und Spielstraßen führt Protomaps als „other“.
+        small = roads(all(kind("minor_road", "other"), not(alley))),
+        major = roads(kind("major_road", "medium_road")), highway = roads(kind("highway")),
+        paths = roads(all(paths, not(detail("footway")))), footway = roads(all(paths, detail("footway"))), steps = roads(all(kind("path"), stairs)),
+        waterName = Src("water", POINT), riverName = Src("water", LINE),
+        wayName = roads(kind("path")), streetName = roads(kind("minor_road", "other", "major_road", "medium_road")),
+        parkName = Src("pois", kind("park", "garden", "nature_reserve", "beach", "forest", "wood", "zoo")),
+        sightName = listOf(Src("pois", kind("peak", "viewpoint", "attraction", "castle", "monument", "museum", "lighthouse"))),
+        quarter = Src("places", kind("neighbourhood", "macrohood")),
+        hamlet = Src("places", all(kind("locality"), not(town))), town = Src("places", all(kind("locality"), town)),
+        bigCity = e(">=", e("coalesce", e("get", "population_rank"), 0), 9),
+        townRank = e("-", 0, e("coalesce", e("get", "population_rank"), 0)),
+    )
+}
+
+/** OpenMapTiles: die Kacheln aus dem Netz. */
+private val openMapTiles: Schema = run {
+    fun cls(vararg k: String) = has("class", *k)
+    fun sub(vararg k: String) = has("subclass", *k)
+    fun cover(vararg k: String) = Src("landcover", cls(*k))
+    fun way(f: Any) = Src("transportation", f)
+    val alley = all(cls("service"), has("service", "alley", "driveway", "parking_aisle"))
+    val foot = all(cls("path", "track"), not(sub("steps", "pedestrian")))
+    Schema(
+        built = Src("landuse", cls("residential", "industrial", "commercial", "retail", "railway", "hospital", "school", "university", "college", "military")),
+        green = listOf(cover("grass"), Src("landuse", cls("cemetery"))),
+        reserve = Src("park"),
+        farm = cover("farmland"), wood = cover("wood"), sand = cover("sand"),
+        square = way(sub("pedestrian")),
+        water = Src("water", not(e("==", e("coalesce", e("get", "brunnel"), ""), "tunnel"))),
+        shore = Src("water", cls("ocean", "lake", "river")),
+        river = Src("waterway", not(has("brunnel", "tunnel"))),
+        building = Src("building", not(e("==", e("coalesce", e("get", "hide_3d"), false), true))),
+        height = "render_height", minHeight = "render_min_height",
+        rail = way(cls("rail", "transit")), ferry = way(cls("ferry")), alley = way(alley),
+        small = way(any(cls("minor"), sub("pedestrian"), all(cls("service"), not(alley)))),
+        major = way(cls("trunk", "primary", "secondary", "tertiary")), highway = way(cls("motorway")),
+        paths = way(all(foot, not(sub("footway")))), footway = way(all(foot, sub("footway"))), steps = way(sub("steps")),
+        waterName = Src("water_name", POINT), riverName = Src("waterway"),
+        wayName = Src("transportation_name", cls("path", "track")),
+        streetName = Src("transportation_name", cls("minor", "service", "tertiary", "secondary", "primary", "trunk")),
+        parkName = Src("poi", cls("park", "garden", "zoo")),
+        sightName = listOf(Src("mountain_peak"), Src("poi", cls("attraction", "castle", "monument", "museum", "lighthouse"))),
+        quarter = Src("place", cls("neighbourhood", "quarter", "suburb")),
+        hamlet = Src("place", cls("hamlet")), town = Src("place", cls("city", "town", "village")),
+        bigCity = e("==", e("get", "class"), "city"),
+        townRank = e("coalesce", e("get", "rank"), 99),
+    )
+}
 
 private const val REGULAR = "National Park Regular"
 private const val MEDIUM = "National Park Bold"
@@ -80,14 +164,32 @@ private const val MEDIUM = "National Park Bold"
 const val SRC_ROUTES = "routes"
 const val SRC_PLACES = "places"
 const val SRC_ME = "me"
+const val SRC_TRAFFIC = "traffic"
+const val SRC_CAMERAS = "cameras"
+const val SRC_SHOPS = "shops"
+private const val SRC_MASK = "regions"
+
+/** Kacheln aus dem Netz, nur wenn die Nutzerin es erlaubt hat. Bedingungen: https://openfreemap.org/tos/ */
+const val ONLINE_TILES = "https://tiles.openfreemap.org/planet"
+/** Endung der Ebenen, die [LongcutMap] je nach Ausschnitt ein- und ausblendet. */
+const val ONLINE = "@online"
+const val SOLID = "solid"
+const val M_SHOP = "m-shop"
 
 /**
  * Kartenstil aus dem Farbschema. Wege, Grün, Wasser und Küste stehen vorn, Autostraßen treten zurück.
  * Je Region ein eigenes Quellenpaar; `lang` wählt Ortsnamen, fehlt die Übersetzung, gilt der Name vor Ort.
+ * Mit `online` kommen die Netzkacheln darunter, unsichtbar, bis [LongcutMap] sie braucht; sonst steht keine Adresse im Stil.
+ * `boxes` sind die Rechtecke der Regionen (Süd, West, Nord, Ost): darin decken sie das Netz ab.
  */
-fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String): String {
+fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String, online: Boolean = false, boxes: List<DoubleArray> = emptyList()): String {
+    fun geo(data: String? = null) = mapOf("type" to "geojson", "data" to (data?.let(Json::parseToJsonElement) ?: mapOf("type" to "FeatureCollection", "features" to emptyList<Any>())))
     val sources = buildMap {
-        for (id in listOf(SRC_ROUTES, SRC_PLACES, SRC_ME)) put(id, mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>())))
+        for (id in listOf(SRC_ROUTES, SRC_PLACES, SRC_ME, SRC_TRAFFIC, SRC_CAMERAS, SRC_SHOPS)) put(id, geo())
+        if (online) {
+            put("online", mapOf("type" to "vector", "url" to ONLINE_TILES))
+            put(SRC_MASK, geo(boxesJson(boxes)))
+        }
         for (r in regions) {
             put("map-${r.id}", mapOf("type" to "vector", "url" to "pmtiles://file://${r.map}"))
             // Kodierung und Kachelgröße müssen im Stil stehen, sonst liest MapLibre falsche Höhen.
@@ -96,11 +198,23 @@ fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String): String {
             }
         }
     }
+    val net = if (online) listOf(ONLINE to "online") else emptyList()
+    val local = regions.map { "@${it.id}" to "map-${it.id}" }
+    fun schema(tag: String) = if (tag == ONLINE) openMapTiles else protomaps
+    fun on(list: List<Pair<String, String>>, part: (Schema) -> List<Map<String, Any>>): List<Map<String, Any>> {
+        val per = list.map { (tag, src) -> part(schema(tag)).map { l -> l.at(tag, src) } }
+        // Ebenenweise verschränkt, damit an der Grenze zweier Regionen keine die andere übermalt.
+        // Netz und Regionen getrennt aufrufen: ihre Schemata haben verschieden viele Ebenen.
+        return (0 until (per.firstOrNull()?.size ?: 0)).flatMap { i -> per.map { it[i] } }
+    }
+    val mask = if (online) listOf(mapOf("id" to SRC_MASK, "type" to "fill", "source" to SRC_MASK, "paint" to mapOf("fill-color" to c.land))) else emptyList()
     val layers = listOf(mapOf("id" to "bg", "type" to "background", "paint" to mapOf("background-color" to c.land))) +
-        ground(c).flatMap { l -> regions.map { l.at(it) } } +
+        on(net) { ground(c, it) } + on(net) { ways(c, it) } + mask +
+        on(local) { ground(c, it) } +
         regions.filter { it.relief != null }.map { hillshade(c, it) } +
-        ways(c).flatMap { l -> regions.map { l.at(it) } } +
-        routes(c) + labels(c, lang).flatMap { l -> regions.map { l.at(it) } } + marks(c)
+        on(local) { ways(c, it) } +
+        on(net) { listOf(solid(c, it)) } + on(local) { listOf(solid(c, it)) } +
+        traffic(c, false) + routes(c) + on(net) { labels(c, lang, it) } + on(local) { labels(c, lang, it) } + traffic(c, true) + overlayMarks(c) + marks(c)
     return json(
         mapOf(
             "version" to 8,
@@ -111,7 +225,12 @@ fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String): String {
     ).toString()
 }
 
-private fun Map<String, Any>.at(r: MapFiles) = this + mapOf("id" to "${this["id"]}@${r.id}", "source" to "map-${r.id}")
+private fun Map<String, Any>.at(tag: String, source: String): Map<String, Any> {
+    val id = "${this["id"]}$tag"
+    val hidden = tag == ONLINE || id.startsWith(SOLID)
+    val layout = (this["layout"] as Map<*, *>?).orEmpty() + if (hidden) mapOf("visibility" to "none") else emptyMap()
+    return this + mapOf("id" to id, "source" to source) + if (layout.isEmpty()) emptyMap() else mapOf("layout" to layout)
+}
 
 private fun layer(id: String, type: String, src: String, filter: Any?, paint: Map<String, Any>, layout: Map<String, Any> = emptyMap(), min: Number = 0) =
     buildMap {
@@ -121,23 +240,37 @@ private fun layer(id: String, type: String, src: String, filter: Any?, paint: Ma
         if (min != 0) put("minzoom", min)
     }
 
-private fun fill(id: String, src: String, color: Color, filter: Any?, min: Number = 0, opacity: Any = 1) =
-    layer(id, "fill", src, all(e("==", e("geometry-type"), "Polygon"), filter ?: true), mapOf("fill-color" to color, "fill-opacity" to opacity), min = min)
+private val POLYGON = e("==", e("geometry-type"), "Polygon")
 
-private fun ground(c: MapColors) = listOf(
-    fill("urban", "landuse", c.built, kind("residential", "industrial", "commercial", "railway", "aerodrome", "hospital", "school", "university", "college", "military"), 9),
-    fill("green", "landuse", c.park, kind("park", "garden", "grass", "meadow", "grassland", "golf_course", "cemetery", "allotments", "village_green", "recreation_ground", "nature_reserve", "national_park", "protected_area", "zoo", "scrub", "orchard", "farmland").let { all(it, not(kind("farmland", "orchard", "protected_area", "national_park"))) }),
-    fill("reserve", "landuse", c.park, kind("national_park", "protected_area", "nature_reserve"), opacity = 0.45),
-    fill("farm", "landuse", c.park, kind("farmland", "orchard"), opacity = 0.28),
-    fill("wood", "landuse", c.wood, kind("wood", "forest")),
-    fill("sand", "landuse", c.sand, kind("beach", "sand")),
-    fill("square", "landuse", c.sand, kind("pedestrian"), 13, 0.45),
-    fill("sea", "water", c.sea, null),
-    layer("shore", "line", "water", all(e("==", e("geometry-type"), "Polygon"), kind("ocean", "lake", "water", "river")),
+private fun fill(id: String, src: Src, color: Color, min: Number = 0, opacity: Any = 1) =
+    layer(id, "fill", src.layer, all(POLYGON, src.filter ?: true), mapOf("fill-color" to color, "fill-opacity" to opacity), min = min)
+
+private fun ground(c: MapColors, s: Schema) = listOf(fill("urban", s.built, c.built, 9)) +
+    s.green.mapIndexed { i, g -> fill("green$i", g, c.park) } + listOf(
+    fill("reserve", s.reserve, c.park, opacity = 0.45),
+    fill("farm", s.farm, c.park, opacity = 0.28),
+    fill("wood", s.wood, c.wood),
+    fill("sand", s.sand, c.sand),
+    fill("square", s.square, c.sand, 13, 0.45),
+    fill("sea", s.water, c.sea),
+    layer("shore", "line", s.shore.layer, all(POLYGON, s.shore.filter!!),
         mapOf("line-color" to c.shore, "line-width" to zoom(9, 0.4, 14, 1.2, 18, 2.5), "line-opacity" to 0.55), min = 9),
-    layer("river", "line", "water", all(e("==", e("geometry-type"), "LineString"), not(e("==", e("get", "tunnel"), "yes"))),
+    layer("river", "line", s.river.layer, all(LINE, s.river.filter!!),
         mapOf("line-color" to c.water, "line-width" to zoom(9, 0.5, 14, 2, 18, 8)),
         mapOf("line-cap" to "round", "line-join" to "round"), 9),
+)
+
+/** Gebäude als Körper, ruhig in den Tönen des Grundes. Sichtbar nur in der Führung bei geneigter Karte. */
+private fun solid(c: MapColors, s: Schema) = layer(
+    SOLID, "fill-extrusion", s.building.layer, all(POLYGON, s.building.filter ?: true),
+    mapOf(
+        "fill-extrusion-color" to lerp(c.land, c.text, if (c.dark) 0.13f else 0.11f),
+        "fill-extrusion-height" to e("coalesce", e("get", s.height), 6),
+        "fill-extrusion-base" to e("coalesce", e("get", s.minHeight), 0),
+        // Leicht durchsichtig, damit man Wege hinter Häusern ahnt.
+        "fill-extrusion-opacity" to 0.85,
+    ),
+    min = 15,
 )
 
 private fun hillshade(c: MapColors, r: MapFiles): Map<String, Any> = mapOf(
@@ -150,57 +283,49 @@ private fun hillshade(c: MapColors, r: MapFiles): Map<String, Any> = mapOf(
     "maxzoom" to 15,
 )
 
-private fun ways(c: MapColors): List<Map<String, Any>> {
+private fun ways(c: MapColors, s: Schema): List<Map<String, Any>> {
     val round = mapOf("line-cap" to "round", "line-join" to "round")
-    // Alt- und Spielstraßen führt Protomaps als „other“.
-    val small = all(kind("minor_road", "other"), not(alley))
-    val major = kind("major_road", "medium_road")
-    val stairs = detail("steps")
+    fun line(id: String, src: Src, color: Color, width: Any, min: Number, more: Map<String, Any> = emptyMap(), layout: Map<String, Any> = round) =
+        layer(id, "line", src.layer, src.filter, mapOf("line-color" to color, "line-width" to width) + more, layout, min)
     // Fußwege, Radwege, Pfade: das, wofür die App da ist.
-    val paths = all(kind("path"), not(stairs), not(detail("sidewalk", "crossing", "pier")))
-    val plain = detail("footway")
-    fun line(id: String, f: Any, color: Color, width: Any, min: Number, more: Map<String, Any> = emptyMap(), layout: Map<String, Any> = round) =
-        layer(id, "line", "roads", f, mapOf("line-color" to color, "line-width" to width) + more, layout, min)
     return listOf(
-        fill("building", "buildings", c.building, null, 13.5, linear(13.5, 0.0, 14.5, 1.0)),
-        line("rail", kind("rail"), c.rail, zoom(10, 0.5, 18, 2.5), 11, mapOf("line-opacity" to 0.7)),
-        line("ferry", kind("ferry"), c.shore, 1.2, 9, mapOf("line-dasharray" to e(3, 3)), emptyMap()),
-        line("service", alley, c.road, zoom(14, 0.6, 18, 7), 14),
-        line("minor-edge", small, c.roadEdge, zoom(12, 0.6, 14, 3, 18, 15), 13),
-        line("minor", small, c.road, zoom(12, 0.4, 14, 2, 18, 13), 12),
-        line("major-edge", major, c.roadEdge, zoom(9, 0.8, 14, 5, 18, 21), 11),
-        line("major", major, c.roadMajor, zoom(8, 0.5, 14, 4, 18, 19), 8),
-        line("highway", kind("highway"), c.roadMajor, zoom(6, 0.6, 14, 5, 18, 22), 6),
-        line("path-edge", all(paths, not(plain)), c.land, zoom(13, 1.5, 16, 4, 18, 8), 14, mapOf("line-opacity" to 0.8)),
+        fill("building", Src(s.building.layer), c.building, 13.5, linear(13.5, 0.0, 14.5, 1.0)),
+        line("rail", s.rail, c.rail, zoom(10, 0.5, 18, 2.5), 11, mapOf("line-opacity" to 0.7)),
+        line("ferry", s.ferry, c.shore, 1.2, 9, mapOf("line-dasharray" to e(3, 3)), emptyMap()),
+        line("service", s.alley, c.road, zoom(14, 0.6, 18, 7), 14),
+        line("minor-edge", s.small, c.roadEdge, zoom(12, 0.6, 14, 3, 18, 15), 13),
+        line("minor", s.small, c.road, zoom(12, 0.4, 14, 2, 18, 13), 12),
+        line("major-edge", s.major, c.roadEdge, zoom(9, 0.8, 14, 5, 18, 21), 11),
+        line("major", s.major, c.roadMajor, zoom(8, 0.5, 14, 4, 18, 19), 8),
+        line("highway", s.highway, c.roadMajor, zoom(6, 0.6, 14, 5, 18, 22), 6),
+        line("path-edge", s.paths, c.land, zoom(13, 1.5, 16, 4, 18, 8), 14, mapOf("line-opacity" to 0.8)),
         // Gehwege liegen in Städten überall; sie bleiben zarter als Pfade, Rad- und Fußgängerwege.
-        line("footway", all(paths, plain), c.path, zoom(13, 0.5, 16, 1.1, 18, 2.5), 13, mapOf("line-dasharray" to e(3, 2), "line-opacity" to linear(13, 0.3, 15, 0.6)), mapOf("line-join" to "round")),
-        line("path", all(paths, not(plain)), c.path, zoom(12, 0.6, 14, 1.1, 16, 2, 18, 4), 12.5, mapOf("line-dasharray" to e(3, 1.6), "line-opacity" to linear(12.5, 0.4, 14, 0.9)), mapOf("line-join" to "round")),
-        line("steps", all(kind("path"), stairs), c.path, zoom(14, 2, 18, 9), 14, mapOf("line-dasharray" to e(0.3, 0.3)), emptyMap()),
+        line("footway", s.footway, c.path, zoom(13, 0.5, 16, 1.1, 18, 2.5), 13, mapOf("line-dasharray" to e(3, 2), "line-opacity" to linear(13, 0.3, 15, 0.6)), mapOf("line-join" to "round")),
+        line("path", s.paths, c.path, zoom(12, 0.6, 14, 1.1, 16, 2, 18, 4), 12.5, mapOf("line-dasharray" to e(3, 1.6), "line-opacity" to linear(12.5, 0.4, 14, 0.9)), mapOf("line-join" to "round")),
+        line("steps", s.steps, c.path, zoom(14, 2, 18, 9), 14, mapOf("line-dasharray" to e(0.3, 0.3)), emptyMap()),
     )
 }
 
-private fun labels(c: MapColors, lang: String): List<Map<String, Any>> {
+private fun labels(c: MapColors, lang: String, s: Schema): List<Map<String, Any>> {
     val name = e("coalesce", e("get", "name:$lang"), e("get", "name"))
-    fun text(id: String, src: String, f: Any?, size: Any, color: Color, min: Number, font: String = REGULAR, layout: Map<String, Any> = emptyMap()) =
-        layer(id, "symbol", src, f,
+    fun text(id: String, src: Src, size: Any, color: Color, min: Number, font: String = REGULAR, layout: Map<String, Any> = emptyMap()) =
+        layer(id, "symbol", src.layer, src.filter,
             mapOf("text-color" to color, "text-halo-color" to c.halo, "text-halo-width" to 1.4),
             mapOf("text-field" to name, "text-font" to e(font), "text-size" to size, "text-max-width" to 8, "text-padding" to 6) + layout, min)
-    val town = detail("city", "town", "village")
-    val city = e(">=", e("coalesce", e("get", "population_rank"), 0), 9)
     val along = mapOf("symbol-placement" to "line", "symbol-spacing" to 320)
     return listOf(
-        text("l-water", "water", e("==", e("geometry-type"), "Point"), linear(8, 11, 16, 15), c.textWater, 8, layout = mapOf("text-letter-spacing" to 0.08)),
-        text("l-river", "water", e("==", e("geometry-type"), "LineString"), 12, c.textWater, 13, layout = along),
-        text("l-way", "roads", kind("path"), linear(15, 11, 18, 14), c.path, 15, layout = along),
-        text("l-street", "roads", kind("minor_road", "other", "major_road", "medium_road"), linear(14, 10.5, 18, 14), c.textSoft, 14.5, layout = along),
-        text("l-park", "pois", kind("park", "garden", "nature_reserve", "beach", "forest", "wood", "zoo"), linear(12, 11, 17, 14), c.textPark, 13, MEDIUM),
-        text("l-sight", "pois", kind("peak", "viewpoint", "attraction", "castle", "monument", "museum", "lighthouse"), linear(14, 11, 18, 13), c.textSoft, 15),
-        text("l-quarter", "places", kind("neighbourhood", "macrohood"), linear(12, 11, 15, 14), c.textSoft, 12, layout = mapOf("text-letter-spacing" to 0.05)),
-        text("l-hamlet", "places", all(kind("locality"), not(town)), linear(12, 11, 16, 14), c.textSoft, 12.5),
-        text("l-town", "places", all(kind("locality"), town), e("interpolate", e("linear"), e("zoom"),
-            8, e("case", city, 17, 12),
-            14, e("case", city, 25, 18)),
-            c.text, 6, MEDIUM, mapOf("symbol-sort-key" to e("-", 0, e("coalesce", e("get", "population_rank"), 0)))),
+        text("l-water", s.waterName, linear(8, 11, 16, 15), c.textWater, 8, layout = mapOf("text-letter-spacing" to 0.08)),
+        text("l-river", s.riverName, 12, c.textWater, 13, layout = along),
+        text("l-way", s.wayName, linear(15, 11, 18, 14), c.path, 15, layout = along),
+        text("l-street", s.streetName, linear(14, 10.5, 18, 14), c.textSoft, 14.5, layout = along),
+        text("l-park", s.parkName, linear(12, 11, 17, 14), c.textPark, 13, MEDIUM),
+    ) + s.sightName.mapIndexed { i, src -> text("l-sight$i", src, linear(14, 11, 18, 13), c.textSoft, 15) } + listOf(
+        text("l-quarter", s.quarter, linear(12, 11, 15, 14), c.textSoft, 12, layout = mapOf("text-letter-spacing" to 0.05)),
+        text("l-hamlet", s.hamlet, linear(12, 11, 16, 14), c.textSoft, 12.5),
+        text("l-town", s.town, e("interpolate", e("linear"), e("zoom"),
+            8, e("case", s.bigCity, 17, 12),
+            14, e("case", s.bigCity, 25, 18)),
+            c.text, 6, MEDIUM, mapOf("symbol-sort-key" to s.townRank)),
     )
 }
 
@@ -226,6 +351,45 @@ private fun routes(c: MapColors): List<Map<String, Any>> {
         line("r-main", "main", c.track, width(0)),
     )
 }
+
+/** Linien der Verkehrsmeldungen unter der Route, ihre Zeichen darüber. Art an Strich und Zeichen erkennbar, nicht nur an der Farbe. */
+private fun traffic(c: MapColors, signs: Boolean): List<Map<String, Any>> {
+    fun of(k: TrafficKind) = e("==", e("get", "kind"), k.name)
+    if (signs) return TrafficKind.entries.map {
+        mapOf(
+            "id" to "t-sign-${it.name}", "type" to "symbol", "source" to SRC_TRAFFIC, "filter" to of(it), "minzoom" to 11,
+            "layout" to mapOf("symbol-placement" to "line-center", "icon-image" to "traffic-${it.name}", "icon-rotation-alignment" to "viewport", "icon-allow-overlap" to true),
+        )
+    }
+    fun line(id: String, k: TrafficKind, color: Color, width: Any, dash: List<Any>? = null) = mapOf(
+        "id" to id, "type" to "line", "source" to SRC_TRAFFIC, "filter" to of(k),
+        "paint" to mapOf("line-color" to color, "line-width" to width) + if (dash != null) mapOf("line-dasharray" to dash) else emptyMap(),
+    )
+    val wide = zoom(11, 3, 15, 7, 18, 14)
+    val edge = zoom(11, 5, 15, 10, 18, 18)
+    return listOf(
+        line("t-jam", TrafficKind.JAM, c.alert, wide, e(0.5, 0.35)),
+        line("t-works-edge", TrafficKind.ROADWORKS, c.casing, edge),
+        line("t-works", TrafficKind.ROADWORKS, c.track, wide, e(1.4, 1.0)),
+        line("t-closed-edge", TrafficKind.CLOSED, c.casing, edge),
+        line("t-closed", TrafficKind.CLOSED, c.alert, wide),
+    )
+}
+
+private fun overlayMarks(c: MapColors): List<Map<String, Any>> = listOf(
+    mapOf(
+        "id" to M_SHOP, "type" to "symbol", "source" to SRC_SHOPS, "minzoom" to 13,
+        "layout" to mapOf(
+            "icon-image" to e("get", "icon"), "icon-allow-overlap" to true, "text-field" to e("get", "name"), "text-font" to e(MEDIUM),
+            "text-size" to 12, "text-anchor" to "top", "text-offset" to e(0, 1.2), "text-optional" to true, "text-max-width" to 8,
+        ),
+        "paint" to mapOf("text-color" to c.text, "text-halo-color" to c.halo, "text-halo-width" to 1.6),
+    ),
+    mapOf(
+        "id" to "m-camera", "type" to "symbol", "source" to SRC_CAMERAS, "minzoom" to 11,
+        "layout" to mapOf("icon-image" to "camera", "icon-anchor" to "bottom", "icon-allow-overlap" to true),
+    ),
+)
 
 private fun marks(c: MapColors): List<Map<String, Any>> = listOf(
     mapOf(

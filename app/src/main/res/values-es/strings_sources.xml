@@ -8,6 +8,7 @@
     <string name="sources_own">Esta aplicación</string>
     <string name="sources_osm">Caminos, lugares y búsqueda</string>
     <string name="sources_protomaps">Teselas del mapa</string>
+    <string name="sources_openfreemap">Teselas del mapa desde internet, si las activas</string>
     <string name="sources_worldcover">Cubierta del suelo</string>
     <string name="sources_canopy">Altura de los árboles para la sombra</string>
     <string name="sources_scenic">Valoraciones con las que se entrenó la nota de belleza</string>

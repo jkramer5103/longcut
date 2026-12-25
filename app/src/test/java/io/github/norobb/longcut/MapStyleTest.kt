@@ -1,0 +1,63 @@
+package io.github.norobb.longcut
+
+import io.github.norobb.longcut.map.*
+import io.github.norobb.longcut.ui.Day
+import kotlinx.serialization.json.*
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+class MapStyleTest {
+    private val regions = listOf(MapFiles("hh", "/a.pmtiles", "/r.pmtiles"), MapFiles("d", "/b.pmtiles", null))
+    private fun layers(json: String) = Json.parseToJsonElement(json).jsonObject["layers"]!!.jsonArray.map { it.jsonObject }
+    private fun JsonObject.text(key: String) = get(key)!!.jsonPrimitive.content
+
+    @Test fun offlineStyleNamesNoServer() {
+        val json = mapStyle(mapColors(Day), regions, "de")
+        assertFalse(json.contains("http"))
+        assertFalse(json.contains(ONLINE))
+        assertFalse(json.contains("sprite"))
+    }
+
+    @Test fun onlineLayersStartHiddenAndLookLikeTheRegions() {
+        val json = mapStyle(mapColors(Day), regions, "de", online = true)
+        assertTrue(json.contains(ONLINE_TILES))
+        val all = layers(json)
+        val ids = all.map { it.text("id") }
+        assertEquals(ids.size, ids.toSet().size)
+        val net = all.filter { it.text("id").endsWith(ONLINE) }
+        assertTrue(net.all { it["layout"]!!.jsonObject.text("visibility") == "none" })
+        // Jede Ebene aus dem Netz hat ein gleich gemaltes Gegenstück in der Region.
+        for (l in net) {
+            val twin = all.firstOrNull { it.text("id") == l.text("id").removeSuffix(ONLINE) + "@hh" } ?: continue
+            // Höhenfelder heißen je Schema anders; verglichen wird, was das Aussehen bestimmt.
+            fun look(o: JsonObject) = o["paint"]!!.jsonObject.filterKeys { !it.endsWith("-height") && !it.endsWith("-base") }
+            assertEquals(l.text("id"), look(twin), look(l))
+        }
+        assertTrue(net.size > 20)
+    }
+
+    @Test fun regionsWinOverTheNet() {
+        val box = doubleArrayOf(53.0, 9.0, 54.0, 11.0)
+        assertFalse(needsOnline(doubleArrayOf(53.5, 9.9, 53.6, 10.0), listOf(box)))
+        assertTrue(needsOnline(doubleArrayOf(53.9, 9.9, 54.1, 10.0), listOf(box)))
+        assertTrue(needsOnline(doubleArrayOf(52.5, 13.3, 52.6, 13.4), listOf(box)))
+        assertTrue(touches(doubleArrayOf(53.9, 9.9, 54.1, 10.0), listOf(box)))
+        assertFalse(touches(doubleArrayOf(52.5, 13.3, 52.6, 13.4), listOf(box)))
+    }
+
+    @Test fun boundsComeFromTheTileHeader() {
+        val head = ByteArray(127)
+        "PMTiles".toByteArray().copyInto(head)
+        head[7] = 3
+        ByteBuffer.wrap(head, 102, 16).order(ByteOrder.LITTLE_ENDIAN).putInt(95_500_000).putInt(533_600_000).putInt(104_200_000).putInt(538_000_000)
+        val f = File.createTempFile("map", ".pmtiles").apply { writeBytes(head); deleteOnExit() }
+        assertArrayEquals(doubleArrayOf(53.36, 9.55, 53.8, 10.42), tileBounds(f.path)!!, 1e-9)
+        assertEquals(null, tileBounds("/nicht/da"))
+    }
+}

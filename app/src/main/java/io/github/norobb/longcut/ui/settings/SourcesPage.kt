@@ -52,6 +52,7 @@ private val groups: List<Pair<Int, List<Source>>> = listOf(
     R.string.sources_map to listOf(
         Source("OpenStreetMap", R.string.sources_osm, "© OpenStreetMap contributors, ODbL 1.0", "https://www.openstreetmap.org/copyright", License.ODBL),
         Source("Protomaps Basemap", R.string.sources_protomaps, "Protomaps, © OpenStreetMap, Natural Earth, ESA WorldCover", "https://protomaps.com"),
+        Source("OpenFreeMap", R.string.sources_openfreemap, "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", "https://openfreemap.org"),
         Source(
             "ESA WorldCover 2021", R.string.sources_worldcover,
             "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",

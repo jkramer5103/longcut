@@ -74,7 +74,7 @@ class GalleryActivity : ComponentActivity() {
 
 /** Karte mit Beispielroute als Hintergrund für Bildschirme, die über der Karte liegen. */
 @Composable
-fun MapBackdrop(routes: List<Route> = emptyList(), picked: Int = 0, from: Double = 0.0, me: Me? = null, state: MapState = remember { MapState(listOf(38.8405, 0.1085), 13.6) }, content: @Composable () -> Unit) {
+fun MapBackdrop(routes: List<Route> = emptyList(), picked: Int = 0, from: Double = 0.0, me: Me? = null, state: MapState = remember { MapState(listOf(38.8405, 0.1085), 13.6) }, online: Boolean = false, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val files = remember { mapFiles(ctx, Fake.METAS) }
     Box(Modifier.fillMaxSize()) {
@@ -85,6 +85,7 @@ fun MapBackdrop(routes: List<Route> = emptyList(), picked: Int = 0, from: Double
                 routes.getOrNull(picked)?.let { r -> r.pois.map { Mark(it.at, "poi-${it.kind}", it.name) } + Mark(r.line.last(), "pin", pin = true) + Mark(r.line.first(), "start") }.orEmpty()
             },
             me = me,
+            onlineMap = online,
         )
         content()
     }
@@ -107,4 +108,4 @@ private val nearShots: Shots = mapOf(
     "map-coast" to near(38.82, 0.15, 13.0),
 )
 
-private val all: Shots by lazy { baseShots + nearShots + signShots + welcomeShots + homeShots + routeShots + guideShots + walkShots + settingsShots }
+private val all: Shots by lazy { baseShots + nearShots + signShots + welcomeShots + homeShots + routeShots + guideShots + walkShots + settingsShots + mapShots }

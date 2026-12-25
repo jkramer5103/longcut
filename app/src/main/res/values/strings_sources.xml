@@ -8,6 +8,7 @@
     <string name="sources_own">This app</string>
     <string name="sources_osm">Paths, places and search</string>
     <string name="sources_protomaps">Map tiles</string>
+    <string name="sources_openfreemap">Map tiles from the internet, if you turn them on</string>
     <string name="sources_worldcover">Land cover</string>
     <string name="sources_canopy">Tree heights for shade</string>
     <string name="sources_scenic">Ratings used to train the beauty score</string>
