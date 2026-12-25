@@ -44,7 +44,10 @@ fn pack(id: &str, data: &Path, out: &Path) -> Res<()> {
     let names: Vec<String> = serde_json::from_value(r["osm"].clone())?;
     let files: Vec<PathBuf> = names.iter().map(|n| data.join(format!("osm/{n}.osm.pbf"))).collect();
 
-    let env = Env::new(bbox, &files, data)?;
+    // Die Umgebung reicht 10 km über den Zuschnitt hinaus. Endet die Küste dort, liefe das Meer übers Land.
+    let coast = data.join("osm/coast.osm.pbf");
+    let around: Vec<PathBuf> = files.iter().cloned().chain(coast.exists().then_some(coast)).collect();
+    let env = Env::new(bbox, &around, data)?;
     let model = Model::load(&PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../ml/model.json")))?;
     eprintln!("Umgebung geladen, {:.0?}", t.elapsed());
     let o = Osm::read(&files, bbox, |t| graph::wants_node(t) || pois::wants(t), |t| graph::wants_way(t) || pois::wants(t), |t| graph::wants_rel(t) || pois::wants(t))?;
