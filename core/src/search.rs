@@ -23,7 +23,7 @@ pub const KINDS: &[(&str, &str)] = &[
     ("bay", "bucht cala bay bahia badia"),
     ("viewpoint", "aussichtspunkt aussicht ausblick aussichtsplattform mirador vistas viewpoint lookout"),
     ("peak", "berggipfel gipfel berg pico cima cim pic montana muntanya peak summit mountain"),
-    ("park", "park parkanlage grunanlage parque parc garten jardin jardines jardi garden stadtpark"),
+    ("park", "park parkanlage grunanlage parque parc garten jardin jardines jardi garden"),
     ("nature_reserve", "naturschutzgebiet naturpark reserva natural nature reserve parque parc"),
     ("water", "see teich lago estany lake pond"),
     ("cafe", "cafe kaffee cafeteria coffee kaffeehaus"),
@@ -77,7 +77,8 @@ pub const KINDS: &[(&str, &str)] = &[
     ("sports", "sportplatz sporthalle stadion estadio polideportivo poliesportiu stadium sports gym fitness"),
     ("golf", "golfplatz golf campo"),
     ("cemetery", "friedhof cementerio cementeri cemetery"),
-    ("hotel", "hotel hostel pension hostal unterkunft alojamiento albergue jugendherberge guest house"),
+    ("hotel", "hotel pension hostal unterkunft alojamiento guest house"),
+    ("hostel", "hostel jugendherberge albergue youth"),
     ("campsite", "campingplatz camping campsite zeltplatz"),
     ("tourist_info", "touristeninformation touristinfo information oficina turismo turisme tourist info"),
     ("townhall", "rathaus ayuntamiento ajuntament town hall city bezirksamt burgeramt"),
@@ -201,9 +202,11 @@ pub fn words(s: &str) -> Vec<String> {
     }
     out.retain(|w| !w.is_empty());
     for w in &mut out {
-        for end in ["strasse", "strass", "stras", "stra"] {
+        // Mit den häufigsten Tippfehlern: die Endung ist lang und käme sonst auf drei Fehler.
+        for end in ["strasse", "strase", "strsse", "srtasse", "stasse", "strass", "stras", "stra"] {
             if w.ends_with(end) {
-                w.truncate(w.len() - end.len() + 3);
+                w.truncate(w.len() - end.len());
+                w.push_str("str");
                 break;
             }
         }
@@ -401,6 +404,9 @@ impl Search {
         let e = self.entries_raw();
         &e[..e.len() - 1]
     }
+    pub fn entry(&self, i: usize) -> Hit {
+        self.hit(&self.entries()[i], None)
+    }
     fn string(&self, at: u32) -> &str {
         let (s, at) = (self.sec::<u8>(5), at as usize);
         let Some(len) = s.get(at..at + 2) else { return "" };
@@ -419,7 +425,8 @@ impl Search {
         };
         let exact = map.get(q);
         if let Some(v) = exact {
-            hit(v, 1.0);
+            // Ein einzelner Buchstabe ist fast immer ein angefangenes Wort.
+            hit(v, if last && q.len() == 1 { 0.75 } else { 1.0 });
         }
         let mut s = map.search(fst::automaton::Str::new(q).starts_with()).into_stream();
         while let Some((k, v)) = s.next() {
@@ -431,9 +438,14 @@ impl Search {
         let max = match q.chars().count() {
             0..4 => 0,
             4..8 => 1,
+            _ if exact.is_some() => 1,
             _ => 2,
         };
-        if !fuzzy || max == 0 || exact.is_some() || q.bytes().any(|b| b.is_ascii_digit()) {
+        // „Ohlsdorfer Friedhof“ heißt in den Daten „Friedhof Ohlsdorf“.
+        if let Some(v) = q.strip_suffix("er").filter(|w| w.len() > 4).and_then(|w| map.get(w)) {
+            hit(v, 0.9);
+        }
+        if !fuzzy || max == 0 || q.bytes().any(|b| b.is_ascii_digit()) {
             return;
         }
         let mut s = map.search_with_state(Typo { q: q.as_bytes(), max, prefix: last }).into_stream();
@@ -527,7 +539,7 @@ impl Search {
                         if h.num == num {
                             hit.kind = "address".into();
                             hit.name = format!("{} {}", hit.name, label(h));
-                            score += 0.3;
+                            score += 0.5;
                         }
                     }
                 }
@@ -538,8 +550,9 @@ impl Search {
         let limit = if req.limit == 0 { 10 } else { req.limit.min(50) as usize };
         let mut out: Vec<Hit> = vec![];
         for (_, h) in hits {
+            let ground = |h: &Hit| ["street", "square", "place"].contains(&h.kind.as_str());
             let same = |o: &Hit| o.name == h.name && !h.name.is_empty() && dist(o.at, h.at) < 400.0
-                && (o.kind == h.kind || ["street", "square", "place", "address"].contains(&h.kind.as_str()));
+                && (o.kind == h.kind || ground(o) && ground(&h));
             if !out.iter().any(same) {
                 out.push(h);
                 if out.len() == limit {

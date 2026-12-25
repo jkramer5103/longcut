@@ -778,28 +778,15 @@ dependencies = [
 ]
 
 [[package]]
-name = "umweg-jni"
-version = "1.0.0"
-dependencies = [
- "umweg-core",
-]
-
-[[package]]
 name = "umweg-packer"
 version = "1.0.0"
 dependencies = [
+ "flate2",
  "osmpbf",
  "rayon",
  "serde",
  "serde_json",
  "tiff",
- "umweg-core",
-]
-
-[[package]]
-name = "umweg-server"
-version = "1.0.0"
-dependencies = [
  "umweg-core",
 ]
 

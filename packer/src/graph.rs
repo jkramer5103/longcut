@@ -1,0 +1,868 @@
+//! Baut aus OSM-Wegen den Wegegraphen einer Region.
+
+use crate::access::{self, Land, Rules, barrier, place, promenade, road, rules};
+use crate::features::{Env, Model, Sample};
+use crate::osm::{Osm, Rel, Tags, tag};
+use crate::raster::{Grid, Sums};
+use rayon::prelude::*;
+use std::collections::{HashMap, HashSet, hash_map::Entry};
+use umweg_core::api::{Profile, Taste};
+use umweg_core::cost::{Ctx, bearing, dist};
+use umweg_core::format::{Class, Edge, Node, REV, Raw, access as bit, feat, flag};
+use umweg_core::route::{deg, project};
+
+/// Längere Kanten werden geteilt, damit Merkmale und Höhen zur Stelle passen.
+const MAX_M: f64 = 400.0;
+/// Kleinere abgehängte Netze werden je Profil gesperrt.
+const ISLAND_M: f64 = 20_000.0;
+
+/// Was der Graph aus OSM braucht.
+pub fn wants_way(t: &Tags) -> bool {
+    let is = |k: &str, v: &[&str]| tag(t, k).is_some_and(|x| v.contains(&x));
+    tag(t, "highway").is_some() || is("man_made", &["pier"]) || is("route", &["ferry"]) || area_bits(t) != 0
+}
+pub fn wants_node(t: &Tags) -> bool {
+    ["barrier", "entrance", "door"].iter().any(|k| tag(t, k).is_some()) || signal(t) != 0
+}
+pub fn wants_rel(t: &Tags) -> bool {
+    area_bits(t) != 0 || tag(t, "route") == Some("ferry") && tag(t, "type") == Some("route") || tag(t, "type") == Some("multipolygon") && tag(t, "highway").is_some()
+}
+
+/// Nur intern: Land Hamburg.
+const HAMBURG: u16 = 1 << 15;
+
+fn area_bits(t: &Tags) -> u16 {
+    let v = |k| tag(t, k).unwrap_or("");
+    let mut b = match v("landuse") {
+        "residential" | "commercial" | "retail" => place::URBAN,
+        "industrial" => place::URBAN | place::INDUSTRIAL,
+        "forest" => place::FOREST,
+        "military" => place::MILITARY,
+        "port" | "harbour" | "construction" | "quarry" | "landfill" => place::PREMISES,
+        _ => 0,
+    };
+    b |= match v("natural") {
+        "wood" => place::FOREST,
+        "beach" => place::BEACH,
+        _ => 0,
+    };
+    b |= match v("leisure") {
+        "park" => place::PARK,
+        "playground" => place::PLAYGROUND,
+        _ => 0,
+    };
+    if v("industrial") == "port" {
+        b |= place::PREMISES;
+    }
+    if matches!(v("military"), "base" | "barracks" | "training_area" | "danger_area" | "range" | "naval_base" | "airfield") {
+        b |= place::MILITARY;
+    }
+    if v("boundary") == "protected_area" && v("name").ends_with("del Montgó") {
+        b |= place::MONTGO;
+    }
+    if v("boundary") == "administrative" && v("admin_level") == "4" && v("name") == "Hamburg" {
+        b |= HAMBURG;
+    }
+    b
+}
+
+/// 1 = Ampel gilt in Wegrichtung, 2 = dagegen.
+fn signal(t: &Tags) -> u8 {
+    let car = tag(t, "highway") == Some("traffic_signals");
+    if !car && tag(t, "crossing") != Some("traffic_signals") && tag(t, "crossing:signals") != Some("yes") {
+        return 0;
+    }
+    match tag(t, "traffic_signals:direction") {
+        Some("forward") => 1,
+        Some("backward") => 2,
+        _ => 3,
+    }
+}
+
+/// Geschlossene Ringe einer Flächenrelation als Knotenfolgen.
+pub fn rings(r: &Rel, o: &Osm) -> Vec<Vec<i64>> {
+    let mut open: Vec<Vec<i64>> = r.ways.iter().filter_map(|w| o.way(w.0)).map(|w| w.refs.clone()).filter(|r| r.len() > 1).collect();
+    let mut done = vec![];
+    while let Some(mut c) = open.pop() {
+        while c[0] != c[c.len() - 1] {
+            let end = c[c.len() - 1];
+            let Some(i) = open.iter().position(|w| w[0] == end || w[w.len() - 1] == end) else { break };
+            let mut w = open.swap_remove(i);
+            if w[0] != end {
+                w.reverse();
+            }
+            c.extend(&w[1..]);
+        }
+        if c.len() > 3 && c[0] == c[c.len() - 1] {
+            done.push(c);
+        }
+    }
+    done
+}
+
+/// Gebiete als Raster.
+struct Areas {
+    grid: Grid,
+    bits: Vec<u16>,
+}
+
+impl Areas {
+    fn new(o: &Osm, bbox: [f64; 4], land: Land) -> Areas {
+        let grid = Grid::new(bbox, 100.0, 10.0);
+        let mut bits = vec![0u16; grid.w * grid.h];
+        let xy = |ids: &[i64]| ids.iter().filter_map(|&i| o.coord(i)).map(|p| grid.xy(p)).collect::<Vec<_>>();
+        let mut paint = |b: u16, rings: Vec<Vec<_>>| {
+            if b != 0 {
+                grid.fill(&rings, |from, to| bits[from..to].iter_mut().for_each(|c| *c |= b));
+            }
+        };
+        for w in &o.ways {
+            if w.refs.len() > 3 && w.refs.first() == w.refs.last() {
+                paint(area_bits(&w.tags), vec![xy(&w.refs)]);
+            }
+        }
+        for r in &o.rels {
+            paint(area_bits(&r.tags), rings(r, o).iter().map(|c| xy(c)).collect());
+        }
+        // Siedlung schließen: Straßen zwischen den Baublöcken liegen selbst in keiner Fläche.
+        let grow = |v: Vec<u16>, full: u32| -> Vec<u16> {
+            let s = Sums::new(&grid, &v);
+            (0..v.len()).into_par_iter().map(|i| (s.sum(i % grid.w, i / grid.w, 3) >= full) as u16).collect()
+        };
+        let urban = grow(grow(bits.iter().map(|b| b & place::URBAN).collect(), 1), 49);
+        for (b, u) in bits.iter_mut().zip(urban) {
+            *b = *b & !place::URBAN | u * place::URBAN;
+            if land == Land::Es || *b & HAMBURG == 0 {
+                *b &= !(place::PARK | place::FOREST);
+            }
+            *b &= !HAMBURG;
+        }
+        Areas { grid, bits }
+    }
+
+    fn at(&self, p: Node) -> u16 {
+        let (x, y) = self.grid.xy(p);
+        self.grid.index(x, y).map_or(0, |i| self.bits[i])
+    }
+
+    /// Gebiete, in denen der größere Teil der Linie liegt.
+    fn along(&self, pts: &[Node]) -> u16 {
+        let s: Vec<u16> = [0.2, 0.5, 0.8].iter().map(|&t| self.at(point(pts, t))).collect();
+        s[0] & s[1] | s[1] & s[2] | s[0] & s[2]
+    }
+}
+
+fn metres(pts: &[Node]) -> f64 {
+    pts.windows(2).map(|w| dist(deg(w[0]), deg(w[1]))).sum()
+}
+
+fn mix(a: Node, b: Node, t: f64) -> Node {
+    let f = |a: i32, b: i32| a + ((b - a) as f64 * t).round() as i32;
+    Node { lat: f(a.lat, b.lat), lon: f(a.lon, b.lon) }
+}
+
+/// Punkt beim Längenanteil `t`.
+fn point(pts: &[Node], t: f64) -> Node {
+    let mut left = metres(pts) * t;
+    for w in pts.windows(2) {
+        let l = dist(deg(w[0]), deg(w[1]));
+        if left <= l && l > 0.0 {
+            return mix(w[0], w[1], left / l);
+        }
+        left -= l;
+    }
+    pts[pts.len() - 1]
+}
+
+/// Teilt eine Linie in Stücke bis `MAX_M`; `sig` läuft als Ampelangabe je Punkt mit.
+fn split(pts: &[Node], sig: &[u8], least: usize) -> Vec<(Vec<Node>, Vec<u8>)> {
+    let total = metres(pts);
+    let n = ((total / MAX_M).ceil() as usize).max(least).max(1);
+    let step = total / n as f64;
+    let mut out = vec![];
+    let (mut p, mut s, mut at) = (vec![pts[0]], vec![sig[0]], 0.0);
+    for i in 1..pts.len() {
+        let l = dist(deg(pts[i - 1]), deg(pts[i]));
+        while out.len() + 1 < n && at + l > step * (out.len() + 1) as f64 {
+            let cut = mix(pts[i - 1], pts[i], (step * (out.len() + 1) as f64 - at) / l);
+            p.push(cut);
+            s.push(0);
+            out.push((std::mem::replace(&mut p, vec![cut]), std::mem::replace(&mut s, vec![0])));
+        }
+        at += l;
+        p.push(pts[i]);
+        s.push(sig[i]);
+    }
+    out.push((p, s));
+    out
+}
+
+struct Draft {
+    a: u32,
+    b: u32,
+    pts: Vec<Node>,
+    sig: Vec<u8>,
+    /// Index in `Build::src`.
+    src: u32,
+    /// Bits, die hier nicht durchkommen (nur Verbindungsstücke an Toren).
+    block: u8,
+    r: Rules,
+    name: String,
+    up: f64,
+    down: f64,
+}
+
+struct Src<'a> {
+    tags: &'a Tags,
+    ferry: bool,
+    runs: Vec<Vec<i64>>,
+}
+
+pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> Raw {
+    let areas = Areas::new(o, bbox, land);
+    let src = sources(o, land);
+    eprintln!("{} Wege", src.len());
+    let (nodes, mut d) = drafts(o, &src);
+    eprintln!("{} Knoten, {} Kanten roh", nodes.len(), d.len());
+    d.par_iter_mut().for_each(|e| {
+        let s = &src[e.src as usize];
+        let r = if s.ferry { access::ferry(s.tags) } else { rules(s.tags, land, areas.along(&e.pts)) };
+        let Some(mut r) = r else { return };
+        r.access = gate(r.access, e.block);
+        if e.block == 0 && metres(&e.pts) >= 30.0 || e.sig[0] == 0 || e.sig[e.sig.len() - 1] == 0 {
+            // Kurze Stücke zwischen zwei Ampeln derselben Kreuzung warten nicht doppelt.
+            let inner = e.sig[1..e.sig.len() - 1].iter().fold(0, |a, b| a | b);
+            if (e.sig[e.sig.len() - 1] | inner) & 1 != 0 {
+                r.flags |= flag::SIGNAL_B;
+            }
+            if (e.sig[0] | inner) & 2 != 0 {
+                r.flags |= flag::SIGNAL_A;
+            }
+        }
+        e.r = r;
+    });
+    d.retain(|e| e.r.access != 0);
+    names(&src, &mut d);
+    climbs(&nodes, &mut d, env);
+    let mut raw = assemble(&nodes, d);
+    islands(&mut raw);
+    let mut raw = compact(raw);
+    paint(&mut raw, env, model);
+    raw
+}
+
+/// Zugang eines Verbindungsstücks an einem Tor mit gesperrten Bits.
+fn gate(access: u8, block: u8) -> u8 {
+    let one = |a: u8| {
+        let rides = a & (bit::BIKE | bit::SCOOTER);
+        let mut k = a & !block;
+        // Wo Fahren endet, Gehen aber weitergeht, wird geschoben.
+        if rides & block != 0 && a & bit::FOOT != 0 && block & (bit::PUSH | bit::FOOT) == 0 {
+            k |= bit::PUSH;
+        }
+        k
+    };
+    one(access & 15) | one(access >> 4) << 4
+}
+
+fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
+    // HVV-Linien stehen oft nur in der Relation; Rundfahrten und Fernfähren nicht übernehmen.
+    let whole = |ids: &[i64]| ids.len() > 1 && ids.iter().all(|&i| o.coord(i).is_some());
+    let mut ferries: HashMap<i64, &Tags> = HashMap::new();
+    for r in o.rels.iter().filter(|r| tag(&r.tags, "route") == Some("ferry") && access::ferry(&r.tags).is_some()) {
+        for (id, role) in &r.ways {
+            if !role.contains("platform") {
+                ferries.insert(*id, &r.tags);
+            }
+        }
+    }
+    let mut v = vec![];
+    for w in &o.ways {
+        let own = tag(&w.tags, "route") == Some("ferry");
+        if tag(&w.tags, "highway").is_none() && (own || ferries.contains_key(&w.id)) {
+            let long = tag(&w.tags, "duration").is_some_and(|d| d.split(':').next().and_then(|h| h.parse::<u32>().ok()).is_some_and(|h| h >= 1 && d.contains(':')));
+            let tags = if access::ferry(&w.tags).is_some() { &w.tags } else { ferries.get(&w.id).copied().unwrap_or(&w.tags) };
+            let ring = w.refs.first() == w.refs.last();
+            if access::ferry(tags).is_some() && whole(&w.refs) && !long && !ring {
+                v.push(Src { tags, ferry: true, runs: vec![w.refs.clone()] });
+            }
+            continue;
+        }
+        if rules(&w.tags, land, 0).is_none() {
+            continue;
+        }
+        // Am Rand des Ausschnitts endet der Weg.
+        let runs = w.refs.split(|&i| o.coord(i).is_none()).filter(|r| r.len() > 1).map(<[i64]>::to_vec).collect();
+        v.push(Src { tags: &w.tags, ferry: false, runs });
+    }
+    for r in &o.rels {
+        if tag(&r.tags, "route").is_none() && rules(&r.tags, land, 0).is_some() {
+            let runs = rings(r, o).into_iter().filter(|c| whole(c)).collect();
+            v.push(Src { tags: &r.tags, ferry: false, runs });
+        }
+    }
+    v
+}
+
+fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
+    let mut marks: HashMap<i64, (u8, u8)> = HashMap::new();
+    for (id, _, t) in &o.nodes {
+        let m = (barrier(t), signal(t));
+        if m != (0, 0) {
+            marks.insert(*id, m);
+        }
+    }
+    // Wie viele Linienenden hängen an jedem Knoten? Zwei = einfach durchlaufend.
+    let mut uses: Vec<i64> = vec![];
+    for s in src {
+        for r in &s.runs {
+            let closed = r[0] == r[r.len() - 1];
+            uses.extend(&r[usize::from(closed)..]);
+        }
+    }
+    uses.par_sort_unstable();
+    let count = |id: i64| uses.partition_point(|&x| x <= id) - uses.partition_point(|&x| x < id);
+
+    let mut nodes: Vec<Node> = vec![];
+    let mut index: HashMap<i64, u32> = HashMap::new();
+    let mut d: Vec<Draft> = vec![];
+    let none = Rules { access: 0, class: Class::Path, surface: umweg_core::format::Surface::Paved, sac: 0, flags: 0 };
+    let new = |a, b, pts, sig, src, block| Draft { a, b, pts, sig, src, block, r: none, name: String::new(), up: 0.0, down: 0.0 };
+    let pos = |id: i64| o.coord(id).expect("Läufe enthalten nur bekannte Knoten");
+    for (k, s) in src.iter().enumerate() {
+        let k = k as u32;
+        for r in &s.runs {
+            let mut start = 0;
+            for i in 1..r.len() {
+                let last = i == r.len() - 1;
+                let shut = |id: i64| marks.get(&id).map_or(0, |m| m.0);
+                if !last && count(r[i]) < 2 && shut(r[i]) == 0 {
+                    continue;
+                }
+                let part = &r[start..=i];
+                start = i;
+                let pts: Vec<Node> = part.iter().map(|&i| pos(i)).collect();
+                if metres(&pts) < 0.05 {
+                    // Doppelte Punkte: nur zusammenführen, sonst risse das Netz hier.
+                    if part[0] != part[part.len() - 1] {
+                        d.push(new(at(part[0], &mut nodes, &mut index, pts[0]), at(part[part.len() - 1], &mut nodes, &mut index, pts[pts.len() - 1]), vec![pts[0], pts[pts.len() - 1]], vec![0, 0], k, 0));
+                    }
+                    continue;
+                }
+                let sig: Vec<u8> = part.iter().map(|i| marks.get(i).map_or(0, |m| m.1)).collect();
+                // Vor einem Tor endet die Kante an einer eigenen Kopie des Knotens.
+                let mut end = |id: i64, p: Node| {
+                    let block = shut(id);
+                    let lonely = count(id) == 1 && (id == r[0] || id == r[r.len() - 1]);
+                    if block == 0 || lonely {
+                        return at(id, &mut nodes, &mut index, p);
+                    }
+                    nodes.push(p);
+                    let copy = nodes.len() as u32 - 1;
+                    if block != 15 {
+                        let mid = at(id, &mut nodes, &mut index, p);
+                        d.push(new(copy, mid, vec![p, p], vec![0, 0], k, block));
+                    }
+                    copy
+                };
+                let (a, b) = (end(part[0], pts[0]), end(part[part.len() - 1], pts[pts.len() - 1]));
+                // Geschlossene Schleifen brauchen einen zweiten Knoten, sonst sind sie kein Weg.
+                let pieces = split(&pts, &sig, if a == b { 2 } else { 1 });
+                let n = pieces.len();
+                let mut from = a;
+                for (j, (p, s)) in pieces.into_iter().enumerate() {
+                    let to = if j + 1 == n {
+                        b
+                    } else {
+                        nodes.push(p[p.len() - 1]);
+                        nodes.len() as u32 - 1
+                    };
+                    d.push(new(from, to, p, s, k, 0));
+                    from = to;
+                }
+            }
+        }
+        let class = tag(s.tags, "highway").unwrap_or("");
+        let ring = !s.runs.is_empty() && s.runs.iter().all(|r| r.len() > 3 && r[0] == r[r.len() - 1]);
+        let plaza = ring && (tag(s.tags, "area") == Some("yes") || tag(s.tags, "type") == Some("multipolygon"));
+        if plaza && matches!(class, "pedestrian" | "footway" | "path") {
+            for (a, b) in across(s, &|id| count(id) > 1, &pos) {
+                let (p, q) = (pos(a), pos(b));
+                for (x, y) in [(a, p), (b, q)] {
+                    at(x, &mut nodes, &mut index, y);
+                }
+                let ends = (index[&a], index[&b]);
+                let mut from = ends.0;
+                let pieces = split(&[p, q], &[0, 0], 1);
+                let n = pieces.len();
+                for (j, (p, s)) in pieces.into_iter().enumerate() {
+                    let to = if j + 1 == n {
+                        ends.1
+                    } else {
+                        nodes.push(p[1]);
+                        nodes.len() as u32 - 1
+                    };
+                    d.push(new(from, to, p, s, k, 0));
+                    from = to;
+                }
+            }
+        }
+    }
+    (nodes, d)
+}
+
+fn at(id: i64, nodes: &mut Vec<Node>, index: &mut HashMap<i64, u32>, p: Node) -> u32 {
+    match index.entry(id) {
+        Entry::Occupied(e) => *e.get(),
+        Entry::Vacant(e) => {
+            nodes.push(p);
+            *e.insert(nodes.len() as u32 - 1)
+        }
+    }
+}
+
+fn inside(rings: &[Vec<Node>], p: Node) -> bool {
+    let mut c = false;
+    for r in rings {
+        for w in r.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            if (a.lat > p.lat) != (b.lat > p.lat) {
+                let x = a.lon as f64 + (p.lat - a.lat) as f64 / (b.lat - a.lat) as f64 * (b.lon - a.lon) as f64;
+                c ^= x > p.lon as f64;
+            }
+        }
+    }
+    c
+}
+
+/// Querverbindungen über einen Platz: zwischen allen Zugängen, soweit die Gerade auf der Fläche bleibt.
+/// Weggelassen wird, was über schon vorhandene Verbindungen höchstens 10 % länger ist.
+fn across(s: &Src, joined: &dyn Fn(i64) -> bool, pos: &dyn Fn(i64) -> Node) -> Vec<(i64, i64)> {
+    let rings: Vec<Vec<Node>> = s.runs.iter().map(|r| r.iter().map(|&i| pos(i)).collect()).collect();
+    let mut gates: Vec<(i64, Node, usize, f64)> = vec![];
+    for (k, r) in s.runs.iter().enumerate() {
+        let mut m = 0.0;
+        for i in 0..r.len() - 1 {
+            if joined(r[i]) {
+                gates.push((r[i], rings[k][i], k, m));
+            }
+            m += dist(deg(rings[k][i]), deg(rings[k][i + 1]));
+        }
+    }
+    // shortcut: höchstens 80 Zugänge je Platz, mehr erst, wenn ein Platz sichtbar darunter leidet.
+    let step = gates.len().div_ceil(80).max(1);
+    let gates: Vec<_> = gates.into_iter().step_by(step).collect();
+    let n = gates.len();
+    let mut far = vec![f64::INFINITY; n * n];
+    let mut pairs = vec![];
+    for i in 0..n {
+        far[i * n + i] = 0.0;
+        for j in 0..n {
+            if gates[i].2 == gates[j].2 && i != j {
+                let around = metres(&rings[gates[i].2]);
+                let m = (gates[i].3 - gates[j].3).abs();
+                far[i * n + j] = m.min(around - m);
+            }
+            if i < j {
+                pairs.push((dist(deg(gates[i].1), deg(gates[j].1)), i, j));
+            }
+        }
+    }
+    pairs.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut out = vec![];
+    for (l, i, j) in pairs {
+        if l < 1.0 || far[i * n + j] <= 1.1 * l {
+            continue;
+        }
+        let steps = (l / 2.0).ceil().max(2.0) as usize;
+        if !(1..steps).all(|k| inside(&rings, mix(gates[i].1, gates[j].1, k as f64 / steps as f64))) {
+            continue;
+        }
+        out.push((gates[i].0, gates[j].0));
+        for x in 0..n {
+            let via = (far[x * n + i] + l).min(f64::INFINITY);
+            let back = far[x * n + j] + l;
+            for y in 0..n {
+                let m = (via + far[j * n + y]).min(back + far[i * n + y]);
+                if m < far[x * n + y] {
+                    far[x * n + y] = m;
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Namen: eigener, sonst Nummer; Gehsteige und Radwege ohne Namen heißen wie die Straße daneben.
+fn names(src: &[Src], d: &mut [Draft]) {
+    for e in d.iter_mut() {
+        let t = src[e.src as usize].tags;
+        let v = |k| tag(t, k).filter(|v| !v.is_empty());
+        e.name = v("name").or_else(|| v("is_sidepath:of:name")).or_else(|| v("street:name")).or_else(|| v("ref")).unwrap_or("").to_string();
+    }
+    const CELL: i32 = 5000; // 0,0005° ≈ 55 m Nord-Süd
+    let cell = |p: Node| (p.lat.div_euclid(CELL), p.lon.div_euclid(CELL));
+    let mut grid: HashMap<(i32, i32), Vec<(u32, u32)>> = HashMap::new();
+    for (i, e) in d.iter().enumerate() {
+        if road(e.r.class) && e.r.class != Class::Service && !e.name.is_empty() {
+            for (j, w) in e.pts.windows(2).enumerate() {
+                let (a, b) = (cell(w[0]), cell(w[1]));
+                for y in a.0.min(b.0)..=a.0.max(b.0) {
+                    for x in a.1.min(b.1)..=a.1.max(b.1) {
+                        grid.entry((y, x)).or_default().push((i as u32, j as u32));
+                    }
+                }
+            }
+        }
+    }
+    let found: Vec<Option<String>> = d
+        .par_iter()
+        .map(|e| {
+            let foot = matches!(e.r.class, Class::Footway | Class::Path | Class::Cycleway);
+            if !e.name.is_empty() || !foot || e.r.flags & flag::CROSSING != 0 || e.block != 0 {
+                return None;
+            }
+            let tagged = e.r.flags & flag::SIDEPATH != 0;
+            let len = metres(&e.pts);
+            if !tagged && len < 15.0 {
+                return None;
+            }
+            let reach = if tagged { 30.0 } else { 18.0 };
+            // Alle Proben müssen dieselbe Straße parallel neben sich haben.
+            let mut names: Option<HashMap<&str, f64>> = None;
+            for t in [0.15, 0.5, 0.85] {
+                let (p, back, on) = (point(&e.pts, t), point(&e.pts, (t - 0.1f64).max(0.0)), point(&e.pts, t + 0.1));
+                let dir = bearing(back, on);
+                let c = cell(p);
+                let mut here: HashMap<&str, f64> = HashMap::new();
+                for (y, x) in (-1..=1).flat_map(|y| (-1..=1).map(move |x| (y, x))) {
+                    for &(i, j) in grid.get(&(c.0 + y, c.1 + x)).into_iter().flatten() {
+                        let r = &d[i as usize];
+                        let (a, b) = (r.pts[j as usize], r.pts[j as usize + 1]);
+                        let turn = (bearing(a, b) - dir + 360.0) % 180.0;
+                        let (_, off) = project(deg(p), deg(a), deg(b));
+                        if off <= reach && !(25.0..=155.0).contains(&turn) {
+                            let m = here.entry(&r.name).or_insert(off);
+                            *m = m.min(off);
+                        }
+                    }
+                }
+                names = Some(match names {
+                    None => here,
+                    Some(old) => old.into_iter().filter_map(|(n, o)| here.get(n).map(|h| (n, o + h))).collect(),
+                });
+            }
+            names?.into_iter().min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(b.0))).map(|n| n.0.to_string())
+        })
+        .collect();
+    for (e, n) in d.iter_mut().zip(found) {
+        if let Some(n) = n {
+            e.name = n;
+            e.r.flags |= flag::SIDEPATH;
+        }
+    }
+}
+
+/// Höhenmeter. Knotenhöhen werden entlang des Netzes geglättet; Brücken, Tunnel und Fähren
+/// verlaufen gerade zwischen ihren Enden.
+fn climbs(nodes: &[Node], d: &mut [Draft], env: &Env) {
+    let over = |e: &Draft| e.r.flags & (flag::BRIDGE | flag::TUNNEL | flag::FERRY) != 0;
+    let mut ground: Vec<f64> = nodes.par_iter().map(|&p| env.ground(p) as f64).collect();
+    let mut firm = vec![false; nodes.len()];
+    let mut near: Vec<Vec<(u32, f64)>> = vec![vec![]; nodes.len()];
+    for e in d.iter() {
+        let m = metres(&e.pts).max(0.1);
+        near[e.a as usize].push((e.b, m));
+        near[e.b as usize].push((e.a, m));
+        if !over(e) {
+            firm[e.a as usize] = true;
+            firm[e.b as usize] = true;
+        }
+    }
+    let raw = ground.clone();
+    let mean = |h: &[f64], i: usize, pull: f64, short: &dyn Fn(f64) -> f64| {
+        let (mut s, mut w) = (raw[i] * pull, pull);
+        for &(j, m) in &near[i] {
+            s += h[j as usize] * short(m);
+            w += short(m);
+        }
+        if w > 0.0 { s / w } else { raw[i] }
+    };
+    for _ in 0..8 {
+        ground = (0..nodes.len()).into_par_iter().map(|i| if firm[i] { mean(&ground, i, 1.0, &|m| (30.0 / m).min(1.0)) } else { ground[i] }).collect();
+    }
+    // Schwebende Knoten (mitten auf der Brücke) aus den Nachbarn einmitteln, bis es sich setzt.
+    let loose: Vec<usize> = (0..nodes.len()).filter(|&i| !firm[i]).collect();
+    for _ in 0..500 {
+        for &i in &loose {
+            ground[i] = mean(&ground, i, 0.0, &|m| 1.0 / m);
+        }
+    }
+    d.par_iter_mut().for_each(|e| {
+        let len = metres(&e.pts);
+        let (ha, hb) = (ground[e.a as usize], ground[e.b as usize]);
+        let mut h = vec![ha, hb];
+        let n = (len / 25.0).round() as usize;
+        if !over(e) && n >= 3 {
+            let g: Vec<f64> = (0..=n).map(|i| env.ground(point(&e.pts, i as f64 / n as f64)) as f64).collect();
+            let fix = |i: usize| (ha - g[0]) * (1.0 - i as f64 / n as f64) + (hb - g[n]) * i as f64 / n as f64;
+            let even: Vec<f64> = (0..=n).map(|i| g[i.saturating_sub(1)..=(i + 1).min(n)].iter().sum::<f64>() / g[i.saturating_sub(1)..=(i + 1).min(n)].len() as f64 + fix(i)).collect();
+            h = even;
+            h[0] = ha;
+            h[n] = hb;
+        }
+        (e.up, e.down) = updown(&h, len);
+    });
+}
+
+/// Auf und Ab eines Höhenprofils ohne Rauschen: Schwankungen unter 2 m und Neigungen unter 1 % zählen nicht.
+fn updown(h: &[f64], len: f64) -> (f64, f64) {
+    let (mut up, mut down) = (0.0, 0.0);
+    let mut keep = vec![h[0]];
+    for &x in &h[1..h.len() - 1] {
+        let last = keep[keep.len() - 1];
+        let rising = keep.len() < 2 || last >= keep[keep.len() - 2];
+        // Richtung fortsetzen, sonst erst ab 2 m Umkehr als echt werten.
+        if keep.len() > 1 && (x >= last) == rising {
+            *keep.last_mut().expect("nicht leer") = x;
+        } else if (x - last).abs() >= 2.0 {
+            keep.push(x);
+        }
+    }
+    keep.push(h[h.len() - 1]);
+    for w in keep.windows(2) {
+        let s = w[1] - w[0];
+        if s > 0.0 { up += s } else { down -= s }
+    }
+    if up.max(down) < 0.01 * len { (0.0, 0.0) } else { (up, down) }
+}
+
+fn assemble(nodes: &[Node], d: Vec<Draft>) -> Raw {
+    let mut raw = Raw { nodes: nodes.to_vec(), ..Raw::default() };
+    raw.add_string("");
+    let mut seen: HashMap<String, u32> = HashMap::new();
+    for e in d {
+        let geom = raw.geom.len() as u32;
+        raw.geom.extend(&e.pts[1..e.pts.len() - 1]);
+        let name = match seen.get(&e.name) {
+            Some(n) => *n,
+            None => {
+                let n = raw.add_string(&e.name);
+                seen.insert(e.name, n);
+                n
+            }
+        };
+        let dm = |m: f64| (m * 10.0).round();
+        raw.edges.push(Edge {
+            a: e.a,
+            b: e.b,
+            len_dm: dm(metres(&e.pts)).max(1.0) as u32,
+            geom,
+            name,
+            up_dm: dm(e.up) as u16,
+            down_dm: dm(e.down) as u16,
+            class: e.r.class as u8,
+            surface: e.r.surface as u8,
+            access: e.r.access,
+            sac: e.r.sac,
+            flags: e.r.flags,
+            ..Edge::default()
+        });
+    }
+    raw.link();
+    raw
+}
+
+/// Stark zusammenhängende Teile je Knoten (Kosaraju, ohne Rekursion).
+fn components(raw: &Raw, ok: &(dyn Fn(&Edge, bool) -> bool + Sync)) -> Vec<u32> {
+    let n = raw.nodes.len();
+    let out = |v: u32| &raw.halves[raw.first[v as usize] as usize..raw.first[v as usize + 1] as usize];
+    let mut order = Vec::with_capacity(n);
+    let mut seen = vec![false; n];
+    for s in 0..n as u32 {
+        if std::mem::replace(&mut seen[s as usize], true) {
+            continue;
+        }
+        let mut stack = vec![(s, 0)];
+        while let Some((v, i)) = stack.last_mut() {
+            let Some(h) = out(*v).get(*i) else {
+                order.push(*v);
+                stack.pop();
+                continue;
+            };
+            *i += 1;
+            if !seen[h.to as usize] && ok(&raw.edges[(h.edge & !REV) as usize], h.edge & REV != 0) {
+                seen[h.to as usize] = true;
+                stack.push((h.to, 0));
+            }
+        }
+    }
+    let mut comp = vec![u32::MAX; n];
+    for (c, &s) in order.iter().rev().enumerate() {
+        if comp[s as usize] != u32::MAX {
+            continue;
+        }
+        comp[s as usize] = c as u32;
+        let mut stack = vec![s];
+        while let Some(v) = stack.pop() {
+            for h in out(v) {
+                // Rückwärts: die Kante wird von `h.to` nach `v` benutzt.
+                if comp[h.to as usize] == u32::MAX && ok(&raw.edges[(h.edge & !REV) as usize], h.edge & REV == 0) {
+                    comp[h.to as usize] = c as u32;
+                    stack.push(h.to);
+                }
+            }
+        }
+    }
+    comp
+}
+
+/// Löscht je Profil den Zugang zu Netzen, aus denen man nicht heraus- oder in die man nicht hineinkommt.
+fn islands(raw: &mut Raw) {
+    let m = raw.edges.len() - 1;
+    let mut good: Vec<Vec<[bool; 2]>> = vec![];
+    // Der vierte Durchgang prüft den E-Scooter nach den Regeln ab 2027.
+    for (label, profile, time) in [("Fuß", Profile::Foot, 0), ("Rad", Profile::Bike, 0), ("E-Scooter", Profile::Scooter, 0), ("E-Scooter ab 2027", Profile::Scooter, flag::SCOOTER_CUTOFF)] {
+        let ctx = Ctx::new(profile, Taste::default(), time, [0.0, 0.0]);
+        let ok = |e: &Edge, rev: bool| ctx.allowed(e, rev);
+        let comp = components(raw, &ok);
+        let mut size: HashMap<u32, f64> = HashMap::new();
+        let mut total = 0.0;
+        for e in &raw.edges[..m] {
+            if ok(e, false) || ok(e, true) {
+                total += e.len_dm as f64 / 1e4;
+                if comp[e.a as usize] == comp[e.b as usize] {
+                    *size.entry(comp[e.a as usize]).or_default() += e.len_dm as f64 / 10.0;
+                }
+            }
+        }
+        let mut big: Vec<(f64, u32)> = size.iter().map(|(c, m)| (*m, *c)).collect();
+        big.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let kept: HashSet<u32> = big.iter().enumerate().filter(|(i, c)| *i == 0 || c.0 >= ISLAND_M).map(|(_, c)| c.1).collect();
+        let g: Vec<[bool; 2]> = raw.edges[..m]
+            .iter()
+            .map(|e| {
+                let joined = comp[e.a as usize] == comp[e.b as usize] && kept.contains(&comp[e.a as usize]);
+                [joined && ok(e, false), joined && ok(e, true)]
+            })
+            .collect();
+        let left: f64 = raw.edges[..m].iter().zip(&g).filter(|(_, g)| g[0] || g[1]).map(|(e, _)| e.len_dm as f64 / 1e4).sum();
+        let km: Vec<String> = big.iter().take(8).map(|b| format!("{:.1}", b.0 / 1000.0)).collect();
+        eprintln!("{label}: {left:.0} von {total:.0} km im Netz; größte Teile (km): {}", km.join(", "));
+        good.push(g);
+    }
+    for (i, e) in raw.edges[..m].iter_mut().enumerate() {
+        for (rev, shift) in [(0, 0), (1, 4)] {
+            let a = e.access >> shift & 15;
+            let [foot, bike, scooter, later] = [0, 1, 2, 3].map(|p| good[p][i][rev]);
+            let mut k = a;
+            if !foot {
+                k &= !bit::FOOT;
+            }
+            if !bike {
+                k &= !bit::BIKE;
+            }
+            if !scooter {
+                k &= !bit::SCOOTER;
+            }
+            // Schieben gilt für beide Fahrzeuge: weg erst, wenn es keines mehr braucht.
+            if !scooter && !later && (!bike || a & bit::BIKE != 0) {
+                k &= !bit::PUSH;
+            }
+            if a & bit::BIKE != 0 && !later {
+                e.flags &= !flag::SCOOTER_LATER;
+            }
+            e.access = e.access & !(15 << shift) | k << shift;
+        }
+    }
+}
+
+/// Lage auf der Hilbert-Kurve: Nachbarn in der Karte liegen auch in der Datei beieinander.
+fn hilbert(mut x: u32, mut y: u32) -> u64 {
+    let mut d = 0u64;
+    for s in (0..16).rev().map(|i| 1u32 << i) {
+        let (rx, ry) = ((x & s != 0) as u32, (y & s != 0) as u32);
+        d += (s as u64) * (s as u64) * ((3 * rx) ^ ry) as u64;
+        if ry == 0 {
+            if rx == 1 {
+                (x, y) = (65535 - x, 65535 - y);
+            }
+            std::mem::swap(&mut x, &mut y);
+        }
+    }
+    d
+}
+
+/// Wirft Unbenutzbares weg und sortiert Knoten und Kanten räumlich.
+fn compact(old: Raw) -> Raw {
+    let m = old.edges.len() - 1;
+    let mut used = vec![false; old.nodes.len()];
+    for e in old.edges[..m].iter().filter(|e| e.access != 0) {
+        used[e.a as usize] = true;
+        used[e.b as usize] = true;
+    }
+    let lo = |f: fn(&Node) -> i32| old.nodes.iter().map(f).min().unwrap_or(0);
+    let hi = |f: fn(&Node) -> i32| old.nodes.iter().map(f).max().unwrap_or(0);
+    let (south, west) = (lo(|n| n.lat), lo(|n| n.lon));
+    let span = (hi(|n| n.lat) - south).max(hi(|n| n.lon) - west).max(1) as i64;
+    let mut order: Vec<(u64, u32)> = (0..old.nodes.len() as u32)
+        .filter(|&i| used[i as usize])
+        .map(|i| {
+            let n = old.nodes[i as usize];
+            let f = |v: i32| (v as i64 * 65535 / span) as u32;
+            (hilbert(f(n.lon - west), f(n.lat - south)), i)
+        })
+        .collect();
+    order.sort_unstable();
+    let mut to = vec![u32::MAX; old.nodes.len()];
+    for (new, (_, i)) in order.iter().enumerate() {
+        to[*i as usize] = new as u32;
+    }
+    let mut edges: Vec<usize> = (0..m).filter(|&i| old.edges[i].access != 0).collect();
+    edges.sort_by_key(|&i| {
+        let (a, b) = (to[old.edges[i].a as usize], to[old.edges[i].b as usize]);
+        (a.min(b), a.max(b), i)
+    });
+    let mut raw = Raw { nodes: order.iter().map(|(_, i)| old.nodes[*i as usize]).collect(), strings: old.strings.clone(), ..Raw::default() };
+    for i in edges {
+        let e = old.edges[i];
+        let geom = raw.geom.len() as u32;
+        raw.geom.extend(&old.geom[e.geom as usize..old.edges[i + 1].geom as usize]);
+        raw.edges.push(Edge { a: to[e.a as usize], b: to[e.b as usize], geom, ..e });
+    }
+    raw.link();
+    raw
+}
+
+/// Merkmale und Schönheit, an mehreren Punkten je Kante gemittelt.
+fn paint(raw: &mut Raw, env: &Env, model: &Model) {
+    let m = raw.edges.len() - 1;
+    let done: Vec<([u8; feat::COUNT], u8, bool)> = (0..m)
+        .into_par_iter()
+        .map(|i| {
+            let e = &raw.edges[i];
+            let mut pts = vec![raw.nodes[e.a as usize]];
+            pts.extend(&raw.geom[e.geom as usize..raw.edges[i + 1].geom as usize]);
+            pts.push(raw.nodes[e.b as usize]);
+            let n = (e.len_dm as usize / 600 + 1).min(7);
+            let all: Vec<Sample> = (0..n).map(|k| env.at(point(&pts, (k as f64 + 0.5) / n as f64))).collect();
+            let f = std::array::from_fn(|j| (all.iter().map(|s| s.feat[j] as u32).sum::<u32>() as f32 / n as f32).round() as u8);
+            let beauty = (all.iter().map(|s| model.beauty(s) as u32).sum::<u32>() as f32 / n as f32).round() as u8;
+            let at = e.name as usize;
+            let len = u16::from_le_bytes([raw.strings[at], raw.strings[at + 1]]) as usize;
+            let name = String::from_utf8_lossy(&raw.strings[at + 2..at + 2 + len]).to_lowercase();
+            let class = Class::from_u8(e.class);
+            let shore = f[feat::SEA].max(f[feat::WATER]) >= 130;
+            let walk = !road(class) && !matches!(class, Class::Steps | Class::Ferry | Class::Track) || class == Class::LivingStreet;
+            let grand = promenade(&name) || shore && (class == Class::Pedestrian || ["passeig", "paseo", "ufer", "strand", "kai"].iter().any(|k| name.contains(k)));
+            (f, beauty, walk && grand && shore)
+        })
+        .collect();
+    for (e, (f, beauty, grand)) in raw.edges.iter_mut().zip(done) {
+        e.f = f;
+        e.beauty = beauty;
+        if grand {
+            e.flags |= flag::PROMENADE;
+        }
+    }
+}
