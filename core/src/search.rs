@@ -17,92 +17,133 @@ pub const NONE: u32 = u32::MAX;
 /// Kennzeichnet in Trefferlisten eine Kategorie statt eines Eintrags.
 pub const KIND: u32 = 1 << 31;
 
-/// Kategorie und die Wörter (de/en/es/ca), unter denen sie gesucht wird. Index = `Entry::kind`.
+/// Kategorie und die Wörter (en de es ca fr it pt nl pl tr), unter denen sie gesucht wird. Ein `_`
+/// verbindet, was nur zusammen gilt („gare_routiere“). Index = `Entry::kind`.
 pub const KINDS: &[(&str, &str)] = &[
     ("place", ""),
     ("street", ""),
     ("square", ""),
-    ("beach", "strand badestrand badestelle playa platja beach"),
-    ("bay", "bucht cala bay bahia badia"),
-    ("viewpoint", "aussichtspunkt aussicht ausblick aussichtsplattform mirador vistas viewpoint lookout"),
-    ("peak", "berggipfel gipfel berg pico cima cim pic montana muntanya peak summit mountain"),
-    ("park", "park parkanlage grunanlage parque parc garten jardin jardines jardi garden"),
-    ("nature_reserve", "naturschutzgebiet naturpark reserva natural nature reserve parque parc"),
-    ("water", "see teich lago estany lake pond"),
-    ("cafe", "cafe kaffee cafeteria coffee kaffeehaus"),
-    ("restaurant", "restaurant restaurante gaststatte essen comida menjar food comer lokal"),
-    ("fast_food", "imbiss schnellimbiss fastfood fast food comida rapida pizza doner kebab burger"),
-    ("bar", "bar kneipe pub cerveceria biergarten taverna"),
-    ("ice_cream", "eis eisdiele eiscafe heladeria gelateria helado gelat ice cream"),
-    ("bakery", "backerei backer panaderia forn forner bakery horno konditorei pasteleria"),
-    ("supermarket", "supermarkt supermercado supermercat supermarket lebensmittel groceries"),
-    ("market", "markt wochenmarkt markthalle mercado mercat market"),
-    ("fuel", "tankstelle tanken gasolinera gasolineres benzin"),
-    ("charging", "ladesaule ladestation ladepunkt charger charging cargador carregador"),
-    ("parking", "parkplatz parkhaus parken parking aparcamiento aparcament"),
-    ("shop", "laden geschaft tienda botiga shop store"),
-    ("mall", "einkaufszentrum centro centre comercial shopping mall center"),
-    ("bike_shop", "fahrradladen fahrrad fahrradwerkstatt radladen bicicletas bicicletes bike bicycle shop"),
-    ("bike_rental", "fahrradverleih leihrad stadtrad alquiler bicicletas lloguer bicicletes bike rental"),
-    ("station", "bahnhof haltestelle bhf station bahn sbahn ubahn estacion estacio tren metro train railway"),
-    ("stop", "haltestelle bushaltestelle busbahnhof zob bus parada autobus stop tram"),
-    ("ferry", "fahre fahranleger anleger ferry terminal embarcadero transbordador landungsbrucke"),
-    ("harbour", "hafen jachthafen yachthafen bootshafen puerto port deportivo marina harbour harbor nautico"),
-    ("airport", "flughafen aeropuerto aeroport airport flugplatz"),
-    ("pharmacy", "apotheke farmacia pharmacy chemist"),
-    ("hospital", "krankenhaus klinik klinikum notaufnahme hospital clinica clinic urgencias"),
-    ("doctor", "arzt arztin praxis zahnarzt medico metge dentista doctor dentist centro salud"),
-    ("toilets", "toilette toiletten wc klo aseo aseos servicios lavabo banos toilet toilets restroom"),
-    ("drinking_water", "trinkwasser trinkbrunnen wasser agua potable aigua drinking water fuente font"),
-    ("fountain", "brunnen springbrunnen fuente font fountain"),
-    ("museum", "museum museo museu ausstellung"),
-    ("gallery", "galerie kunstgalerie galeria arte gallery kunst"),
-    ("theatre", "theater teatro teatre theatre oper opera musical konzerthaus auditorio auditori"),
-    ("cinema", "kino cine cinema"),
-    ("church", "kirche kapelle dom iglesia esglesia ermita parroquia church chapel cathedral catedral kathedrale"),
-    ("mosque", "moschee mezquita mesquita mosque"),
-    ("synagogue", "synagoge sinagoga synagogue"),
-    ("castle", "burg schloss festung castillo castell castle fortress fort palacio palau palace"),
-    ("lighthouse", "leuchtturm faro far lighthouse"),
-    ("tower", "turm torre tower"),
-    ("ruins", "ruine ruinen ruinas ruines ruins ausgrabung yacimiento"),
-    ("monument", "denkmal mahnmal monumento monument memorial"),
-    ("art", "kunstwerk skulptur statue escultura estatua sculpture artwork mural"),
-    ("attraction", "sehenswurdigkeit sehenswurdigkeiten atraccion turistica attraction sights ausflugsziel"),
-    ("zoo", "zoo tierpark wildpark zoologico aquarium acuario"),
-    ("theme_park", "freizeitpark parque atracciones theme amusement park"),
-    ("cave", "hohle cueva cova cave"),
-    ("cape", "kap cabo cap cape landzunge"),
-    ("island", "insel isla illa island"),
-    ("spring", "quelle manantial font spring"),
-    ("waterfall", "wasserfall cascada salt waterfall"),
-    ("bridge", "brucke puente pont bridge"),
-    ("playground", "spielplatz parque infantil juegos playground"),
-    ("picnic", "picknick picknickplatz grillplatz merendero picnic area"),
-    ("swimming", "schwimmbad freibad hallenbad piscina swimming pool"),
+    ("beach", "strand badestrand badestelle sandstrand beach beaches playa playas platja platges plage plages spiaggia spiagge praia praias stranden zandstrand plaza plaze plaj kumsal"),
+    ("bay", "bucht cala bay bahia badia baie baia calanque baai zatoka koy"),
+    ("viewpoint", "aussichtspunkt aussicht ausblick aussichtsplattform mirador miradores miradors vistas viewpoint lookout view_point scenic_overlook point_de_vue belvedere punto_panoramico miradouro mirante ponto_de_vista uitkijkpunt uitzichtpunt punkt_widokowy taras_widokowy manzara_noktasi seyir_terasi"),
+    ("peak", "berggipfel gipfel berg pico cima cim pic montana muntanya peak summit mountain sommet vetta cume szczyt zirve"),
+    ("park", "park parks parkanlage grunanlage parque parc parco garten jardin jardines jardi garden jardim giardino ogrod"),
+    ("nature_reserve", "naturschutzgebiet naturpark reserva_natural nature_reserve parque_natural parc_natural parco_naturale reserve_naturelle parc_naturel natuurreservaat rezerwat"),
+    ("water", "see teich lago estany lake pond lac etang meer jezioro gol"),
+    ("cafe", "cafe cafes kaffee kaffeehaus cafeteria coffee coffee_shop coffeehouse caffe caffetteria cafetaria koffie koffiebar koffiehuis kawiarnia kawa kafe kahve kahvehane salon_de_the"),
+    ("restaurant", "restaurant restaurants restaurante restaurantes gaststatte essen comida menjar food comer lokal ristorante ristoranti trattoria osteria brasserie bistro bistrot eethuis restauracja restoran lokanta meson"),
+    ("fast_food", "imbiss schnellimbiss fastfood fast_food comida_rapida pizza doner kebab burger snackbar friterie"),
+    ("bar", "bar bars kneipe pub cerveceria biergarten taverna kroeg"),
+    ("ice_cream", "eis eisdiele eisdielen eiscafe heladeria gelateria helado gelat gelats gelato ice_cream glacier gelataria gelado sorveteria ijssalon ijs lodziarnia lody dondurma dondurmaci"),
+    ("bakery", "backerei backer bakery baker panaderia pasteleria forn forner horno konditorei pastisseria boulangerie patisserie panificio forno pasticceria padaria pastelaria bakkerij bakker piekarnia cukiernia firin pastane"),
+    ("supermarket", "supermarkt supermercado supermercat supermarket supermarche lebensmittel groceries grocery epicerie supermercato alimentari minimercado kruidenier sklep_spozywczy market bakkal"),
+    ("market", "markt wochenmarkt markthalle mercado mercat market marche mercato targ pazar"),
+    ("fuel", "tankstelle tanken benzin gasolinera gasolineres gas_station petrol_station fuel estacion_de_servicio estacio_de_servei station_service pompe_a_essence essence distributore benzinaio stazione_di_servizio posto_de_gasolina posto_de_combustivel gasolina tankstation benzinestation stacja_paliw stacja_benzynowa benzyna benzinlik akaryakit"),
+    ("charging", "ladesaule ladestation ladepunkt charger charging charging_station charge_point cargador punto_de_carga estacion_de_carga carregador punt_de_carrega borne_de_recharge colonnina colonnina_di_ricarica stazione_di_ricarica posto_de_carregamento laadpaal laadpunt laadstation ladowarka stacja_ladowania sarj_istasyonu coche_electrico cotxe_electric electric_car e_auto voiture_electrique auto_elettrica carro_eletrico elektrische_auto samochod_elektryczny elektrikli_arac"),
+    ("parking", "parkplatz parkhaus parken parking car_park aparcamiento estacionamiento aparcament stationnement parcheggio autorimessa estacionamento parkeerplaats parkeergarage parkowanie otopark"),
+    ("shop", "laden geschaft tienda botiga shop store magasin boutique negozio loja winkel sklep dukkan"),
+    ("mall", "einkaufszentrum mall shopping_mall shopping_center centro_comercial centre_comercial centre_commercial centro_commerciale winkelcentrum galeria_handlowa avm"),
+    ("bike_shop", "fahrradladen fahrradwerkstatt radladen bike_shop bicycle_shop tienda_de_bicicletas taller_de_bicicletas botiga_de_bicicletes magasin_de_velos velociste negozio_di_biciclette loja_de_bicicletas fietsenwinkel fietsenmaker sklep_rowerowy serwis_rowerowy bisikletci"),
+    ("bike_rental", "fahrradverleih leihrad stadtrad bike_rental alquiler_de_bicicletas alquiler_bicicletas lloguer_de_bicicletes location_de_velos noleggio_bici aluguer_de_bicicletas fietsverhuur wypozyczalnia_rowerow bisiklet_kiralama"),
+    ("station", "bahnhof haltestelle bhf station bahn sbahn ubahn estacion estacio tren metro train railway gare stazione estacao comboios dworzec gar istasyonu train_station railway_station estacion_de_tren estacio_de_tren gare_ferroviaire stazione_ferroviaria estacao_de_comboios dworzec_kolejowy tren_istasyonu bus_station gare_routiere gare_de_bus estacion_de_autobuses estacio_d'autobusos autostazione rodoviaria busstation dworzec_autobusowy otogar"),
+    ("stop", "haltestelle bushaltestelle busbahnhof zob bus parada autobus stop tram bus_stop parada_de_autobus parada_d'autobus arret arret_de_bus fermata paragem halte bushalte przystanek durak otobus_duragi"),
+    ("ferry", "fahre fahranleger anleger ferry terminal embarcadero transbordador landungsbrucke traghetto veerboot prom feribot vapur"),
+    ("harbour", "hafen jachthafen yachthafen bootshafen puerto port deportivo marina harbour harbor nautico porto haven liman"),
+    ("airport", "flughafen aeropuerto aeroport airport flugplatz aeroporto luchthaven lotnisko havalimani"),
+    ("pharmacy", "apotheke farmacia pharmacy chemist drugstore pharmacie apotheek apteka eczane"),
+    ("hospital", "krankenhaus klinik klinikum notaufnahme hospital clinica clinic urgencias urgencies hopital urgences ospedale pronto_soccorso ziekenhuis spoedeisende_hulp szpital hastane acil_servis"),
+    ("doctor", "arzt arztin praxis zahnarzt medico metge dentista doctor dentist centro_de_salud centro_salud centre_de_salut medecin dentiste dokter tandarts lekarz dentysta doktor disci"),
+    ("toilets", "toilette toiletten wc klo aseo aseos servicios lavabo lavabos banos toilet toilets restroom toilettes bagni gabinetti casa_de_banho banheiro toaleta tuvalet"),
+    ("drinking_water", "trinkwasser trinkbrunnen wasser agua potable aigua drinking water fuente font drinking_water eau_potable acqua_potabile fontanella agua_potavel drinkwater woda_pitna icme_suyu"),
+    ("fountain", "brunnen springbrunnen fuente font fountain fontaine fontana fontein fontanna cesme"),
+    ("museum", "museum museo museu ausstellung musee musea muzeum muze"),
+    ("gallery", "galerie kunstgalerie galeria arte gallery kunst galleria galeri"),
+    ("theatre", "theater teatro teatre theatre oper opera musical konzerthaus auditorio auditori teatr tiyatro"),
+    ("cinema", "kino cine cinema bioscoop sinema"),
+    ("church", "kirche kapelle dom iglesia esglesia ermita parroquia church chapel cathedral catedral kathedrale eglise chapelle cathedrale chiesa duomo igreja capela kerk kathedraal kosciol katedra kilise"),
+    ("mosque", "moschee mezquita mesquita mosque mosquee moschea moskee meczet cami"),
+    ("synagogue", "synagoge sinagoga synagogue synagoga sinagog"),
+    ("castle", "burg schloss festung castillo castell castle fortress fort palacio palau palace chateau castello castelo kasteel zamek kale"),
+    ("lighthouse", "leuchtturm faro far lighthouse phare farol vuurtoren latarnia deniz_feneri"),
+    ("tower", "turm torre tower tour toren wieza kule"),
+    ("ruins", "ruine ruinen ruinas ruines ruins ausgrabung yacimiento rovine ruiny harabe"),
+    ("monument", "denkmal mahnmal monumento monument memorial pomnik anit"),
+    ("art", "kunstwerk skulptur statue escultura estatua sculpture artwork mural statua standbeeld rzezba heykel"),
+    ("attraction", "sehenswurdigkeit sehenswurdigkeiten atraccion turistica attraction sights ausflugsziel attrazione atracao bezienswaardigheid atrakcja"),
+    ("zoo", "zoo tierpark wildpark zoologico aquarium acuario dierentuin hayvanat"),
+    ("theme_park", "freizeitpark parque_de_atracciones parque_atracciones theme_park amusement_park parc_d'attractions parco_divertimenti pretpark lunapark"),
+    ("cave", "hohle cueva cova cave grotte grotta gruta grot jaskinia magara"),
+    ("cape", "kap cabo cap cape landzunge capo kaap przyladek burun"),
+    ("island", "insel isla illa island ile isola ilha eiland wyspa ada"),
+    ("spring", "quelle manantial font spring source sorgente nascente bron zrodlo kaynak"),
+    ("waterfall", "wasserfall cascada salt waterfall cascade cascata cachoeira waterval wodospad selale"),
+    ("bridge", "brucke puente pont bridge ponte brug most kopru"),
+    ("playground", "spielplatz playground parque_infantil parc_infantil juegos aire_de_jeux parco_giochi speeltuin plac_zabaw cocuk_parki oyun_alani"),
+    ("picnic", "picknick picknickplatz grillplatz merendero picnic picnic_area area_de_picnic pique-nique piquenique piknik"),
+    ("swimming", "schwimmbad freibad hallenbad piscina piscinas swimming pool swimming_pool piscine zwembad basen plywalnia havuz"),
     ("sports", "sportplatz sporthalle stadion estadio polideportivo poliesportiu stadium sports gym fitness"),
     ("golf", "golfplatz golf campo"),
-    ("cemetery", "friedhof cementerio cementeri cemetery"),
-    ("hotel", "hotel pension hostal unterkunft alojamiento guest house"),
-    ("hostel", "hostel jugendherberge albergue youth"),
-    ("campsite", "campingplatz camping campsite zeltplatz"),
-    ("tourist_info", "touristeninformation touristinfo information oficina turismo turisme tourist info"),
-    ("townhall", "rathaus ayuntamiento ajuntament town hall city bezirksamt burgeramt"),
-    ("police", "polizei policia police wache"),
-    ("post", "post postamt correos correus office paketshop"),
-    ("bank", "bank sparkasse banco banc geldautomat atm cajero caixer"),
-    ("library", "bibliothek bucherhalle biblioteca library bucherei"),
-    ("school", "schule gymnasium colegio escuela escola instituto institut school college"),
-    ("university", "universitat hochschule uni universidad university campus"),
-    ("kindergarten", "kindergarten kita guarderia nursery"),
-    ("embassy", "konsulat botschaft consulado embajada consulate embassy"),
-    ("bench", "bank sitzbank banco bench"),
+    ("cemetery", "friedhof cementerio cementeri cemetery cimetiere cimitero cemiterio begraafplaats cmentarz mezarlik"),
+    ("hotel", "hotel hotels pension hostal unterkunft alojamiento guest_house albergo pensione pousada auberge otel pansiyon"),
+    ("hostel", "hostel jugendherberge albergue youth_hostel ostello auberge_de_jeunesse jeugdherberg schronisko"),
+    ("campsite", "campingplatz camping campsite zeltplatz campeggio terrain_de_camping kampeerterrein kamping pole_namiotowe kamp_alani"),
+    ("tourist_info", "touristeninformation touristinfo information oficina turismo turisme tourist info office_de_tourisme"),
+    ("townhall", "rathaus ayuntamiento ajuntament town_hall city_hall bezirksamt burgeramt mairie municipio comune camara_municipal gemeentehuis stadhuis ratusz belediye"),
+    ("police", "polizei policia police wache polizia politie policja polis commissariat"),
+    ("post", "post postamt correos correus post_office paketshop poste posta correios postkantoor poczta postane"),
+    ("bank", "bank sparkasse banco banc geldautomat atm cajero cajero_automatico caixer distributeur banque bancomat banca multibanco caixa_automatico geldautomaat pinautomaat bankomat banka"),
+    ("library", "bibliothek bucherhalle biblioteca library bucherei bibliotheque bibliotheek biblioteka kutuphane"),
+    ("school", "schule gymnasium colegio escuela escola instituto institut school college ecole scuola szkola okul"),
+    ("university", "universitat hochschule uni universidad university campus universite universita universidade universiteit uniwersytet"),
+    ("kindergarten", "kindergarten kita guarderia nursery creche asilo przedszkole anaokulu"),
+    ("embassy", "konsulat botschaft consulado embajada consulate embassy ambassade ambasciata embaixada ambasada konsulosluk"),
+    ("bench", "bank sitzbank banco bench banc panchina lawka"),
     ("poi", ""),
 ];
+
+/// Mehrwortbegriffe aus `KINDS` in Normalform, die längsten zuerst.
+static PHRASES: LazyLock<Vec<(Vec<String>, usize)>> = LazyLock::new(|| {
+    let mut v: Vec<_> = KINDS
+        .iter()
+        .enumerate()
+        .flat_map(|(k, (_, names))| names.split_whitespace().filter(|w| w.contains('_')).map(move |w| (words(w), k)))
+        .collect();
+    v.sort_by_key(|p| std::cmp::Reverse(p.0.len()));
+    v
+});
 
 pub fn kind(name: &str) -> u8 {
     KINDS.iter().position(|k| k.0 == name).unwrap_or_else(|| panic!("Kategorie {name} fehlt")) as u8
 }
+
+/// Häufige Arten, die keine eigene Kategorie haben, und wie man nach ihnen fragt (OSM-Wert zuerst).
+const TRADES: &[(&str, &str)] = &[
+    ("shop=books", "buchhandlung buchladen bucher bookshop bookstore libreria llibreria librairie livraria boekhandel ksiegarnia kitapci"),
+    ("shop=hairdresser", "friseur frisor hairdresser barber peluqueria perruqueria coiffeur parrucchiere cabeleireiro kapper fryzjer kuafor berber"),
+    ("shop=hardware", "eisenwaren baumarkt hardware ferreteria quincaillerie ferramenta ferragens bouwmarkt hirdavatci"),
+    ("shop=doityourself", "baumarkt ferreteria bricolaje bricolage doe-het-zelf"),
+    ("shop=tobacco", "tabak tabakladen tobacco tobacconist estanco estanc tabac tabaccheria tabacaria tytoniowy tekel"),
+    ("shop=clothes", "kleidung bekleidung clothes clothing ropa roba vetements abbigliamento roupa kleding odziez giyim"),
+    ("shop=shoes", "schuhe schuhladen shoes zapateria sabateria chaussures calzature sapataria schoenen obuwniczy ayakkabi"),
+    ("shop=optician", "optiker optician optica opticien ottico oculista optyk gozlukcu"),
+    ("shop=florist", "blumen blumenladen florist floristeria fleuriste fiorista florista bloemist kwiaciarnia cicekci"),
+    ("shop=butcher", "metzger metzgerei fleischer schlachter butcher carniceria carnisseria boucherie macelleria talho slager rzeznik kasap"),
+    ("shop=greengrocer", "gemuseladen obsthandler greengrocer fruteria verduleria primeur fruttivendolo frutaria groenteboer warzywniak manav"),
+    ("shop=chemist", "drogerie drogeriemarkt drogueria drogheria drogaria drogisterij drogeria"),
+    ("shop=kiosk", "kiosk kiosco quiosco quiosc kiosque edicola quiosque bufe"),
+    ("shop=laundry", "waschsalon wascherei laundry laundromat lavanderia bugaderia laverie lavandaria wasserette pralnia camasirhane"),
+    ("amenity=veterinary", "tierarzt veterinary vet veterinario veterinari veterinaire dierenarts weterynarz veteriner"),
+];
+/// Wort in Normalform → OSM-Werte.
+static TRADE: LazyLock<HashMap<String, Vec<&str>>> = LazyLock::new(|| {
+    let mut map: HashMap<String, Vec<&str>> = HashMap::new();
+    for (tag, names) in TRADES {
+        for w in words(names) {
+            map.entry(w).or_default().push(tag);
+        }
+    }
+    map
+});
 
 /// Gleichwertige Wörter in Namen. Der Packer legt jeden Namen unter allen Formen ab.
 /// Die ersten `TYPES` Gruppen sind Gattungswörter und zählen beim Vergleich wenig.
@@ -319,7 +360,7 @@ impl Raw {
         entries.push(Entry { points: self.points.len() as u32, houses: self.houses.len() as u32, ..Entry::default() });
         let mut words = self.words.clone();
         for (k, (_, names)) in KINDS.iter().enumerate() {
-            for w in self::words(names) {
+            for w in names.split_whitespace().filter(|w| !w.contains('_')).flat_map(self::words) {
                 words.entry(w).or_default().push(k as u32 | KIND);
             }
         }
@@ -381,6 +422,8 @@ impl SearchBytes {
 struct Scores {
     name: Vec<f32>,
     kind: [f32; KINDS.len()],
+    /// Einträge, deren OSM-Art das Wort meint; leer, wenn es keine nennt.
+    trade: Vec<bool>,
     weight: f32,
     /// Muss nicht vorkommen (Füllwort, Zahl).
     optional: bool,
@@ -560,31 +603,24 @@ impl Search {
         let entries = self.entries();
         let all_stop = q.iter().all(|w| is_stop(w));
         let mut scores: Vec<Scores> = vec![];
-        for (i, w) in q.iter().enumerate() {
-            let last = i + 1 == q.len();
-            let number = house_number(w).is_some() && !only_numbers;
-            let mut s = Scores {
-                name: vec![0.0; entries.len()],
-                kind: [0.0; KINDS.len()],
-                weight: if number || (is_stop(w) && !all_stop) { 0.15 } else if is_type(w) { 0.35 } else { 1.0 },
-                optional: number || (is_stop(w) && !all_stop),
-            };
-            let mut add = |list: &[u32], v: f32| {
-                for &p in list {
-                    let slot = if p & KIND != 0 { s.kind.get_mut((p ^ KIND) as usize) } else { s.name.get_mut(p as usize) };
-                    if let Some(slot) = slot {
-                        *slot = slot.max(v);
-                    }
+        let mut i = 0;
+        while i < q.len() {
+            let phrase = PHRASES.iter().find(|p| q[i..].starts_with(&p.0));
+            let len = phrase.map_or(1, |p| p.0.len());
+            let mut s = self.score(&q, i, only_numbers, all_stop);
+            if let Some((p, _)) = phrase {
+                // Als Name zählt der Begriff nur, wenn jedes seiner Wörter passt.
+                for j in i + 1..i + len {
+                    let other = self.score(&q, j, only_numbers, all_stop);
+                    s.name.iter_mut().zip(other.name).for_each(|(a, b)| *a = a.min(b));
                 }
-            };
-            self.lookup(w, last && !number, !s.optional, &mut add);
-            // „Rathaus Markt“ findet auch „Rathausmarkt“.
-            for (j, last) in [(i.wrapping_sub(1), last), (i, i + 2 == q.len())] {
-                if let Some([a, b]) = q.get(j..j.wrapping_add(2)) {
-                    self.lookup(&format!("{a}{b}"), last, false, |list, v| add(list, v * 0.95));
-                }
+                s.kind = [0.0; KINDS.len()];
+                s.trade = vec![];
+                PHRASES.iter().filter(|o| o.0 == *p).for_each(|o| s.kind[o.1] = 1.0);
+                (s.weight, s.optional) = (1.0, false);
             }
             scores.push(s);
+            i += len;
         }
 
         let need = scores.iter().filter(|s| !s.optional).count();
@@ -639,6 +675,44 @@ impl Search {
         out
     }
 
+    /// Punkte des Suchworts `q[i]` für jeden Eintrag und jede Kategorie.
+    fn score(&self, q: &[String], i: usize, only_numbers: bool, all_stop: bool) -> Scores {
+        let w = &q[i];
+        let last = i + 1 == q.len();
+        let number = house_number(w).is_some() && !only_numbers;
+        let mut s = Scores {
+            name: vec![0.0; self.entries().len()],
+            kind: [0.0; KINDS.len()],
+            trade: vec![],
+            weight: if number || (is_stop(w) && !all_stop) { 0.15 } else if is_type(w) { 0.35 } else { 1.0 },
+            optional: number || (is_stop(w) && !all_stop),
+        };
+        let mut add = |list: &[u32], v: f32| {
+            for &p in list {
+                let slot = if p & KIND != 0 { s.kind.get_mut((p ^ KIND) as usize) } else { s.name.get_mut(p as usize) };
+                if let Some(slot) = slot {
+                    *slot = slot.max(v);
+                }
+            }
+        };
+        self.lookup(w, last && !number, !s.optional, &mut add);
+        // „Rathaus Markt“ findet auch „Rathausmarkt“.
+        for (j, last) in [(i.wrapping_sub(1), last), (i, i + 2 == q.len())] {
+            if let Some([a, b]) = q.get(j..j.wrapping_add(2)) {
+                self.lookup(&format!("{a}{b}"), last, false, |list, v| add(list, v * 0.95));
+            }
+        }
+        if let Some(tags) = TRADE.get(w) {
+            s.trade = vec![false; self.entries().len()];
+            for i in self.infos().iter().filter(|i| tags.contains(&self.string(i.sub))) {
+                if let Some(slot) = s.trade.get_mut(i.entry as usize) {
+                    *slot = true;
+                }
+            }
+        }
+        s
+    }
+
     /// Beste Einträge, bei denen mindestens `need` Pflichtwörter passen.
     fn collect(&self, req: &SearchReq, scores: &[Scores], need: usize) -> Vec<(f32, usize)> {
         let entries = self.entries();
@@ -647,7 +721,8 @@ impl Search {
         let mut out = vec![];
         for (i, e) in entries.iter().enumerate() {
             let k = e.kind as usize;
-            if !scores.iter().any(|s| s.name[i] > 0.0 || s.kind[k] > 0.0) {
+            let trade = |s: &Scores| s.trade.get(i) == Some(&true);
+            if !scores.iter().any(|s| s.name[i] > 0.0 || s.kind[k] > 0.0 || trade(s)) {
                 continue;
             }
             let (mut text, mut found, mut own, mut by_kind) = (0.0, 0, 0.0f32, false);
@@ -656,7 +731,10 @@ impl Search {
                 if s.kind[k] * 0.95 > v {
                     v = s.kind[k] * 0.95;
                 }
-                by_kind |= s.kind[k] > 0.0 && s.weight == 1.0;
+                if trade(s) {
+                    v = v.max(0.95);
+                }
+                by_kind |= (s.kind[k] > 0.0 || trade(s)) && s.weight == 1.0;
                 if s.name[i] > 0.0 && s.weight == 1.0 {
                     own += 1.0;
                 }
@@ -933,6 +1011,32 @@ mod tests {
         }
         assert_eq!(house_number("7a"), Some((7, b'a')));
         assert_eq!((house_number("a7"), house_number("03700"), house_number("7ab")), (None, None, None));
+    }
+
+    #[test]
+    fn category_words() {
+        let s = Search::from_bytes(&raw().to_bytes()).unwrap();
+        // Ladenart ohne eigene Kategorie.
+        let mut shop = raw();
+        let mut f = crate::format::Raw { strings: std::mem::take(&mut shop.strings), ..Default::default() };
+        shop.infos[1].sub = f.add_string("shop=books");
+        shop.strings = f.strings;
+        let shop = Search::from_bytes(&shop.to_bytes()).unwrap();
+        assert_eq!(first(&shop, "buchhandlung denia").0, "Café Müller");
+        assert_eq!(first(&shop, "libreria").0, "Café Müller");
+
+        let cafe = ["cafe", "coffee", "kaffee", "cafeteria", "caffe", "koffie", "kawiarnia", "kahve", "salon de the"];
+        let beach = ["strand", "beach", "playa", "platja", "plage", "spiaggia", "praia", "plaza", "plaj"];
+        for (words, kind) in [(&cafe[..], "cafe"), (&beach[..], "beach")] {
+            for q in words {
+                assert_eq!(first(&s, q).1, kind, "{q}");
+            }
+        }
+        // Ein Teil eines Begriffs allein ist keine Kategorie.
+        assert!(PHRASES.iter().any(|p| p.0 == ["gare", "routiere"]));
+        for q in ["salon", "point", "de vue"] {
+            assert!(s.find(&SearchReq { q: q.into(), near: None, limit: 5 }).is_empty(), "{q}");
+        }
     }
 
     #[test]

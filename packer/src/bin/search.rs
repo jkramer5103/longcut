@@ -142,15 +142,19 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         ["eval", region, file] => {
             let s = Search::open(Path::new(file))?;
-            let (near, list) = match region {
-                "hamburg" => ([53.5511, 9.9937], HAMBURG),
-                "denia" => ([38.8408, 0.1057], DENIA),
+            let (near, list, fresh, second) = match region {
+                "hamburg" => ([53.5511, 9.9937], HAMBURG, HAMBURG_FRESH, HAMBURG_CHECK),
+                "denia" => ([38.8408, 0.1057], DENIA, DENIA_FRESH, DENIA_CHECK),
                 _ => return Err("unbekannte Region".into()),
             };
             let streets: Vec<bool> = s.entries().windows(2).filter(|e| e[0].kind == 1).map(|e| e[1].houses > e[0].houses).collect();
             println!("{} von {} Straßen haben Hausnummern", streets.iter().filter(|h| **h).count(), streets.len());
             check_hours(&s);
             check_list(&s, near, list);
+            println!("Frische Anfragen:");
+            check_list(&s, near, fresh);
+            println!("Zweite Runde:");
+            check_list(&s, near, second);
             check_random(&s, near);
         }
         ["call", root, ref requests @ ..] => {
@@ -450,4 +454,98 @@ const DENIA: &str = "
     bus station | station | Autobusos | Dénia
     comisaria | police | |
     tourist info | tourist_info | | Dénia
+";
+
+/// Vor dem ersten Lauf aufgeschrieben, danach nicht mehr geändert.
+const HAMBURG_FRESH: &str = "
+    Rindermarkthalle | market,shop,mall | Rindermarkthalle |
+    tankstelle altona | fuel | | Altona
+    ladesäule winterhude | charging | | Winterhude
+    parking jungfernstieg | parking | |
+    geldautomat st pauli | bank | | St. Pauli
+    boulangerie ottensen | bakery | | Ottensen
+    farmacia eppendorf | pharmacy | | Eppendorf
+    ristorante hafencity | restaurant | | HafenCity
+    buchhandlung eimsbüttel | shop | | Eimsbüttel
+    friseur barmbek | shop | | Barmbek
+    Alsterhaus | mall,shop | Alsterhaus |
+    Europa Passage | mall | Europa Passage |
+    Chilehaus | | Chilehaus |
+    Planetarium Hamburg | | Planetarium |
+    Isemarkt | market,street | Isemarkt |
+    Deichtorhallen | | Deichtorhallen |
+    Holstenwall 24 | address | Holstenwall 24 |
+    eppendorfer baum | station,street | Eppendorfer Baum |
+    kawiarnia sternschanze | cafe | | Sternschanze
+    fahrradverleih hafencity | bike_rental | | HafenCity
+";
+
+const DENIA_FRESH: &str = "
+    Consum | supermarket | Consum |
+    gasolinera denia | fuel | | Dénia
+    cargador coche electrico | charging | |
+    aparcamiento puerto denia | parking | |
+    cajero denia | bank | | Dénia
+    boulangerie les rotes | bakery | | Rotes
+    ferretería denia | shop | | Dénia
+    peluquería denia | shop | | Dénia
+    veterinario denia | doctor,poi,shop | | Dénia
+    estanco denia | shop | | Dénia
+    Teatre Auditori Dénia | theatre | |
+    Museu del Mar | museum | Mar |
+    Hospital Dénia Marina Salud | hospital | |
+    Carrer Sandunga | street | Sandunga | Dénia
+    Plaza del Consell 1 | address | Consell 1 | Dénia
+    Playa de la Marineta Cassiana | beach | Marineta |
+    Camino de la Bota | street | Bota |
+    spiaggia javea | beach | | Xàbia
+    lody denia | ice_cream | | Dénia
+    oficina de correos | post | |
+";
+
+/// Zweite Runde nach den Verbesserungen, ebenfalls vor ihrem ersten Lauf aufgeschrieben.
+const HAMBURG_CHECK: &str = "
+    optiker wandsbek | shop | | Wandsbek
+    blumenladen altona | shop | | Altona
+    tierarzt winterhude | doctor,poi,shop | | Winterhude
+    drogerie ottensen | shop,pharmacy | | Ottensen
+    kiosk st pauli | shop | | St. Pauli
+    librairie altstadt | shop | | Altstadt
+    peluqueria eimsbüttel | shop | | Eimsbüttel
+    stazione di ricarica altona | charging | | Altona
+    station service wandsbek | fuel | | Wandsbek
+    gare routiere | station | |
+    point de vue blankenese | viewpoint | | Blankenese
+    apteka barmbek | pharmacy | | Barmbek
+    Rote Flora | | Rote Flora |
+    Zeise Kinos | cinema,poi,theatre,shop | Zeise |
+    Markthalle Harburg | market,poi,mall,shop | Markthalle |
+    Wandsbek Markt | station,street,square,stop | Wandsbek Markt |
+    Eppendorfer Landstraße 46 | address | Eppendorfer Landstraße 46 |
+    Museumsschiff Cap San Diego | museum,attraction,poi | Cap San Diego |
+    kinderspielplatz stadtpark | playground | |
+    waschsalon altona | shop | | Altona
+";
+
+const DENIA_CHECK: &str = "
+    óptica denia | shop | | Dénia
+    floristería denia | shop | | Dénia
+    carnicería denia | shop | | Dénia
+    tabac denia | shop | | Dénia
+    zapatería denia | shop | | Dénia
+    libreria denia | shop,library | | Dénia
+    colmado les marines | supermarket,shop | | Marines
+    borne de recharge javea | charging | | Xàbia
+    station service denia | fuel | | Dénia
+    belvedere javea | viewpoint | | Xàbia
+    pharmacie moraira | pharmacy | | Moraira
+    apteka calpe | pharmacy | | Calp
+    Masymas | supermarket | Masymas |
+    Portal de la Marina | mall | Portal de la Marina |
+    Calle Patricio Ferrándiz 20 | address | Patricio Ferr |
+    Carrer Sant Josep | street | Sant Josep | Dénia
+    Parque Torrecremada | park | Torrecremada |
+    Muelle Balearia | ferry,harbour,poi,street,stop | |
+    lavandería denia | shop | | Dénia
+    ferretería javea | shop | | Xàbia
 ";
