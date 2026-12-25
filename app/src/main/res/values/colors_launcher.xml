@@ -1,5 +1,5 @@
 <resources>
-    <color name="launcher_background">#12503F</color>
+    <color name="launcher_background">#FFCB1F</color>
     <!-- Startbild und Fenster vor dem ersten Bild, passend zum Theme in Compose. -->
-    <color name="window_background">#F4FBF6</color>
+    <color name="window_background">#EDF0EA</color>
 </resources>

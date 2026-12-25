@@ -3,8 +3,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Ohne Farbe unterscheidet sich das Ziel als Ring vom Start. -->
-    <path android:pathData="M37,71C21,59 25,37 42,36C60,35 50,57 65,58C76.7,58.8 82.3,50.4 77.5,41.9" android:strokeColor="#FFFFFF" android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M37,64.5a6.5,6.5 0,1 1,0 13a6.5,6.5 0,1 1,0 -13z" android:fillColor="#FFFFFF" />
-    <path android:pathData="M71,26.5a8.5,8.5 0,1 1,0 17a8.5,8.5 0,1 1,0 -17zM71,31.5a3.5,3.5 0,1 0,0 7a3.5,3.5 0,1 0,0 -7z" android:fillColor="#FFFFFF" />
+    <group android:scaleX="0.706" android:scaleY="0.706" android:translateX="19.4" android:translateY="18.1">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M14,10H42V54H71L88,71.5L71,89H14Z M28,21L36.5,32L28,43L19.5,32Z" />
+    </group>
 </vector>
