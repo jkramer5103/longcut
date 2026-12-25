@@ -117,7 +117,7 @@ fun parseCatalog(bytes: ByteArray): List<RegionInfo> {
 /** Unfertiges heißt nie `graph.bin`, sonst lädt der Kern den halben Ordner als Region. */
 private fun partName(n: String) = if (n == "graph.bin") "graph.bin.tmp" else n
 
-private fun sha256(f: File): String {
+internal fun sha256(f: File): String {
     val d = MessageDigest.getInstance("SHA-256")
     f.inputStream().use { s ->
         val b = ByteArray(1 shl 16)
@@ -157,7 +157,7 @@ fun catalog(url: String): List<RegionInfo> = try {
 }
 
 /** Holt den Rest einer Datei; was schon da ist, bleibt bei Abbruch erhalten. */
-private fun fetch(url: String, f: File, size: Long, check: () -> Unit, at: (Long) -> Unit) {
+internal fun fetch(url: String, f: File, size: Long, check: () -> Unit, at: (Long) -> Unit) {
     if (f.length() > size) f.delete()
     var have = f.length()
     if (f.exists() && have == size) return
