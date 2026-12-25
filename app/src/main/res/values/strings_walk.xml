@@ -51,8 +51,6 @@
     <string name="share_preview_full">Preview: the whole route is shared</string>
     <string name="share_preview_cut">Preview: the dashed ends are not shared</string>
     <string name="share_gpx">Share GPX file</string>
-    <string name="share_link">Share link</string>
-    <string name="share_link_note">The route is stored after the # in the link, so the server never receives it.</string>
     <plurals name="walk_count">
         <item quantity="one">%d walk</item>
         <item quantity="other">%d walks</item>

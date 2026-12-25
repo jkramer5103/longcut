@@ -63,7 +63,7 @@ class GuideLogicTest {
     }
 
     @Test fun newRouteKeepsWhatWasWalked() {
-        val c = carried(NavState(m = 500.0, walkedM = 800.0, saidStep = 4, offSince = 1, started = 7))!!
+        val c = carried(NavState(m = 500.0, markM = 490.0, peakM = 510.0, walkedM = 800.0, saidStep = 4, offSince = 1, started = 7))!!
         assertEquals(NavState(walkedM = 800.0, started = 7), c)
         assertNull(carried(null))
     }
@@ -72,5 +72,35 @@ class GuideLogicTest {
         assertFalse(segAt(route, 50.0)!!.push)
         assertTrue(segAt(route, 150.0)!!.push)
         assertTrue(segAt(route, 999.0)!!.push)
+    }
+
+    @Test fun gpsJumpsAreNotWalked() {
+        fun state(walked: Double, t: Long) = NavState(walkedM = walked, markT = t)
+        // 2 km in einer Minute Funkloch geht zu Fuß nicht.
+        assertEquals(2000.0, jumped(Profile.FOOT, state(500.0, 0), state(2500.0, 60_000), null), 0.0)
+        assertEquals(0.0, jumped(Profile.FOOT, state(500.0, 0), state(580.0, 60_000), null), 0.0)
+        // Im Auto durch den Tunnel schon, und auf der Fähre sagt das GPS selbst, wie schnell es geht.
+        assertEquals(0.0, jumped(Profile.CAR, state(500.0, 0), state(2500.0, 60_000), null), 0.0)
+        assertEquals(0.0, jumped(Profile.FOOT, state(0.0, 0), state(400.0, 30_000), 12.0), 0.0)
+        assertEquals(0.0, jumped(Profile.FOOT, null, state(0.0, 5_000), null), 0.0)
+    }
+
+    @Test fun rerouteKeepsTheWayAlreadyWalked() {
+        fun line(from: Int, to: Int) = (from..to).map { listOf(38.0 + it * 0.001, 0.0) }
+        val step = 111.195
+        fun part(from: Int, to: Int) = Route(
+            Kind.SCENIC, (to - from) * 80.0, (to - from) * step, 0.0, 0.0, 40.0, line(from, to),
+            listOf(Seg(0, 40, (to - from) * step, (to - from) * 80.0, f = emptyList())),
+        )
+        val walked = head(part(0, 4), 2.5 * step)
+        assertEquals(2.5 * step, walked.lenM, 0.5)
+        assertEquals(200.0, walked.durS, 0.5)
+        assertEquals(38.0025, walked.line.last()[0], 1e-6)
+        val all = joined(walked, part(10, 12))
+        assertEquals(4.5 * step, all.lenM, 0.5)
+        assertEquals(360.0, all.durS, 0.5)
+        assertEquals(walked.line.size, all.segs.last().i)
+        assertEquals(all.lenM, all.segs.sumOf { it.lenM }, 0.5)
+        assertEquals(part(0, 1), joined(null, part(0, 1)))
     }
 }

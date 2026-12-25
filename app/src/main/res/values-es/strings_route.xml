@@ -8,11 +8,6 @@
     <string name="route_locating">Buscando tu ubicación</string>
     <string name="route_loading">Buscando caminos bonitos</string>
     <string name="route_loading_round">Buscando rutas circulares</string>
-    <string name="route_server_title">Enviando al servidor</string>
-    <string name="route_server_text">La salida, el destino y tus preferencias se están enviando a tu servidor.</string>
-    <string name="route_server_offer">Tu servidor puede calcularlo. Para ello se le enviarán la salida, el destino y tus preferencias.</string>
-    <string name="route_server_button">Calcular en el servidor</string>
-    <string name="route_server_again">Enviar otra vez al servidor</string>
     <string name="route_choose_start">Elegir salida</string>
     <string name="route_other_dest">Elegir otro destino</string>
     <string name="route_no_location">Tu ubicación no está disponible. Inténtalo de nuevo o elige tú una salida.</string>
@@ -28,6 +23,7 @@
     <string name="route_ok">Aplicar</string>
     <string name="route_go_foot">Empezar a caminar</string>
     <string name="route_go_ride">Empezar el trayecto</string>
+    <string name="route_go_car">Empezar a conducir</string>
     <string name="route_more">Mostrar más detalles</string>
     <string name="route_less">Mostrar menos</string>
     <string name="route_why">¿Por qué es bonita?</string>

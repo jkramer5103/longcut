@@ -1,12 +1,14 @@
 <resources>
     <string name="app_name" translatable="false">Longcut</string>
-    <string name="unit_m">%1$s m</string>
-    <string name="unit_km">%1$s km</string>
-    <string name="unit_min">%1$d min</string>
-    <string name="unit_h_min">%1$d h %2$d min</string>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0min</string>
+    <string name="unit_h">%1$d\u00A0h</string>
+    <string name="unit_h_min">%1$d\u00A0h %2$d\u00A0min</string>
     <string name="profile_foot">Walking</string>
     <string name="profile_bike">Cycling</string>
     <string name="profile_scooter">E-scooter</string>
+    <string name="profile_car">Car</string>
     <string name="like_sea">Sea and water</string>
     <string name="like_green">Woods and parks</string>
     <string name="like_historic">Old towns</string>
@@ -23,7 +25,6 @@
     <string name="err_no_route">No permitted route connects these two places.</string>
     <string name="err_too_close">You are already there.</string>
     <string name="err_too_far">This route is too long to calculate on your phone.</string>
-    <string name="err_offline">The server cannot be reached. Check your connection.</string>
     <string name="err_internal">The calculation failed. Try again.</string>
     <string name="back">Back</string>
     <string name="close">Close</string>

@@ -36,6 +36,8 @@
     <string name="guide_say_in_m">En %1$d metros: %2$s</string>
     <string name="guide_say_in_km">En %1$s kilómetros: %2$s</string>
     <string name="guide_say_now">Ahora: %1$s</string>
+    <string name="guide_say_exit">Toma la salida %1$s</string>
+    <string name="guide_say_then">%1$s, luego %2$s</string>
     <string name="guide_say_off">Te has salido de la ruta.</string>
     <string name="guide_say_back">Has vuelto a la ruta.</string>
     <string name="guide_say_arrived">Has llegado.</string>
@@ -61,4 +63,5 @@
     <string name="guide_end">Terminar</string>
     <string name="guide_end_confirm">Sí, terminar</string>
     <string name="guide_center">Centrar mapa</string>
+    <string name="guide_needs_location">Para guiarte, Longcut necesita tu ubicación precisa. Puedes permitirlo en los ajustes de la app.</string>
 </resources>

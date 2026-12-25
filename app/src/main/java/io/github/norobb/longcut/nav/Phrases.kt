@@ -3,6 +3,7 @@ package io.github.norobb.longcut.nav
 import android.content.res.Resources
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.NavEvent
+import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
@@ -50,13 +51,21 @@ private fun Resources.inDistance(m: Double, rest: String): String {
     else getString(R.string.guide_say_in_km, java.text.NumberFormat.getInstance(configuration.locales[0]).apply { maximumFractionDigits = 1 }.format(m / 1000), rest)
 }
 
+/** Die Abbiegeansage, gekürzt nach [wording]. */
+private fun Resources.turnSentence(steps: List<Step>, k: Int, profile: Profile, now: Boolean, speed: Double?): String {
+    val w = wording(profile, steps, k, now, speed)
+    val step = steps[k]
+    val first = w.exit?.let { getString(R.string.guide_say_exit, it) } ?: if (w.onto) instruction(step) else turnText(step)
+    return w.then?.let { getString(R.string.guide_say_then, first, turnText(it)) } ?: first
+}
+
 /** Gesprochener Satz zu einem Ereignis; null, wenn die Route nichts dazu hergibt. */
-fun Resources.spoken(e: NavEvent, route: Route): String? = when (e) {
+fun Resources.spoken(e: NavEvent, route: Route, profile: Profile, speed: Double?): String? = when (e) {
     is NavEvent.TurnAhead -> route.steps.getOrNull(e.step)?.let { s ->
         // Das Ziel meldet `Arrived`; hier nur die Vorankündigung.
         if (s.turn == Turn.ARRIVE) if (e.stage >= 2) null else inDistance(e.distM, getString(R.string.guide_arrive))
-        else if (e.stage >= 2) getString(R.string.guide_say_now, instruction(s))
-        else inDistance(e.distM, instruction(s))
+        else if (e.stage >= 2) getString(R.string.guide_say_now, turnSentence(route.steps, e.step, profile, true, speed))
+        else inDistance(e.distM, turnSentence(route.steps, e.step, profile, false, speed))
     }
     is NavEvent.PoiAhead -> route.pois.getOrNull(e.idx)?.takeIf { it.name.isNotBlank() }?.let { inDistance(e.distM, it.name) }
     NavEvent.OffRoute -> getString(R.string.guide_say_off)

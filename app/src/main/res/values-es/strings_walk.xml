@@ -51,8 +51,6 @@
     <string name="share_preview_full">Vista previa: se comparte toda la ruta</string>
     <string name="share_preview_cut">Vista previa: los extremos discontinuos no se comparten</string>
     <string name="share_gpx">Compartir archivo GPX</string>
-    <string name="share_link">Compartir enlace</string>
-    <string name="share_link_note">La ruta va en el enlace después de #, así que el servidor nunca la recibe.</string>
     <plurals name="walk_count">
         <item quantity="one">%d camino</item>
         <item quantity="other">%d caminos</item>

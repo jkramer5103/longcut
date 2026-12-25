@@ -1,20 +1,44 @@
 package io.github.norobb.longcut.data
 
 import io.github.norobb.longcut.core.LatLon
-import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RoutePoi
 import io.github.norobb.longcut.map.cut
 import io.github.norobb.longcut.map.meters
 import io.github.norobb.longcut.map.running
 import java.util.Locale
-import kotlin.math.roundToInt
 
-/** So viel wird an Start bzw. Ziel abgeschnitten. */
+/** Was so nah an einem verborgenen Ende liegt, wird abgeschnitten (Luftlinie). */
 const val TRIM_M = 200.0
-
 /** Darunter bliebe nach dem Kürzen kaum ein Weg übrig. */
-fun canTrim(line: List<LatLon>) = line.size > 1 && running(line).last() >= 2 * TRIM_M + 100
+private const val MIN_LEFT_M = 100.0
+
+/** Meter, bei dem die Linie zum ersten Mal [TRIM_M] von ihrem Anfang entfernt ist; null, wenn sie das nie ist. */
+private fun leaves(line: List<LatLon>, at: DoubleArray): Double? {
+    val end = line.first()
+    val i = line.indexOfFirst { meters(end, it) >= TRIM_M }
+    if (i < 1) return null
+    var inside = 0.0
+    var outside = 1.0
+    repeat(30) {
+        val f = (inside + outside) / 2
+        val p = listOf(line[i - 1][0] + (line[i][0] - line[i - 1][0]) * f, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * f)
+        if (meters(end, p) < TRIM_M) inside = f else outside = f
+    }
+    return at[i - 1] + outside * (at[i] - at[i - 1])
+}
+
+/** Was übrig bleibt, wenn beide Enden verborgen werden; null, wenn dafür der Weg zu kurz ist. */
+private fun inner(line: List<LatLon>): Pair<Double, Double>? {
+    if (line.size < 2) return null
+    val at = running(line)
+    val from = leaves(line, at) ?: return null
+    val back = line.asReversed()
+    val to = at.last() - (leaves(back, running(back)) ?: return null)
+    return if (to - from >= MIN_LEFT_M) from to to else null
+}
+
+fun canTrim(line: List<LatLon>) = inner(line) != null
 
 /** Beim Rundweg verrät das eine Ende das andere. */
 fun isLoop(line: List<LatLon>) = line.size > 1 && meters(line.first(), line.last()) < TRIM_M
@@ -22,9 +46,9 @@ fun isLoop(line: List<LatLon>) = line.size > 1 && meters(line.first(), line.last
 /** Sichtbarer Abschnitt in Metern nach dem Kürzen. */
 private fun window(line: List<LatLon>, hideStart: Boolean, hideEnd: Boolean): Pair<Double, Double> {
     val len = running(line).lastOrNull() ?: 0.0
-    if (!canTrim(line)) return 0.0 to len
-    val loop = isLoop(line) && (hideStart || hideEnd)
-    return (if (hideStart || loop) TRIM_M else 0.0) to (if (hideEnd || loop) len - TRIM_M else len)
+    val (from, to) = inner(line) ?: return 0.0 to len
+    val both = isLoop(line) && (hideStart || hideEnd)
+    return (if (hideStart || both) from else 0.0) to (if (hideEnd || both) to else len)
 }
 
 fun trim(line: List<LatLon>, hideStart: Boolean, hideEnd: Boolean): List<LatLon> {
@@ -33,10 +57,12 @@ fun trim(line: List<LatLon>, hideStart: Boolean, hideEnd: Boolean): List<LatLon>
     return if (a == 0.0 && b == at.lastOrNull()) line else cut(line, at, a, b)
 }
 
-/** Höhepunkte, die nicht im abgeschnittenen Teil liegen. */
+/** Höhepunkte, die weder im abgeschnittenen Teil noch nah an einem verborgenen Ende liegen. */
 fun visiblePois(route: Route, hideStart: Boolean, hideEnd: Boolean): List<RoutePoi> {
     val (a, b) = window(route.line, hideStart, hideEnd)
-    return route.pois.filter { it.name.isNotBlank() && it.m in a..b }
+    val len = running(route.line).lastOrNull() ?: 0.0
+    val hidden = listOfNotNull(route.line.firstOrNull().takeIf { a > 0 }, route.line.lastOrNull().takeIf { b < len })
+    return route.pois.filter { p -> p.name.isNotBlank() && p.m in a..b && hidden.none { meters(it, p.at) < TRIM_M } }
 }
 
 private fun xml(s: String) = buildString {
@@ -62,49 +88,3 @@ fun gpx(name: String, line: List<LatLon>, pois: List<RoutePoi>): String = buildS
     line.forEach { append("    <trkpt ${at(it)}/>\n") }
     append("  </trkseg></trk>\n</gpx>\n")
 }
-
-private const val URL64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-
-/** Polyline-Verfahren mit 5 Nachkommastellen, je 5 Bit plus Folgebit als URL-sicheres Zeichen. */
-fun encodeLine(line: List<LatLon>): String = buildString {
-    val last = intArrayOf(0, 0)
-    for (p in line) for (k in 0..1) {
-        val v = (p[k] * 1e5).roundToInt()
-        val d = v - last[k]
-        last[k] = v
-        var z = (d shl 1) xor (d shr 31)
-        while (z >= 32) {
-            append(URL64[32 or (z and 31)])
-            z = z ushr 5
-        }
-        append(URL64[z])
-    }
-}
-
-/** Null bei fremden Zeichen oder abgeschnittener Eingabe. */
-fun decodeLine(s: String): List<LatLon>? {
-    val out = mutableListOf<LatLon>()
-    val last = intArrayOf(0, 0)
-    var k = 0
-    var z = 0
-    var shift = 0
-    for (c in s) {
-        val v = URL64.indexOf(c)
-        if (v < 0 || shift > 25) return null
-        z = z or ((v and 31) shl shift)
-        if (v >= 32) {
-            shift += 5
-            continue
-        }
-        last[k] += (z ushr 1) xor -(z and 1)
-        if (k == 1) out += listOf(last[0] / 1e5, last[1] / 1e5)
-        k = 1 - k
-        z = 0
-        shift = 0
-    }
-    return out.takeIf { k == 0 && shift == 0 }
-}
-
-/** Die Strecke steht im Fragment und erreicht den Server deshalb nie. */
-fun shareLink(server: String, profile: Profile, line: List<LatLon>) =
-    "${server.trimEnd('/')}/r#1.${profile.name.lowercase(Locale.ROOT)}.${encodeLine(line)}"

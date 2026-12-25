@@ -1,11 +1,13 @@
 <resources>
-    <string name="unit_m">%1$s m</string>
-    <string name="unit_km">%1$s km</string>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
     <string name="unit_min">%1$d Min.</string>
+    <string name="unit_h">%1$d Std.</string>
     <string name="unit_h_min">%1$d Std. %2$d Min.</string>
     <string name="profile_foot">Zu Fuß</string>
     <string name="profile_bike">Fahrrad</string>
     <string name="profile_scooter">E-Scooter</string>
+    <string name="profile_car">Auto</string>
     <string name="like_sea">Meer und Wasser</string>
     <string name="like_green">Wald und Grün</string>
     <string name="like_historic">Altstadt</string>
@@ -22,7 +24,6 @@
     <string name="err_no_route">Zwischen diesen Orten gibt es keine erlaubte Route.</string>
     <string name="err_too_close">Du bist schon da.</string>
     <string name="err_too_far">Diese Strecke ist zu lang, um sie auf dem Handy zu berechnen.</string>
-    <string name="err_offline">Der Server ist nicht erreichbar. Prüfe deine Verbindung.</string>
     <string name="err_internal">Die Berechnung ist fehlgeschlagen. Versuche es noch einmal.</string>
     <string name="back">Zurück</string>
     <string name="close">Schließen</string>

@@ -1,11 +1,13 @@
 <resources>
-    <string name="unit_m">%1$s m</string>
-    <string name="unit_km">%1$s km</string>
-    <string name="unit_min">%1$d min</string>
-    <string name="unit_h_min">%1$d h %2$d min</string>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0min</string>
+    <string name="unit_h">%1$d\u00A0h</string>
+    <string name="unit_h_min">%1$d\u00A0h %2$d\u00A0min</string>
     <string name="profile_foot">A pie</string>
     <string name="profile_bike">Bicicleta</string>
     <string name="profile_scooter">Patinete</string>
+    <string name="profile_car">Coche</string>
     <string name="like_sea">Mar y agua</string>
     <string name="like_green">Bosque y parques</string>
     <string name="like_historic">Casco antiguo</string>
@@ -22,7 +24,6 @@
     <string name="err_no_route">No hay ninguna ruta permitida entre estos lugares.</string>
     <string name="err_too_close">Ya estás ahí.</string>
     <string name="err_too_far">Esta ruta es demasiado larga para calcularla en el móvil.</string>
-    <string name="err_offline">No se puede conectar con el servidor. Comprueba tu conexión.</string>
     <string name="err_internal">El cálculo ha fallado. Inténtalo de nuevo.</string>
     <string name="back">Atrás</string>
     <string name="close">Cerrar</string>

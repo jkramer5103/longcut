@@ -15,8 +15,6 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         ndk { abiFilters += "arm64-v8a" }
-        // Adresse des eigenen Servers nur lokal setzen (~/.gradle/gradle.properties oder -P), nie im Repo.
-        buildConfigField("String", "SERVER", "\"${providers.gradleProperty("longcut.server").getOrElse("")}\"")
     }
     buildTypes {
         debug { ndk { abiFilters += "x86_64" } }

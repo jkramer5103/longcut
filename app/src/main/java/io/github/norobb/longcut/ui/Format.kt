@@ -23,15 +23,19 @@ fun Resources.distance(m: Double): String {
 
 fun Resources.minutes(s: Double): String {
     val min = (s / 60).roundToInt().coerceAtLeast(1)
-    return if (min < 60) getString(R.string.unit_min, min) else getString(R.string.unit_h_min, min / 60, min % 60)
+    return when {
+        min < 60 -> getString(R.string.unit_min, min)
+        min % 60 == 0 -> getString(R.string.unit_h, min / 60)
+        else -> getString(R.string.unit_h_min, min / 60, min % 60)
+    }
 }
 
 fun clock(ctx: android.content.Context, unixMs: Long): String = DateUtils.formatDateTime(ctx, unixMs, DateUtils.FORMAT_SHOW_TIME)
 
 @get:StringRes
-val Profile.label get() = when (this) { Profile.FOOT -> R.string.profile_foot; Profile.BIKE -> R.string.profile_bike; Profile.SCOOTER -> R.string.profile_scooter }
+val Profile.label get() = when (this) { Profile.FOOT -> R.string.profile_foot; Profile.BIKE -> R.string.profile_bike; Profile.SCOOTER -> R.string.profile_scooter; Profile.CAR -> R.string.profile_car }
 @get:DrawableRes
-val Profile.icon get() = when (this) { Profile.FOOT -> R.drawable.ic_foot; Profile.BIKE -> R.drawable.ic_bike; Profile.SCOOTER -> R.drawable.ic_scooter }
+val Profile.icon get() = when (this) { Profile.FOOT -> R.drawable.ic_foot; Profile.BIKE -> R.drawable.ic_bike; Profile.SCOOTER -> R.drawable.ic_scooter; Profile.CAR -> R.drawable.ic_car }
 
 @get:StringRes
 val Like.label get() = when (this) {
@@ -84,5 +88,5 @@ fun placeIcon(kind: String) = when (kind) {
 val Err.text get() = when (this) {
     Err.OUTSIDE_REGION -> R.string.err_outside; Err.NO_WAY_START -> R.string.err_no_way_start; Err.NO_WAY_END -> R.string.err_no_way_end
     Err.NO_ROUTE -> R.string.err_no_route; Err.TOO_CLOSE -> R.string.err_too_close; Err.TOO_FAR -> R.string.err_too_far
-    Err.OFFLINE -> R.string.err_offline; Err.BAD_REQUEST, Err.INTERNAL -> R.string.err_internal
+    Err.BAD_REQUEST, Err.INTERNAL -> R.string.err_internal
 }
