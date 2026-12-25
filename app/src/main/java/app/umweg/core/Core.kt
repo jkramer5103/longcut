@@ -81,15 +81,14 @@ class Core(root: File) {
         }
 
         private fun connect(root: File): (ByteArray) -> ByteArray? {
-            val h = try {
-                Native.open(root.path)
-            } catch (e: LinkageError) {
-                // Nur bis libumweg.so gebaut ist: Attrappe aus src/debug.
-                if (!BuildConfig.DEBUG) throw e
+            val h = Native.open(root.path)
+            val native = { req: ByteArray -> Native.call(h, req) }
+            // Nur bis echte Regionsdaten vorliegen: Attrappe aus src/debug für Suche und Routen.
+            if (BuildConfig.DEBUG && root.walk().maxDepth(2).none { it.name == "graph.bin" }) {
                 @Suppress("UNCHECKED_CAST")
-                return Class.forName("app.umweg.core.Fake").getDeclaredConstructor(File::class.java).newInstance(root) as (ByteArray) -> ByteArray?
+                return Class.forName("app.umweg.core.Fake").constructors.first().newInstance(root, native) as (ByteArray) -> ByteArray?
             }
-            return { Native.call(h, it) }
+            return native
         }
     }
 }

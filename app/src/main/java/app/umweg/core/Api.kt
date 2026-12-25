@@ -199,6 +199,10 @@ data class NavState(
     val arrived: Boolean = false,
     val pace: Double = 1.0,
     @SerialName("last_at") val lastAt: LatLon? = null,
+    @SerialName("mark_t") val markT: Long = 0,
+    @SerialName("mark_m") val markM: Double = 0.0,
+    @SerialName("peak_m") val peakM: Double = 0.0,
+    val weak: Boolean = false,
 )
 
 @OptIn(ExperimentalSerializationApi::class)
