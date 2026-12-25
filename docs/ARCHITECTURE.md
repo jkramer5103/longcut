@@ -35,3 +35,34 @@ Zeit, Sicherheitszeit (gilt auch für „Direkt“) und Unlust. Gefährliche Str
 - Kommentare und Texte deutsch, Bezeichner englisch, so wenig Code wie nötig.
 - Keine Zahl in Doku oder App ohne Messung.
 - Befehle kurz halten: Langes teilen und parallel oder im Hintergrund, höchstens ein schwerer Build gleichzeitig (4 Kerne, geteilter Server).
+
+## Vertrag App ↔ Kern
+Kotlin-Klasse `app.umweg.core.Native` (Bibliothek `libumweg.so`, Crate `jni/`):
+```kotlin
+object Native {
+    external fun open(root: String): Long          // Ordner mit <id>/graph.bin usw.; 0 = Fehler
+    external fun call(handle: Long, req: ByteArray): ByteArray   // UTF-8-JSON, von jedem Thread
+    external fun close(handle: Long)
+}
+```
+Anfrage `{"m":"<Methode>","p":{…}}`, Antwort `{"ok":…}` oder `{"err":"<Err>"}`. Typen: `core/src/api.rs`.
+
+| Methode | Eingabe | Ausgabe |
+|---|---|---|
+| `regions` | `{}` | `[Meta]` geladener Regionen |
+| `reload` | `{}` | wie `regions`, nach Laden/Löschen eines Pakets |
+| `route` | `RouteReq` | `Routes` |
+| `round` | `RoundReq` | `Routes` (bis zu 3 Vorschläge, `kind` = `round`) |
+| `search` | `SearchReq` | `[Hit]` |
+| `reverse` | `{"at":[lat,lon]}` | `Hit` oder `null` |
+| `sun` | `{"at":[lat,lon],"time":unix}` | `{"az":…,"alt":…,"sunset":unix oder null}` |
+| `nav_start` | `{"route":Route,"profile":…,"state":NavState?}` | `NavView` oder `null` |
+| `nav_fix` | `Fix` | `NavView` |
+| `nav_stop` | `{}` | `null` |
+
+`route` und `round` rechnen 0,1–2 s: nie im Main-Thread, jeweils nur die neueste Anfrage zählt.
+Der Server bietet dieselben `route`/`round`-Aufrufe unter `POST /v1/call`.
+
+## App
+- Paket `app.umweg`, minSdk 29, targetSdk 37, nur `arm64-v8a` (Release) und zusätzlich `x86_64` (Debug, Emulator).
+- Regionspakete unter `filesDir/regions/<id>/`. Karte und Relief per `pmtiles://file://…`.
