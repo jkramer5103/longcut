@@ -1,0 +1,265 @@
+package io.github.norobb.longcut.car
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.graphics.Rect
+import android.graphics.SurfaceTexture
+import android.net.Uri
+import android.view.Surface
+import android.view.View
+import androidx.car.app.AppManager
+import androidx.car.app.Screen
+import androidx.car.app.SurfaceContainer
+import androidx.car.app.model.ListTemplate
+import androidx.car.app.model.MessageTemplate
+import androidx.car.app.model.Row
+import androidx.car.app.model.SearchTemplate
+import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.Maneuver
+import androidx.car.app.navigation.model.MessageInfo
+import androidx.car.app.navigation.model.NavigationTemplate
+import androidx.car.app.navigation.model.RoutingInfo
+import androidx.car.app.testing.SessionController
+import androidx.car.app.testing.TestCarContext
+import androidx.car.app.testing.TestScreenManager
+import androidx.car.app.testing.navigation.TestNavigationManager
+import androidx.lifecycle.Lifecycle
+import io.github.norobb.longcut.App
+import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.CoreError
+import io.github.norobb.longcut.core.Err
+import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.core.Kind
+import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.core.NavView
+import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.core.Step
+import io.github.norobb.longcut.core.Turn
+import io.github.norobb.longcut.nav.Guide
+import io.github.norobb.longcut.nav.GuideState
+import org.junit.After
+import org.maplibre.android.MapLibre
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import java.time.Duration
+
+private val HERE = listOf(38.84, 0.10)
+private val PLACE = Hit("Castell de Dénia", "Dénia", "historic", listOf(38.8436, 0.1108))
+
+private fun route(kind: Kind, min: Int, steps: List<Step> = listOf(Step(0, 0.0, Turn.LEFT, "Carrer de la Mar"))) =
+    Route(kind, min * 60.0, min * 80.0, 0.0, 0.0, 50.0, listOf(HERE, PLACE.at), emptyList(), steps = steps)
+
+private class Trips(var at: LatLon? = HERE, var fail: Err? = null) : CarTrips {
+    override suspend fun here() = at
+    override suspend fun search(text: String, near: LatLon?): List<Hit> {
+        fail?.let { throw CoreError(it) }
+        return listOf(PLACE).filter { text in it.name }
+    }
+    override suspend fun routes(from: LatLon, to: Hit?, roundMin: Int?): List<Route> {
+        fail?.let { throw CoreError(it) }
+        return if (to == null) listOf(route(Kind.ROUND, roundMin!!)) else listOf(route(Kind.DIRECT, 10), route(Kind.SCENIC, 18), route(Kind.BALANCED, 13))
+    }
+}
+
+private class Pane(ctx: Context) : MapPane {
+    override val view = View(ctx)
+    var closed = false
+    var dark: Boolean? = null
+    var shown: GuideState? = null
+    override fun show(state: GuideState?, area: Rect) { shown = state }
+    override fun style(dark: Boolean) { this.dark = dark }
+    override fun close() { closed = true }
+}
+
+/** Die App startet MapLibre; dessen native Bibliothek gibt es in der JVM nicht. */
+@Implements(MapLibre::class)
+class NoMapLibre {
+    companion object {
+        @JvmStatic @Implementation fun getInstance(context: Context): MapLibre? = null
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], shadows = [NoMapLibre::class], instrumentedPackages = ["org.maplibre.android"])
+class CarTest {
+    private val app = RuntimeEnvironment.getApplication() as App
+    private val car = TestCarContext.createCarContext(app)
+    private val trips = Trips()
+    private val panes = mutableListOf<Pane>()
+    private lateinit var controller: SessionController
+    private lateinit var session: LongcutCarSession
+
+    private val screens get() = car.getCarService(TestScreenManager::class.java)
+    private val top: Screen get() = screens.top
+
+    private fun idle() = shadowOf(android.os.Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))
+
+    private fun connect(intent: Intent = Intent()): SessionController {
+        session = LongcutCarSession(trips) { Pane(it).also(panes::add) }
+        // Die Bildschirme hängen am CarContext; dessen Lebenszyklus schiebt SessionController nicht mit.
+        car.lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+        controller = SessionController(session, car, intent).moveToState(Lifecycle.State.RESUMED)
+        idle()
+        return controller
+    }
+
+    @Before fun setUp() {
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        // Macht sonst der Handschlag mit dem Host.
+        car.updateHandshakeInfo(androidx.car.app.HandshakeInfo("test", 5))
+        Guide.state.value = null
+        Guide.finished.value = null
+        app.store.clearRecents()
+        app.store.save(null as io.github.norobb.longcut.data.Session?)
+    }
+
+    @After fun tearDown() {
+        if (::controller.isInitialized) controller.moveToState(Lifecycle.State.DESTROYED)
+        Guide.state.value = null
+    }
+
+    private fun text(res: Int) = app.getString(res)
+    private fun rows(t: Template): List<Row> {
+        val l = t as ListTemplate
+        return (l.singleList?.items ?: l.sectionedLists.flatMap { it.itemList.items }).map { it as Row }
+    }
+    private fun click(row: Row) { row.onClickDelegate!!.sendClick(object : androidx.car.app.OnDoneCallback {}); idle() }
+    private fun template() = top.onGetTemplate()
+
+    @Test fun `start shows recents and round trips`() {
+        app.store.remember(PLACE)
+        connect()
+        val t = template() as ListTemplate
+        assertEquals(listOf(PLACE.name, "30 minutes", "60 minutes", "90 minutes"), rows(t).map { it.title.toString() })
+        assertNotNull(t.actionStrip)
+    }
+
+    @Test fun `without location permission the start asks for it`() {
+        shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
+        connect()
+        assertEquals(text(R.string.home_ask), (template() as MessageTemplate).message.toString())
+    }
+
+    @Test fun `search lists hits and opens the route choice`() {
+        connect()
+        screens.push(CarSearchScreen(car, trips))
+        (template() as SearchTemplate).searchCallbackDelegate.sendSearchTextChanged("Castell", object : androidx.car.app.OnDoneCallback {})
+        idle()
+        val hit = (template() as SearchTemplate).itemList!!.items.single() as Row
+        click(hit)
+        assertTrue(top is CarRouteScreen)
+        assertEquals(PLACE, app.store.recents().single())
+    }
+
+    @Test fun `route choice shows the three ways with extra time`() {
+        connect()
+        screens.push(CarRouteScreen(car, trips, PLACE))
+        idle()
+        val rows = rows(template())
+        assertEquals(listOf("Most scenic", "Balanced", "Direct"), rows.map { it.title.toString() })
+        assertEquals(listOf("+8 min", "+3 min"), rows.dropLast(1).map { it.texts[1].toString() })
+        assertEquals(1, rows.last().texts.size)
+    }
+
+    @Test fun `route errors are told and can be retried`() {
+        trips.fail = Err.OUTSIDE_REGION
+        connect()
+        screens.push(CarRouteScreen(car, trips, PLACE))
+        idle()
+        assertEquals(text(R.string.err_outside), (template() as MessageTemplate).message.toString())
+        trips.fail = null
+        trips.at = null
+        screens.push(CarRouteScreen(car, trips, null, 30))
+        idle()
+        assertEquals(text(R.string.route_no_location), (template() as MessageTemplate).message.toString())
+    }
+
+    @Test fun `picking a way starts the one shared guidance`() {
+        connect()
+        screens.push(CarRouteScreen(car, trips, PLACE))
+        idle()
+        click(rows(template()).first())
+        assertTrue(top is CarGuideScreen)
+        assertEquals(Kind.SCENIC, Guide.state.value!!.session.route.kind)
+        val navigation = car.getCarService(TestNavigationManager::class.java)
+        assertEquals(1, navigation.navigationStartedCount)
+
+        Guide.state.value = Guide.state.value!!.copy(view = NavView(HERE, 0.0, step = 0, stepDistM = 40.0, leftM = 1500.0, leftS = 600.0))
+        idle()
+        val info = (template() as NavigationTemplate).navigationInfo as RoutingInfo
+        assertEquals(40.0, info.currentDistance!!.displayDistance, 0.0)
+        assertEquals(Maneuver.TYPE_TURN_NORMAL_LEFT, info.currentStep!!.maneuver!!.type)
+        assertEquals(PLACE.name, navigation.tripsSent.last().destinations.single().name.toString())
+
+        Guide.state.value = Guide.state.value!!.copy(view = Guide.state.value!!.view!!.copy(offRoute = true))
+        assertTrue((template() as NavigationTemplate).navigationInfo is MessageInfo)
+    }
+
+    @Test fun `guidance from the phone appears and ends in the car`() {
+        connect()
+        Guide.state.value = GuideState(io.github.norobb.longcut.data.Session(route(Kind.ROUND, 30), app.store.settings().profile, null, null, 1))
+        idle()
+        assertTrue(top is CarGuideScreen)
+        (template() as NavigationTemplate).actionStrip!!.actions.single().let { a ->
+            a.onClickDelegate!!.sendClick(object : androidx.car.app.OnDoneCallback {})
+        }
+        idle()
+        assertNull(Guide.state.value)
+        assertTrue(top is CarHomeScreen)
+        assertEquals(1, car.getCarService(TestNavigationManager::class.java).navigationEndedCount)
+    }
+
+    @Test fun `roundabouts with and without exit build`() {
+        connect()
+        maneuver(car, Step(0, 0.0, Turn.ROUNDABOUT))
+        maneuver(car, Step(0, 0.0, Turn.ROUNDABOUT, exit = 2))
+        Turn.entries.forEach { maneuver(car, Step(0, 0.0, it)) }
+    }
+
+    @Test fun `geo target opens the route choice, text opens the search`() {
+        connect()
+        session.onNewIntent(Intent(androidx.car.app.CarContext.ACTION_NAVIGATE, Uri.parse("geo:38.8436,0.1108")))
+        assertTrue(top is CarRouteScreen)
+        session.onNewIntent(Intent(androidx.car.app.CarContext.ACTION_NAVIGATE, Uri.parse("geo:0,0?q=Castell")))
+        assertTrue(top is CarSearchScreen)
+    }
+
+    @Test fun `resize, disconnect and reconnect close every map`() {
+        connect()
+        val surface = Surface(SurfaceTexture(0))
+        val callback = car.getCarService(androidx.car.app.testing.TestAppManager::class.java).surfaceCallback as CarMapSurface
+        callback.onSurfaceAvailable(SurfaceContainer(surface, 800, 480, 160))
+        callback.onSurfaceAvailable(SurfaceContainer(surface, 1280, 720, 200))
+        assertEquals(listOf(true, false), panes.map { it.closed })
+        controller.moveToState(Lifecycle.State.DESTROYED)
+        assertTrue(panes.all { it.closed })
+        assertNull(callback.shown)
+
+        connect()
+        val again = car.getCarService(androidx.car.app.testing.TestAppManager::class.java).surfaceCallback as CarMapSurface
+        val next = SurfaceContainer(surface, 800, 480, 160)
+        again.onSurfaceAvailable(next)
+        again.onSurfaceDestroyed(next)
+        assertTrue(panes.all { it.closed })
+    }
+
+    @Test fun `disconnecting leaves guidance running on the phone`() {
+        Guide.state.value = GuideState(io.github.norobb.longcut.data.Session(route(Kind.SCENIC, 18), app.store.settings().profile, PLACE, null, 1))
+        connect()
+        controller.moveToState(Lifecycle.State.DESTROYED)
+        assertNotNull(Guide.state.value)
+        assertEquals(1, car.getCarService(TestNavigationManager::class.java).navigationEndedCount)
+    }
+}

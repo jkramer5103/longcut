@@ -29,6 +29,8 @@ android {
         buildConfig = true
     }
     androidResources { generateLocaleConfig = true }
+    // Die Auto-Tests laufen unter Robolectric und brauchen Texte und Manifest.
+    testOptions { unitTests { isIncludeAndroidResources = true } }
     // Ohne Kompression, damit MapLibre die Schriften direkt lesen kann.
     androidResources { noCompress += "pbf" }
 }
@@ -55,6 +57,9 @@ dependencies {
     implementation(libs.coroutines)
     implementation(libs.graphics.shapes)
     implementation(libs.maplibre)
+    implementation(libs.car)
+    testImplementation(libs.car.testing)
+    testImplementation(libs.robolectric)
     debugImplementation(libs.compose.tooling)
     testImplementation(libs.junit)
 }

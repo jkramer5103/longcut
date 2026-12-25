@@ -17,6 +17,9 @@
         </intent>
     </queries>
 
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
+
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -26,6 +29,15 @@
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
         android:theme="@style/Theme.Longcut">
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+        <service
+            android:name=".car.LongcutCarService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
         <activity
             android:name=".MainActivity"
             android:exported="true"
