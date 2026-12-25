@@ -101,7 +101,7 @@ worker.onmessage = ({ data: msg }) => {
     $('#places').hidden = !main;
     $$('.mark').forEach((m) => { m.disabled = false; });
     status();
-    if (!isDefault() || !data.sets[state.profile]?.[state.hour]) update();
+    if (data && (!isDefault() || !data.sets[state.profile]?.[state.hour])) update();
   } else if (msg.type === 'fail') {
     coreError = msg.message;
     status();

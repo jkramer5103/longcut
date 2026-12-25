@@ -19,6 +19,5 @@ __pycache__/
 .stversions/
 .cargo/config.toml
 
-# Website: aus Paketdaten gebaut (tools/site-data.sh)
-web/data/**/*.bin
-web/wasm/
+# Website: gebaut mit tools/site-data.sh, aber eingecheckt, weil GitHub Actions web/ so veröffentlicht
+!web/data/**/*.pmtiles
