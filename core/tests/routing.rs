@@ -133,23 +133,27 @@ fn car_rules(g: &Graph, line: &[[f64; 2]]) -> Result<(), String> {
     let ends: Vec<u32> = path[..head].iter().chain(&path[tail.max(head)..]).chain(path.first()).chain(path.last()).map(|h| h & !REV).collect();
     // Freie Straßen außerhalb des größten Netzes gehören zum Anliegerbereich dahinter.
     let free = |j: u32| (edge(j).access(false) | edge(j).access(true)) & access::CAR != 0;
-    let beside = |j: u32| g.out(edge(j).a).iter().chain(g.out(edge(j).b)).map(|x| x.edge & !REV);
-    let mut main: Vec<u32> = vec![];
-    for i in 0..g.edges().len() as u32 {
-        let mut net = vec![i];
+    // Größtes Netz, in dem man frei hin und zurück kommt.
+    let reach = |from: u32, back: bool| {
+        let mut net = vec![from];
         let mut k = 0;
-        while free(i) && k < net.len() {
-            for j in beside(net[k]) {
-                if free(j) && !net.contains(&j) {
-                    net.push(j);
+        while k < net.len() {
+            for x in g.out(net[k]) {
+                let h = if back { x.edge ^ REV } else { x.edge };
+                if edge(h).access(h & REV != 0) & access::CAR != 0 && !net.contains(&x.to) {
+                    net.push(x.to);
                 }
             }
             k += 1;
         }
-        if free(i) && net.len() > main.len() {
-            main = net;
-        }
-    }
+        net
+    };
+    let nodes = (0..g.nodes().len() as u32).map(|n| {
+        let back = reach(n, true);
+        reach(n, false).into_iter().filter(|m| back.contains(m)).collect::<Vec<_>>()
+    });
+    let big = nodes.max_by_key(Vec::len).unwrap_or_default();
+    let main: Vec<u32> = (0..g.edges().len() as u32).filter(|&j| free(j) && big.contains(&edge(j).a) && big.contains(&edge(j).b)).collect();
     let near = |h: u32| {
         let mut seen = vec![h & !REV];
         let mut i = 0;

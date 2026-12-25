@@ -337,29 +337,46 @@ impl Region {
         (e.access(false) | e.access(true)) & access::CARS
     }
 
+    /// Von `seed` aus ohne Anliegerwege erreichbar, mit `back`: die von dort zu `seed` kommen.
+    fn flood(&self, seed: u32, back: bool) -> Vec<bool> {
+        let mut seen = vec![false; self.g.nodes().len()];
+        seen[seed as usize] = true;
+        let mut todo = vec![seed];
+        while let Some(n) = todo.pop() {
+            for x in self.g.out(n) {
+                let h = if back { x.edge ^ REV } else { x.edge };
+                if self.g.edges()[(h & !REV) as usize].access(h & REV != 0) & access::CAR != 0 && !seen[x.to as usize] {
+                    seen[x.to as usize] = true;
+                    todo.push(x.to);
+                }
+            }
+        }
+        seen
+    }
+
+    /// Knoten, zwischen denen man frei hin und zurück kommt: das größte solche Netz.
     fn main_net(&self) -> &[bool] {
         self.main.get_or_init(|| {
-            fn root(up: &mut [u32], mut n: u32) -> u32 {
-                while up[n as usize] != n {
-                    up[n as usize] = up[up[n as usize] as usize];
-                    n = up[n as usize];
+            let mut best = (0, vec![false; self.g.nodes().len()]);
+            // Ein Startknoten aus dem großen Netz genügt; über die Datei verteilt ist fast jeder einer.
+            let edges = self.g.edges();
+            let free = |e: &&Edge| (e.access(false) | e.access(true)) & access::CAR != 0;
+            let all = edges.iter().filter(free).count();
+            let mut used = vec![false; best.1.len()];
+            edges.iter().filter(free).for_each(|e| (used[e.a as usize], used[e.b as usize]) = (true, true));
+            let half = used.iter().filter(|u| **u).count() / 2;
+            for e in edges.iter().filter(free).step_by((all / 16).max(1)) {
+                let (to, from) = (self.flood(e.a, false), self.flood(e.a, true));
+                let net: Vec<bool> = to.iter().zip(&from).map(|(a, b)| *a && *b).collect();
+                let size = net.iter().filter(|n| **n).count();
+                if size > best.0 {
+                    best = (size, net);
                 }
-                n
+                if best.0 > half {
+                    break;
+                }
             }
-            let mut up: Vec<u32> = (0..self.g.nodes().len() as u32).collect();
-            let free = |i: &u32| self.car_bits(*i) & access::CAR != 0;
-            let all = 0..self.g.edges().len() as u32;
-            for i in all.clone().filter(free) {
-                let e = &self.g.edges()[i as usize];
-                let (a, b) = (root(&mut up, e.a), root(&mut up, e.b));
-                up[a as usize] = b;
-            }
-            let mut size = vec![0u32; up.len()];
-            for i in all.filter(free) {
-                size[root(&mut up, self.g.edges()[i as usize].a) as usize] += 1;
-            }
-            let big = (0..size.len()).max_by_key(|&n| size[n]).unwrap_or(0) as u32;
-            (0..up.len() as u32).map(|n| size.get(big as usize).is_some_and(|&s| s > 0) && root(&mut up, n) == big).collect()
+            best.1
         })
     }
 
@@ -372,7 +389,7 @@ impl Region {
         while let Some(i) = todo.pop() {
             let e = &self.g.edges()[i as usize];
             // Im Hauptnetz endet der Anliegerbereich.
-            if self.car_bits(i) & access::CAR != 0 && main[e.a as usize] {
+            if self.car_bits(i) & access::CAR != 0 && main[e.a as usize] && main[e.b as usize] {
                 continue;
             }
             for x in self.g.out(e.a).iter().chain(self.g.out(e.b)) {
@@ -1039,10 +1056,13 @@ mod tests {
         for k in 0..6 {
             raw.nodes.push(Node { lat: 535_500_000, lon: 99_900_000 + k * 20_000 });
         }
-        // 0–1 eingesperrt, 1–2 nur für Anlieger, ab 2 das freie Netz.
-        for (a, bits) in [access::CAR, access::CAR_DEST, access::CAR, access::CAR, access::CAR].into_iter().enumerate() {
-            let len_dm = (dist(deg(raw.nodes[a]), deg(raw.nodes[a + 1])) * 10.0) as u32;
-            raw.edges.push(Edge { a: a as u32, b: a as u32 + 1, len_dm, class: Class::Tertiary as u8, access: bits | bits << access::BACK, speed: [50; 2], ..Edge::default() });
+        raw.nodes.push(Node { lat: 535_505_000, lon: 99_920_000 });
+        // 0–1 eingesperrt, 1–2 nur für Anlieger, ab 2 das freie Netz. Über 6 führt eine Einbahn hinaus.
+        let both = |bits: u16| bits | bits << access::BACK;
+        let ways = [(0, 1, both(access::CAR)), (1, 2, both(access::CAR_DEST)), (2, 3, both(access::CAR)), (3, 4, both(access::CAR)), (4, 5, both(access::CAR)), (0, 6, access::CAR), (6, 2, access::CAR)];
+        for (a, b, bits) in ways {
+            let len_dm = (dist(deg(raw.nodes[a]), deg(raw.nodes[b])) * 10.0) as u32;
+            raw.edges.push(Edge { a: a as u32, b: b as u32, len_dm, class: Class::Tertiary as u8, access: bits, speed: [50; 2], ..Edge::default() });
         }
         raw.link();
         let r = Region::new(Graph::from_raw(&raw), 1_000);
