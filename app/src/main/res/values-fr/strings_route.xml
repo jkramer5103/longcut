@@ -70,4 +70,5 @@
         <item quantity="many">%d trajets trouvés</item>
         <item quantity="other">%d trajets trouvés</item>
     </plurals>
+    <string name="route_err_two_regions">Le départ et l’arrivée doivent être dans la même région téléchargée.</string>
 </resources>

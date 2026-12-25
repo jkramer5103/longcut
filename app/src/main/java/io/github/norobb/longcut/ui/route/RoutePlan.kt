@@ -356,6 +356,7 @@ private fun Failed(plan: Plan, actions: PlanActions) {
         val text = when {
             err == null -> R.string.route_no_location
             err == Err.NO_ROUTE && plan.roundMin != null -> R.string.route_err_round
+            err == Err.OUTSIDE_REGION && plan.roundMin == null -> R.string.route_err_two_regions
             else -> err.text
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -363,7 +364,7 @@ private fun Failed(plan: Plan, actions: PlanActions) {
             Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
         }
         if (err == null || err == Err.INTERNAL) Action(R.string.retry, R.drawable.ic_refresh) { actions.retry() }
-        if (err == null || err == Err.NO_WAY_START) Action(R.string.route_choose_start, R.drawable.ic_search, tonal = true) { actions.search(true) }
+        if (err == null || err == Err.NO_WAY_START || err == Err.OUTSIDE_REGION && plan.roundMin == null) Action(R.string.route_choose_start, R.drawable.ic_search, tonal = true) { actions.search(true) }
         if (plan.roundMin == null && err in listOf(Err.NO_WAY_END, Err.OUTSIDE_REGION, Err.NO_ROUTE, Err.TOO_CLOSE, Err.TOO_FAR)) {
             Action(R.string.route_other_dest, R.drawable.ic_search, tonal = true) { actions.search(false) }
         }

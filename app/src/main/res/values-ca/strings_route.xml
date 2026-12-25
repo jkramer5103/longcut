@@ -70,4 +70,5 @@
         <item quantity="many">%d rutes trobades</item>
         <item quantity="other">%d rutes trobades</item>
     </plurals>
+    <string name="route_err_two_regions">L’inici i la destinació han de ser a la mateixa regió baixada.</string>
 </resources>

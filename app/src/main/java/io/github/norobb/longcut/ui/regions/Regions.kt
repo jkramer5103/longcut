@@ -238,21 +238,23 @@ private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit)
         if (row.needsApp) Text(stringResource(R.string.region_needs_app), style = MaterialTheme.typography.bodyMedium)
         FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
-                load?.running == true -> PlainButton({ actions.pause(row.id) }) { Label(R.drawable.ic_pause, R.string.region_pause) }
+                load?.running == true -> PlainButton({ actions.pause(row.id) }) { Label(R.drawable.ic_pause, R.string.region_pause, row.name) }
                 load != null -> {
-                    PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_play, R.string.region_resume) }
+                    PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_play, R.string.region_resume, row.name) }
                     PlainButton({ actions.discard(row.id) }, danger = true) { Text(stringResource(R.string.region_discard)) }
                 }
-                !row.installed && !row.needsApp -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_download, R.string.region_load) }
-                row.newer -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_refresh, R.string.region_update) }
+                !row.installed && !row.needsApp -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_download, R.string.region_load, row.name) }
+                row.newer -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_refresh, R.string.region_update, row.name) }
             }
-            if (row.installed) PlainButton(onDelete, danger = true) { Label(R.drawable.ic_delete, R.string.delete) }
+            if (row.installed) PlainButton(onDelete, danger = true) { Label(R.drawable.ic_delete, R.string.delete, row.name) }
         }
     }
 }
 
 @Composable
-private fun Label(icon: Int, text: Int) {
+private fun Label(icon: Int, text: Int, of: String = "") {
+    val word = stringResource(text)
     Icon(painterResource(icon), null, Modifier.size(20.dp))
-    Text(stringResource(text))
+    // Vorgelesen klänge sonst jeder Knopf der Liste gleich.
+    Text(word, if (of.isEmpty()) Modifier else Modifier.semantics { contentDescription = "$word, $of" })
 }

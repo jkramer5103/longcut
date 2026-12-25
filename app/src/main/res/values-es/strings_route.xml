@@ -69,4 +69,5 @@
         <item quantity="many">%d rutas encontradas</item>
         <item quantity="other">%d rutas encontradas</item>
     </plurals>
+    <string name="route_err_two_regions">El inicio y el destino deben estar en la misma región descargada.</string>
 </resources>

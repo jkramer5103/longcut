@@ -68,4 +68,5 @@
         <item quantity="one">%d Route gefunden</item>
         <item quantity="other">%d Routen gefunden</item>
     </plurals>
+    <string name="route_err_two_regions">Start und Ziel müssen in derselben geladenen Region liegen.</string>
 </resources>

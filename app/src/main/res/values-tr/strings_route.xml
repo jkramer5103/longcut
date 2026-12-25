@@ -69,4 +69,5 @@
         <item quantity="one">%d rota bulundu</item>
         <item quantity="other">%d rota bulundu</item>
     </plurals>
+    <string name="route_err_two_regions">Başlangıç ve varış aynı indirilmiş bölgede olmalı.</string>
 </resources>

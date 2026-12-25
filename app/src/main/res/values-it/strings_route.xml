@@ -70,4 +70,5 @@
         <item quantity="many">%d percorsi trovati</item>
         <item quantity="other">%d percorsi trovati</item>
     </plurals>
+    <string name="route_err_two_regions">Partenza e destinazione devono essere nella stessa regione scaricata.</string>
 </resources>

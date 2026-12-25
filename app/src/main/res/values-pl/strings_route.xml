@@ -71,4 +71,5 @@
         <item quantity="many">Znaleziono %d tras</item>
         <item quantity="other">Znaleziono %d trasy</item>
     </plurals>
+    <string name="route_err_two_regions">Początek i cel muszą leżeć w tym samym pobranym regionie.</string>
 </resources>

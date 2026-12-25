@@ -70,4 +70,5 @@
         <item quantity="many">%d percursos encontrados</item>
         <item quantity="other">%d percursos encontrados</item>
     </plurals>
+    <string name="route_err_two_regions">A partida e o destino têm de estar na mesma região descarregada.</string>
 </resources>
