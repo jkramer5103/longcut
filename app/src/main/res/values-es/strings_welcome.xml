@@ -1,0 +1,25 @@
+<resources>
+    <string name="welcome_step">Paso %1$d de %2$d</string>
+    <string name="welcome_next">Siguiente</string>
+    <string name="welcome_skip_likes">Seguir sin preferencias</string>
+    <string name="welcome_skip_region">Seguir sin región</string>
+    <string name="welcome_done">Abrir el mapa</string>
+    <string name="welcome_profile_title">¿Cómo te mueves?</string>
+    <string name="welcome_profile_body">Umweg busca el camino más bonito, no el más rápido.</string>
+    <string name="welcome_likes_title">¿Qué te gusta ver de camino?</string>
+    <string name="welcome_likes_body">Toca lo que te guste. Tus rutas lo tendrán en cuenta.</string>
+    <string name="welcome_region_title">Descarga tu región</string>
+    <string name="welcome_region_body">El mapa, la búsqueda y las rutas quedan en el móvil y funcionan sin internet.</string>
+    <string name="welcome_region_without">Sin una región no hay mapa ni rutas. Puedes añadirla más tarde.</string>
+    <string name="welcome_permission_title">¿Puede acompañarte Umweg?</string>
+    <string name="welcome_permission_body">Puedes rechazar ambos y seguir planificando rutas.</string>
+    <string name="welcome_location">Ubicación</string>
+    <string name="welcome_location_why">Para planificar desde donde estás y guiarte. No sale del móvil, salvo que pidas al servidor que calcule una ruta larga.</string>
+    <string name="welcome_location_allow">Permitir ubicación</string>
+    <string name="welcome_location_denied">No permitida. Elige tú el punto de partida o permítela después en los ajustes de Android. La guía necesita la ubicación precisa.</string>
+    <string name="welcome_notify">Notificaciones</string>
+    <string name="welcome_notify_why">Muestra el siguiente giro durante la guía, también con la pantalla apagada.</string>
+    <string name="welcome_notify_allow">Permitir notificaciones</string>
+    <string name="welcome_notify_denied">No permitidas. Solo verás los giros con la app abierta. Puedes cambiarlo en los ajustes de Android.</string>
+    <string name="welcome_granted">Permitido</string>
+</resources>

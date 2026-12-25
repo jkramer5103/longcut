@@ -1,0 +1,25 @@
+<resources>
+    <string name="welcome_step">Step %1$d of %2$d</string>
+    <string name="welcome_next">Next</string>
+    <string name="welcome_skip_likes">Continue without preferences</string>
+    <string name="welcome_skip_region">Continue without a region</string>
+    <string name="welcome_done">Open the map</string>
+    <string name="welcome_profile_title">How do you get around?</string>
+    <string name="welcome_profile_body">Umweg finds you the most beautiful way, not the fastest.</string>
+    <string name="welcome_likes_title">What do you like to pass?</string>
+    <string name="welcome_likes_body">Tap what you like. Your routes will lean that way.</string>
+    <string name="welcome_region_title">Download your region</string>
+    <string name="welcome_region_body">Map, search and routes then stay on your phone and work offline.</string>
+    <string name="welcome_region_without">Without a region there is no map and no route. You can add one later.</string>
+    <string name="welcome_permission_title">Can Umweg come along?</string>
+    <string name="welcome_permission_body">You can say no to both and still plan routes.</string>
+    <string name="welcome_location">Location</string>
+    <string name="welcome_location_why">To plan from where you are and to guide you. It stays on your phone unless you let the server calculate a long route.</string>
+    <string name="welcome_location_allow">Allow location</string>
+    <string name="welcome_location_denied">Not allowed. Pick your starting point yourself, or allow it later in the Android settings. Guidance needs precise location.</string>
+    <string name="welcome_notify">Notifications</string>
+    <string name="welcome_notify_why">Shows the next turn while you are being guided and the screen is off.</string>
+    <string name="welcome_notify_allow">Allow notifications</string>
+    <string name="welcome_notify_denied">Not allowed. You will only see turns with the app open. You can change this in the Android settings.</string>
+    <string name="welcome_granted">Allowed</string>
+</resources>
