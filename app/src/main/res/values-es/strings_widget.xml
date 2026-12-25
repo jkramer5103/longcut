@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_name">Sal a pasear</string>
+    <string name="widget_description">Empieza una ruta circular de 30, 60 o 90 minutos.</string>
+    <string name="widget_round">Ruta circular de %1$d minutos</string>
+</resources>

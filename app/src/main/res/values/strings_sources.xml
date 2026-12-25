@@ -1,0 +1,29 @@
+<resources>
+    <string name="sources_title">Sources</string>
+    <string name="sources_regions">Your regions</string>
+    <string name="sources_date">Map data as of %1$s</string>
+    <string name="sources_map">Map and routes</string>
+    <string name="sources_relief">Terrain</string>
+    <string name="sources_software">Fonts and software</string>
+    <string name="sources_own">This app</string>
+    <string name="sources_osm">Paths, places and search</string>
+    <string name="sources_protomaps">Map tiles</string>
+    <string name="sources_worldcover">Land cover</string>
+    <string name="sources_canopy">Tree heights for shade</string>
+    <string name="sources_scenic">Ratings used to train the beauty score</string>
+    <string name="sources_mapterhorn">Relief on the map, built from the sources below</string>
+    <string name="sources_copernicus">Elevation worldwide</string>
+    <string name="sources_dem_hh">Elevation in Hamburg</string>
+    <string name="sources_dem_sh">Elevation in Schleswig-Holstein</string>
+    <string name="sources_dem_ni">Elevation in Lower Saxony</string>
+    <string name="sources_dem_es">Elevation in Spain</string>
+    <string name="sources_font_ui">Font of the app</string>
+    <string name="sources_font_map">Font on the map</string>
+    <string name="sources_symbols">Icons</string>
+    <string name="sources_maplibre">Draws the map</string>
+    <string name="sources_android">Building blocks of the app</string>
+    <string name="sources_rust">Building blocks of the route calculation</string>
+    <string name="sources_fst">Index for the search</string>
+    <string name="sources_umweg">Source code of Umweg</string>
+    <string name="sources_web">Open website</string>
+</resources>

@@ -1,22 +1,82 @@
 package app.umweg
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.ViewModel
+import app.umweg.core.Hit
+import app.umweg.geo.parseGeo
 import app.umweg.ui.AppModel
+import app.umweg.ui.Page
 import app.umweg.ui.Root
 import app.umweg.ui.UmwegTheme
+import app.umweg.widget.ACTION_ROUND
+import app.umweg.widget.EXTRA_MINUTES
+import app.umweg.widget.ROUND_MINUTES
+
+/** Ein Auftrag von außen (Link, Widget), der wartet, bis die App so weit ist. Übersteht eine Drehung. */
+class LaunchModel : ViewModel() {
+    var pending by mutableStateOf<Intent?>(null)
+}
 
 class MainActivity : ComponentActivity() {
     private val model by viewModels<AppModel>()
+    private val launch by viewModels<LaunchModel>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { UmwegTheme { Root(model) } }
+        // Nach Drehung oder aus den letzten Apps kommt derselbe Intent erneut; dann nichts wiederholen.
+        if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) launch.pending = intent
+        setContent {
+            UmwegTheme {
+                Root(model)
+                val pending = launch.pending
+                val ready = model.settings.welcomed && model.regions != null
+                LaunchedEffect(pending, ready) {
+                    if (pending != null && ready) {
+                        launch.pending = null
+                        follow(pending)
+                    }
+                }
+            }
+        }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        launch.pending = intent
+    }
+
+    private fun follow(intent: Intent) {
+        when (intent.action) {
+            ACTION_ROUND -> {
+                val min = intent.getIntExtra(EXTRA_MINUTES, 0)
+                if (min !in ROUND_MINUTES) return
+                home()
+                model.roundTrip(min)
+            }
+            Intent.ACTION_VIEW -> {
+                val target = intent.dataString?.let(::parseGeo) ?: return
+                val at = target.at
+                home()
+                when {
+                    at == null -> { model.searchText = target.text; model.open(Page.Search()) }
+                    target.text == null -> model.goTo(at)
+                    else -> model.goTo(Hit(target.text, kind = "point", at = at))
+                }
+            }
+        }
+    }
+
+    private fun home() { while (model.pages.size > 1) model.back() }
 
     override fun onStart() { super.onStart(); model.locate(true) }
     override fun onStop() { model.locate(false); super.onStop() }

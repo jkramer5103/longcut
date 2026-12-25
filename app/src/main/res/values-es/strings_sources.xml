@@ -1,0 +1,29 @@
+<resources>
+    <string name="sources_title">Fuentes</string>
+    <string name="sources_regions">Tus regiones</string>
+    <string name="sources_date">Datos del mapa del %1$s</string>
+    <string name="sources_map">Mapa y rutas</string>
+    <string name="sources_relief">Relieve</string>
+    <string name="sources_software">Tipografías y software</string>
+    <string name="sources_own">Esta aplicación</string>
+    <string name="sources_osm">Caminos, lugares y búsqueda</string>
+    <string name="sources_protomaps">Teselas del mapa</string>
+    <string name="sources_worldcover">Cubierta del suelo</string>
+    <string name="sources_canopy">Altura de los árboles para la sombra</string>
+    <string name="sources_scenic">Valoraciones con las que se entrenó la nota de belleza</string>
+    <string name="sources_mapterhorn">Relieve del mapa, creado a partir de las fuentes siguientes</string>
+    <string name="sources_copernicus">Altitudes de todo el mundo</string>
+    <string name="sources_dem_hh">Altitudes de Hamburgo</string>
+    <string name="sources_dem_sh">Altitudes de Schleswig-Holstein</string>
+    <string name="sources_dem_ni">Altitudes de Baja Sajonia</string>
+    <string name="sources_dem_es">Altitudes de España</string>
+    <string name="sources_font_ui">Tipografía de la aplicación</string>
+    <string name="sources_font_map">Tipografía del mapa</string>
+    <string name="sources_symbols">Iconos</string>
+    <string name="sources_maplibre">Dibuja el mapa</string>
+    <string name="sources_android">Componentes de la aplicación</string>
+    <string name="sources_rust">Componentes del cálculo de rutas</string>
+    <string name="sources_fst">Índice de la búsqueda</string>
+    <string name="sources_umweg">Código fuente de Umweg</string>
+    <string name="sources_web">Abrir sitio web</string>
+</resources>
