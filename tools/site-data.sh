@@ -28,6 +28,8 @@ out=$root/web/data/new-york
 mkdir -p "$work/osm" "$out" "$root/web/wasm"
 # Kleiner Ausschnitt heißt kleiner Graph: die Rohdaten vorher zuschneiden, Raster nur verlinken.
 for d in dem wc chm; do [ -d "$data/$d" ] && ln -sfn "$data/$d" "$work/$d"; done
+# Die Küste braucht der Packer über den Ausschnitt hinaus.
+[ -f "$data/osm/coast.osm.pbf" ] && ln -sfn "$data/osm/coast.osm.pbf" "$work/osm/coast.osm.pbf"
 "$osmium" extract --overwrite --output-header="osmosis_replication_timestamp!" -b "$w,$s,$e,$n" -o "$work/osm/$id.osm.pbf" "$pbf"
 # Der Packer liest die Dateinamen aus regions.json.
 for name in $(python3 -I -c 'import json,sys; print(*json.load(open(sys.argv[1]))[sys.argv[2]]["osm"])' "$root/packer/regions.json" "$id"); do
