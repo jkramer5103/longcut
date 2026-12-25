@@ -23,7 +23,11 @@ fun Resources.distance(m: Double): String {
 
 fun Resources.minutes(s: Double): String {
     val min = (s / 60).roundToInt().coerceAtLeast(1)
-    return if (min < 60) getString(R.string.unit_min, min) else getString(R.string.unit_h_min, min / 60, min % 60)
+    return when {
+        min < 60 -> getString(R.string.unit_min, min)
+        min % 60 == 0 -> getString(R.string.unit_h, min / 60)
+        else -> getString(R.string.unit_h_min, min / 60, min % 60)
+    }
 }
 
 fun clock(ctx: android.content.Context, unixMs: Long): String = DateUtils.formatDateTime(ctx, unixMs, DateUtils.FORMAT_SHOW_TIME)

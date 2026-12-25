@@ -2,6 +2,7 @@ package io.github.norobb.longcut.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.ExperimentalSerializationApi
 
@@ -192,7 +193,15 @@ data class Meta(
 data class Sun(val az: Double, val alt: Double, val sunset: Long? = null)
 
 @Serializable
-data class Fix(val at: LatLon, val acc: Double, val t: Long, val speed: Double? = null, val bearing: Double? = null)
+data class Fix(
+    val at: LatLon,
+    val acc: Double,
+    val t: Long,
+    val speed: Double? = null,
+    val bearing: Double? = null,
+    /** `SystemClock.elapsedRealtime` der Messung: die Uhrzeit kann springen. Geht nicht an den Kern. */
+    @Transient val elapsedMs: Long = 0,
+)
 
 @Serializable
 data class NavState(
@@ -211,6 +220,8 @@ data class NavState(
     @SerialName("mark_m") val markM: Double = 0.0,
     @SerialName("peak_m") val peakM: Double = 0.0,
     val weak: Boolean = false,
+    /** Geglättetes gemessenes Tempo in m/s. */
+    val speed: Double? = null,
 )
 
 @OptIn(ExperimentalSerializationApi::class)

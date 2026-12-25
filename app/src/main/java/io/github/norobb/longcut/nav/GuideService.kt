@@ -117,7 +117,7 @@ class GuideService : Service() {
 
     private suspend fun onFix(fix: Fix) {
         // Der zuletzt bekannte Standort kann Stunden alt sein.
-        if (System.currentTimeMillis() - fix.t > 30_000) return
+        if (SystemClock.elapsedRealtime() - fix.elapsedMs > 30_000) return
         lastFix = SystemClock.elapsedRealtime()
         nav.withLock {
             val view = try {
@@ -128,8 +128,9 @@ class GuideService : Service() {
             }
             val old = Guide.state.value ?: return
             val moving = fix.bearing?.takeIf { (fix.speed ?: 0.0) > 0.7 }
+            val jump = jumped(old.session.profile, old.session.state, view.state, fix.speed)
             val next = old.copy(
-                session = old.session.copy(state = view.state),
+                session = old.session.copy(state = view.state, skippedM = old.session.skippedM + jump),
                 view = view,
                 fix = fix,
                 heading = moving ?: if (view.offRoute) old.heading else view.bearing,
@@ -175,7 +176,8 @@ class GuideService : Service() {
                     Guide.state.value = cur.copy(rerouting = false)
                     return@withLock
                 }
-                val session = cur.session.copy(route = route, state = carried(cur.session.state))
+                val walked = head(cur.session.route, cur.session.state?.m ?: 0.0)
+                val session = cur.session.copy(route = route, state = carried(cur.session.state), done = joined(cur.session.done, walked))
                 val view = try { app.core.navStart(route, session.profile, session.state) } catch (_: CoreError) { null }
                 if (view == null) {
                     restart()

@@ -1,7 +1,8 @@
 <resources>
-    <string name="unit_m">%1$s m</string>
-    <string name="unit_km">%1$s km</string>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
     <string name="unit_min">%1$d Min.</string>
+    <string name="unit_h">%1$d Std.</string>
     <string name="unit_h_min">%1$d Std. %2$d Min.</string>
     <string name="profile_foot">Zu Fuß</string>
     <string name="profile_bike">Fahrrad</string>

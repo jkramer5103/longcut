@@ -36,6 +36,15 @@ class ShareTest {
         assertTrue(meters(loop.last(), t.last()) > 199)
     }
 
+    /** Zickzack vor der Haustür: 600 m Weg, aber keine 200 m weit weg. */
+    @Test fun trimGoesByDistanceNotByPathLength() {
+        val home = line.first()
+        val near = listOf(home, listOf(38.841, 0.1), home, listOf(38.841, 0.1), home, listOf(38.841, 0.1))
+        val t = trim(near + line, hideStart = true, hideEnd = false)
+        assertEquals(200.0, meters(home, t.first()), 1.0)
+        assertTrue(t.all { meters(home, it) > 199 })
+    }
+
     @Test fun shortRoutesAreNotTrimmed() {
         val short = line.take(3)
         assertFalse(canTrim(short))

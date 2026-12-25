@@ -1,6 +1,7 @@
 package io.github.norobb.longcut.ui
 
 import android.app.Application
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RouteReq
 import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.data.Settings
+import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.data.mapFiles
 import io.github.norobb.longcut.map.MapFiles
@@ -42,6 +44,8 @@ sealed interface Page {
 }
 
 enum class PlanStatus { LOCATING, LOADING, READY, FAILED }
+
+enum class LocationAsk { NONE, REQUEST, WAITING, DENIED }
 
 /** Eine Planung: Weg zu einem Ziel oder, mit `roundMin`, ein Rundweg. */
 data class Plan(
@@ -73,12 +77,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Suchtext aus einem Link; die Suchseite übernimmt ihn und setzt ihn auf null. */
     var searchText by mutableStateOf<String?>(null)
 
-    var settings by mutableStateOf(store.settings())
-        private set
-    fun update(f: (Settings) -> Settings) {
-        settings = f(settings)
-        store.save(settings)
-    }
+    val settings get() = store.settings()
+    fun update(f: (Settings) -> Settings) = store.save(f(settings))
 
     /** Null, bis die Regionen gelesen sind. */
     var regions by mutableStateOf<List<Meta>?>(null)
@@ -143,12 +143,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun position(): LatLon? =
-        here?.takeIf { System.currentTimeMillis() - it.t < 120_000 }?.at
+        here?.takeIf { SystemClock.elapsedRealtime() - it.elapsedMs < 120_000 }?.at
             ?: withTimeoutOrNull(12_000) { fixes(getApplication(), 1_000).first() }?.also { here = it }?.at
+
+    /** Die Führung braucht den genauen Standort; [Root] fragt danach und sagt, wenn er fehlt. */
+    var locationAsk by mutableStateOf(LocationAsk.NONE)
 
     fun start() {
         val p = plan ?: return
         val r = p.route ?: return
+        if (!canLocate(getApplication())) {
+            locationAsk = LocationAsk.REQUEST
+            return
+        }
         Guide.start(getApplication(), Session(r, settings.profile, p.to, null, System.currentTimeMillis()))
         closePlan()
     }

@@ -63,4 +63,5 @@
     <string name="guide_end">Beenden</string>
     <string name="guide_end_confirm">Ja, beenden</string>
     <string name="guide_center">Zentrieren</string>
+    <string name="guide_needs_location">Für die Führung braucht Longcut deinen genauen Standort. Du kannst ihn in den App-Einstellungen erlauben.</string>
 </resources>

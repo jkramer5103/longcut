@@ -2,6 +2,9 @@ package io.github.norobb.longcut.data
 
 import android.content.Context
 import android.util.AtomicFile
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import io.github.norobb.longcut.core.AppJson
 import io.github.norobb.longcut.core.Feat
 import io.github.norobb.longcut.core.Hit
@@ -53,15 +56,33 @@ data class Walk(
 
 /** Laufende Führung, damit sie ein Prozess-Ende übersteht. */
 @Serializable
-data class Session(val route: Route, val profile: Profile, val to: Hit?, val state: NavState?, val started: Long)
+data class Session(
+    val route: Route,
+    val profile: Profile,
+    val to: Hit?,
+    val state: NavState?,
+    val started: Long,
+    /** Das auf früheren Routen Gelaufene; nach einer Neuberechnung beginnt [route] erst dort. */
+    val done: Route? = null,
+    /** Meter, die der Kern mitzählt, obwohl sie nur ein GPS-Sprung waren. */
+    val skippedM: Double = 0.0,
+) {
+    val walkedM get() = ((state?.walkedM ?: 0.0) - skippedM).coerceAtLeast(0.0)
+}
 
 /** Kleine JSON-Dateien im privaten Speicher; Schreiben ersetzt die Datei in einem Schritt. */
 class Store(ctx: Context) {
     private val dir = ctx.filesDir
     private val walks = File(dir, "walks").apply { mkdirs() }
 
-    fun settings() = read(File(dir, "settings.json"), Settings.serializer()) ?: Settings()
-    fun save(s: Settings) = write(File(dir, "settings.json"), Settings.serializer(), s)
+    /** Oberfläche und Führungsdienst ändern dieselbe Fassung, sonst überschreibt eine veraltete Kopie die andere. */
+    private var current by mutableStateOf(read(File(dir, "settings.json"), Settings.serializer()) ?: Settings())
+
+    fun settings() = current
+    fun save(s: Settings) {
+        current = s
+        write(File(dir, "settings.json"), Settings.serializer(), s)
+    }
 
     fun recents() = read(File(dir, "recents.json"), HITS) ?: emptyList()
     fun remember(h: Hit): List<Hit> =
@@ -80,15 +101,21 @@ class Store(ctx: Context) {
     private fun <T> read(f: File, s: KSerializer<T>): T? =
         runCatching { AppJson.decodeFromString(s, AtomicFile(f).readFully().decodeToString()) }.getOrNull()
 
+    /** False, wenn nichts geschrieben wurde, etwa bei vollem Speicher; die alte Datei bleibt dann stehen. */
     @Synchronized
-    private fun <T> write(f: File, s: KSerializer<T>, v: T) {
+    private fun <T> write(f: File, s: KSerializer<T>, v: T): Boolean {
         val a = AtomicFile(f)
-        val out = a.startWrite()
-        try {
+        var out: java.io.FileOutputStream? = null
+        return try {
+            out = a.startWrite()
             out.write(AppJson.encodeToString(s, v).encodeToByteArray())
+            // `finishWrite` verschluckt Fehler; erst `sync` sagt, ob die Daten wirklich liegen.
+            out.fd.sync()
             a.finishWrite(out)
+            true
         } catch (e: java.io.IOException) {
-            a.failWrite(out)
+            out?.let(a::failWrite)
+            false
         }
     }
 

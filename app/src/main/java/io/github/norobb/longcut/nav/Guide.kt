@@ -48,8 +48,10 @@ object Guide {
     fun resume(ctx: Context) {
         if (state.value != null) return
         val session = (ctx.applicationContext as App).store.session() ?: return
-        if (!expired(session, System.currentTimeMillis())) return start(ctx, session)
-        record(ctx, session, session.state?.walkedM ?: 0.0, arrived = false, end = lastActive(session))
+        // Angekommen, aber noch da: der Rückblick ließ sich beim letzten Mal nicht speichern.
+        val arrived = session.state?.arrived == true
+        if (!arrived && !expired(session, System.currentTimeMillis())) return start(ctx, session)
+        record(ctx, session, arrived, end = lastActive(session))
     }
 
     fun stop(ctx: Context) = end(ctx, arrived = false)
@@ -58,15 +60,16 @@ object Guide {
 
     internal fun end(ctx: Context, arrived: Boolean) {
         val s = state.value ?: return
-        record(ctx, s.session, s.session.state?.walkedM ?: 0.0, arrived, System.currentTimeMillis())?.let { finished.value = it }
+        record(ctx, s.session, arrived, System.currentTimeMillis())?.let { finished.value = it }
         state.value = null
         ctx.stopService(Intent(ctx, GuideService::class.java))
     }
 
-    private fun record(ctx: Context, s: Session, walkedM: Double, arrived: Boolean, end: Long): Walk? {
+    private fun record(ctx: Context, s: Session, arrived: Boolean, end: Long): Walk? {
         val store = (ctx.applicationContext as App).store
-        val walk = if (walkedM > 100) Walk(s.started, end, s.profile, s.to?.name.orEmpty(), s.route, walkedM, arrived).also(store::save) else null
-        store.save(null as Session?)
+        val walk = if (s.walkedM > 100) Walk(s.started, end, s.profile, s.to?.name.orEmpty(), joined(s.done, s.route), s.walkedM, arrived) else null
+        // Die Session geht erst, wenn der Rückblick auf der Platte liegt.
+        if (walk == null || store.save(walk)) store.save(null as Session?)
         return walk
     }
 }
