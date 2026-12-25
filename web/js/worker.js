@@ -17,10 +17,7 @@ const engine = (async () => {
     ]);
     const e = await createEngine(wasm);
     e.addRegion(routes.region, graph, search);
-    // Kennt der Kern das Auto, antwortet er auf diese Anfrage mit `too_close`, sonst mit `bad_request`.
-    let car = false;
-    try { e.call('route', { from: routes.from.at, to: routes.from.at, profile: 'car' }); car = true; } catch (err) { car = err.message !== 'bad_request'; }
-    postMessage({ type: 'ready', ms: performance.now() - start, bytes: wasm.length + graph.length + search.length, car });
+    postMessage({ type: 'ready', ms: performance.now() - start, bytes: wasm.length + graph.length + search.length });
     return e;
   } catch (err) {
     postMessage({ type: 'fail', message: err.message });
@@ -35,7 +32,7 @@ onmessage = async ({ data: { id, req } }) => {
     const res = e.call('route', req);
     const name = (at) => { try { return e.call('reverse', { at })?.name ?? ''; } catch { return ''; } };
     postMessage({
-      type: 'routes', id, ms: res.ms, routes: res.routes, from: name(req.from), to: name(req.to),
+      type: 'routes', id, req, ms: res.ms, routes: res.routes, from: name(req.from), to: name(req.to),
       sun: e.call('sun', { at: req.from, time: req.time }),
     });
   } catch (err) {

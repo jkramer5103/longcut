@@ -1,6 +1,6 @@
-import { createMap, marker, bounds } from './map.js';
+import { createMap, marker, dot, bounds } from './map.js';
 import { createPost } from './post.js';
-import { morpher, side } from './turn.js';
+import { createWalk } from './walk.js';
 import { at } from './time.js';
 import { texts } from './texts.js';
 
@@ -18,11 +18,11 @@ let lang = store.get('lang') === 'de' ? 'de' : 'en';
 let t = texts[lang];
 let data = null;          // routes.json
 let view = null;          // was gerade auf Schildern und Karte steht
-let core = null;          // { ms, bytes, car } sobald der Rechenkern steht
+let core = null;          // { ms, bytes } sobald der Rechenkern steht
 let coreError = null;
 let request = 0;
 let busy = false;
-let turnAt = 0;
+let again = false;        // während der Kern rechnet, hat sich die Frage geändert
 const state = { kind: 'scenic', profile: 'foot', hour: 12, from: null, to: null };
 
 // ---- Sprache ----
@@ -51,8 +51,7 @@ function setLang(next) {
 const num = (v, digits = 0) => v.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const dist = (m) => (m < 950 ? `${num(Math.round(m / 10) * 10)} m` : `${num(m / 1000, 1)} km`);
 const mins = (s) => `${num(Math.max(1, Math.round(s / 60)))} min`;
-// `mute`: Gründe, die für diese Stadt nachweislich nicht stimmen (siehe tools/site-routes.mjs).
-const reason = (w) => (t.why[w.k] && !data.mute.includes(w.k) ? t.why[w.k](dist(w.m)) : null);
+const reason = (w) => (t.why[w.k] ? t.why[w.k](dist(w.m)) : null);
 
 /** Fehlt eine Art, ist sie derselbe Weg wie die nächstschönere (der Kern streicht Doppelte). */
 function pick(routes, kind) {
@@ -83,10 +82,12 @@ function update() {
   const preset = isDefault() && data.sets[state.profile];
   if (preset && (preset[state.hour] || !core)) {
     request++;
-    busy = false;
+    busy = again = false;
     const hour = preset[state.hour] ? state.hour : nearestHour();
     show({ routes: preset[hour], sun: data.sun[hour], from: data.from.name, to: data.to.name, ms: null });
   } else if (core) {
+    // Immer nur eine Anfrage unterwegs, sonst kommt beim Ziehen nie eine Antwort an.
+    if (busy) { again = true; return; }
     busy = true;
     status();
     worker.postMessage({ id: ++request, req: { from: state.from, to: state.to, profile: state.profile, taste: taste(), time: at(data.date, state.hour, data.tz) } });
@@ -98,7 +99,6 @@ worker.onmessage = ({ data: msg }) => {
     core = msg;
     $('#taste').disabled = false;
     $('#places').hidden = !main;
-    $('#profile input[value=car]').closest('label').hidden = !core.car;
     $$('.mark').forEach((m) => { m.disabled = false; });
     status();
     if (!isDefault() || !data.sets[state.profile]?.[state.hour]) update();
@@ -110,15 +110,16 @@ worker.onmessage = ({ data: msg }) => {
     if (msg.type === 'error') {
       status(t.errors[msg.code] ?? t.errors.internal);
     } else {
-      show({ ...msg, from: nameOf(state.from, msg.from), to: nameOf(state.to, msg.to) });
+      show({ ...msg, from: nameOf(msg.req.from, msg.from), to: nameOf(msg.req.to, msg.to) });
     }
+    if (again) { again = false; update(); }
   }
 };
 worker.onerror = (ev) => { coreError = ev.message || 'worker'; status(); };
 
 // ---- Anzeige ----
 
-let post = null, main = null, hourMap = null, hourLine = null, ends = null;
+let post = null, main = null, walkMap = null, hourMap = null, hourLine = null, ends = null;
 
 function show(next) {
   view = next;
@@ -171,62 +172,16 @@ function render() {
   post?.show(list);
   $('#facts').textContent = facts(route);
   main?.show(view.routes, route.kind);
-  turns(route);
+  walk.show(route, pick(view.routes, route.kind === 'direct' ? 'scenic' : 'direct'), view.to);
   hours(route);
   status();
 }
 
-// ---- Abbiegen ----
+// ---- Mitgehen ----
 
-const morph = morpher($('#turn-shape'));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let steps = [], lastRoute = null;
-
-function turns(route) {
-  if (route !== lastRoute) {
-    lastRoute = route;
-    let before = 0;
-    const all = [];
-    for (const s of route.steps) {
-      if (s.turn === 'depart' || s.turn === 'straight' || (s.turn !== 'arrive' && s.m - before < 25)) continue;
-      all.push({ ...s, gap: s.m - before });
-      before = s.m;
-    }
-    steps = all.length > 7 ? [...all.slice(0, 6), all.at(-1)] : all;
-    turnAt = Math.min(turnAt, steps.length - 1);
-    $('#turn').style.setProperty('--steps', steps.length);
-  }
-  turnShow(turnAt);
-}
-
-function turnShow(i) {
-  turnAt = Math.max(0, Math.min(i, steps.length - 1));
-  const s = steps[turnAt];
-  if (!s) return;
-  morph(side(s.turn));
-  $('.turn-sign').classList.toggle('up', side(s.turn)[2] > 0);
-  const what = t.turn[s.turn] ?? t.turn.straight;
-  $('#turn-text strong').textContent = s.turn === 'arrive' ? what : s.name ? t.onto(what, s.name) : what;
-  $('#turn-text span').textContent = s.turn === 'arrive' ? view.to : t.after(dist(s.gap));
-  $('#turn-count').textContent = `${turnAt + 1} / ${steps.length}`;
-}
-
-const turnSpan = () => { const r = $('#turn').getBoundingClientRect(); return { top: r.top, travel: r.height - innerHeight }; };
-addEventListener('scroll', () => {
-  if (reduced.matches || !steps.length) return;
-  const { top, travel } = turnSpan();
-  if (travel <= 0) return;
-  const i = Math.floor((-top / travel) * steps.length);
-  const clamped = Math.max(0, Math.min(i, steps.length - 1));
-  if (clamped !== turnAt) turnShow(clamped);
-}, { passive: true });
-$$('[data-step]').forEach((b) => b.addEventListener('click', () => {
-  const next = Math.max(0, Math.min(turnAt + Number(b.dataset.step), steps.length - 1));
-  turnShow(next);
-  const { top, travel } = turnSpan();
-  // Damit die Scrollposition zum Schild passt und nicht zurückspringt.
-  if (!reduced.matches && travel > 0) scrollTo({ top: scrollY + top + (travel * (next + 0.5)) / steps.length, behavior: 'instant' });
-}));
+const say = { get t() { return t; }, dist, num, mins, bounds, to: '' };
+const walk = createWalk(say);
 
 // ---- Tageszeit ----
 
@@ -261,15 +216,14 @@ $('#hour-in').addEventListener('input', (ev) => {
 
 // ---- Start ----
 
-$$('input[name=kind]').forEach((r) => r.addEventListener('change', () => { state.kind = r.value; turnAt = 0; render(); }));
+$$('input[name=kind]').forEach((r) => r.addEventListener('change', () => { state.kind = r.value; render(); }));
 $$('input[name=profile]').forEach((r) => r.addEventListener('change', () => { state.profile = r.value; update(); }));
 $('#taste').addEventListener('change', update);
 $$('input[name=lang]').forEach((r) => r.addEventListener('change', () => {
   setLang(r.value);
-  if (isDefault() && view) { lastRoute = null; }
   main?.restyle(lang);
   hourMap?.restyle(lang);
-  lastRoute = null;
+  walkMap?.restyle(lang);
   render();
 }));
 setLang(lang);
@@ -290,6 +244,7 @@ async function start() {
   } catch {
     $('#map').textContent = t.noMap;
     $('#map-hour').textContent = t.noMap;
+    $('#map-walk').textContent = t.noMap;
     return;
   }
 
@@ -298,7 +253,9 @@ async function start() {
     ends[end].set(p);
     update();
   };
-  ends = { from: marker(main.map, 'from', state.from, (p) => move('from')(p)), to: marker(main.map, 'to', state.to, (p) => move('to')(p)) };
+  // Beim Ziehen steht die Marke schon am Finger, nur der Weg muss nach.
+  const drag = (end) => (p) => { state[end] = p; update(); };
+  ends = { from: marker(main.map, 'from', state.from, move('from'), drag('from')), to: marker(main.map, 'to', state.to, move('to'), drag('to')) };
   ends.from.el.setAttribute('aria-label', t.startMark);
   ends.to.el.setAttribute('aria-label', t.endMark);
   if (!core) $$('.mark').forEach((m) => { m.disabled = true; });
@@ -323,14 +280,23 @@ async function start() {
   places.hidden = !core;
   status();
 
-  // Die zweite Karte erst, wenn sie bald zu sehen ist.
-  const near = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    near.disconnect();
-    hourMap = createMap($('#map-hour'), { ...options, lang, interactive: false });
+  // Die unteren Karten erst, wenn sie bald zu sehen sind.
+  const soon = (el, make) => {
+    const near = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      near.disconnect();
+      make(el);
+    }, { rootMargin: '600px' });
+    near.observe(el);
+  };
+  soon($('#map-walk'), (el) => {
+    walkMap = createMap(el, { ...options, locale, extrude: true });
+    walk.attach(walkMap, (cls) => dot(walkMap.map, cls, state.from));
+  });
+  soon($('#map-hour'), (el) => {
+    hourMap = createMap(el, { ...options, lang, interactive: false });
     render();
-  }, { rootMargin: '600px' });
-  near.observe($('#map-hour'));
+  });
 
   for (const line of data.attribution.slice(1)) {
     const li = document.createElement('li');

@@ -59,6 +59,8 @@ legend { padding: 0; }
 
 .btn { font: 600 1rem/1.2 var(--face); color: inherit; background: transparent; border: 2px solid var(--ink); border-radius: 12px; min-height: 3rem; padding: 0.5rem 1.1rem; cursor: pointer; }
 .btn:hover { background: var(--sheet-high); }
+.btn.solid { background: var(--blaze); color: var(--on-blaze); border-color: var(--on-blaze); box-shadow: 0 2px 0 var(--shadow); }
+a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .btn:active { translate: 0 2px; }
 .btn:disabled { color: var(--post); border-color: var(--post); background: var(--sheet-high); cursor: default; }
 
@@ -114,6 +116,10 @@ legend { padding: 0; }
 .places { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .places > span { font-weight: 600; margin-right: 0.25rem; }
 .status { color: var(--post); font-size: 1rem; min-height: 3em; font-variant-numeric: tabular-nums; }
+@media (max-width: 40rem) {
+  .places { flex-wrap: nowrap; overflow-x: auto; padding-block: 4px; }
+  .places > * { flex: none; }
+}
 
 /* Marken auf der Karte */
 .mark { border: 0; background: none; padding: 0; cursor: grab; border-radius: 6px; }
@@ -130,22 +136,33 @@ legend { padding: 0; }
 .map .maplibregl-ctrl-attrib a { color: inherit; }
 @media (prefers-color-scheme: dark) { .map .maplibregl-ctrl-icon, .map .maplibregl-ctrl-attrib-button { filter: invert(1); } }
 
-/* Abbiegeschild */
-.turn { height: calc(100svh + var(--steps, 1) * 34svh); }
-.pin { position: sticky; top: 0; min-height: 100svh; display: grid; align-items: center; }
-.turn-in { display: grid; gap: 2rem; justify-items: start; padding-block: 2rem; }
-.turn-in p { max-width: 34ch; margin-top: 1rem; }
-.turn-sign { position: relative; width: min(100%, 36rem); aspect-ratio: 2 / 1; justify-self: center; }
+/* Mitgehen */
+.walk { display: grid; gap: 1.5rem 2rem; padding-block: 4rem; grid-template-columns: minmax(0, 1fr); }
+.walk-head p { margin-top: 1rem; max-width: 46ch; }
+.walk .map { height: clamp(22rem, 60svh, 34rem); }
+.walk-tool { display: grid; gap: 1rem; align-content: center; justify-items: center; min-width: 0; }
+.walk-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.turn-sign { position: relative; width: min(100%, 24rem); aspect-ratio: 2 / 1; }
 .turn-sign svg { width: 100%; height: 100%; overflow: visible; fill: var(--blaze); filter: drop-shadow(0 3px 0 var(--shadow)); }
 .turn-sign.up p { top: 28%; }
-.turn-sign p { position: absolute; inset: 6% 18% 6%; margin: 0; max-width: none; display: grid; align-content: center; justify-items: center; text-align: center; color: var(--on-blaze); }
-.turn-sign strong { font-size: clamp(1.35rem, 4.4vw, 2.5rem); line-height: 1.05; font-weight: 800; text-wrap: balance; }
-.turn-sign span { font-size: clamp(1rem, 2.6vw, 1.35rem); font-weight: 600; font-variant-numeric: tabular-nums; }
-.turn-nav { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem; justify-self: center; }
-.turn-nav output { font-weight: 600; font-variant-numeric: tabular-nums; min-width: 3.5rem; text-align: center; }
+.turn-sign p { position: absolute; inset: 6% 16%; display: grid; align-content: center; justify-items: center; text-align: center; color: var(--on-blaze); }
+.turn-sign strong { font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1.05; font-weight: 800; text-wrap: balance; }
+.turn-sign span { font-size: 1.15rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.check { display: flex; align-items: center; gap: 0.6rem; min-height: 3rem; font-weight: 600; cursor: pointer; }
+.check input { width: 1.4rem; height: 1.4rem; accent-color: var(--ink); }
+.walk-line { grid-column: 1 / -1; justify-items: stretch; gap: 0.5rem; }
+.walk-read { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; align-items: baseline; font-variant-numeric: tabular-nums; min-height: 3em; }
+.walk-read output { font-size: 1.75rem; font-weight: 800; }
+#profile-chart { display: block; width: 100%; height: clamp(8rem, 20svh, 12rem); border-bottom: 3px solid var(--ink); touch-action: pan-y; cursor: ew-resize; }
+#area { fill: var(--blaze); }
+#other { fill: none; stroke: var(--post); stroke-width: 3; vector-effect: non-scaling-stroke; }
+#cursor { stroke: var(--ink); stroke-width: 3; vector-effect: non-scaling-stroke; }
+#walk-key { color: var(--post); font-size: 1rem; }
+.walker { width: 1.4rem; height: 1.4rem; background: var(--blaze); border: 4px solid var(--on-blaze); border-radius: 50%; z-index: 1; }
+.walker.other { background: var(--sheet); border-color: var(--post); z-index: 0; }
 @media (min-width: 60rem) {
-  .turn-in { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; }
-  .turn-nav { grid-column: 2; }
+  .walk { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); }
+  .walk-head { grid-column: 1 / -1; }
 }
 
 /* Tageszeit */
@@ -155,11 +172,11 @@ legend { padding: 0; }
 .hour-text label { display: block; font-weight: 600; margin-top: 2rem; }
 .clock { display: block; font-size: clamp(5rem, 13vw, 9rem); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 #sun { min-height: 3em; font-weight: 600; }
-#hour-in { appearance: none; width: 100%; height: 3rem; background: transparent; margin: 0; cursor: pointer; }
-#hour-in::-webkit-slider-runnable-track { height: 8px; background: var(--post); border-radius: 2px; }
-#hour-in::-moz-range-track { height: 8px; background: var(--post); border-radius: 2px; }
-#hour-in::-webkit-slider-thumb { appearance: none; width: 2rem; height: 3rem; margin-top: -1.25rem; background: var(--blaze); border: 3px solid var(--on-blaze); border-radius: 6px; }
-#hour-in::-moz-range-thumb { width: 1.625rem; height: 2.625rem; background: var(--blaze); border: 3px solid var(--on-blaze); border-radius: 6px; }
+input[type=range] { appearance: none; width: 100%; height: 3rem; background: transparent; margin: 0; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 8px; background: var(--post); border-radius: 2px; }
+input[type=range]::-moz-range-track { height: 8px; background: var(--post); border-radius: 2px; }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 2rem; height: 3rem; margin-top: -1.25rem; background: var(--blaze); border: 3px solid var(--on-blaze); border-radius: 6px; }
+input[type=range]::-moz-range-thumb { width: 1.625rem; height: 2.625rem; background: var(--blaze); border: 3px solid var(--on-blaze); border-radius: 6px; }
 .sky { display: grid; gap: 0.75rem; min-width: 0; }
 .sunpath { width: 100%; height: auto; }
 .horizon { stroke: var(--post); stroke-width: 3; }
@@ -167,13 +184,13 @@ legend { padding: 0; }
 #sun-dot.down { fill: var(--ground); stroke: var(--post); }
 .sky .map { height: clamp(20rem, 52svh, 30rem); }
 
-/* Grenzen */
-.limits { padding-block: 4rem; }
-.limits dl { margin: 2rem 0 0; }
-.limits dl > div { display: grid; gap: 0.25rem 2rem; padding-block: 1.5rem; border-top: 3px solid var(--ink); }
-.limits dt { font-size: clamp(1.5rem, 3.2vw, 2.5rem); font-weight: 700; line-height: 1.1; }
-.limits dd { margin: 0; max-width: 40ch; }
-@media (min-width: 52rem) { .limits dl > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; } }
+/* Was geht und was nicht */
+.rows { padding-block: 4rem; }
+.rows dl { margin: 2rem 0 0; }
+.rows dl > div { display: grid; gap: 0.25rem 2rem; padding-block: 1.5rem; border-top: 3px solid var(--ink); }
+.rows dt { font-size: clamp(1.5rem, 3.2vw, 2.5rem); font-weight: 700; line-height: 1.1; }
+.rows dd { margin: 0; max-width: 40ch; }
+@media (min-width: 52rem) { .rows dl > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; } }
 
 .get { display: grid; gap: 3rem; padding-block: 4rem; grid-template-columns: minmax(0, 1fr); }
 .get p { margin-top: 1rem; max-width: 46ch; }
@@ -186,6 +203,4 @@ footer li { padding-block: 0.3rem; overflow-wrap: anywhere; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
-  .turn { height: auto; }
-  .pin { position: static; min-height: 0; }
 }
