@@ -41,6 +41,8 @@ class Core(root: File) {
     suspend fun navStop() { call("nav_stop", NONE, JsonElement.serializer().nullable) }
 
     suspend fun route(r: RouteReq) = call("route", enc(RouteReq.serializer(), r), Routes.serializer())
+    /** Kennt die Bibliothek das noch nicht, ist es ein [CoreError]. */
+    suspend fun cameras(r: CameraReq) = call("cameras", enc(CameraReq.serializer(), r), ListSerializer(Camera.serializer()))
     suspend fun round(r: RoundReq) = call("round", enc(RoundReq.serializer(), r), Routes.serializer())
 
     private suspend fun <T> call(method: String, p: JsonElement, out: KSerializer<T>): T = withContext(Dispatchers.Default) {

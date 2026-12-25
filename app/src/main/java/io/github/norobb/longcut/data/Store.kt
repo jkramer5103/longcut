@@ -11,6 +11,8 @@ import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.NavState
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.live.CameraLaw
+import io.github.norobb.longcut.voice.Gender
 import java.io.File
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
@@ -34,7 +36,15 @@ data class Settings(
     /** Aus Rückmeldungen gelernt, je Merkmal −1..1. */
     val learned: List<Float> = List(Feat.COUNT) { 0f },
     val voice: Boolean = true,
+    val gender: Gender = Gender.FEMALE,
+    /** Alles Folgende geht ins Netz oder ist rechtlich heikel und bleibt ab Werk aus. */
+    val onlineMap: Boolean = false,
+    val liveTraffic: Boolean = false,
+    /** Blitzerwarnung je Land; fehlt eines, gilt [CameraLaw.enabledByDefault]. */
+    val cameraWarn: Map<String, Boolean> = emptyMap(),
 ) {
+    fun warnsAt(country: String) = cameraWarn[country] ?: CameraLaw.enabledByDefault(country)
+
     val taste: List<Float>
         get() = List(Feat.COUNT) { f -> (learned[f] + if (likes.any { f in it.feats }) 0.6f else 0f).coerceIn(-1f, 1f) }
 }

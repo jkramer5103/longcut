@@ -3,11 +3,14 @@ package io.github.norobb.longcut.nav
 import android.content.Context
 import android.content.Intent
 import io.github.norobb.longcut.App
+import io.github.norobb.longcut.core.Camera
 import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.NavView
 import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.data.Walk
 import io.github.norobb.longcut.data.canLocate
+import io.github.norobb.longcut.live.CameraAlert
+import io.github.norobb.longcut.live.LiveEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Was die laufende Führung zeigt. `view` ist null, bis der erste Standort da ist. */
@@ -22,7 +25,16 @@ data class GuideState(
     val fix: Fix? = null,
     /** Blickrichtung für Kamera und Rückweg-Pfeil in Grad. */
     val heading: Double = 0.0,
+    /** Nur im Auto und mit eingeschalteten Live-Daten. */
+    val traffic: List<LiveEvent> = emptyList(),
+    /** Blitzer entlang der Route; leer, wo die Warnung aus ist. */
+    val cameras: List<Camera> = emptyList(),
+    val alert: CameraAlert? = null,
+    val offer: Offer? = null,
 )
+
+/** Vorschlag für einen anderen Weg; gefahren wird er nur auf Zustimmung. */
+data class Offer(val savedS: Int, val closed: Boolean)
 
 /** Brücke zwischen Führungsdienst und Oberfläche: der Dienst schreibt, die Oberfläche liest. */
 object Guide {
@@ -55,6 +67,11 @@ object Guide {
     }
 
     fun stop(ctx: Context) = end(ctx, arrived = false)
+
+    /** Antwort auf [GuideState.offer]. */
+    fun answer(ctx: Context, take: Boolean) {
+        ctx.startService(Intent(ctx, GuideService::class.java).setAction(if (take) GuideService.TAKE else GuideService.KEEP))
+    }
 
     fun voice(on: Boolean) { state.value = state.value?.copy(voice = on) }
 

@@ -1,0 +1,98 @@
+package io.github.norobb.longcut.nav
+
+import io.github.norobb.longcut.core.Camera
+import io.github.norobb.longcut.core.CameraType
+import io.github.norobb.longcut.core.CoreError
+import io.github.norobb.longcut.core.Core
+import io.github.norobb.longcut.core.Err
+import io.github.norobb.longcut.core.Kind
+import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.core.Speed
+import io.github.norobb.longcut.core.Step
+import io.github.norobb.longcut.core.Turn
+import io.github.norobb.longcut.data.Settings
+import io.github.norobb.longcut.live.CameraKind
+import io.github.norobb.longcut.live.LiveEvent
+import io.github.norobb.longcut.live.LiveKind
+import kotlinx.serialization.builtins.ListSerializer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DriveTest {
+    // Nach Norden, etwa 2,2 km.
+    private val line = listOf(listOf(53.50, 10.0), listOf(53.51, 10.0), listOf(53.52, 10.0))
+
+    private fun event(id: String, vararg at: Pair<Double, Double>, delay: Int? = null, closed: Boolean = false) = LiveEvent(
+        id, if (closed) LiveKind.Closure else LiveKind.Jam, at.map { listOf(it.first, it.second) }, delayS = delay, closed = closed, source = "test",
+    )
+
+    @Test fun onlyEventsInDrivingDirectionAheadCount() {
+        val found = ahead(
+            listOf(
+                event("here", 53.512 to 10.0001, 53.515 to 10.0001, delay = 400),
+                event("oncoming", 53.515 to 9.9998, 53.512 to 9.9998, delay = 900),
+                event("crossing", 53.513 to 9.99, 53.513 to 10.01, delay = 900),
+                event("behind", 53.501 to 10.0, 53.503 to 10.0, delay = 900),
+                event("shut", 53.518 to 10.0, closed = true),
+            ),
+            line, 900.0,
+        )
+        assertEquals(400, found.delayS)
+        assertEquals(setOf("shut"), found.closedIds)
+    }
+
+    @Test fun askOnlyForNewClosuresOrClearlyMoreJam() {
+        val none = emptySet<String>()
+        assertFalse(worthAsking(Ahead(299), 0, none, 600.0))
+        assertTrue(worthAsking(Ahead(300), 0, none, 600.0))
+        // Lange Fahrt: erst ein Zehntel der Restzeit zählt.
+        assertFalse(worthAsking(Ahead(600), 0, none, 7200.0))
+        assertFalse(worthAsking(Ahead(700), 500, none, 600.0))
+        assertTrue(worthAsking(Ahead(0, setOf("a")), 0, none, 600.0))
+        assertFalse(worthAsking(Ahead(0, setOf("a")), 0, setOf("a"), 600.0))
+    }
+
+    @Test fun offerOnlyWhenItReallyHelps() {
+        assertEquals(300, gain(Ahead(600), 900.0, Ahead(), 1200.0))
+        assertNull(gain(Ahead(600), 900.0, Ahead(), 1400.0))
+        assertEquals(-200, gain(Ahead(0, setOf("a")), 900.0, Ahead(), 1100.0))
+        // Ein alter Kern ignoriert die Lage und liefert denselben gesperrten Weg.
+        assertNull(gain(Ahead(0, setOf("a")), 900.0, Ahead(0, setOf("a")), 900.0))
+    }
+
+    @Test fun limitsRoadsAndCameras() {
+        val steps = listOf(
+            Step(0, 0.0, Turn.DEPART, "Hauptstraße", speeds = listOf(Speed(0.0, 50), Speed(400.0, 255))),
+            Step(1, 900.0, Turn.RIGHT, "A 7;E 45", destination = "Hannover (A1)", speeds = listOf(Speed(900.0, 120))),
+        )
+        val route = Route(Kind.DIRECT, 1.0, 2000.0, 0.0, 0.0, 0.0, line, emptyList(), steps = steps)
+        assertEquals(50, limitAt(route, 100.0).limitKmh)
+        assertEquals(0, limitAt(route, 500.0).limitKmh)
+        assertEquals(120, limitAt(route, 1500.0).limitKmh)
+        assertEquals(listOf("A7", "A1"), roads(route, 0))
+        val points = cameraPoints(listOf(Camera(line[1], 60, CameraType.SECTION, m = 700.0), Camera(line[2])))
+        assertEquals(1, points.size)
+        assertEquals(CameraKind.Average, points[0].kind)
+        assertEquals("DE", countryAt(listOf(Meta("h", "Hamburg", "DE", listOf(53.3, 9.5, 53.8, 10.4))), line[0]))
+    }
+
+    @Test fun warningsStayOffWhereForbidden() {
+        val s = Settings()
+        for (c in listOf("DE", "FR", "CH", "IT", "XX", "")) assertFalse(c, s.warnsAt(c))
+        assertTrue(s.warnsAt("ES"))
+        assertTrue(s.copy(cameraWarn = mapOf("DE" to true)).warnsAt("DE"))
+        assertFalse(s.liveTraffic || s.onlineMap)
+    }
+
+    @Test fun oldLibraryIsAnErrorNotACrash() {
+        val e = assertThrows(CoreError::class.java) {
+            Core.decode("""{"err":"bad_request"}""".encodeToByteArray(), ListSerializer(Camera.serializer()))
+        }
+        assertEquals(Err.BAD_REQUEST, e.err)
+    }
+}

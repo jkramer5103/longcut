@@ -10,6 +10,13 @@ import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.NavState
 import io.github.norobb.longcut.core.NavView
 import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.core.Speed
+import io.github.norobb.longcut.live.AlertStage
+import io.github.norobb.longcut.live.CameraAlert
+import io.github.norobb.longcut.live.CameraDirection
+import io.github.norobb.longcut.live.CameraKind
+import io.github.norobb.longcut.live.CameraPoint
+import io.github.norobb.longcut.nav.Offer
 import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.map.MapState
 import io.github.norobb.longcut.map.Me
@@ -52,6 +59,11 @@ private fun Guided(
     }
 }
 
+/** Beispielroute mit Limit und Wegweiser, wie sie der Kern fürs Auto liefert. */
+private fun GuideState.car() = copy(
+    session = session.copy(route = session.route.copy(steps = session.route.steps.map { it.copy(speeds = listOf(Speed(it.m, 50)), destination = "Xàbia;Puerto") })),
+)
+
 val guideShots: Shots = mapOf(
     // Kurz vor einer Abbiegung von oben, sonst schräg nach vorn.
     "guide-turn" to { Guided(682.0, speed = 1.4) },
@@ -66,5 +78,8 @@ val guideShots: Shots = mapOf(
     "guide-off" to { Guided(1180.0, off = true) },
     "guide-reroute" to { Guided(1180.0, off = true) { it.copy(rerouting = true) } },
     "guide-weak" to { Guided(1500.0) { it.copy(weakGps = true, voice = false) } },
+    // Auto: Tempo und Limit, Blitzer voraus, Vorschlag bei Stau.
+    "guide-camera" to { Guided(640.0, speed = 16.0, profile = Profile.CAR) { s -> s.car().copy(alert = CameraAlert(CameraPoint("a", 820.0, 30, CameraKind.Fixed, CameraDirection.Both), 180.0, AlertStage.Early, true, false)) } },
+    "guide-offer" to { Guided(420.0, speed = 8.0, profile = Profile.CAR) { s -> s.car().copy(offer = Offer(480, false)) } },
     "guide-end" to { Guided(1500.0, armed = true) },
 )

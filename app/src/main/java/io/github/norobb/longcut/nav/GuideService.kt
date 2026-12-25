@@ -18,6 +18,20 @@ import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.NavEvent
 import io.github.norobb.longcut.core.RouteReq
+import io.github.norobb.longcut.core.Camera
+import io.github.norobb.longcut.core.CameraReq
+import io.github.norobb.longcut.core.Kind
+import io.github.norobb.longcut.core.Line
+import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.live.AlertStage
+import io.github.norobb.longcut.live.AutobahnSource
+import io.github.norobb.longcut.live.CameraAlerts
+import io.github.norobb.longcut.live.DgtSource
+import io.github.norobb.longcut.live.LiveRepository
+import io.github.norobb.longcut.live.NdwSource
+import io.github.norobb.longcut.live.NycSpeedSource
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.ui.clock
 import io.github.norobb.longcut.ui.distance
@@ -51,11 +65,28 @@ class GuideService : Service() {
     private var lastReroute = 0L
     private var shown = ""
 
+    private var regions = emptyList<Meta>()
+    /** Die Route, zu der die geladenen Blitzer gehören. */
+    private var camerasFor: Route? = null
+    private var cameras = emptyList<Camera>()
+    private val alerts = CameraAlerts()
+    private var motorways = emptyList<String>()
+    private val live = LiveRepository(listOf(AutobahnSource({ motorways }), DgtSource(), NdwSource(), NycSpeedSource()))
+    private var lastTraffic = 0L
+    /** Stau und Sperrungen, nach denen schon gefragt wurde. */
+    private var baselineS = 0
+    private var knownClosed = emptySet<String>()
+
     override fun onBind(intent: Intent?): IBinder? = null
+
+    companion object {
+        const val TAKE = "io.github.norobb.longcut.guide.TAKE"
+        const val KEEP = "io.github.norobb.longcut.guide.KEEP"
+    }
 
     override fun onCreate() {
         super.onCreate()
-        announcer = Announcer(this)
+        announcer = Announcer(this) { app.store.settings().gender }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.guide_channel), NotificationManager.IMPORTANCE_LOW),
         )
@@ -65,6 +96,7 @@ class GuideService : Service() {
         when (intent?.action) {
             STOP -> { Guide.stop(this); stopSelf(); return START_NOT_STICKY }
             VOICE -> { Guide.state.value?.let { setVoice(!it.voice) }; return START_STICKY }
+            TAKE, KEEP -> if (job != null) { answer(intent.action == TAKE); return START_STICKY }
         }
         // Neustart durch das System: Der Prozess ist neu, der Zustand liegt nur noch in der Session.
         if (Guide.state.value == null) app.store.session()?.takeUnless { expired(it, System.currentTimeMillis()) }
@@ -88,6 +120,8 @@ class GuideService : Service() {
         job = scope.launch {
             lastFix = SystemClock.elapsedRealtime()
             nav.withLock { restart() }
+            regions = try { app.core.regions() } catch (_: CoreError) { emptyList() }
+            Guide.state.value?.session?.route?.steps?.firstOrNull()?.let { prepareTurn(0) }
             launch {
                 while (true) {
                     delay(1_000)
@@ -137,18 +171,21 @@ class GuideService : Service() {
                 weakGps = NavEvent.WeakGps in view.events || (old.weakGps && fix.acc > 30),
             )
             Guide.state.value = next
+            val warning = watch(next)
+            if (view.step != old.view?.step) prepareTurn(view.step)
             if (view.step != old.view?.step || lastFix - lastSave >= 10_000) {
                 app.store.save(next.session)
                 lastSave = lastFix
             }
             // Schwaches GPS nur beim Wechsel melden, nicht bei jedem Fix.
-            announce(view.events.filter { it != NavEvent.WeakGps || !old.weakGps })
+            announce(view.events.filter { it != NavEvent.WeakGps || !old.weakGps }, warning)
             if (view.state.arrived || NavEvent.Arrived in view.events) {
                 Guide.end(this, arrived = true)
                 return
             }
         }
         reroute(fix)
+        traffic()
     }
 
     private fun reroute(fix: Fix) {
@@ -156,23 +193,31 @@ class GuideService : Service() {
         val now = SystemClock.elapsedRealtime()
         if (!mayReroute(s.session.route.kind, s.view?.offRoute == true, s.rerouting, now, lastReroute)) return
         lastReroute = now
-        Guide.state.value = s.copy(rerouting = true)
+        // Ohne neue Route oder wieder auf der alten: alles bleibt, die Anzeige führt zurück.
+        replace(fix) { it.view?.offRoute == true }
+    }
+
+    private suspend fun fresh(s: GuideState, fix: Fix): Route? = try {
+        app.core.route(
+            RouteReq(
+                fix.at, s.session.route.line.last(), s.session.profile, app.store.settings().taste,
+                System.currentTimeMillis() / 1000, only = s.session.route.kind, heading = fix.bearing, live = liveFor(s.traffic),
+            ),
+        ).routes.firstOrNull()
+    } catch (_: CoreError) {
+        null
+    }
+
+    /** Rechnet vom Standort neu und tauscht die Route, wenn `still` danach noch gilt. */
+    private fun replace(fix: Fix, still: (GuideState) -> Boolean) {
+        val s = Guide.state.value ?: return
+        Guide.state.value = s.copy(rerouting = true, offer = null)
         // Kind des laufenden Jobs: stirbt mit der Führung, hält aber die Standorte nicht auf.
         scope.launch(job!!) {
-            val route = try {
-                app.core.route(
-                    RouteReq(
-                        fix.at, s.session.route.line.last(), s.session.profile, app.store.settings().taste,
-                        System.currentTimeMillis() / 1000, only = s.session.route.kind, heading = fix.bearing,
-                    ),
-                ).routes.firstOrNull()
-            } catch (_: CoreError) {
-                null
-            }
+            val route = fresh(s, fix)
             nav.withLock {
                 val cur = Guide.state.value ?: return@withLock
-                // Ohne neue Route oder wieder auf der alten: alles bleibt, die Anzeige führt zurück.
-                if (route == null || cur.view?.offRoute != true) {
+                if (route == null || !still(cur)) {
                     Guide.state.value = cur.copy(rerouting = false)
                     return@withLock
                 }
@@ -184,7 +229,8 @@ class GuideService : Service() {
                     Guide.state.value = cur.copy(rerouting = false)
                     return@withLock
                 }
-                Guide.state.value = cur.copy(session = session, view = view, rerouting = false, heading = view.bearing)
+                baselineS = ahead(cur.traffic, route.line, 0.0).delayS
+                Guide.state.value = cur.copy(session = session, view = view, rerouting = false, heading = view.bearing, cameras = emptyList(), alert = null, offer = null)
                 app.store.save(session)
                 if (cur.voice) announcer.say(getString(R.string.guide_new_route))
                 announcer.buzz(Buzz.TICK)
@@ -192,7 +238,90 @@ class GuideService : Service() {
         }
     }
 
-    private fun announce(events: List<NavEvent>) {
+    private fun answer(take: Boolean) {
+        val s = Guide.state.value ?: return
+        if (s.offer == null) return
+        val fix = s.fix
+        if (take && fix != null) replace(fix) { true } else Guide.state.value = s.copy(offer = null)
+    }
+
+    /** Blitzer zum aktuellen Standort. Liefert die Ansage, wenn gerade eine fällig ist. */
+    private suspend fun watch(s: GuideState): Pair<String, Boolean>? {
+        if (s.session.profile != Profile.CAR) return null
+        val view = s.view ?: return null
+        val route = s.session.route
+        if (route !== camerasFor) {
+            camerasFor = route
+            alerts.reset()
+            cameras = try { app.core.cameras(CameraReq(route = Line(route.line))) } catch (_: CoreError) { emptyList() }
+        }
+        val on = app.store.settings().warnsAt(countryAt(regions, view.at))
+        val fix = s.fix
+        val kmh = (fix?.speed ?: 0.0) * 3.6
+        val alert = if (!on || view.offRoute || fix == null) null else alerts.next(
+            cameraPoints(cameras), view.state.m, kmh, limitAt(route, view.state.m).limitKmh, fix.elapsedMs / 1000.0,
+        )
+        Guide.state.value = (Guide.state.value ?: return null).copy(cameras = if (on) cameras else emptyList(), alert = alert)
+        if (alert == null || !alert.playTone || alert.stage == AlertStage.Passed) return null
+        announcer.buzz(Buzz.ALERT)
+        val near = alert.stage == AlertStage.Near
+        if (!near) announcer.prepare(resources.cameraSentence(true, 0.0, 0, alert.speeding))
+        return resources.cameraSentence(near, alert.distanceM, alert.camera.limitKmh, alert.speeding) to near
+    }
+
+    /** Alle drei Minuten, vom Standort getaktet: ein Zeitgeber stünde bei ausgeschaltetem Bildschirm. */
+    private fun traffic() {
+        val s = Guide.state.value ?: return
+        if (s.session.profile != Profile.CAR || !app.store.settings().liveTraffic) {
+            if (s.traffic.isNotEmpty() || s.offer != null) Guide.state.value = s.copy(traffic = emptyList(), offer = null)
+            return
+        }
+        val view = s.view ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (view.offRoute || s.rerouting || now - lastTraffic < TRAFFIC_MS) return
+        lastTraffic = now
+        val box = boxAhead(s.session.route.line, view.state.m) ?: return
+        motorways = roads(s.session.route, view.step)
+        scope.launch(job!!) {
+            live.refresh(box)
+            consider()
+        }
+    }
+
+    private suspend fun consider() {
+        val s = Guide.state.value ?: return
+        val view = s.view ?: return
+        val fix = s.fix ?: return
+        val events = live.state.value.events
+        val with = s.copy(traffic = events)
+        Guide.state.value = with
+        val here = ahead(events, s.session.route.line, view.state.m)
+        baselineS = minOf(baselineS, here.delayS)
+        if (s.offer != null && !here.closed && here.delayS < 120) Guide.state.value = with.copy(offer = null)
+        // Ein Rundweg hat kein Ziel, zu dem man anders käme.
+        if (s.session.route.kind == Kind.ROUND || !worthAsking(here, baselineS, knownClosed, view.leftS)) return
+        val other = fresh(with, fix) ?: return
+        val saved = gain(here, view.leftS, ahead(events, other.line, 0.0), other.durS) ?: return
+        nav.withLock {
+            val cur = Guide.state.value ?: return
+            if (cur.session.route !== s.session.route || cur.rerouting || cur.view?.offRoute != false) return
+            baselineS = here.delayS
+            knownClosed = knownClosed + here.closedIds
+            val offer = Offer(saved, here.closed)
+            Guide.state.value = cur.copy(offer = offer)
+            if (cur.voice) announcer.say(resources.offerSentence(offer))
+            announcer.buzz(Buzz.ALERT)
+        }
+    }
+
+    /** Die „Jetzt“-Ansage der Abbiegung ist im Voraus bekannt; die Vorankündigung nennt eine Entfernung und nicht. */
+    private fun prepareTurn(step: Int) {
+        val s = Guide.state.value ?: return
+        if (!s.voice) return
+        resources.spoken(NavEvent.TurnAhead(step, 2, 0.0), s.session.route, s.session.profile, s.fix?.speed)?.let(announcer::prepare)
+    }
+
+    private fun announce(events: List<NavEvent>, warning: Pair<String, Boolean>? = null) {
         val s = Guide.state.value ?: return
         val list = ordered(events)
         // Ein Muster je Standort, sonst bricht das zweite das erste ab.
@@ -205,7 +334,12 @@ class GuideService : Service() {
                 NavEvent.BackOnRoute -> Buzz.TICK
             }
         }?.let(announcer::buzz)
-        if (s.voice) list.forEach { e -> resources.spoken(e, s.session.route, s.session.profile, s.fix?.speed)?.let(announcer::say) }
+        if (!s.voice) return
+        // Ein Satz je Standort: die Stimme hält nur eine wartende Ansage.
+        val said = list.mapNotNull { resources.spoken(it, s.session.route, s.session.profile, s.fix?.speed) } + listOfNotNull(warning?.first)
+        if (said.isEmpty()) return
+        val urgent = warning?.second == true || list.any { it is NavEvent.TurnAhead && it.stage >= 2 || it == NavEvent.OffRoute }
+        announcer.say(said.joinToString(" "), urgent)
     }
 
     private fun setVoice(on: Boolean) {
@@ -215,7 +349,7 @@ class GuideService : Service() {
 
     private fun update(s: GuideState?) {
         if (s == null) return
-        val key = describe(s).let { "${it.title}|${it.text}|${it.short}|${it.progress / 20}|${s.voice}" }
+        val key = describe(s).let { "${it.title}|${it.text}|${it.short}|${it.progress / 20}|${s.voice}|${s.offer}" }
         if (key == shown) return
         shown = key
         getSystemService(NotificationManager::class.java).notify(ID, notification(s))
@@ -237,7 +371,7 @@ class GuideService : Service() {
             step == null -> getString(R.string.guide_straight)
             else -> getString(R.string.guide_note_step, if (v.stepDistM < 20) getString(R.string.guide_now) else resources.distance(v.stepDistM), resources.instruction(step))
         }
-        val text = if (s.weakGps) getString(R.string.guide_weak_gps) else rest
+        val text = s.offer?.let { resources.offerSentence(it) } ?: if (s.weakGps) getString(R.string.guide_weak_gps) else rest
         val icon = if (v.offRoute) R.drawable.ic_warning else step?.turn?.icon ?: R.drawable.ic_t_straight
         val short = if (v.offRoute) "" else if (v.stepDistM < 20) getString(R.string.guide_now) else resources.distance(v.stepDistM)
         return Lines(title, text, short, icon, (total - v.leftM.toInt()).coerceIn(0, total), total)
@@ -263,6 +397,7 @@ class GuideService : Service() {
             ).build(),
         )
         action(VOICE, if (s.voice) R.drawable.ic_mute else R.drawable.ic_voice, if (s.voice) R.string.guide_voice_off else R.string.guide_voice_on)
+        if (s.offer != null) action(TAKE, R.drawable.ic_route, R.string.drive_take)
         action(STOP, R.drawable.ic_close, R.string.guide_end)
         if (Build.VERSION.SDK_INT >= 36) {
             b.setStyle(

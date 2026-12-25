@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_say_camera_now">Blitzer jetzt.</string>
+    <string name="drive_say_camera">Blitzer in %1$d Metern.</string>
+    <string name="drive_say_camera_limit">Blitzer in %1$d Metern, erlaubt sind %2$d.</string>
+    <string name="drive_say_slow">Du bist zu schnell.</string>
+    <string name="drive_offer_closed">Vor dir ist gesperrt. Es gibt einen anderen Weg.</string>
+    <string name="drive_take">Neuen Weg nehmen</string>
+    <string name="drive_keep">Auf diesem Weg bleiben</string>
+    <string name="drive_camera">Blitzer</string>
+    <string name="drive_too_fast">Zu schnell</string>
+    <string name="drive_limit">erlaubt</string>
+    <string name="drive_limit_assumed">üblich erlaubt</string>
+    <string name="drive_no_limit">ohne Limit</string>
+    <string name="drive_speed">km/h</string>
+    <plurals name="drive_offer_jam">
+        <item quantity="one">Stau vor dir. Ein anderer Weg spart %d Minute.</item>
+        <item quantity="other">Stau vor dir. Ein anderer Weg spart %d Minuten.</item>
+    </plurals>
+    <string name="drive_exit">Ausfahrt %1$s</string>
+    <string name="drive_title">Fahren</string>
+    <string name="drive_voice">Stimme</string>
+    <string name="drive_female">Weiblich</string>
+    <string name="drive_male">Männlich</string>
+    <string name="drive_model_about">Klingt natürlicher als die Systemstimme und spricht auf deinem Gerät.</string>
+    <string name="drive_model_on">Natürliche Stimme ist geladen</string>
+    <string name="drive_model_off">Es spricht die Stimme des Systems</string>
+    <string name="drive_model_load">Stimme laden, %1$s</string>
+    <string name="drive_model_delete">Stimme löschen</string>
+    <string name="drive_notice_title">Bedingungen der Stimme</string>
+    <string name="drive_notice_who">Die %1$s kommen von GitHub. GitHub sieht deine IP-Adresse und dass du diese Stimme holst.</string>
+    <string name="drive_error_net">Laden fehlgeschlagen. Prüf die Verbindung und versuch es noch einmal.</string>
+    <string name="drive_error_space">Nicht genug Speicherplatz.</string>
+    <string name="drive_error_corrupt">Die Datei war beschädigt. Versuch es noch einmal.</string>
+    <string name="drive_online">Online</string>
+    <string name="drive_map">Online-Karte</string>
+    <string name="drive_map_who">Füllt die Karte außerhalb deiner Regionen. OpenFreeMap sieht deine IP-Adresse und welchen Ausschnitt du ansiehst.</string>
+    <string name="drive_traffic">Live-Verkehr beim Fahren</string>
+    <string name="drive_traffic_who">Alle drei Minuten während der Führung. Die Autobahn GmbH (Deutschland) erfährt die Autobahnnummern deiner Route. Spanien, die Niederlande und New York liefern ganze Listen und erfahren nichts über deine Route. Alle sehen deine IP-Adresse.</string>
+    <string name="drive_cameras">Blitzer</string>
+    <string name="drive_cameras_about">Die Standorte kommen mit der Region und werden auf deinem Gerät geprüft. Gesendet wird nichts. Das Recht ist je Land verschieden, und du verantwortest, was du einschaltest.</string>
+    <string name="drive_cameras_none">Lade eine Region, um das für ihr Land einzustellen.</string>
+    <string name="drive_law_fixed">Feste Anlagen dürfen angesagt werden (%1$s).</string>
+    <string name="drive_law_forbidden">Warnen während der Fahrt ist verboten (%1$s).</string>
+    <string name="drive_law_unknown">Das Recht hier haben wir nicht geprüft.</string>
+</resources>
