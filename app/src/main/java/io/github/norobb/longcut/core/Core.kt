@@ -82,13 +82,7 @@ class Core(root: File) {
 
         private fun connect(root: File): (ByteArray) -> ByteArray? {
             val h = Native.open(root.path)
-            val native = { req: ByteArray -> Native.call(h, req) }
-            // Nur bis echte Regionsdaten vorliegen: Attrappe aus src/debug für Suche und Routen.
-            if (BuildConfig.DEBUG && root.walk().maxDepth(2).none { it.name == "graph.bin" }) {
-                @Suppress("UNCHECKED_CAST")
-                return Class.forName("io.github.norobb.longcut.core.Fake").constructors.first().newInstance(root, native) as (ByteArray) -> ByteArray?
-            }
-            return native
+            return { req -> Native.call(h, req) }
         }
     }
 }
