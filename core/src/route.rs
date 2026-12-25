@@ -791,11 +791,11 @@ impl Region {
         for kind in wanted {
             let mut path = find(kind)?;
             let mut route = describe::route(self, &ctx, kind, &self.pieces(&l, &path));
-            // „Am schönsten“ darf nie länger und zugleich weniger schön sein als „ausgewogen“.
+            // „Am schönsten“ darf nie weniger schön sein als „ausgewogen“.
             if kind == Kind::Scenic {
                 let mid = find(Kind::Balanced)?;
                 let other = describe::route(self, &ctx, kind, &self.pieces(&l, &mid));
-                if beats(&other, &route) {
+                if other.beauty >= route.beauty {
                     (path, route) = (mid, other);
                 }
             }
