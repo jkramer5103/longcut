@@ -1,5 +1,5 @@
 [package]
-name = "umweg-core"
+name = "longcut-core"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true

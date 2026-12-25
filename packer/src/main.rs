@@ -1,16 +1,16 @@
 //! Regionen packen und ansehen.
-//!   umweg-packer graph --region <id> --data <dir> --out <dir>   schreibt <out>/graph.bin
-//!   umweg-packer stats <graph.bin>
-//!   umweg-packer geojson <graph.bin> --bbox S,W,N,O             Kanten und Punkte nach stdout
+//!   longcut-packer graph --region <id> --data <dir> --out <dir>   schreibt <out>/graph.bin
+//!   longcut-packer stats <graph.bin>
+//!   longcut-packer geojson <graph.bin> --bbox S,W,N,O             Kanten und Punkte nach stdout
 
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, error::Error, path::{Path, PathBuf}, time::Instant};
-use umweg_core::api::{Profile, Taste};
-use umweg_core::cost::Ctx;
-use umweg_core::format::{Class, Edge, Graph, Meta, Node, PoiKind, access, feat, flag};
-use umweg_packer::access::Land;
-use umweg_packer::features::{Env, Model};
-use umweg_packer::{graph, osm::Osm, pois};
+use longcut_core::api::{Profile, Taste};
+use longcut_core::cost::Ctx;
+use longcut_core::format::{Class, Edge, Graph, Meta, Node, PoiKind, access, feat, flag};
+use longcut_packer::access::Land;
+use longcut_packer::features::{Env, Model};
+use longcut_packer::{graph, osm::Osm, pois};
 
 type Res<T> = Result<T, Box<dyn Error>>;
 

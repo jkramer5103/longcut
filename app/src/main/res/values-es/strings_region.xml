@@ -15,8 +15,8 @@
     <string name="region_err_net">Sin conexión. Lo descargado se conserva.</string>
     <string name="region_err_space">No hay espacio suficiente. Libera sitio e inténtalo de nuevo.</string>
     <string name="region_err_corrupt">Un archivo llegó dañado. Reanuda para descargarlo otra vez.</string>
-    <string name="region_err_import">El archivo está dañado o no es una región de Umweg.</string>
-    <string name="region_no_server">Esta app no tiene servidor de descargas. Importa un archivo de región (.umweg).</string>
+    <string name="region_err_import">El archivo está dañado o no es una región de Longcut.</string>
+    <string name="region_no_server">Esta app no tiene servidor de descargas. Importa un archivo de región (.longcut).</string>
     <string name="region_asking">Buscando regiones</string>
     <string name="region_unreachable">No se puede contactar con el servidor; ahora no hay nada que descargar.</string>
     <string name="region_none_offered">El servidor aún no ofrece regiones.</string>

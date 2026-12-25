@@ -37,7 +37,7 @@ Zeit, Sicherheitszeit (gilt auch für „Direkt“) und Unlust. Gefährliche Str
 - Befehle kurz halten: Langes teilen und parallel oder im Hintergrund, höchstens ein schwerer Build gleichzeitig (4 Kerne, geteilter Server).
 
 ## Vertrag App ↔ Kern
-Kotlin-Klasse `app.umweg.core.Native` (Bibliothek `libumweg.so`, Crate `jni/`):
+Kotlin-Klasse `io.github.norobb.longcut.core.Native` (Bibliothek `liblongcut.so`, Crate `jni/`):
 ```kotlin
 object Native {
     external fun open(root: String): Long          // Ordner mit <id>/graph.bin usw.; 0 = Fehler
@@ -64,5 +64,5 @@ Anfrage `{"m":"<Methode>","p":{…}}`, Antwort `{"ok":…}` oder `{"err":"<Err>"
 Der Server bietet dieselben `route`/`round`-Aufrufe unter `POST /v1/call`.
 
 ## App
-- Paket `app.umweg`, minSdk 29, targetSdk 37, nur `arm64-v8a` (Release) und zusätzlich `x86_64` (Debug, Emulator).
+- Paket `io.github.norobb.longcut`, minSdk 29, targetSdk 37, nur `arm64-v8a` (Release) und zusätzlich `x86_64` (Debug, Emulator).
 - Regionspakete unter `filesDir/regions/<id>/`. Karte und Relief per `pmtiles://file://…`.

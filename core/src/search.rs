@@ -8,7 +8,7 @@ use fst::{Automaton, IntoStreamer, Map, MapBuilder, Streamer};
 use std::collections::{BTreeMap, HashMap};
 use std::{fs::File, io, path::Path, sync::LazyLock};
 
-pub const MAGIC: [u8; 8] = *b"UMWEGS\0\x01";
+pub const MAGIC: [u8; 8] = *b"LCFIND\0\x01";
 /// `Entry::place` ohne übergeordneten Ort.
 pub const NONE: u32 = u32::MAX;
 /// Kennzeichnet in Trefferlisten eine Kategorie statt eines Eintrags.
@@ -759,7 +759,7 @@ mod tests {
     }
 
     fn open(bytes: &[u8], tag: &str) -> io::Result<Search> {
-        let path = std::env::temp_dir().join(format!("umweg-search-{}-{tag}", std::process::id()));
+        let path = std::env::temp_dir().join(format!("longcut-search-{}-{tag}", std::process::id()));
         std::fs::write(&path, bytes)?;
         let s = Search::open(&path);
         std::fs::remove_file(&path)?;

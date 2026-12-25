@@ -25,7 +25,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
-        android:theme="@style/Theme.Umweg">
+        android:theme="@style/Theme.Longcut">
         <activity
             android:name=".MainActivity"
             android:exported="true"

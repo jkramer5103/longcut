@@ -1,5 +1,5 @@
 #!/bin/bash
-# Baut libumweg.so für Handy und Emulator nach app/src/main/jniLibs (nicht in Git).
+# Baut liblongcut.so für Handy und Emulator nach app/src/main/jniLibs (nicht in Git).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
@@ -11,6 +11,6 @@ for pair in aarch64:arm64-v8a x86_64:x86_64; do
   linker=CARGO_TARGET_$(echo "$target" | tr a-z- A-Z_)_LINKER
   # 16-KB-Seiten sind ab Android 15 Pflicht auf manchen Geräten.
   env "$linker=$bin/${target}29-clang" RUSTFLAGS="-C link-arg=-Wl,-z,max-page-size=16384" \
-    nice cargo build --release -p umweg-jni --target "$target" --jobs "${JOBS:-8}"
-  install -D "target/$target/release/libumweg.so" "app/src/main/jniLibs/$abi/libumweg.so"
+    nice cargo build --release -p longcut-jni --target "$target" --jobs "${JOBS:-8}"
+  install -D "${CARGO_TARGET_DIR:-target}/$target/release/liblongcut.so" "app/src/main/jniLibs/$abi/liblongcut.so"
 done

@@ -11,7 +11,7 @@
     <string name="home_credit_desc">© OpenStreetMap, show data sources</string>
     <string name="home_no_region">Download a region first. Map, search and routes then work offline.</string>
     <string name="home_load_region">Download region</string>
-    <string name="home_ask">Umweg uses your location to plan routes from where you are and to guide you.</string>
+    <string name="home_ask">Longcut uses your location to plan routes from where you are and to guide you.</string>
     <string name="home_allow">Allow location</string>
     <string name="home_blocked">Location access is denied. You can allow it in the app settings.</string>
     <string name="home_app_settings">Open app settings</string>

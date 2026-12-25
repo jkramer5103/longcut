@@ -4,8 +4,8 @@ use crate::osm::{Bbox, Osm, Tags, tag};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
-use umweg_core::format::{self, Node};
-use umweg_core::search::{Entry, House, NONE, Raw, house_number, index_words, is_core, kind, words};
+use longcut_core::format::{self, Node};
+use longcut_core::search::{Entry, House, NONE, Raw, house_number, index_words, is_core, kind, words};
 
 /// Gemeinden am Rand reichen über den Ausschnitt hinaus; ihre Grenzen müssen geschlossen sein.
 const PAD: f64 = 0.12;
@@ -566,7 +566,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     for f in &found {
         {
             let name = f.names.first().unwrap_or(&"");
-            let near = match umweg_core::search::KINDS[f.kind as usize].0 {
+            let near = match longcut_core::search::KINDS[f.kind as usize].0 {
                 "station" | "stop" | "beach" | "park" | "water" | "harbour" => 400.0,
                 _ => 100.0,
             };

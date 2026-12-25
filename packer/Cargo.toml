@@ -1,12 +1,12 @@
 [package]
-name = "umweg-packer"
+name = "longcut-packer"
 version.workspace = true
 edition.workspace = true
 license-file.workspace = true
 publish.workspace = true
 
 [dependencies]
-umweg-core.workspace = true
+longcut-core.workspace = true
 osmpbf = "0.3"
 rayon = "1"
 tiff = "0.11"

@@ -2,7 +2,7 @@
 //! Antwort je Zeile wie `Engine::call`: `{"ok":…}` oder `{"err":…}`.
 
 use std::{error::Error, io, path::Path, time::Instant};
-use umweg_core::{api::RouteReq, format::Graph, route::Region};
+use longcut_core::{api::RouteReq, format::Graph, route::Region};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let file = std::env::args().nth(1).ok_or("Aufruf: route <graph.bin> < anfragen.jsonl")?;

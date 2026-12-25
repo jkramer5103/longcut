@@ -4,8 +4,8 @@
 //!   search eval <hamburg|denia> <search.bin>   Prüfliste, automatische Tippfehler, Antwortzeiten
 
 use std::{error::Error, path::Path, time::Instant};
-use umweg_core::api::{Hit, LatLon, SearchReq};
-use umweg_core::search::Search;
+use longcut_core::api::{Hit, LatLon, SearchReq};
+use longcut_core::search::Search;
 
 fn numbers<const N: usize>(s: &str) -> Result<[f64; N], Box<dyn Error>> {
     let v: Vec<f64> = s.split(',').map(str::parse).collect::<Result<_, _>>()?;
@@ -18,7 +18,7 @@ fn show(h: &Hit) -> String {
 
 /// Rang (ab 1) des erwarteten Treffers unter den ersten 10.
 fn check_list(s: &Search, near: LatLon, list: &str) {
-    let norm = |t: &str| umweg_core::search::words(t).join(" ");
+    let norm = |t: &str| longcut_core::search::words(t).join(" ");
     let (mut n, mut first, mut third) = (0, 0, 0);
     for line in list.lines().map(str::trim).filter(|l| !l.is_empty()) {
         let [q, kind, name, area] = line.split('|').map(str::trim).collect::<Vec<_>>()[..] else { panic!("Zeile: {line}") };
@@ -107,7 +107,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         ["build", bbox, out, ref files @ ..] if !files.is_empty() => {
             let t = Instant::now();
             let files: Vec<_> = files.iter().map(Into::into).collect();
-            let bytes = umweg_packer::search::build(&files, numbers(bbox)?)?;
+            let bytes = longcut_packer::search::build(&files, numbers(bbox)?)?;
             std::fs::write(format!("{out}.tmp"), &bytes)?;
             std::fs::rename(format!("{out}.tmp"), out)?;
             println!("{out}: {} Byte in {:.1} s", bytes.len(), t.elapsed().as_secs_f64());

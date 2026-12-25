@@ -15,8 +15,8 @@
     <string name="region_err_net">No connection. What you have downloaded is kept.</string>
     <string name="region_err_space">Not enough storage. Free up space and try again.</string>
     <string name="region_err_corrupt">A file arrived damaged. Resume to download it again.</string>
-    <string name="region_err_import">This file is damaged or is not an Umweg region.</string>
-    <string name="region_no_server">This app has no download server. Import a region file (.umweg).</string>
+    <string name="region_err_import">This file is damaged or is not a Longcut region.</string>
+    <string name="region_no_server">This app has no download server. Import a region file (.longcut).</string>
     <string name="region_asking">Looking for regions</string>
     <string name="region_unreachable">The server cannot be reached, so there is nothing to download right now.</string>
     <string name="region_none_offered">The server offers no regions yet.</string>

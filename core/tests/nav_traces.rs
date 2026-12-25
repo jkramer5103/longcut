@@ -1,8 +1,8 @@
 //! Führung gegen erzeugte GPS-Spuren mit zeitlich korreliertem Rauschen. Alles deterministisch.
-//! Messwerte: `cargo test --release -p umweg-core --test nav_traces -- --nocapture`.
+//! Messwerte: `cargo test --release -p longcut-core --test nav_traces -- --nocapture`.
 
-use umweg_core::api::*;
-use umweg_core::nav::Nav;
+use longcut_core::api::*;
+use longcut_core::nav::Nav;
 
 type P = (f64, f64); // Meter Ost, Nord
 const ORIGIN: LatLon = [53.55, 9.99];

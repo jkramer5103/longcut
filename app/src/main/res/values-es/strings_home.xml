@@ -11,7 +11,7 @@
     <string name="home_credit_desc">© OpenStreetMap, ver fuentes de datos</string>
     <string name="home_no_region">Descarga primero una región. Después, el mapa, la búsqueda y las rutas funcionan sin internet.</string>
     <string name="home_load_region">Descargar región</string>
-    <string name="home_ask">Umweg usa tu ubicación para planear rutas desde donde estás y para guiarte.</string>
+    <string name="home_ask">Longcut usa tu ubicación para planear rutas desde donde estás y para guiarte.</string>
     <string name="home_allow">Permitir ubicación</string>
     <string name="home_blocked">El acceso a la ubicación está denegado. Puedes permitirlo en los ajustes de la app.</string>
     <string name="home_app_settings">Abrir ajustes de la app</string>

@@ -10,10 +10,10 @@
     <string name="settings_learned_less">Mag weniger: %1$s</string>
     <string name="settings_learned_how">Aus deinen Bewertungen und den Wegen, die du gehst. Das bleibt auf deinem Gerät.</string>
     <string name="settings_learned_nothing">Noch nichts gelernt</string>
-    <string name="settings_learned_nothing_hint">Bewerte einen Weg, dann passt sich Umweg an deinen Geschmack an.</string>
+    <string name="settings_learned_nothing_hint">Bewerte einen Weg, dann passt sich Longcut an deinen Geschmack an.</string>
     <string name="settings_reset">Gelerntes zurücksetzen</string>
     <string name="settings_reset_title">Gelerntes zurücksetzen?</string>
-    <string name="settings_reset_text">Umweg vergisst, was es aus deinen Bewertungen und Wegen gelernt hat. Deine Vorlieben und gespeicherten Wege bleiben.</string>
+    <string name="settings_reset_text">Longcut vergisst, was es aus deinen Bewertungen und Wegen gelernt hat. Deine Vorlieben und gespeicherten Wege bleiben.</string>
     <string name="settings_reset_confirm">Zurücksetzen</string>
     <string name="settings_feat_sea">Meer</string>
     <string name="settings_feat_water">Wasser</string>
@@ -33,7 +33,7 @@
     <string name="settings_language">App-Sprache</string>
     <string name="settings_privacy">Privatsphäre</string>
     <string name="settings_privacy_text">Alles bleibt auf deinem Gerät. An den eigenen Server geht nur etwas, wenn du eine zu lange Strecke dort berechnen lässt oder Regionen lädst.</string>
-    <string name="settings_about">Über Umweg</string>
+    <string name="settings_about">Über Longcut</string>
     <string name="settings_sources">Datenquellen und Lizenzen</string>
     <string name="settings_version">Version</string>
 </resources>

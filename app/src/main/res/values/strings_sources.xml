@@ -24,6 +24,6 @@
     <string name="sources_android">Building blocks of the app</string>
     <string name="sources_rust">Building blocks of the route calculation</string>
     <string name="sources_fst">Index for the search</string>
-    <string name="sources_umweg">Source code of Umweg</string>
+    <string name="sources_longcut">Source code of Longcut</string>
     <string name="sources_web">Open website</string>
 </resources>

@@ -10,8 +10,8 @@
     <string name="walk_yes">Yes, beautiful</string>
     <string name="walk_no">Not really</string>
     <string name="walk_noted">Noted.</string>
-    <string name="walk_noted_more">Noted. Umweg will lean towards ways like this.</string>
-    <string name="walk_noted_less">Noted. Umweg will lean away from ways like this.</string>
+    <string name="walk_noted_more">Noted. Longcut will lean towards ways like this.</string>
+    <string name="walk_noted_less">Noted. Longcut will lean away from ways like this.</string>
     <string name="walk_done">Done</string>
     <string name="walk_total">%1$s, %2$s</string>
     <string name="walk_distance_time">%1$s in %2$s</string>
@@ -39,10 +39,10 @@
     <string name="walk_why_lit">Lit paths</string>
     <string name="walk_delete">Delete walk</string>
     <string name="walk_delete_title">Delete this walk?</string>
-    <string name="walk_delete_text">It will be removed from this phone for good. What Umweg learned from your answer stays.</string>
+    <string name="walk_delete_text">It will be removed from this phone for good. What Longcut learned from your answer stays.</string>
     <string name="share_open">Share</string>
     <string name="share_title">Share route</string>
-    <string name="share_generic_name">Umweg route</string>
+    <string name="share_generic_name">Longcut route</string>
     <string name="share_hide_start">Hide start</string>
     <string name="share_hide_end">Hide destination</string>
     <string name="share_hide_both">Hide start and finish</string>

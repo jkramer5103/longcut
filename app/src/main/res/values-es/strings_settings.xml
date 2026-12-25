@@ -10,10 +10,10 @@
     <string name="settings_learned_less">Te gusta menos: %1$s</string>
     <string name="settings_learned_how">Sale de tus valoraciones y de los caminos que eliges. Se queda en tu dispositivo.</string>
     <string name="settings_learned_nothing">Aún no se ha aprendido nada</string>
-    <string name="settings_learned_nothing_hint">Valora un paseo y Umweg se ajustará a tus gustos.</string>
+    <string name="settings_learned_nothing_hint">Valora un paseo y Longcut se ajustará a tus gustos.</string>
     <string name="settings_reset">Borrar lo aprendido</string>
     <string name="settings_reset_title">¿Borrar lo aprendido?</string>
-    <string name="settings_reset_text">Umweg olvidará lo que ha aprendido de tus valoraciones y rutas. Tus preferencias y paseos guardados se conservan.</string>
+    <string name="settings_reset_text">Longcut olvidará lo que ha aprendido de tus valoraciones y rutas. Tus preferencias y paseos guardados se conservan.</string>
     <string name="settings_reset_confirm">Borrar</string>
     <string name="settings_feat_sea">mar</string>
     <string name="settings_feat_water">agua</string>

@@ -4,8 +4,8 @@
 
 use rayon::prelude::*;
 use std::{error::Error, io::Write, path::Path, time::Instant};
-use umweg_core::format::Node;
-use umweg_packer::features::{Env, Shapes};
+use longcut_core::format::Node;
+use longcut_packer::features::{Env, Shapes};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let a: Vec<String> = std::env::args().skip(1).collect();

@@ -24,6 +24,6 @@
     <string name="sources_android">Bausteine der App</string>
     <string name="sources_rust">Bausteine der Routenberechnung</string>
     <string name="sources_fst">Index für die Suche</string>
-    <string name="sources_umweg">Quellcode von Umweg</string>
+    <string name="sources_longcut">Quellcode von Longcut</string>
     <string name="sources_web">Website öffnen</string>
 </resources>

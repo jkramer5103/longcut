@@ -3,9 +3,9 @@
 use crate::graph::rings;
 use crate::osm::{Osm, Tags, tag};
 use std::collections::HashMap;
-use umweg_core::cost::dist;
-use umweg_core::format::{Edge, Node, Poi, PoiKind, Raw, access};
-use umweg_core::route::{deg, project};
+use longcut_core::cost::dist;
+use longcut_core::format::{Edge, Node, Poi, PoiKind, Raw, access};
+use longcut_core::route::{deg, project};
 
 pub fn wants(t: &Tags) -> bool {
     kind(t).is_some()

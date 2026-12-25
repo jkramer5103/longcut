@@ -484,7 +484,7 @@ impl Region {
         if out.routes.is_empty() { Err(Err::NoRoute) } else { Ok(out) }
     }
 
-    /// Summe von `w` entlang der Baumwege zu jedem Knoten.
+    /// Summe von `w` entlang der Balongcute zu jedem Knoten.
     fn along(&self, l: &Local, t: &crate::solve::Tree, w: impl Fn(&Arc) -> f64) -> Vec<f64> {
         let mut order: Vec<u32> = (0..l.sub.n as u32).filter(|&n| t.dist[n as usize].is_finite()).collect();
         order.sort_unstable_by(|a, b| t.dist[*a as usize].total_cmp(&t.dist[*b as usize]));

@@ -10,8 +10,8 @@
     <string name="walk_yes">Sí, bonito</string>
     <string name="walk_no">No mucho</string>
     <string name="walk_noted">Anotado.</string>
-    <string name="walk_noted_more">Anotado. Umweg buscará más caminos así.</string>
-    <string name="walk_noted_less">Anotado. Umweg evitará un poco caminos así.</string>
+    <string name="walk_noted_more">Anotado. Longcut buscará más caminos así.</string>
+    <string name="walk_noted_less">Anotado. Longcut evitará un poco caminos así.</string>
     <string name="walk_done">Listo</string>
     <string name="walk_total">%1$s, %2$s</string>
     <string name="walk_distance_time">%1$s en %2$s</string>
@@ -39,10 +39,10 @@
     <string name="walk_why_lit">Caminos iluminados</string>
     <string name="walk_delete">Borrar camino</string>
     <string name="walk_delete_title">¿Borrar este camino?</string>
-    <string name="walk_delete_text">Se eliminará de este teléfono para siempre. Lo que Umweg aprendió de tu respuesta se conserva.</string>
+    <string name="walk_delete_text">Se eliminará de este teléfono para siempre. Lo que Longcut aprendió de tu respuesta se conserva.</string>
     <string name="share_open">Compartir</string>
     <string name="share_title">Compartir ruta</string>
-    <string name="share_generic_name">Ruta de Umweg</string>
+    <string name="share_generic_name">Ruta de Longcut</string>
     <string name="share_hide_start">Ocultar la salida</string>
     <string name="share_hide_end">Ocultar el destino</string>
     <string name="share_hide_both">Ocultar principio y final</string>

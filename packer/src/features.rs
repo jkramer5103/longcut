@@ -5,7 +5,7 @@ use crate::osm::{Bbox, Osm, Rel, Tags, Way, tag};
 use crate::raster::{Grid, Sums, Xy};
 use rayon::prelude::*;
 use std::{error::Error, path::{Path, PathBuf}};
-use umweg_core::format::{Node, feat};
+use longcut_core::format::{Node, feat};
 
 type Res<T> = Result<T, Box<dyn Error>>;
 

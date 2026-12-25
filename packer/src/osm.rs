@@ -4,7 +4,7 @@ use osmpbf::{BlobDecode, BlobReader, Element, RelMemberType};
 use rayon::prelude::*;
 use std::collections::HashSet;
 use std::path::PathBuf;
-use umweg_core::format::Node;
+use longcut_core::format::Node;
 
 pub type Tags = Vec<(Box<str>, Box<str>)>;
 

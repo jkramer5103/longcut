@@ -2,7 +2,7 @@
 """Vergleicht unsere direkte Route mit Valhalla auf denselben Zufallspaaren (Ergebnis: docs/ROUTING-VERGLEICH.md).
 
 compare-valhalla.py <graph.bin> <route-Programm> <Valhalla-URL> [--n 200] [--seed 1] [--out fälle.json]
-Das Programm entsteht mit: cargo build --release -p umweg-core --example route
+Das Programm entsteht mit: cargo build --release -p longcut-core --example route
 """
 import argparse, collections, json, math, random, struct, subprocess, urllib.error, urllib.request
 

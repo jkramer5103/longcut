@@ -6,10 +6,10 @@ use crate::osm::{Osm, Rel, Tags, tag};
 use crate::raster::{Grid, Sums};
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet, hash_map::Entry};
-use umweg_core::api::{Profile, Taste};
-use umweg_core::cost::{Ctx, bearing, dist};
-use umweg_core::format::{Class, Edge, Node, REV, Raw, access as bit, feat, flag};
-use umweg_core::route::{deg, project};
+use longcut_core::api::{Profile, Taste};
+use longcut_core::cost::{Ctx, bearing, dist};
+use longcut_core::format::{Class, Edge, Node, REV, Raw, access as bit, feat, flag};
+use longcut_core::route::{deg, project};
 
 /// Längere Kanten werden geteilt, damit Merkmale und Höhen zur Stelle passen.
 const MAX_M: f64 = 400.0;
@@ -326,7 +326,7 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
     let mut nodes: Vec<Node> = vec![];
     let mut index: HashMap<i64, u32> = HashMap::new();
     let mut d: Vec<Draft> = vec![];
-    let none = Rules { access: 0, class: Class::Path, surface: umweg_core::format::Surface::Paved, sac: 0, flags: 0 };
+    let none = Rules { access: 0, class: Class::Path, surface: longcut_core::format::Surface::Paved, sac: 0, flags: 0 };
     let new = |a, b, pts, sig, src, block| Draft { a, b, pts, sig, src, block, r: none, name: String::new(), up: 0.0, down: 0.0 };
     let pos = |id: i64| o.coord(id).expect("Läufe enthalten nur bekannte Knoten");
     for (k, run) in crossings(src, &|id| count(id) > 0) {

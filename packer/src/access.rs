@@ -1,7 +1,7 @@
 //! Zugang, Wegart und Gefahr eines Wegs aus seinen OSM-Tags. Umsetzung von docs/research/regeln.md, Abschnitt 3.
 
 use crate::osm::{Tags, tag};
-use umweg_core::format::{Class, Surface, access, flag};
+use longcut_core::format::{Class, Surface, access, flag};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Land {

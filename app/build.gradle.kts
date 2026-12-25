@@ -5,18 +5,18 @@ plugins {
 }
 
 android {
-    namespace = "app.umweg"
+    namespace = "io.github.norobb.longcut"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     defaultConfig {
-        applicationId = "app.umweg"
+        applicationId = "io.github.norobb.longcut"
         minSdk = 29
         targetSdk = 37
         versionCode = 1
         versionName = "1.0.0"
         ndk { abiFilters += "arm64-v8a" }
         // Adresse des eigenen Servers nur lokal setzen (~/.gradle/gradle.properties oder -P), nie im Repo.
-        buildConfigField("String", "SERVER", "\"${providers.gradleProperty("umweg.server").getOrElse("")}\"")
+        buildConfigField("String", "SERVER", "\"${providers.gradleProperty("longcut.server").getOrElse("")}\"")
     }
     buildTypes {
         debug { ndk { abiFilters += "x86_64" } }

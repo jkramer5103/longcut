@@ -1,10 +1,10 @@
 //! Eigenschaften der fertigen Routen auf zufälligen kleinen Städten.
 
 use proptest::prelude::*;
-use umweg_core::api::{Err, Kind, Profile, RoundReq, RouteReq, Taste, Turn};
-use umweg_core::cost::dist;
-use umweg_core::format::{Class, Edge, Graph, Meta, Node, Raw, access, feat, flag};
-use umweg_core::route::Region;
+use longcut_core::api::{Err, Kind, Profile, RoundReq, RouteReq, Taste, Turn};
+use longcut_core::cost::dist;
+use longcut_core::format::{Class, Edge, Graph, Meta, Node, Raw, access, feat, flag};
+use longcut_core::route::Region;
 
 const N: i32 = 9;
 const LAT: i32 = 535_500_000;
@@ -81,7 +81,7 @@ fn on_allowed(g: &Graph, p: Profile, line: &[[f64; 2]]) -> bool {
             let l = g.line(i as u32, false);
             let d = |n: Node| [n.lat as f64 * 1e-7, n.lon as f64 * 1e-7];
             let (a, b) = (d(l[0]), d(l[1]));
-            let near = umweg_core::route::project(mid, a, b).1 < 0.3;
+            let near = longcut_core::route::project(mid, a, b).1 < 0.3;
             let forward = (w[1][0] - w[0][0]) * (b[0] - a[0]) + (w[1][1] - w[0][1]) * (b[1] - a[1]) > 0.0;
             let bits = e.access(!forward);
             near && e.sac <= 2

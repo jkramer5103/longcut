@@ -4,7 +4,7 @@
 use bytemuck::{Pod, Zeroable};
 use std::{fs::File, io, io::Write, path::Path};
 
-pub const MAGIC: [u8; 8] = *b"UMWEG\0\0\x01";
+pub const MAGIC: [u8; 8] = *b"LONGCUT\x01";
 
 /// Kreuzung oder Endpunkt. Koordinaten in 1e-7 Grad.
 #[repr(C)]

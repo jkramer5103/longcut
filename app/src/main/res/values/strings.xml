@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Umweg</string>
+    <string name="app_name" translatable="false">Longcut</string>
     <string name="unit_m">%1$s m</string>
     <string name="unit_km">%1$s km</string>
     <string name="unit_min">%1$d min</string>

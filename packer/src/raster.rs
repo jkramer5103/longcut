@@ -5,7 +5,7 @@ use rayon::prelude::*;
 use std::{error::Error, fs::File, io::{BufReader, Read, Seek, SeekFrom}, path::Path};
 use tiff::decoder::{Decoder, DecodingResult, Limits};
 use tiff::tags::Tag;
-use umweg_core::format::Node;
+use longcut_core::format::Node;
 
 const M_PER_DEG: f64 = 111_195.0;
 

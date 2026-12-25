@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["core", "packer", "server", "jni"]
+members = ["core", "packer", "jni"]
 
 [workspace.package]
 version = "1.0.0"
@@ -9,7 +9,7 @@ license-file = "LICENSE"
 publish = false
 
 [workspace.dependencies]
-umweg-core = { path = "core" }
+longcut-core = { path = "core" }
 bytemuck = { version = "1", features = ["derive"] }
 memmap2 = "0.9"
 serde = { version = "1", features = ["derive"] }

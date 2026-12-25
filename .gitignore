@@ -10,7 +10,7 @@ local.properties
 keystore.properties
 *.pbf
 *.pmtiles
-*.umweg
+*.longcut
 .env
 __pycache__/
 .venv/

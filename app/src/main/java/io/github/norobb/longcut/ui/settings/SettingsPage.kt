@@ -1,0 +1,288 @@
+package io.github.norobb.longcut.ui.settings
+
+import android.app.LocaleManager
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings.ACTION_APP_LOCALE_SETTINGS
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import io.github.norobb.longcut.BuildConfig
+import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.Feat
+import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.data.Like
+import io.github.norobb.longcut.data.Settings
+import io.github.norobb.longcut.ui.AppModel
+import io.github.norobb.longcut.ui.Page
+import io.github.norobb.longcut.ui.icon
+import io.github.norobb.longcut.ui.label
+import kotlin.math.abs
+
+/** Merkmale, die die App deutlich mehr bzw. weniger mag, stärkste zuerst. Kleines Rauschen zählt nicht. */
+fun learnedFeats(learned: List<Float>): Pair<List<Int>, List<Int>> {
+    val clear = learned.indices.filter { abs(learned[it]) >= 0.1f }.sortedByDescending { abs(learned[it]) }
+    return clear.partition { learned[it] > 0 }
+}
+
+private val featNames = mapOf(
+    Feat.SEA to R.string.settings_feat_sea, Feat.WATER to R.string.settings_feat_water, Feat.GREEN to R.string.settings_feat_green,
+    Feat.FOREST to R.string.settings_feat_forest, Feat.HISTORIC to R.string.settings_feat_historic, Feat.VIEW to R.string.settings_feat_view,
+    Feat.QUIET to R.string.settings_feat_quiet, Feat.TREE_SHADE to R.string.settings_feat_tree_shade,
+    Feat.CANYON to R.string.settings_feat_canyon, Feat.LIVELY to R.string.settings_feat_lively,
+    Feat.REMOTE to R.string.settings_feat_remote, Feat.UGLY to R.string.settings_feat_ugly,
+)
+
+@Composable
+fun SettingsPage(m: AppModel) {
+    val ctx = LocalContext.current
+    // Die Sprachwahl je App gibt es im System erst ab Android 13.
+    val language = if (Build.VERSION.SDK_INT >= 33) {
+        val locale = ctx.getSystemService(LocaleManager::class.java).applicationLocales.let { if (it.isEmpty) LocalConfiguration.current.locales[0] else it[0] }
+        locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+    } else null
+    SettingsContent(
+        m.settings, m.regions, language,
+        onChange = { m.update(it) },
+        onRegions = { m.open(Page.Regions) },
+        onLanguage = {
+            if (Build.VERSION.SDK_INT >= 33) ctx.startActivity(Intent(ACTION_APP_LOCALE_SETTINGS, "package:${ctx.packageName}".toUri()))
+        },
+        onSources = { m.open(Page.Sources) },
+        onBack = m::back,
+    )
+}
+
+@Composable
+fun SettingsContent(
+    settings: Settings,
+    regions: List<Meta>?,
+    /** Null = die Sprache lässt sich nicht je App wählen. */
+    language: String?,
+    onChange: ((Settings) -> Settings) -> Unit,
+    onRegions: () -> Unit,
+    onLanguage: () -> Unit,
+    onSources: () -> Unit,
+    onBack: () -> Unit,
+    askReset: Boolean = false,
+    scrollTo: Int = 0,
+) {
+    var confirm by rememberSaveable { mutableStateOf(askReset) }
+    val (more, less) = learnedFeats(settings.learned)
+    ListPage(stringResource(R.string.settings_title), onBack, rememberLazyListState(scrollTo)) {
+        header { stringResource(R.string.settings_profile) }
+        item { Profiles(settings.profile) { p -> onChange { it.copy(profile = p) } } }
+
+        header { stringResource(R.string.settings_likes) }
+        item {
+            Likes(settings.likes) { like -> onChange { it.copy(likes = if (like in it.likes) it.likes - like else it.likes + like) } }
+        }
+
+        header { stringResource(R.string.settings_guidance) }
+        item {
+            SegmentedListItem(
+                checked = settings.voice,
+                onCheckedChange = { v -> onChange { it.copy(voice = v) } },
+                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                modifier = Modifier.semantics { role = Role.Switch },
+                colors = ListItemDefaults.segmentedColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceBright,
+                    selectedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+                    selectedContentColor = MaterialTheme.colorScheme.onSurface,
+                    selectedSupportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    selectedLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                ),
+                leadingContent = { Icon(painterResource(if (settings.voice) R.drawable.ic_voice else R.drawable.ic_mute), null) },
+                trailingContent = { Switch(settings.voice, null) },
+                supportingContent = { Text(stringResource(R.string.settings_voice_hint)) },
+            ) { Text(stringResource(R.string.settings_voice)) }
+        }
+
+        header { stringResource(R.string.settings_learned) }
+        val learned = more.isNotEmpty() || less.isNotEmpty()
+        item {
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(0, if (learned) 2 else 1),
+                colors = rowColors(),
+                supportingContent = { Text(stringResource(if (learned) R.string.settings_learned_how else R.string.settings_learned_nothing_hint)) },
+            ) {
+                Column {
+                    if (!learned) Text(stringResource(R.string.settings_learned_nothing))
+                    if (more.isNotEmpty()) Text(stringResource(R.string.settings_learned_more, names(more)))
+                    if (less.isNotEmpty()) Text(stringResource(R.string.settings_learned_less, names(less)))
+                }
+            }
+        }
+        if (learned) item {
+            SegmentedListItem(
+                onClick = { confirm = true },
+                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_refresh), null) },
+            ) { Text(stringResource(R.string.settings_reset)) }
+        }
+
+        header { stringResource(R.string.settings_app) }
+        val rows = if (language == null) 1 else 2
+        item {
+            SegmentedListItem(
+                onClick = onRegions,
+                shapes = ListItemDefaults.segmentedShapes(0, rows),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_map), null) },
+                supportingContent = regions?.let { r ->
+                    { Text(if (r.isEmpty()) stringResource(R.string.settings_regions_none) else r.joinToString { it.name }) }
+                },
+            ) { Text(stringResource(R.string.settings_regions)) }
+        }
+        if (language != null) item {
+            SegmentedListItem(
+                onClick = onLanguage,
+                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_language), null) },
+                supportingContent = { Text(language) },
+            ) { Text(stringResource(R.string.settings_language)) }
+        }
+
+        header { stringResource(R.string.settings_privacy) }
+        item {
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_lock), null) },
+            ) { Text(stringResource(R.string.settings_privacy_text), style = MaterialTheme.typography.bodyLarge) }
+        }
+
+        header { stringResource(R.string.settings_about) }
+        item {
+            SegmentedListItem(
+                onClick = onSources,
+                shapes = ListItemDefaults.segmentedShapes(0, 2),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_info), null) },
+            ) { Text(stringResource(R.string.settings_sources)) }
+        }
+        item {
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_route), null) },
+                supportingContent = { Text(BuildConfig.VERSION_NAME) },
+            ) { Text(stringResource(R.string.settings_version)) }
+        }
+    }
+    if (confirm) AlertDialog(
+        onDismissRequest = { confirm = false },
+        title = { Text(stringResource(R.string.settings_reset_title)) },
+        text = { Text(stringResource(R.string.settings_reset_text)) },
+        confirmButton = {
+            TextButton({ confirm = false; onChange { it.copy(learned = List(Feat.COUNT) { 0f }) } }) { Text(stringResource(R.string.settings_reset_confirm)) }
+        },
+        dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun names(feats: List<Int>): String = feats.map { stringResource(featNames.getValue(it)) }.joinToString()
+
+/** Verbundene Gruppe; bei großer Schrift untereinander, damit kein Wort zerbricht. */
+@Composable
+private fun Profiles(picked: Profile, onPick: (Profile) -> Unit) {
+    val all = Profile.entries
+    if (LocalDensity.current.fontScale > 1.3f) {
+        Column(verticalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            all.forEach { p -> ProfileButton(p, p == picked, onPick, Modifier.fillMaxWidth(), vertical = false) }
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+            all.forEach { p -> ProfileButton(p, p == picked, onPick, Modifier.weight(1f), vertical = true) }
+        }
+    }
+}
+
+@Composable
+private fun ProfileButton(p: Profile, checked: Boolean, onPick: (Profile) -> Unit, modifier: Modifier, vertical: Boolean) {
+    ToggleButton(
+        checked = checked,
+        onCheckedChange = { onPick(p) },
+        modifier = modifier.heightIn(min = if (vertical) 72.dp else 56.dp).semantics { role = Role.RadioButton },
+        shapes = when {
+            !vertical -> ToggleButtonDefaults.shapesFor(ToggleButtonDefaults.size)
+            p.ordinal == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+            p.ordinal == Profile.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+        },
+        colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+    ) {
+        if (vertical) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(painterResource(p.icon), null)
+                Text(stringResource(p.label), textAlign = TextAlign.Center)
+            }
+        } else {
+            Icon(painterResource(p.icon), null)
+            Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+            Text(stringResource(p.label))
+        }
+    }
+}
+
+/** Gewählte Vorlieben werden eckiger und tragen einen Haken, also nie nur Farbe. */
+@Composable
+private fun Likes(picked: Set<Like>, onToggle: (Like) -> Unit) {
+    FlowRow(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Like.entries.forEach { like ->
+            val on = like in picked
+            ToggleButton(
+                checked = on,
+                onCheckedChange = { onToggle(like) },
+                modifier = Modifier.heightIn(min = 48.dp),
+                colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+            ) {
+                Icon(painterResource(if (on) R.drawable.ic_check else like.icon), null, Modifier.size(ToggleButtonDefaults.IconSize))
+                Spacer(Modifier.size(ToggleButtonDefaults.IconSpacing))
+                Text(stringResource(like.label))
+            }
+        }
+    }
+}
