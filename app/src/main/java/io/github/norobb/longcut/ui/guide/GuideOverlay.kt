@@ -3,6 +3,7 @@ package io.github.norobb.longcut.ui.guide
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -77,9 +78,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.Morph
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
+import io.github.norobb.longcut.map.FollowLogic
 import io.github.norobb.longcut.map.MapState
+import io.github.norobb.longcut.map.Travel
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.nav.GuideState
 import io.github.norobb.longcut.nav.instruction
@@ -128,23 +132,43 @@ fun GuideOverlay(m: AppModel, map: MapState) {
     )
 }
 
-/** Kamera mit Blickrichtung; `inset` hält die Position im unteren Drittel. */
+/** Kamera mit Blickrichtung; `inset` hält die Position im unteren Drittel, die Haltung bestimmt [FollowLogic]. */
 @Composable
 fun FollowCamera(map: MapState, s: GuideState, following: Boolean, inset: List<Int>?) {
-    val at = s.view?.let { v -> if (v.offRoute) s.fix?.at ?: v.at else v.at }
+    val v = s.view
+    val at = v?.let { if (it.offRoute) s.fix?.at ?: it.at else it.at }
+    val logic = remember { FollowLogic() }
+    val ctx = LocalContext.current
     DisposableEffect(map) {
+        map.guiding = true
         onDispose {
+            map.guiding = false
             map.inset = intArrayOf(0, 0, 0, 0)
             map.center?.let { map.go(it, bearing = 0.0, tilt = 0.0) }
         }
     }
-    LaunchedEffect(at, s.heading, following, inset) {
-        if (!following || at == null || inset == null) return@LaunchedEffect
+    LaunchedEffect(at, s.heading, v?.stepDistM, following, inset) {
+        if (!following || v == null || at == null || inset == null) return@LaunchedEffect
         // MapState.go vor dem Laden der Karte läuft in eine Endlosrekursion (LongcutMap.kt); deshalb warten.
         while (map.center == null) delay(100)
         map.inset = inset.toIntArray()
-        map.go(at, zoom = 17.0, bearing = s.heading, tilt = 45.0, ms = 900)
+        val turn = s.session.route.steps.getOrNull(v.step)?.turn
+        val shot = logic.next(
+            travel(s.session.profile), s.fix?.speed, s.heading,
+            v.stepDistM.takeUnless { v.offRoute || turn == null || turn == Turn.STRAIGHT || turn == Turn.DEPART },
+            v.step, map.aheadDp, at[0],
+        )
+        // „Animationen entfernen“: die Kamera springt, statt zu schwenken.
+        val still = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        map.go(at, zoom = shot.zoom, bearing = shot.bearing, tilt = shot.tilt, ms = if (still) 0 else 900)
     }
+}
+
+/** Über den Namen, damit ein neues Fortbewegungsmittel im Kern hier nichts bricht. */
+private fun travel(p: Profile) = when (p.name) {
+    "FOOT" -> Travel.FOOT
+    "CAR" -> Travel.CAR
+    else -> Travel.WHEELS
 }
 
 @Composable
@@ -260,7 +284,7 @@ private fun street(step: Step) = if (step.turn == Turn.ARRIVE) "" else step.name
 private fun here(s: GuideState): Int? {
     val seg = segAt(s.session.route, s.view?.state?.m ?: return null) ?: return null
     return when {
-        seg.steps -> if (s.session.profile == io.github.norobb.longcut.core.Profile.FOOT) R.string.guide_here_steps else R.string.guide_here_steps_carry
+        seg.steps -> if (s.session.profile == Profile.FOOT) R.string.guide_here_steps else R.string.guide_here_steps_carry
         seg.push -> R.string.guide_here_push
         else -> null
     }

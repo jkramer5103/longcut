@@ -6,6 +6,9 @@ import android.graphics.Canvas
 import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +42,8 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /** Kamera der Karte. Aufrufe vor dem Laden werden nachgeholt. */
@@ -50,7 +55,12 @@ class MapState(start: LatLon, zoom: Double) {
         it.cameraPosition = CameraPosition.Builder().target(LatLng(start[0], start[1])).zoom(zoom).build()
     }
     /** Von der Bedienung verdeckter Rand in Pixeln: links, oben, rechts, unten. */
-    var inset = intArrayOf(0, 0, 0, 0)
+    var inset by mutableStateOf(intArrayOf(0, 0, 0, 0))
+    /** Läuft eine Führung? Dann stehen bei geneigter Karte die Gebäude. */
+    var guiding = false
+    /** Freie Höhe über der Kameramitte in dp: die halbe unverdeckte Fläche. */
+    val aheadDp: Double get() = map?.let { ((it.height - inset[1] - inset[3]) / 2.0 / density).coerceAtLeast(0.0) } ?: 0.0
+    internal var density = 1f
 
     val center: LatLon? get() = map?.cameraPosition?.target?.let { listOf(it.latitude, it.longitude) }
 
@@ -80,6 +90,12 @@ fun LongcutMap(
     routes: List<MapRoute> = emptyList(),
     marks: List<Mark> = emptyList(),
     me: Me? = null,
+    /** Kacheln aus dem Netz, wo keine Region liegt. Aus: die Karte ruft nichts ab. */
+    onlineMap: Boolean = false,
+    traffic: List<Traffic> = emptyList(),
+    cameras: List<SpeedCamera> = emptyList(),
+    shops: List<Shop> = emptyList(),
+    onShop: (String) -> Unit = {},
     onLongPress: (LatLon) -> Unit = {},
     /** Karte wurde von Hand bewegt: Mitführen beenden. */
     onMoved: () -> Unit = {},
@@ -88,7 +104,12 @@ fun LongcutMap(
     val colors = Sign
     val desc = stringResource(R.string.map_desc)
     val lang = LocalConfiguration.current.locales[0].language
-    val json = remember(colors, files, lang) { mapStyle(mapColors(colors), files, lang) }
+    val boxes = remember(files) { files.mapNotNull { tileBounds(it.map) } }
+    val json = remember(colors, files, lang, onlineMap) { mapStyle(mapColors(colors), files, lang, onlineMap, boxes) }
+    val net = remember { Shown() }
+    net.allowed = onlineMap
+    net.boxes = boxes
+    val tap by rememberUpdatedState(onShop)
     var style by remember { mutableStateOf<Style?>(null) }
     val press by rememberUpdatedState(onLongPress)
     val moved by rememberUpdatedState(onMoved)
@@ -99,6 +120,16 @@ fun LongcutMap(
                 m.uiSettings.apply { isLogoEnabled = false; isAttributionEnabled = false; isCompassEnabled = false }
                 m.setMinZoomPreference(7.0)
                 m.addOnMapLongClickListener { press(listOf(it.latitude, it.longitude)); true }
+                m.addOnMapClickListener { at ->
+                    val p = m.projection.toScreenLocation(at)
+                    // 48 dp um den Finger.
+                    val r = 24 * resources.displayMetrics.density
+                    val id = m.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), M_SHOP).firstOrNull()?.getStringProperty("id")
+                    id?.also { tap(it) } != null
+                }
+                m.addOnCameraMoveListener { net.solid(m, state.guiding) }
+                m.addOnCameraIdleListener { net.solid(m, state.guiding); net.look(m) }
+                state.density = resources.displayMetrics.density
                 m.addOnCameraMoveStartedListener { if (it == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved() }
                 state.map = m
             }
@@ -124,7 +155,13 @@ fun LongcutMap(
             view.onDestroy()
         }
     }
-    AndroidView({ view }, modifier.semantics { contentDescription = desc })
+    Box(modifier) {
+        AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = desc })
+        MapNotes(state.inset, regions = net.local, online = net.wanted)
+    }
+
+    // Vor dem Stil, damit die erste Netzkachel schon in den begrenzten Speicher fällt.
+    if (onlineMap) LaunchedEffect(Unit) { limitCache(ctx) }
 
     LaunchedEffect(json) {
         style = null
@@ -132,6 +169,9 @@ fun LongcutMap(
             m.setStyle(Style.Builder().fromJson(json)) { s ->
                 icons(ctx, colors).forEach { (k, b) -> s.addImage(k, b) }
                 style = s
+                net.loaded(s)
+                net.solid(m, state.guiding)
+                net.look(m)
             }
         }
     }
@@ -139,6 +179,53 @@ fun LongcutMap(
     LaunchedEffect(style, routes) { put(SRC_ROUTES, routesJson(routes)) }
     LaunchedEffect(style, marks) { put(SRC_PLACES, marksJson(marks)) }
     LaunchedEffect(style, me) { put(SRC_ME, meJson(me)) }
+    LaunchedEffect(style, traffic) { put(SRC_TRAFFIC, trafficJson(traffic)) }
+    LaunchedEffect(style, cameras) { put(SRC_CAMERAS, camerasJson(cameras)) }
+    LaunchedEffect(style, shops) { put(SRC_SHOPS, shopsJson(shops)) }
+}
+
+/** Blendet Netzkacheln und Gebäudekörper je nach Ausschnitt ein. Unsichtbare Ebenen lädt MapLibre nicht. */
+private class Shown {
+    var allowed = false
+    var boxes = emptyList<DoubleArray>()
+    var wanted by mutableStateOf(false)
+        private set
+    /** Ein Stück Region ist zu sehen. */
+    var local by mutableStateOf(false)
+        private set
+    private var style: Style? = null
+    private var online = false
+    private var solid = false
+
+    fun loaded(s: Style) {
+        style = s
+        online = false
+        solid = false
+    }
+
+    fun look(m: MapLibreMap) {
+        val b = m.projection.visibleRegion.latLngBounds
+        val view = doubleArrayOf(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
+        local = touches(view, boxes)
+        wanted = allowed && needsOnline(view, boxes)
+        if (wanted == online) return
+        online = wanted
+        show({ it.endsWith(ONLINE) && !it.startsWith(SOLID) }, online)
+        if (solid) show({ it == SOLID + ONLINE }, online)
+    }
+
+    fun solid(m: MapLibreMap, guiding: Boolean) {
+        val on = guiding && m.cameraPosition.tilt >= 20
+        if (on == solid) return
+        solid = on
+        show({ it.startsWith(SOLID) && (online || !it.endsWith(ONLINE)) }, on)
+    }
+
+    private fun show(which: (String) -> Boolean, on: Boolean) {
+        val s = style?.takeIf { it.isFullyLoaded } ?: return
+        val v = PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE)
+        s.layers.filter { which(it.id) }.forEach { it.setProperties(v) }
+    }
 }
 
 private val POI_KINDS = listOf("viewpoint", "beach", "park", "historic", "attraction", "water", "church", "art", "peak", "square", "cafe", "drinking_water", "toilets", "lighthouse", "bench")
@@ -163,7 +250,55 @@ internal fun icons(ctx: Context, c: SignColors): Map<String, Bitmap> {
         drawPath(mark, paint(bg, true).apply { style = Paint.Style.FILL_AND_STROKE; strokeWidth = 3f; strokeJoin = Paint.Join.ROUND })
         drawPath(mark, stroke(c.ink, 1.8f)); icon(placeIcon(kind), 18f, 18f, 17f, if (passed) c.onBlaze else c.ink)
     }
-    return POI_KINDS.flatMap { listOf("poi-$it" to poi(it, false), "poi-$it-done" to poi(it, true)) }.toMap() + mapOf(
+    fun square(bg: Color, edge: Color) = bitmap(32f) {
+        drawRoundRect(4f, 4f, 28f, 28f, 5f, 5f, paint(bg, true))
+        drawRoundRect(4f, 4f, 28f, 28f, 5f, 5f, stroke(edge, 1.8f))
+    }
+    fun lines(vararg p: Float) = Path().apply { for (i in p.indices step 4) { moveTo(p[i], p[i + 1]); lineTo(p[i + 2], p[i + 3]) } }
+    fun shop(k: ShopCategory) = square(c.sheet, c.ink).also { b ->
+        Canvas(b).run {
+            scale(dp, dp)
+            val line = stroke(c.ink, 2f)
+            when (k) {
+                // Korb
+                ShopCategory.SUPERMARKET -> { drawPath(poly(9f, 14f, 23f, 14f, 21f, 23f, 11f, 23f), line); drawPath(lines(12f, 14f, 15f, 9f, 20f, 14f, 17f, 9f), line) }
+                // Brot mit Einschnitten
+                ShopCategory.BAKERY -> { drawRoundRect(8f, 12f, 24f, 22f, 5f, 5f, line); drawPath(lines(14f, 12f, 12f, 17f, 20f, 12f, 18f, 17f), line) }
+                ShopCategory.PHARMACY -> drawPath(poly(13f, 9f, 19f, 9f, 19f, 13f, 23f, 13f, 23f, 19f, 19f, 19f, 19f, 23f, 13f, 23f, 13f, 19f, 9f, 19f, 9f, 13f, 13f, 13f), paint(c.ink))
+                // Zapfsäule
+                ShopCategory.FUEL -> { drawRect(10f, 9f, 18f, 23f, line); drawPath(lines(10f, 14f, 18f, 14f, 18f, 17f, 22f, 19f, 22f, 19f, 22f, 11f), line) }
+                ShopCategory.CHARGING -> drawPath(poly(18f, 7f, 10f, 18f, 15f, 18f, 14f, 25f, 22f, 14f, 17f, 14f), paint(c.ink))
+                // Tüte
+                ShopCategory.OTHER -> { drawRect(10f, 13f, 22f, 23f, line); drawPath(lines(13f, 13f, 13f, 9f, 13f, 9f, 19f, 9f, 19f, 9f, 19f, 13f), line) }
+            }
+        }
+    }
+    fun traffic(k: TrafficKind) = when (k) {
+        // Drei Fahrzeuge hintereinander.
+        TrafficKind.JAM -> square(c.sheet, c.rowan).also { b ->
+            Canvas(b).run { scale(dp, dp); for (y in listOf(9f, 14.5f, 20f)) drawRoundRect(10f, y, 22f, y + 3.5f, 1f, 1f, paint(c.ink)) }
+        }
+        TrafficKind.ROADWORKS -> bitmap(32f) {
+            val t = poly(16f, 4f, 29f, 27f, 3f, 27f)
+            drawPath(t, paint(c.blaze, true)); drawPath(t, stroke(c.onBlaze, 2f))
+            drawPath(lines(10f, 23f, 20f, 14f, 17f, 23f, 22f, 23f), stroke(c.onBlaze, 2.5f))
+        }
+        TrafficKind.CLOSED -> square(c.rowan, c.sheet).also { b ->
+            Canvas(b).run { scale(dp, dp); drawRoundRect(9f, 13.5f, 23f, 18.5f, 1f, 1f, paint(c.sheet)) }
+        }
+    }
+    // Kamera auf einem Pfosten, der genau auf der Stelle steht.
+    val camera = bitmap(34f, 40f) {
+        drawRect(15.5f, 24f, 18.5f, 40f, paint(c.ink))
+        drawRoundRect(3f, 6f, 31f, 27f, 4f, 4f, paint(c.ink, true))
+        drawRoundRect(3f, 6f, 31f, 27f, 4f, 4f, stroke(c.sheet, 1.5f))
+        drawRect(8f, 12f, 26f, 22f, stroke(c.sheet, 2f))
+        drawRect(10f, 9.5f, 15f, 12f, paint(c.sheet))
+        drawPath(poly(17f, 13.5f, 20.5f, 17f, 17f, 20.5f, 13.5f, 17f), paint(c.sheet))
+    }
+    return ShopCategory.entries.associate { "shop-${it.name}" to shop(it) } +
+        TrafficKind.entries.associate { "traffic-${it.name}" to traffic(it) } +
+        ("camera" to camera) + POI_KINDS.flatMap { listOf("poi-$it" to poi(it, false), "poi-$it-done" to poi(it, true)) }.toMap() + mapOf(
         "me" to dot(false),
         "me-dir" to dot(true),
         "start" to bitmap(22f) { drawRoundRect(4f, 4f, 18f, 18f, 3f, 3f, paint(c.sheet)); drawRoundRect(4f, 4f, 18f, 18f, 3f, 3f, stroke(c.ink, 3f)) },
