@@ -1,0 +1,67 @@
+// Rechnet die Startrouten der Website mit dem gebauten Kern vor und prüft dabei die Daten.
+//   node tools/site-routes.mjs <region> <web-Ordner>
+import { readFileSync, writeFileSync, statSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { createEngine } from '../web/js/engine.js';
+import { at } from '../web/js/time.js';
+
+const [id, web] = process.argv.slice(2);
+// Alles öffentliche Orte.
+const SITES = {
+  'new-york': {
+    tz: 'America/New_York',
+    from: ['Washington Square', [40.73095, -73.99735]],
+    to: ['Brooklyn Bridge Park', [40.70230, -73.99640]],
+    places: [['The High Line', [40.74800, -74.00480]], ['Battery Park', [40.70330, -74.01700]], ['Tompkins Square Park', [40.72650, -73.98170]], ['Domino Park', [40.71400, -73.96770]]],
+  },
+  denia: {
+    tz: 'Europe/Madrid',
+    from: ['Dénia station', [38.84080, 0.11010]],
+    to: ['Les Rotes', [38.82720, 0.14420]],
+    places: [['Dénia castle', [38.84270, 0.10720]], ['Les Marines beach', [38.85350, 0.08500]], ['Marina El Portet', [38.84150, 0.12200]]],
+  },
+};
+const site = SITES[id];
+assert(site, `no places for region ${id}`);
+
+const dir = `${web}/data/new-york`;
+const files = ['graph.bin', 'search.bin', 'map.pmtiles'].map((f) => `${dir}/${f}`);
+const engine = await createEngine(readFileSync(`${web}/wasm/longcut_wasm.wasm`));
+engine.addRegion(id, readFileSync(files[0]), readFileSync(files[1]));
+const meta = engine.call('regions')[0];
+
+const date = new Date().toISOString().slice(0, 10);
+const when = (h) => at(date, h, site.tz);
+
+const HOURS = [8, 12, 16, 22];
+const r5 = (v) => Math.round(v * 1e5) / 1e5;
+const slim = (routes) => routes.map((r) => ({
+  kind: r.kind, dur_s: Math.round(r.dur_s), len_m: Math.round(r.len_m), beauty: Math.round(r.beauty),
+  line: r.line.map(([a, b]) => [r5(a), r5(b)]),
+  segs: r.segs.map((s) => ({ i: s.i, beauty: s.beauty })),
+  why: r.why.map((w) => ({ k: w.k, m: Math.round(w.m) })),
+  steps: r.steps.map((s) => ({ i: s.i, m: Math.round(s.m), turn: s.turn, name: s.name })),
+  warn: r.warn,
+}));
+
+const sets = {}, sun = {};
+for (const profile of ['foot', 'bike']) {
+  sets[profile] = {};
+  for (const h of HOURS) {
+    const res = engine.call('route', { from: site.from[1], to: site.to[1], profile, time: when(h) });
+    assert(res.routes.some((r) => r.kind === 'scenic'), `${profile} ${h} h: no scenic route`);
+    sets[profile][h] = slim(res.routes);
+  }
+}
+for (const h of HOURS) sun[h] = engine.call('sun', { at: site.from[1], time: when(h) });
+
+const named = ([name, at]) => ({ name, at });
+writeFileSync(`${dir}/routes.json`, JSON.stringify({
+  region: id, tz: site.tz, date, osm_date: meta.osm_date, bbox: meta.bbox, attribution: meta.attribution,
+  from: named(site.from), to: named(site.to), places: site.places.map(named), hours: HOURS, sets, sun,
+}));
+
+const bytes = [...files, `${dir}/routes.json`].reduce((n, f) => n + statSync(f).size, 0);
+for (const r of sets.foot[12]) console.log(`${r.kind}: ${Math.round(r.dur_s / 60)} min, ${r.len_m} m, beauty ${r.beauty}`);
+console.log(`data ${(bytes / 1e6).toFixed(1)} MB`);
+assert(bytes <= 25e6, 'data is over 25 MB, narrow the box in tools/site-data.sh');

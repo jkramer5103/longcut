@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Longcut, navigation that takes the long way</title>
+  <meta name="description" content="Longcut is an Android app that finds the prettiest way on foot or by bike and works offline. Try the routing core here on a map of New York.">
+  <meta name="theme-color" content="#EDF0EA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111412" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/national-park.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <noscript><style>.map, .controls, .sky, .hint, .turn-sign, .turn-nav, #hour-in, .clock, label[for="hour-in"] { display: none !important; } .turn { height: auto !important; } .pin { position: static !important; min-height: 0 !important; }</style></noscript>
+</head>
+<body>
+  <a class="skip" href="#main" data-de="Zum Inhalt springen">Skip to content</a>
+
+  <header class="mast wrap">
+    <a class="brand" href="#main">
+      <picture><source srcset="brand/mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/mark.svg" alt="" width="40" height="40"></picture>
+      Longcut
+    </a>
+    <nav aria-label="Sections" data-de-aria-label="Abschnitte">
+      <a href="#turn" data-de="Abbiegen">Turning</a>
+      <a href="#hour" data-de="Tageszeit">Time of day</a>
+      <a href="#limits" data-de="Grenzen">Limits</a>
+      <a href="#get" data-de="Laden">Download</a>
+    </nav>
+    <fieldset class="seg lang">
+      <legend class="sr">Language / Sprache</legend>
+      <label><input type="radio" name="lang" value="en" checked><span lang="en">EN</span></label>
+      <label><input type="radio" name="lang" value="de"><span lang="de">DE</span></label>
+    </fieldset>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero wrap" aria-labelledby="h">
+      <div class="hero-head">
+        <h1 id="h" data-de="Nimm den Umweg.">Take the long way.</h1>
+        <p class="lead" data-de="Longcut sucht den schönsten Weg durch die Stadt und führt dich offline.">Longcut finds the prettiest way through town and guides you offline.</p>
+      </div>
+
+      <div class="stage">
+        <div class="post" id="post">
+          <canvas aria-hidden="true"></canvas>
+          <svg class="pole" aria-hidden="true" viewBox="0 0 24 300" preserveAspectRatio="none"><rect x="5" y="6" width="14" height="294" rx="2"/><path d="M3 10 12 0l9 10z"/></svg>
+          <fieldset>
+            <legend class="sr" data-de="Welcher Weg">Which way</legend>
+            <label class="plate" data-kind="scenic"><input type="radio" name="kind" value="scenic" checked><span class="face"><b><i class="blaze diamond"></i><span data-de="Schönste">Scenic</span></b><strong></strong><small></small></span></label>
+            <label class="plate" data-kind="balanced"><input type="radio" name="kind" value="balanced"><span class="face"><b><i class="blaze bars"></i><span data-de="Ausgewogen">Balanced</span></b><strong></strong><small></small></span></label>
+            <label class="plate" data-kind="direct"><input type="radio" name="kind" value="direct"><span class="face"><b><i class="blaze bar"></i><span data-de="Direkt">Direct</span></b><strong></strong><small></small></span></label>
+          </fieldset>
+        </div>
+        <p class="hint" data-de="Schubs die Schilder an. Antippen wählt den Weg.">Give the signs a push. Tap one to take that way.</p>
+      </div>
+
+      <div class="board">
+        <div class="map" id="map" role="region" aria-label="Map of the route" data-de-aria-label="Karte mit der Route"></div>
+        <div class="controls">
+          <fieldset class="seg" id="profile">
+            <legend class="sr" data-de="Unterwegs">Travelling</legend>
+            <label><input type="radio" name="profile" value="foot" checked><span data-de="Zu Fuß">Walk</span></label>
+            <label><input type="radio" name="profile" value="bike"><span data-de="Rad">Bike</span></label>
+            <label hidden><input type="radio" name="profile" value="car"><span data-de="Auto">Car</span></label>
+          </fieldset>
+          <fieldset class="taste" id="taste" disabled>
+            <legend data-de="Mehr davon">More of</legend>
+            <label><input type="checkbox" value="0 1"><span data-de="Wasser">Water</span></label>
+            <label><input type="checkbox" value="2 3"><span data-de="Grün">Green</span></label>
+            <label><input type="checkbox" value="4"><span data-de="Alte Gassen">Old streets</span></label>
+            <label><input type="checkbox" value="6"><span data-de="Stille Wege">Quiet</span></label>
+          </fieldset>
+        </div>
+        <p class="facts" id="facts" aria-live="polite"></p>
+        <div class="places" id="places" hidden>
+          <span data-de="Geh mal hierhin:">Walk me to</span>
+        </div>
+        <p class="status" id="status" role="status"></p>
+        <noscript><p>The map and the router need JavaScript. Everything below reads fine without it.</p></noscript>
+      </div>
+    </section>
+
+    <section class="turn" id="turn" aria-labelledby="turn-h">
+      <div class="pin">
+        <div class="wrap turn-in">
+          <div>
+            <h2 id="turn-h" data-de="Das Schild zeigt, wohin.">The sign bends where you go.</h2>
+            <p data-de="Links, rechts, geradeaus: Die Spitze wandert mit. Scroll weiter und geh die Route oben ab.">Left, right, ahead: the point moves over. Scroll on and walk the route above.</p>
+          </div>
+          <div class="turn-sign">
+            <svg viewBox="0 0 360 180" aria-hidden="true"><path id="turn-shape"/></svg>
+            <p id="turn-text" aria-live="polite"><strong></strong><span></span></p>
+          </div>
+          <div class="turn-nav">
+            <button type="button" class="btn" data-step="-1" data-de="Zurück">Back</button>
+            <output id="turn-count"></output>
+            <button type="button" class="btn" data-step="1" data-de="Nächste Abzweigung">Next turn</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hour wrap" id="hour" aria-labelledby="hour-h">
+      <div class="hour-text">
+        <h2 id="hour-h" data-de="Um elf Uhr nachts ist schön etwas anderes.">Pretty at noon is not pretty at midnight.</h2>
+        <p data-de="Der Kern kennt den Sonnenstand. Nach Einbruch der Dunkelheit meidet er unbeleuchtete Wege.">The router knows where the sun is. After dark it steers away from unlit paths.</p>
+        <label for="hour-in" data-de="Losgehen um">Set off at</label>
+        <output class="clock" id="clock">12:00</output>
+        <input type="range" id="hour-in" min="0" max="23" step="1" value="12">
+        <p id="sun" aria-live="polite"></p>
+      </div>
+      <div class="sky">
+        <svg class="sunpath" viewBox="0 0 400 120" aria-hidden="true"><path class="horizon" d="M0 90H400"/><circle id="sun-dot" cx="200" cy="30" r="20"/></svg>
+        <div class="map" id="map-hour" role="img" aria-label="The same route at the chosen hour" data-de-aria-label="Dieselbe Route zur gewählten Uhrzeit"></div>
+      </div>
+    </section>
+
+    <section class="limits wrap" id="limits" aria-labelledby="limits-h">
+      <h2 id="limits-h" data-de="Was es nicht kann.">What it cannot do.</h2>
+      <dl>
+        <div><dt data-de="Gesperrte Parktore sehen">See a locked park gate</dt><dd data-de="Die Karte ist ein Stand von OpenStreetMap, keine Kamera.">The map is a snapshot of OpenStreetMap, not a camera.</dd></div>
+        <div><dt data-de="Geschmack haben">Have taste</dt><dd data-de="Schönheit kommt aus Daten und einem Modell. Manchmal findet es eine Mauer hübsch.">Scenery scores come from data and a model. Now and then it likes a wall.</dd></div>
+        <div><dt data-de="Auf dem iPhone laufen">Run on an iPhone</dt><dd data-de="Nur Android.">Android only.</dd></div>
+        <div><dt data-de="Hier führen">Guide you from this page</dt><dd data-de="Die Seite rechnet Wege. Ansagen und GPS macht erst die App.">This page plans routes. Voice and GPS are the app’s job.</dd></div>
+      </dl>
+    </section>
+
+    <section class="get wrap" id="get" aria-labelledby="get-h">
+      <div>
+        <h2 id="get-h" data-de="Noch nichts zum Herunterladen.">Nothing to download yet.</h2>
+        <p data-de="Die erste Version kommt als APK für Android 10 und neuer. Bis dahin: oben spazieren gehen.">The first release will be an APK for Android 10 and newer. Until then, go for a walk up there.</p>
+      </div>
+      <div>
+        <h2 data-de="Was diese Seite über dich weiß.">What this page knows about you.</h2>
+        <p data-de="Alles kommt von hier: keine Tracker, keine Cookies, keine Fremdabrufe. Die Routen rechnet dein Browser. Wie jeder Webserver sieht GitHub deine IP-Adresse.">Everything is served from here: no trackers, no cookies, no outside requests. Your browser does the routing. Like any web host, GitHub sees your IP address.</p>
+        <p data-de="Die App hat kein Konto und keinen Server.">The app has no account and no server.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <h2 data-de="Woher alles kommt">Where it all comes from</h2>
+    <ul id="attribution">
+      <li>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="licenses/ODbL-1.0.txt">ODbL 1.0</a>. Map tiles: Protomaps basemap.</li>
+    </ul>
+    <ul>
+      <li><a href="licenses/maplibre-gl.txt">MapLibre GL JS</a>, <a href="licenses/three.txt">three.js</a>, <a href="licenses/pmtiles.txt">PMTiles</a></li>
+      <li><a href="fonts/OFL-NationalPark.txt">National Park, SIL Open Font License</a></li>
+      <li data-de-html="Kern und Seite: &lt;a href=&quot;licenses/MITNC-1.0.txt&quot;&gt;MITNC 1.0&lt;/a&gt;. Terme der Daten: &lt;a href=&quot;licenses/CC-BY-4.0.txt&quot;&gt;CC BY 4.0&lt;/a&gt;, &lt;a href=&quot;licenses/MIT-fst.txt&quot;&gt;fst (MIT)&lt;/a&gt;.">Core and site: <a href="licenses/MITNC-1.0.txt">MITNC 1.0</a>. Also used: <a href="licenses/CC-BY-4.0.txt">CC BY 4.0</a> data, <a href="licenses/MIT-fst.txt">fst (MIT)</a>.</li>
+    </ul>
+  </footer>
+
+  <script src="vendor/maplibre-gl.js" defer></script>
+  <script src="vendor/pmtiles.js" defer></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
