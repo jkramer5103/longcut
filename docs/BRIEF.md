@@ -68,3 +68,18 @@ Federnde Bewegung, verwandelnde Formen, betonte Typografie, Button-Gruppen, schw
 - **Ansicht an der Abbiegung:** Nähert man sich mit dem Auto, wechselt die Karte in die Draufsicht und zoomt heran. Dazu 3D-Gebäude.
 - **Das Beste der anderen:** gute Ideen aus Waze, Google Maps und Apple Karten übernehmen und verbinden, soweit sie ohne eigenen Server und ohne Tracking gehen.
 - **Alles kostenlos:** Weder App noch Nutzer dürfen für etwas zahlen müssen. Eigene API-Schlüssel sind in Ordnung, wenn die Einführung Schritt für Schritt zeigt, wie jeder einen kostenlosen bekommt; überspringen geht immer.
+
+## Erweiterung vom 25.12.2026, 18:30 Uhr (geht dem Obigen vor)
+- **Wirklich der schönste Weg:** „Schönste“ darf spürbar länger sein und muss sichtbar anders verlaufen. Prüfstein Castell de Dénia: am Meer entlang, nicht an der Straße.
+- **Geschäfte:** Läden, Lokale und Dienste aus OpenStreetMap suchen, auf der Karte antippen, Öffnungszeiten sehen, hinführen lassen. Offline.
+- **Verkehr, Baustellen, Sperrungen:** aus freien, amtlichen Quellen direkt vom Handy, nur wenn eingeschaltet. Die Route weicht Sperrungen aus und rechnet Staus ein. Wo es keine Quelle gibt, sagt die App das; ein eigener kostenloser Schlüssel (z. B. TomTom) füllt Lücken.
+- **Blitzer:** feste Blitzer im Regionspaket, Warnung mit Abstand, erlaubtem und gefahrenem Tempo wie bei bekannten Blitzer-Apps. Rechtslage je Land beachten: ab Werk aus, wo es Fahrenden verboten ist, mit klarer Erklärung.
+- **Android Auto.**
+- **Symbol** auch in runder Maske ausgewogen; Zeichen noch einmal überarbeiten.
+- **Website** schöner und zum Anfassen, im Geist der Hauptwebsite. Die Karte ist sofort da, ohne Ladeknopf, mit New York.
+- Fertiger Quellstand kommt nach `~/Projects`, Builds und Daten bleiben unter `~/build`.
+
+Festlegungen dazu:
+- Blitzer stehen als eigener Abschnitt in `graph.bin`. Läden stehen in `search.bin`.
+- Verkehrsmeldungen gehen als Liste in die Routenanfrage: `live: [{line: [[lat, lon], …], closed: bool, delay_s: f64}]`. Der Kern ordnet sie den Kanten zu; die App holt sie nur.
+- OSM-Werte und Rasterwerte bleiben in einer Datei. Jede Quelle steht mit Lizenz im Paket. Höhen aus OSM werden nicht mit dem Höhenmodell gemischt.
