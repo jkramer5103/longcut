@@ -3,8 +3,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Der Umweg: zwei Punkte, dazwischen weit ausgeholt. Alles liegt in der 66-dp-Sicherheitszone. -->
-    <path android:pathData="M37,71C21,59 25,37 42,36C60,35 50,57 65,58C80,59 85,45 71,35" android:strokeColor="#F4FBF6" android:strokeWidth="7" android:strokeLineCap="round" android:fillColor="#00000000" />
-    <path android:pathData="M37,64.5a6.5,6.5 0,1 1,0 13a6.5,6.5 0,1 1,0 -13z" android:fillColor="#F4FBF6" />
-    <path android:pathData="M71,28a7,7 0,1 1,0 14a7,7 0,1 1,0 -14z" android:fillColor="#FF8A75" />
+    <group android:scaleX="0.706" android:scaleY="0.706" android:translateX="19.4" android:translateY="18.1">
+        <path
+            android:fillColor="#15181A"
+            android:pathData="M14,10H42V54H71L88,71.5L71,89H14Z"
+            android:strokeColor="#15181A"
+            android:strokeWidth="5"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFCB1F"
+            android:pathData="M28,21L36.5,32L28,43L19.5,32Z" />
+    </group>
 </vector>
