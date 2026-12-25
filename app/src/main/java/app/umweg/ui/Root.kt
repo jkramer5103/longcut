@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
@@ -50,6 +51,8 @@ fun Root(m: AppModel) {
         plan != null -> Mode.PLAN
         else -> Mode.BROWSE
     }
+    // NavDisplay behält den Inhalt einer Seite; ohne State sähe er immer die alte Lage.
+    val shownMode by rememberUpdatedState(mode)
     val reveal = rememberReveal(plan)
     val shown = guide?.session?.route ?: finished?.route ?: plan?.route
     val to = guide?.session?.to ?: plan?.to
@@ -73,7 +76,7 @@ fun Root(m: AppModel) {
         NavDisplay(m.pages, onBack = m::back, entryProvider = { page ->
             NavEntry(page) {
                 when (page) {
-                    Page.Home -> AnimatedContent(mode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "Lage") {
+                    Page.Home -> AnimatedContent(shownMode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "Lage") {
                         when (it) {
                             Mode.BROWSE -> HomeOverlay(m, map)
                             Mode.PLAN -> PlanOverlay(m, map)
