@@ -11,6 +11,8 @@ class App : Application() {
     /** Einmal je Prozess: Oberfläche und Führungsdienst teilen sich den Kern. */
     val core by lazy { Core(regionRoot(this)) }
 
+    val regionLoader by lazy { app.umweg.data.RegionLoader(regionRoot(this), BuildConfig.SERVER) { core.reload() } }
+
     override fun onCreate() {
         super.onCreate()
         MapLibre.getInstance(this)

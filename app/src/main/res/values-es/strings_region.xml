@@ -1,0 +1,27 @@
+<resources>
+    <string name="region_title">Regiones</string>
+    <string name="region_date">Datos del %1$s</string>
+    <string name="region_installed">En el móvil</string>
+    <string name="region_installed_size">En el móvil, %1$s</string>
+    <string name="region_load">Descargar</string>
+    <string name="region_update">Actualizar</string>
+    <string name="region_pause">Pausar</string>
+    <string name="region_resume">Reanudar</string>
+    <string name="region_discard">Descartar descarga</string>
+    <string name="region_progress">%1$s de %2$s</string>
+    <string name="region_paused">En pausa: %1$s de %2$s</string>
+    <string name="region_checking">Comprobando los archivos</string>
+    <string name="region_progress_desc">Descarga de %1$s</string>
+    <string name="region_err_net">Sin conexión. Lo descargado se conserva.</string>
+    <string name="region_err_space">No hay espacio suficiente. Libera sitio e inténtalo de nuevo.</string>
+    <string name="region_err_corrupt">Un archivo llegó dañado. Reanuda para descargarlo otra vez.</string>
+    <string name="region_err_import">El archivo está dañado o no es una región de Umweg.</string>
+    <string name="region_no_server">Esta app no tiene servidor de descargas. Importa un archivo de región (.umweg).</string>
+    <string name="region_asking">Buscando regiones</string>
+    <string name="region_unreachable">No se puede contactar con el servidor; ahora no hay nada que descargar.</string>
+    <string name="region_none_offered">El servidor aún no ofrece regiones.</string>
+    <string name="region_import">Importar desde un archivo</string>
+    <string name="region_importing">Leyendo el archivo</string>
+    <string name="region_delete_title">¿Borrar %1$s?</string>
+    <string name="region_delete_text">Libera %1$s. Sin ella no habrá mapa ni rutas en esa zona.</string>
+</resources>
