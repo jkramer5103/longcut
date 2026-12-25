@@ -2,6 +2,7 @@ package io.github.norobb.longcut
 
 import com.sun.net.httpserver.HttpServer
 import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.data.GRAPH_FORMAT
 import io.github.norobb.longcut.data.Catalog
 import io.github.norobb.longcut.data.LoadError
 import io.github.norobb.longcut.data.RegionException
@@ -35,7 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-private fun graphFile(size: Int, fill: (Int) -> Byte, format: Int = 1) =
+private fun graphFile(size: Int, fill: (Int) -> Byte, format: Int = GRAPH_FORMAT) =
     "LONGCUT".encodeToByteArray() + byteArrayOf(format.toByte()) + ByteArray(size, fill)
 
 class RegionsTest {
@@ -58,7 +59,7 @@ class RegionsTest {
     private val root by lazy { tmp.newFolder("regions") }
 
     private fun sha(b: ByteArray) = MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
-    private fun entry(files: List<Pair<String, ByteArray>>, id: String = "denia", date: String = "2026-12-01", prefix: String = "$id-", format: Int = 1) =
+    private fun entry(files: List<Pair<String, ByteArray>>, id: String = "denia", date: String = "2026-12-01", prefix: String = "$id-", format: Int = GRAPH_FORMAT) =
         """{"id":"$id","name":{"en":"Test","de":"Probe"},"country":"ES","bbox":[0,0,1,1],"osm_date":"$date","format":$format,"size":0,
             "files":[${files.joinToString { (n, b) -> """{"name":"$prefix$n","size":${b.size},"sha256":"${sha(b)}"}""" }}]}"""
 
@@ -138,7 +139,7 @@ class RegionsTest {
         assertEquals(LoadError.SPACE, errorOf { download(url, "denia", root, free = { 1000 }) })
         assertTrue(ranges.isEmpty())
         assertEquals(LoadError.GONE, errorOf { download(url, "hamburg", root) })
-        publish(graphFile(10, { 0 }, format = 2))
+        publish(graphFile(10, { 0 }, format = GRAPH_FORMAT + 1))
         assertEquals(LoadError.NEWER, errorOf { download(url, "denia", root) })
         served["catalog.json"] = """{"format":2}""".encodeToByteArray()
         assertEquals(LoadError.NEWER, errorOf { catalog(url) })
@@ -164,7 +165,7 @@ class RegionsTest {
         )) assertEquals(bad, LoadError.CORRUPT, errorOf { read(bad) })
         assertEquals(LoadError.CORRUPT, errorOf { read(entry(good), entry(good)) })
         // Ein neueres Paket mit unbekannten Dateien macht die Liste nicht unlesbar.
-        val newer = read(entry(good + ("cameras.bin" to search), format = 2)).single()
+        val newer = read(entry(good + ("cameras.bin" to search), format = GRAPH_FORMAT + 1)).single()
         assertTrue(newer.tooNew && newer.files.isEmpty())
     }
 
@@ -201,7 +202,7 @@ class RegionsTest {
             zip("graph.bin" to graph),
             "kein zip".encodeToByteArray().inputStream(),
         )) assertEquals(LoadError.CORRUPT, errorOf { importRegion(bad, root) })
-        val newer = entry(listOf("graph.bin" to graph), id = "hamburg", prefix = "", format = 2).encodeToByteArray()
+        val newer = entry(listOf("graph.bin" to graph), id = "hamburg", prefix = "", format = GRAPH_FORMAT + 1).encodeToByteArray()
         assertEquals(LoadError.NEWER, errorOf { importRegion(zip("cameras.bin" to search, "region.json" to newer), root) })
         assertEquals(listOf("hamburg"), root.list()!!.toList())
         assertFalse(File(root.parentFile, "evil").exists())
@@ -215,7 +216,7 @@ class RegionsTest {
 
     @Test fun rowsMarkNewerData() {
         val have = listOf(Meta("denia", "Dénia", bbox = listOf(0.0, 0.0, 0.0, 0.0), osmDate = "2026-12-01"))
-        val offers = listOf(RegionInfo("denia", osmDate = "2026-12-24"), RegionInfo("hamburg", mapOf("en" to "Hamburg"), format = 2))
+        val offers = listOf(RegionInfo("denia", osmDate = "2026-12-24"), RegionInfo("hamburg", mapOf("en" to "Hamburg"), format = GRAPH_FORMAT + 1))
         val rows = regionRows(have, { 5 }, offers, emptyMap())
         assertEquals(listOf("denia", "hamburg"), rows.map { it.id })
         assertTrue(rows[0].installed && rows[0].newer)

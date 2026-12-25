@@ -47,7 +47,7 @@ data class RegionFile(val name: String, val size: Long, val sha256: String = "")
 const val CATALOG_URL = "https://github.com/norobb/longcut/releases/download/regions/catalog.json"
 
 /** Fassung von graph.bin, die der mitgelieferte Kern liest (`format::MAGIC`). */
-const val GRAPH_FORMAT = 1
+const val GRAPH_FORMAT = 2
 private const val CATALOG_FORMAT = 1
 
 /** `region.json` eines Pakets; im Katalog tragen die Dateinamen zusätzlich `<id>-`. */
