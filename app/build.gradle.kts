@@ -1,3 +1,5 @@
+import java.security.MessageDigest
+
 plugins {
     alias(libs.plugins.android)
     alias(libs.plugins.compose)
@@ -44,7 +46,22 @@ kotlin {
     }
 }
 
+// sherpa-onnx liegt in keinem Maven-Repository: einmal vom Release holen und prüfen.
+val sherpa = File(gradle.gradleUserHomeDir, "longcut/sherpa-onnx-static-link-onnxruntime-2.0.4.aar").also { aar ->
+    if (aar.exists()) return@also
+    aar.parentFile.mkdirs()
+    val part = File(aar.path + ".part")
+    uri("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/${aar.name}").toURL().openStream()
+        .use { from -> part.outputStream().use { from.copyTo(it) } }
+    val sha = MessageDigest.getInstance("SHA-256").digest(part.readBytes()).joinToString("") { "%02x".format(it) }
+    check(sha == "0a8a733aeec4da28f0a22375606ee1c7d8b9c7125babd707a9a0d4e3a3975087") { "Prüfsumme von ${aar.name} stimmt nicht" }
+    check(part.renameTo(aar))
+}
+
 dependencies {
+    implementation(files(sherpa))
+    // Android bringt kein bzip2 mit, das Sprachmodell kommt als tar.bz2.
+    implementation("org.apache.commons:commons-compress:1.28.0")
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
     implementation(libs.compose.material3)
