@@ -67,3 +67,4 @@ Federnde Bewegung, verwandelnde Formen, betonte Typografie, Button-Gruppen, schw
 - **Klügere Ansagen:** Nicht immer den ganzen Straßennamen sagen. Name nur, wo er hilft (Auto in der Stadt, zu Fuß an bestimmten Stellen). Auf der Autobahn nur die Ausfahrtnummer.
 - **Ansicht an der Abbiegung:** Nähert man sich mit dem Auto, wechselt die Karte in die Draufsicht und zoomt heran. Dazu 3D-Gebäude.
 - **Das Beste der anderen:** gute Ideen aus Waze, Google Maps und Apple Karten übernehmen und verbinden, soweit sie ohne eigenen Server und ohne Tracking gehen.
+- **Alles kostenlos:** Weder App noch Nutzer dürfen für etwas zahlen müssen. Eigene API-Schlüssel sind in Ordnung, wenn die Einführung Schritt für Schritt zeigt, wie jeder einen kostenlosen bekommt; überspringen geht immer.
