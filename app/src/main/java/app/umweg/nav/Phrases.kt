@@ -1,0 +1,66 @@
+package app.umweg.nav
+
+import android.content.res.Resources
+import app.umweg.R
+import app.umweg.core.NavEvent
+import app.umweg.core.Route
+import app.umweg.core.Step
+import app.umweg.core.Turn
+
+/** Wegart wie `format::Class` in core/src/format.rs, als Richtungsangabe („auf den Fußweg“). */
+private val ONTO = intArrayOf(
+    R.string.guide_onto_path, R.string.guide_onto_footway, R.string.guide_onto_pedestrian, R.string.guide_onto_steps,
+    R.string.guide_onto_track, R.string.guide_onto_cycleway, R.string.guide_onto_living, R.string.guide_onto_service,
+    R.string.guide_onto_residential, R.string.guide_onto_road, R.string.guide_onto_road, R.string.guide_onto_main,
+    R.string.guide_onto_main, R.string.guide_onto_main, R.string.guide_onto_ferry, R.string.guide_onto_bridleway,
+    R.string.guide_onto_corridor,
+)
+
+fun Resources.turnText(step: Step): String = when (step.turn) {
+    Turn.DEPART -> getString(R.string.guide_depart)
+    Turn.STRAIGHT -> getString(R.string.guide_straight)
+    Turn.SLIGHT_LEFT -> getString(R.string.guide_slight_left)
+    Turn.LEFT -> getString(R.string.guide_left)
+    Turn.SHARP_LEFT -> getString(R.string.guide_sharp_left)
+    Turn.SLIGHT_RIGHT -> getString(R.string.guide_slight_right)
+    Turn.RIGHT -> getString(R.string.guide_right)
+    Turn.SHARP_RIGHT -> getString(R.string.guide_sharp_right)
+    Turn.U_TURN -> getString(R.string.guide_u_turn)
+    Turn.ROUNDABOUT -> if (step.exit > 0) getString(R.string.guide_roundabout_exit, step.exit) else getString(R.string.guide_roundabout)
+    Turn.STEPS_UP -> getString(R.string.guide_steps_up)
+    Turn.STEPS_DOWN -> getString(R.string.guide_steps_down)
+    Turn.PUSH -> getString(R.string.guide_push)
+    Turn.RIDE -> getString(R.string.guide_ride)
+    Turn.FERRY -> getString(R.string.guide_ferry)
+    Turn.ARRIVE -> getString(R.string.guide_arrive)
+}
+
+/** „auf Carrer de la Mar“ bzw. „auf den Fußweg“; leer, wo die Anweisung für sich steht. */
+fun Resources.onto(step: Step): String = when (step.turn) {
+    Turn.STEPS_UP, Turn.STEPS_DOWN, Turn.PUSH, Turn.RIDE, Turn.FERRY, Turn.ARRIVE -> ""
+    else -> if (step.name.isNotBlank()) getString(R.string.guide_onto_named, step.name)
+    else ONTO.getOrNull(step.`class`)?.let(::getString).orEmpty()
+}
+
+fun Resources.instruction(step: Step) = "${turnText(step)} ${onto(step)}".trim()
+
+private fun Resources.inDistance(m: Double, rest: String): String {
+    val v = spokenMeters(m)
+    return if (v < 1000) getString(R.string.guide_say_in_m, v, rest)
+    else getString(R.string.guide_say_in_km, java.text.NumberFormat.getInstance(configuration.locales[0]).apply { maximumFractionDigits = 1 }.format(m / 1000), rest)
+}
+
+/** Gesprochener Satz zu einem Ereignis; null, wenn die Route nichts dazu hergibt. */
+fun Resources.spoken(e: NavEvent, route: Route): String? = when (e) {
+    is NavEvent.TurnAhead -> route.steps.getOrNull(e.step)?.let { s ->
+        // Das Ziel meldet `Arrived`; hier nur die Vorankündigung.
+        if (s.turn == Turn.ARRIVE) if (e.stage >= 2) null else inDistance(e.distM, getString(R.string.guide_arrive))
+        else if (e.stage >= 2) getString(R.string.guide_say_now, instruction(s))
+        else inDistance(e.distM, instruction(s))
+    }
+    is NavEvent.PoiAhead -> route.pois.getOrNull(e.idx)?.takeIf { it.name.isNotBlank() }?.let { inDistance(e.distM, it.name) }
+    NavEvent.OffRoute -> getString(R.string.guide_say_off)
+    NavEvent.BackOnRoute -> getString(R.string.guide_say_back)
+    NavEvent.WeakGps -> getString(R.string.guide_weak_gps)
+    NavEvent.Arrived -> getString(R.string.guide_say_arrived)
+}
