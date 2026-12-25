@@ -1,0 +1,29 @@
+<resources>
+    <string name="sources_title">Quellen</string>
+    <string name="sources_regions">Deine Regionen</string>
+    <string name="sources_date">Kartenstand %1$s</string>
+    <string name="sources_map">Karte und Wege</string>
+    <string name="sources_relief">Gelände</string>
+    <string name="sources_software">Schriften und Software</string>
+    <string name="sources_own">Diese App</string>
+    <string name="sources_osm">Wege, Orte und Suche</string>
+    <string name="sources_protomaps">Kartenkacheln</string>
+    <string name="sources_worldcover">Bodenbedeckung</string>
+    <string name="sources_canopy">Baumhöhen für den Schatten</string>
+    <string name="sources_scenic">Bewertungen, mit denen die Schönheitsnote trainiert wurde</string>
+    <string name="sources_mapterhorn">Relief auf der Karte, gebaut aus den folgenden Quellen</string>
+    <string name="sources_copernicus">Höhen weltweit</string>
+    <string name="sources_dem_hh">Höhen in Hamburg</string>
+    <string name="sources_dem_sh">Höhen in Schleswig-Holstein</string>
+    <string name="sources_dem_ni">Höhen in Niedersachsen</string>
+    <string name="sources_dem_es">Höhen in Spanien</string>
+    <string name="sources_font_ui">Schrift der App</string>
+    <string name="sources_font_map">Schrift auf der Karte</string>
+    <string name="sources_symbols">Symbole</string>
+    <string name="sources_maplibre">Zeichnet die Karte</string>
+    <string name="sources_android">Bausteine der App</string>
+    <string name="sources_rust">Bausteine der Routenberechnung</string>
+    <string name="sources_fst">Index für die Suche</string>
+    <string name="sources_umweg">Quellcode von Umweg</string>
+    <string name="sources_web">Website öffnen</string>
+</resources>

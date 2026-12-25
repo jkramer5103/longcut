@@ -70,6 +70,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val pages = mutableStateListOf<Page>(Page.Home)
     fun open(p: Page) { if (pages.last() != p) pages += p }
     fun back() { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
+    /** Suchtext aus einem Link; die Suchseite übernimmt ihn und setzt ihn auf null. */
+    var searchText by mutableStateOf<String?>(null)
 
     var settings by mutableStateOf(store.settings())
         private set

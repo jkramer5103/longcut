@@ -1,0 +1,179 @@
+package app.umweg.ui.settings
+
+import android.text.format.DateFormat
+import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import app.umweg.R
+import app.umweg.core.Meta
+import app.umweg.ui.AppModel
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+
+/** Lizenztext aus den Assets. */
+enum class License(val title: String, val asset: String) {
+    ODBL("Open Database License 1.0", "licenses/ODbL-1.0.txt"),
+    CC_BY("Creative Commons BY 4.0", "licenses/CC-BY-4.0.txt"),
+    DL_DE("Datenlizenz Deutschland – Namensnennung 2.0", "licenses/DL-DE-BY-2.0.txt"),
+    OFL_FLEX("SIL Open Font License 1.1, Google Sans Flex", "fonts/OFL-GoogleSansFlex.txt"),
+    OFL_NOTO("SIL Open Font License 1.1, Noto Sans", "fonts/OFL-NotoSans.txt"),
+    APACHE("Apache License 2.0", "licenses/Apache-2.0.txt"),
+    BSD_MAPLIBRE("BSD 2-Clause, MapLibre", "licenses/BSD-2-MapLibre.txt"),
+    MIT_FST("MIT License, fst", "licenses/MIT-fst.txt"),
+    MITNC("MITNC-1.0", "licenses/MITNC-1.0.txt"),
+}
+
+/** Namen und vorgeschriebene Quellenvermerke bleiben im Original, nur die Erklärung wird übersetzt. */
+private class Source(val name: String, @StringRes val what: Int, val credit: String = "", val url: String = "", val license: License? = null)
+
+private val groups: List<Pair<Int, List<Source>>> = listOf(
+    R.string.sources_map to listOf(
+        Source("OpenStreetMap", R.string.sources_osm, "© OpenStreetMap contributors, ODbL 1.0", "https://www.openstreetmap.org/copyright", License.ODBL),
+        Source("Protomaps Basemap", R.string.sources_protomaps, "Protomaps, © OpenStreetMap, Natural Earth, ESA WorldCover", "https://protomaps.com"),
+        Source(
+            "ESA WorldCover 2021", R.string.sources_worldcover,
+            "© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium",
+            "https://esa-worldcover.org", License.CC_BY,
+        ),
+        Source(
+            "Meta and WRI Canopy Height Maps v2", R.string.sources_canopy,
+            "Meta and World Resources Institute (WRI) - 2026. Version 2 High Resolution Canopy Height Maps (CHMv2). Source imagery for CHM © 2016 Vantor.",
+            "https://ai.meta.com/blog/world-resources-institute-dino-canopy-height-maps-v2/", License.CC_BY,
+        ),
+        Source(
+            "ScenicOrNot", R.string.sources_scenic,
+            "Contains information from ScenicOrNot, which is made available here under the Open Database License (ODbL).",
+            "https://scenicornot.datasciencelab.co.uk", License.ODBL,
+        ),
+    ),
+    R.string.sources_relief to listOf(
+        Source("Mapterhorn", R.string.sources_mapterhorn, url = "https://mapterhorn.com/attribution"),
+        Source(
+            "Copernicus DEM GLO-30", R.string.sources_copernicus,
+            "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. " +
+                "The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30.",
+            "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+        ),
+        Source(
+            "DGM 1 Hamburg", R.string.sources_dem_hh,
+            "Freie und Hansestadt Hamburg, Landesbetrieb Geoinformation und Vermessung (LGV), dl-de/by-2-0",
+            "https://metaver.de/trefferanzeige?docuuid=A39B4E86-15E2-4BF7-BA82-66F9913D5640", License.DL_DE,
+        ),
+        Source("DGM 1 Schleswig-Holstein", R.string.sources_dem_sh, "© GeoBasis-DE/LVermGeo SH/CC BY 4.0", "https://geodaten.schleswig-holstein.de", License.CC_BY),
+        Source("DGM1 Niedersachsen", R.string.sources_dem_ni, "Landesamt für Geoinformation und Landesvermessung Niedersachsen (LGLN), CC BY 4.0", "https://www.lgln.niedersachsen.de", License.CC_BY),
+        Source(
+            "MDT02 / MDT05, Instituto Geográfico Nacional", R.string.sources_dem_es, "CC-BY 4.0 scne.es",
+            "https://centrodedescargas.cnig.es", License.CC_BY,
+        ),
+    ),
+    R.string.sources_software to listOf(
+        Source("Google Sans Flex", R.string.sources_font_ui, "Copyright 2015 The Google Sans Flex Authors", license = License.OFL_FLEX),
+        Source("Noto Sans", R.string.sources_font_map, "Copyright 2022 The Noto Project Authors", license = License.OFL_NOTO),
+        Source("Material Symbols", R.string.sources_symbols, "Google, Apache 2.0", "https://fonts.google.com/icons", License.APACHE),
+        Source("MapLibre Native", R.string.sources_maplibre, "© MapLibre contributors, MapTiler.com, Mapbox. BSD 2-Clause", "https://maplibre.org", License.BSD_MAPLIBRE),
+        Source("AndroidX, Jetpack Compose, Kotlin, kotlinx", R.string.sources_android, "Google, JetBrains. Apache 2.0", license = License.APACHE),
+        Source("serde, memmap2, bytemuck, jni-rs", R.string.sources_rust, "Apache 2.0", license = License.APACHE),
+        Source("fst", R.string.sources_fst, "© 2015 Andrew Gallant, MIT", license = License.MIT_FST),
+    ),
+    R.string.sources_own to listOf(Source("Umweg", R.string.sources_umweg, "Copyright (c) 2026 norobb, MITNC-1.0", license = License.MITNC)),
+)
+
+@Composable
+fun SourcesPage(m: AppModel) = SourcesContent(m.regions.orEmpty(), m::back)
+
+/** `open` zeigt statt der Liste die Angaben zu einer Quelle samt Lizenztext. */
+@Composable
+fun SourcesContent(regions: List<Meta>, onBack: () -> Unit, open: String? = null, scrollTo: Int = 0) {
+    var shown by rememberSaveable { mutableStateOf(open) }
+    val list = rememberLazyListState(scrollTo)
+    val source = groups.asSequence().flatMap { it.second }.firstOrNull { it.name == shown }
+    if (source != null) {
+        BackHandler { shown = null }
+        Detail(source) { shown = null }
+        return
+    }
+    ListPage(stringResource(R.string.sources_title), onBack, list) {
+        if (regions.isNotEmpty()) {
+            header { stringResource(R.string.sources_regions) }
+            itemsIndexed(regions) { i, r ->
+                SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(i, regions.size),
+                    colors = rowColors(),
+                    supportingContent = { Text((r.attribution + listOfNotNull(dataDate(r.osmDate))).joinToString("\n")) },
+                ) { Text(r.name) }
+            }
+        }
+        groups.forEach { (title, sources) ->
+            header { stringResource(title) }
+            itemsIndexed(sources) { i, s ->
+                SegmentedListItem(
+                    onClick = { shown = s.name },
+                    shapes = ListItemDefaults.segmentedShapes(i, sources.size),
+                    colors = rowColors(),
+                    supportingContent = { Text(stringResource(s.what)) },
+                ) { Text(s.name) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun dataDate(iso: String): String? {
+    val date = runCatching { LocalDate.parse(iso) }.getOrNull() ?: return null
+    val locale = LocalConfiguration.current.locales[0]
+    return stringResource(R.string.sources_date, date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMMMy"), locale)))
+}
+
+@Composable
+private fun Detail(s: Source, onBack: () -> Unit) {
+    val ctx = LocalContext.current
+    val web = LocalUriHandler.current
+    // Feste Zeilenumbrüche der Vorlagen würden auf dem Handy mitten im Satz brechen.
+    val paragraphs = remember(s) {
+        s.license?.let { l -> ctx.assets.open(l.asset).bufferedReader().use { it.readText() } }
+            ?.split(Regex("\n\\s*\n"))?.map { p -> p.lines().joinToString(" ") { it.trim().trimStart('#').trim() }.trim() }
+            ?.filter { it.isNotEmpty() }.orEmpty()
+    }
+    ListPage(s.name, onBack) {
+        item {
+            SegmentedListItem(
+                shapes = ListItemDefaults.segmentedShapes(0, if (s.url.isEmpty()) 1 else 2),
+                colors = rowColors(),
+                supportingContent = if (s.credit.isEmpty()) null else ({ SelectionContainer { Text(s.credit) } }),
+            ) { Text(stringResource(s.what)) }
+        }
+        if (s.url.isNotEmpty()) item {
+            SegmentedListItem(
+                onClick = { runCatching { web.openUri(s.url) } },
+                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                colors = rowColors(),
+                trailingContent = { Icon(painterResource(R.drawable.ic_open), null) },
+                supportingContent = { Text(s.url) },
+            ) { Text(stringResource(R.string.sources_web)) }
+        }
+        s.license?.let { l -> header { l.title } }
+        items(paragraphs) { Text(it, Modifier.padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.bodyMedium) }
+    }
+}
