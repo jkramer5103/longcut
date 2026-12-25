@@ -16,6 +16,9 @@ const LAMBDA_BALANCED: f64 = 0.4;
 const LAMBDA_FREE: f64 = 0.03;
 /// Obergrenze der Label-Suche; darüber wird die Restlücke gemeldet.
 const LABELS: usize = 60_000;
+const MAX_VIA: usize = 10;
+/// Weiter abseits gilt ein Zwischenziel als nicht erreichbar.
+const VIA_M: f64 = 500.0;
 
 pub struct Region {
     pub g: Graph,
@@ -169,6 +172,22 @@ struct Local {
     to: Snap,
     /// Wegegraph-Knoten je Teilgraph-Knoten.
     nodes: Vec<u32>,
+}
+
+/// Abschnitt von einem Halt zum nächsten samt kürzestem Weg.
+struct Leg {
+    l: Local,
+    direct: Path,
+    /// Dauer des kürzesten Wegs in Sekunden.
+    base: f64,
+}
+
+/// Spielraum ohne vorgegebene Ankunftszeit.
+fn limit(profile: Profile, t: f64) -> f64 {
+    match profile {
+        Profile::Car => (t * 1.4 + 300.0).min(t + 2700.0),
+        _ => (t * 1.6 + 900.0).min(t + 2700.0),
+    }
 }
 
 impl Region {
@@ -725,11 +744,29 @@ impl Region {
             .collect()
     }
 
+    fn leg(&self, ctx: &Ctx, r: &RouteReq, from: Snap, to: Snap, heading: Option<f64>) -> Result<Leg, Err> {
+        // Für jede Art derselbe Ausschnitt: sonst liefert „nur Direct“ eine andere Route als die Auswahl.
+        let widest = |t: f64| match r.max_s {
+            Some(m) => m.min(4.0 * t + 1800.0).max(t),
+            None => limit(r.profile, t),
+        };
+        let q = self.query(ctx, &[from.edge, to.edge], &r.live);
+        let l = self.local(&q, from, to, widest, heading)?;
+        let t = l.sub.tree(l.s, false, l.e, |a| a.safe as f64);
+        let direct = l.sub.path(&t, l.e, false).ok_or(Err::NoRoute)?;
+        let base = l.sub.sum(&direct, |a| a.t as f64);
+        Ok(Leg { l, direct, base })
+    }
+
     pub fn route(&self, r: &RouteReq) -> Result<Routes, Err> {
         if !self.contains(r.from) || !self.contains(r.to) {
             return Err(Err::OutsideRegion);
         }
-        let air = dist(r.from, r.to);
+        if r.via.len() > MAX_VIA {
+            return Err(Err::BadRequest);
+        }
+        let mut last = r.from;
+        let air: f64 = r.via.iter().chain([&r.to]).map(|&p| dist(std::mem::replace(&mut last, p), p)).sum();
         // Tageslicht zur Mitte der Strecke, nicht nur beim Losgehen.
         let speed = match r.profile {
             Profile::Foot => 1.1,
@@ -739,68 +776,105 @@ impl Region {
         let ctx = Ctx::new(r.profile, r.taste, r.time + (air / speed * 0.6) as i64, r.from);
         let from = self.snap(r.from, &ctx, 1500.0, r.heading).ok_or(Err::NoWayStart)?;
         let to = self.snap(r.to, &ctx, 1500.0, None).ok_or(Err::NoWayEnd)?;
-        if dist(from.at, to.at) < 10.0 {
-            return Err(Err::TooClose);
+        let mut out = Routes { region: self.g.meta.id.clone(), ..Routes::default() };
+        // Halte der Reihe nach, erster und letzter sind Start und Ziel; dazu die Nummern der Zwischenziele dort.
+        let mut stops = vec![(from, vec![])];
+        for (i, &p) in r.via.iter().enumerate() {
+            match self.snap(p, &ctx, VIA_M, None) {
+                Some(s) => stops.push((s, vec![i as u32])),
+                None => out.skipped_via.push(i as u32),
+            }
         }
-        let limit = |t: f64| match r.profile {
-            Profile::Car => (t * 1.4 + 300.0).min(t + 2700.0),
-            _ => (t * 1.6 + 900.0).min(t + 2700.0),
-        };
-        // Für jede Art derselbe Ausschnitt: sonst liefert „nur Direct“ eine andere Route als die Auswahl.
-        let widest = |t: f64| match r.max_s {
-            Some(m) => m.min(4.0 * t + 1800.0).max(t),
-            None => limit(t),
-        };
-        let q = self.query(&ctx, &[from.edge, to.edge], &r.live);
-        let l = self.local(&q, from, to, widest, r.heading)?;
-        let direct = {
-            let t = l.sub.tree(l.s, false, l.e, |a| a.safe as f64);
-            l.sub.path(&t, l.e, false).ok_or(Err::NoRoute)?
-        };
-        let time = |p: &Path| l.sub.sum(p, |a| a.t as f64);
-        let base = time(&direct);
+        stops.push((to, vec![]));
+        let mut legs: Vec<Leg> = vec![];
+        while legs.len() + 1 < stops.len() {
+            let i = legs.len();
+            let (a, b) = (stops[i].0, stops[i + 1].0);
+            let (via_a, via_b) = (i > 0, i + 2 < stops.len());
+            // Halte am selben Fleck werden einer: erreicht oder ausgelassen wird dann gemeinsam.
+            if dist(a.at, b.at) < 10.0 {
+                if via_b {
+                    let same = stops.remove(i + 1).1;
+                    stops[i].1.extend(same);
+                } else if via_a {
+                    let same = stops.remove(i).1;
+                    stops[i].1.extend(same);
+                    legs.pop();
+                } else {
+                    // Mit Zwischenzielen heißt das: Keines davon war zu erreichen.
+                    return Err(if r.via.is_empty() { Err::TooClose } else { Err::NoRoute });
+                }
+                continue;
+            }
+            match self.leg(&ctx, r, a, b, r.heading.filter(|_| i == 0)) {
+                Ok(leg) => legs.push(leg),
+                Err(Err::NoRoute) if via_b => out.skipped_via.extend(stops.remove(i + 1).1),
+                // Hin ging es, aber von dort nicht weiter.
+                Err(Err::NoRoute) if via_a => {
+                    out.skipped_via.extend(stops.remove(i).1);
+                    legs.pop();
+                }
+                Err(e) => return Err(e),
+            }
+        }
+        out.skipped_via.sort_unstable();
+        let time = |p: &[Piece]| p.iter().map(|p| p.t as f64).sum::<f64>();
+        let base: f64 = legs.iter().map(|g| g.base).sum();
         let late = r.max_s.is_some_and(|m| base > m);
         let free = r.max_s.filter(|_| !late).map(|m| m.min(4.0 * base + 1800.0));
         let wanted = match r.only {
             Some(k) => vec![k],
             None => vec![Kind::Scenic, Kind::Balanced, Kind::Direct],
         };
-        let mut out = Routes { region: self.g.meta.id.clone(), ..Routes::default() };
-        let mut taken: Vec<Path> = vec![];
+        let mut taken: Vec<Vec<Piece>> = vec![];
         // Was jede Minute über dem kürzesten Weg an Schönheit bringen muss. Am Steuer mehr, mit vorgegebener Zeit weniger.
         let extra = match (r.profile, free) {
             (Profile::Car, _) => 0.3,
             (_, Some(_)) => 0.06,
             _ => 0.1,
         };
-        let mut find = |kind: Kind| -> Result<Path, Err> {
-            Ok(match kind {
-                Kind::Direct | Kind::Round => direct.clone(),
-                Kind::Scenic | Kind::Balanced => {
-                    let (lambda, budget) = match (kind, free) {
-                        (Kind::Scenic, Some(f)) => (LAMBDA_FREE, f),
-                        (Kind::Scenic, None) => (LAMBDA_SCENIC, limit(base)),
-                        (_, f) => (LAMBDA_BALANCED, (base * 1.25 + 180.0).min(f.unwrap_or(f64::INFINITY))),
-                    };
-                    let s = l.sub.constrained(l.s, l.e, lambda, budget.max(base), LABELS).ok_or(Err::NoRoute)?;
-                    out.gap = f64::max(out.gap, s.gap);
-                    if kind == Kind::Scenic { self.detour(&l, s.path, lambda, budget.max(base), extra) } else { s.path }
-                }
-            })
+        let mut gap = 0.0;
+        let mut find = |kind: Kind| -> Result<Vec<Piece>, Err> {
+            // Das Budget gilt für die ganze Fahrt.
+            let plan = match (kind, free) {
+                (Kind::Direct | Kind::Round, _) => None,
+                (Kind::Scenic, Some(f)) => Some((LAMBDA_FREE, f)),
+                (Kind::Scenic, None) => Some((LAMBDA_SCENIC, limit(r.profile, base))),
+                (Kind::Balanced, f) => Some((LAMBDA_BALANCED, (base * 1.25 + 180.0).min(f.unwrap_or(f64::INFINITY)))),
+            };
+            let (mut spent, mut rest) = (0.0, base);
+            let mut all: Vec<Piece> = vec![];
+            for g in &legs {
+                let path = match plan {
+                    None => g.direct.clone(),
+                    Some((lambda, total)) => {
+                        // Was frühere Abschnitte nicht brauchen, bleibt den späteren.
+                        let budget = ((total - spent) * (g.base / rest)).max(g.base);
+                        let s = g.l.sub.constrained(g.l.s, g.l.e, lambda, budget, LABELS).ok_or(Err::NoRoute)?;
+                        gap = f64::max(gap, s.gap);
+                        if kind == Kind::Scenic { self.detour(&g.l, s.path, lambda, budget, extra) } else { s.path }
+                    }
+                };
+                let pieces = self.pieces(&g.l, &path);
+                spent += time(&pieces);
+                rest -= g.base;
+                join(&mut all, pieces);
+            }
+            Ok(all)
         };
         for kind in wanted {
             let mut path = find(kind)?;
-            let mut route = describe::route(self, &ctx, kind, &self.pieces(&l, &path));
+            let mut route = describe::route(self, &ctx, kind, &path);
             // „Am schönsten“ darf nie weniger schön sein als „ausgewogen“.
             if kind == Kind::Scenic {
                 let mid = find(Kind::Balanced)?;
-                let other = describe::route(self, &ctx, kind, &self.pieces(&l, &mid));
+                let other = describe::route(self, &ctx, kind, &mid);
                 if other.beauty >= route.beauty {
                     (path, route) = (mid, other);
                 }
             }
             // Fast gleiche Wege nur einmal anbieten.
-            if taken.iter().any(|t| overlap(&l.sub, t, &path) > 0.9 && (time(t) - time(&path)).abs() < 0.05 * base) {
+            if taken.iter().any(|t| overlap(t, &path) > 0.9 && (time(t) - time(&path)).abs() < 0.05 * base) {
                 continue;
             }
             if late {
@@ -812,6 +886,7 @@ impl Region {
             out.routes.push(route);
             taken.push(path);
         }
+        out.gap = gap;
         if out.routes.len() > 1 {
             let all = out.routes.clone();
             out.routes.retain(|a| a.kind == Kind::Scenic || !all.iter().any(|b| b.kind != a.kind && beats(b, a)));
@@ -962,10 +1037,11 @@ impl Region {
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut out = Routes { region: self.g.meta.id.clone(), ..Routes::default() };
-        let mut taken: Vec<Path> = vec![];
+        let mut taken: Vec<Vec<Piece>> = vec![];
         for (_, p) in found {
-            if taken.len() < 3 && taken.iter().all(|t| overlap(&l.sub, t, &p) < 0.5) {
-                out.routes.push(describe::route(self, &ctx, Kind::Round, &self.pieces(&l, &p)));
+            let p = self.pieces(&l, &p);
+            if taken.len() < 3 && taken.iter().all(|t| overlap(t, &p) < 0.5) {
+                out.routes.push(describe::route(self, &ctx, Kind::Round, &p));
                 taken.push(p);
             }
         }
@@ -996,10 +1072,24 @@ fn beats(a: &Route, b: &Route) -> bool {
 }
 
 /// Anteil der Zeit von `b`, der auch in `a` vorkommt.
-fn overlap(g: &Sub, a: &[u32], b: &[u32]) -> f64 {
-    let ids: HashSet<u32> = a.iter().map(|&i| g.arcs[i as usize].id & !REV).collect();
-    let all = g.sum(b, |x| x.t as f64);
-    g.sum(b, |x| if ids.contains(&(x.id & !REV)) { x.t as f64 } else { 0.0 }) / all.max(1e-9)
+fn overlap(a: &[Piece], b: &[Piece]) -> f64 {
+    let ids: HashSet<u32> = a.iter().map(|p| p.edge).collect();
+    let all: f64 = b.iter().map(|p| p.t as f64).sum();
+    b.iter().filter(|p| ids.contains(&p.edge)).map(|p| p.t as f64).sum::<f64>() / all.max(1e-9)
+}
+
+/// Hängt den nächsten Abschnitt an. Geht es an einem Zwischenziel mitten auf der Kante
+/// in gleicher Richtung weiter, bleibt es ein Stück, damit dort nichts angesagt wird.
+fn join(all: &mut Vec<Piece>, next: Vec<Piece>) {
+    let mut next = next.into_iter();
+    if let (Some(a), Some(b)) = (all.last_mut(), next.as_slice().first().copied())
+        && a.edge == b.edge && a.rev == b.rev && a.to == b.from && a.to > 0.0 && a.to < 1.0
+    {
+        a.to = b.to;
+        a.t += b.t;
+        next.next();
+    }
+    all.extend(next);
 }
 
 pub fn bearing_deg(a: LatLon, b: LatLon) -> f64 {

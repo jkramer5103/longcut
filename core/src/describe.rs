@@ -19,6 +19,8 @@ struct Part<'a> {
     beauty: f64,
     push: bool,
     shade: f64,
+    /// Kehrt mitten auf der Kante um; das gibt es nur an einem Zwischenziel.
+    back: bool,
 }
 
 pub fn route(r: &Region, ctx: &Ctx, kind: Kind, pieces: &[Piece]) -> Route {
@@ -46,6 +48,7 @@ pub fn route(r: &Region, ctx: &Ctx, kind: Kind, pieces: &[Piece]) -> Route {
             beauty: ctx.beauty(e, dir) as f64,
             push: ctx.pushes(e, p.rev),
             shade: ctx.shade(e, dir) as f64,
+            back: !parts.is_empty() && p.from > 0.0 && p.from < 1.0,
         });
     }
     let at = running(&line);
@@ -175,11 +178,10 @@ fn why(ctx: &Ctx, parts: &[Part], len: f64) -> Vec<Why> {
 
 fn warnings(ctx: &Ctx, parts: &[Part]) -> Vec<Warn> {
     let sum = |f: &dyn Fn(&Part) -> bool| -> f64 { parts.iter().filter(|p| f(p)).map(|p| p.m).sum() };
-    let danger = if ctx.profile == Profile::Foot { flag::DANGER_FOOT } else { flag::DANGER_BIKE };
     let car = ctx.profile == Profile::Car;
     let mut v = vec![];
     let mut add = |yes: bool, w| if yes { v.push(w) };
-    add(!car && sum(&|p| p.e.has(danger) && !p.push) > 20.0, Warn::Danger);
+    add(sum(&|p| ctx.danger(p.e, p.push)) > 20.0, Warn::Danger);
     add(!car && ctx.night && sum(&|p| !p.e.has(flag::LIT)) > 150.0, Warn::Dark);
     add(sum(&|p| p.e.has(flag::STEPS)) > 0.0, Warn::Stairs);
     add(sum(&|p| p.push) > 30.0, Warn::Push);
@@ -365,6 +367,9 @@ fn limits(parts: &[Part], at: &[f64], steps: &mut [Step]) {
 
 /// Wechsel, die unabhängig vom Winkel angesagt werden.
 fn special(a: &Part, b: &Part, ctx: &Ctx) -> Option<Turn> {
+    if b.back {
+        return Some(Turn::UTurn);
+    }
     if b.e.has(flag::FERRY) && !a.e.has(flag::FERRY) {
         return Some(Turn::Ferry);
     }

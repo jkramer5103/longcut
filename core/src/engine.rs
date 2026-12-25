@@ -1,10 +1,11 @@
 //! Ein Eingang für alles: `call("{"m":…,"p":…}")`. Hält die geladenen Regionen und die laufende Führung.
 
-use crate::api::{CameraReq, Err, LatLon, NavState, Place, PlaceReq, PlacesReq, Profile, RoundReq, Route, RouteReq, Routes, SearchReq};
+use crate::api::{CameraReq, Err, Hit, LatLon, NavState, Place, PlaceReq, PlacesReq, Profile, RoundReq, Route, RouteReq, Routes, SearchReq};
 use crate::format::Graph;
 use crate::nav::Nav;
 use crate::route::Region;
-use crate::search::Search;
+use crate::cost::dist;
+use crate::search::{Search, coordinate};
 use crate::sun;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -147,6 +148,7 @@ impl Engine {
                 let r: RouteReq = arg(c.p)?;
                 valid(r.from)?;
                 valid(r.to)?;
+                r.via.iter().try_for_each(|&p| valid(p))?;
                 self.timed(|x| x.route(&r))
             }
             "round" => {
@@ -172,6 +174,12 @@ impl Engine {
             }
             "search" => {
                 let r: SearchReq = arg(c.p)?;
+                // Koordinaten brauchen keine Region; der Ortsname kommt dazu, wenn eine da ist.
+                if let Some(at) = coordinate(&r.q) {
+                    let area = self.all().iter().filter(|l| l.region.contains(at)).find_map(|l| l.search.as_ref()?.reverse(at)).map(|h| h.area).unwrap_or_default();
+                    let name = format!("{:.5}, {:.5}", at[0], at[1]);
+                    return ok([Hit { id: None, name, area, kind: "coordinate".into(), at, dist_m: r.near.map(|n| dist(n, at)), missing: None }]);
+                }
                 let mut hits: Vec<_> = self.all().iter().flat_map(|l| {
                     let id = &l.region.g.meta.id;
                     let mut found = l.search.as_ref().map_or(vec![], |s| s.find(&r));

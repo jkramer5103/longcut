@@ -193,6 +193,7 @@ pub const SAME: &[&str] = &[
     "general gral gen",
 ];
 const TYPES: usize = 11;
+const TYPE_WEIGHT: f32 = 0.35;
 
 /// Füllwörter: müssen nicht vorkommen.
 const STOP: &str = "de del della la el els l d les los las lo dels en i y e a al s u der die das den dem des am an im in \
@@ -285,6 +286,141 @@ pub fn house_number(w: &str) -> Option<(u16, u8)> {
         return None;
     }
     Some((digits.parse().ok()?, sfx.first().copied().unwrap_or(0)))
+}
+
+/// „38.8408, 0.1057“, „38,8408; 0,1057“, „38°50'27"N 0°6'20"E“ → [Breite, Länge]. `O` heißt Ost.
+/// Jede Hälfte braucht Nachkommastellen, ein Gradzeichen oder eine Himmelsrichtung: „Calle 5 10“ ist kein Punkt.
+pub fn coordinate(q: &str) -> Option<LatLon> {
+    if q.len() > 80 {
+        return None;
+    }
+    let q = q.trim().trim_end_matches('.');
+    // Mit einem Punkt im Text trennen Kommas, ohne sind sie Dezimalzeichen.
+    let dot = q.contains('.');
+    let s: Vec<char> = q
+        .replace("''", "\"")
+        .chars()
+        .map(|c| match c {
+            '′' | '’' | '‘' | '´' => '\'',
+            '″' | '“' | '”' => '"',
+            '−' | '–' => '-',
+            'º' | '˚' => '°',
+            c => c.to_ascii_uppercase(),
+        })
+        .collect();
+    let is = |i: usize, f: &dyn Fn(char) -> bool| s.get(i).is_some_and(|&c| f(c));
+    let skip = |i: &mut usize, seps: bool| {
+        while is(*i, &|c| c.is_whitespace() || seps && matches!(c, ',' | ';')) {
+            *i += 1;
+        }
+    };
+    let eat = |i: &mut usize, want: char| {
+        let hit = is(*i, &|c| c == want);
+        *i += usize::from(hit);
+        hit
+    };
+    let number = |i: &mut usize| -> Option<(f64, bool)> {
+        let mut text = String::new();
+        let mut fraction = false;
+        loop {
+            if is(*i, &|c| c.is_ascii_digit()) {
+                text.push(s[*i]);
+            } else if !fraction && !text.is_empty() && is(*i, &|c| c == '.' || c == ',' && !dot) && is(*i + 1, &|c| c.is_ascii_digit()) {
+                text.push('.');
+                fraction = true;
+            } else {
+                break;
+            }
+            *i += 1;
+        }
+        Some((text.parse().ok()?, fraction))
+    };
+    let side = |i: &mut usize| {
+        let c = s.get(*i).copied().filter(|c| "NSEWO".contains(*c))?;
+        *i += 1;
+        Some(c)
+    };
+    // Eine Hälfte: (Grad, Himmelsrichtung).
+    let half = |i: &mut usize| -> Option<(f64, Option<char>)> {
+        skip(i, true);
+        let mut dir = side(i);
+        skip(i, false);
+        let minus = eat(i, '-');
+        let (mut v, mut marked) = number(i)?;
+        skip(i, false);
+        if eat(i, '°') {
+            marked = true;
+            for (mark, per_degree) in [('\'', 60.0), ('"', 3600.0)] {
+                let mut j = *i;
+                skip(&mut j, false);
+                if let Some((part, _)) = number(&mut j)
+                    && eat(&mut j, mark)
+                {
+                    if part >= 60.0 {
+                        return None;
+                    }
+                    v += part / per_degree;
+                    *i = j;
+                }
+            }
+        }
+        if dir.is_none() {
+            skip(i, false);
+            dir = side(i);
+        }
+        let negative = matches!(dir, Some('S' | 'W'));
+        if !marked && dir.is_none() || minus && dir.is_some() {
+            return None;
+        }
+        Some((if minus || negative { -v } else { v }, dir))
+    };
+    let mut i = 0;
+    let (a, b) = (half(&mut i)?, half(&mut i)?);
+    skip(&mut i, true);
+    let north = |d: Option<char>| d.map(|c| matches!(c, 'N' | 'S'));
+    let (x, y) = (north(a.1), north(b.1));
+    if i != s.len() || x.is_some() && x == y {
+        return None;
+    }
+    let (lat, lon) = if x == Some(false) || y == Some(true) { (b.0, a.0) } else { (a.0, b.0) };
+    (lat.abs() <= 90.0 && lon.abs() <= 180.0).then_some([lat, lon])
+}
+
+/// Von „12-14“ zählt die erste Hausnummer.
+fn drop_range(q: &str) -> String {
+    let mut parts = q.split(['-', '–']);
+    let mut out = parts.next().unwrap_or_default().to_string();
+    for part in parts {
+        let rest = part.trim_start();
+        if out.trim_end().ends_with(|c: char| c.is_ascii_digit()) && rest.starts_with(|c: char| c.is_ascii_digit()) {
+            out.push(' ');
+            out.push_str(rest.trim_start_matches(|c: char| c.is_ascii_digit()));
+        } else {
+            out.push('-');
+            out.push_str(part);
+        }
+    }
+    out
+}
+
+/// „10 D“, „10/D“ → „10d“; „10 bis“ und „10bis“ → „10“ (einen solchen Zusatz kennen die Daten nicht).
+fn join_numbers(q: &mut Vec<String>) {
+    let mut i = 0;
+    while i < q.len() {
+        let extra = |w: &str| w == "bis" || w == "ter";
+        if let Some(n) = ["bis", "ter"].iter().find_map(|x| q[i].strip_suffix(x)).filter(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())) {
+            q[i] = n.into();
+        }
+        if let Some((_, sfx)) = house_number(&q[i]) {
+            if q.get(i + 1).is_some_and(|w| extra(w)) {
+                q.remove(i + 1);
+            } else if sfx == 0 && q.get(i + 1).is_some_and(|w| w.len() == 1 && w.bytes().all(|b| b.is_ascii_lowercase())) {
+                let letter = q.remove(i + 1);
+                q[i].push_str(&letter);
+            }
+        }
+        i += 1;
+    }
 }
 
 #[repr(C)]
@@ -573,25 +709,12 @@ impl Search {
     }
 
     pub fn find(&self, req: &SearchReq) -> Vec<Hit> {
-        let mut q = words(&req.q);
+        let mut q = words(&drop_range(&req.q));
         q.truncate(10);
-        let numbers = q.iter().filter(|w| house_number(w).is_some()).count();
-        let only_numbers = numbers == q.len();
-        // Die Hausnummer steht hinter der Straße oder (englisch) davor; „7 a“ gehört zusammen.
-        let mut house = None;
-        if !only_numbers
-            && let Some(i) = q.iter().rposition(|w| house_number(w).is_some()).filter(|_| numbers == 1)
-                .or_else(|| q.iter().position(|w| house_number(w).is_some()))
-        {
-            house = house_number(&q[i]);
-            if let (Some((n, 0)), Some(next)) = (house, q.get(i + 1))
-                && next.len() == 1
-                && next.bytes().all(|b| b.is_ascii_lowercase())
-            {
-                house = Some((n, next.as_bytes()[0]));
-                q.remove(i + 1);
-            }
-        }
+        join_numbers(&mut q);
+        let only_numbers = q.iter().all(|w| house_number(w).is_some());
+        // Die Hausnummer steht hinter der Straße oder (englisch) davor.
+        let numbers: Vec<(u16, u8)> = if only_numbers { vec![] } else { q.iter().filter_map(|w| house_number(w)).collect() };
         let postcode = |w: &str| w.len() == 5 && w.bytes().all(|b| b.is_ascii_digit());
         if q.len() > 1 {
             q.retain(|w| !postcode(w));
@@ -622,6 +745,10 @@ impl Search {
             scores.push(s);
             i += len;
         }
+        // Bei einer Adresse schließt ein Gattungswort, das im Namen fehlt („Camí“, „Calle“), die Straße nicht aus.
+        if !numbers.is_empty() && scores.iter().any(|s| !s.optional && s.weight == 1.0) {
+            scores.iter_mut().filter(|s| s.weight == TYPE_WEIGHT).for_each(|s| s.optional = true);
+        }
 
         let need = scores.iter().filter(|s| !s.optional).count();
         let mut best = self.collect(req, &scores, need);
@@ -632,32 +759,55 @@ impl Search {
             best.extend(more.into_iter().filter(|m| !full.contains(&m.1)).map(|(score, i)| (score - 2.0, i)));
         }
 
-        let mut hits: Vec<(f32, Hit)> = best
-            .iter()
-            .map(|&(mut score, i)| {
-                let e = &entries[i];
-                let mut hit = self.hit(e, req.near);
-                hit.id = self.info(i).map(|_| i.to_string());
-                if let Some((num, sfx)) = house {
-                    let list = self.houses_of(i);
-                    let near = list.iter().min_by_key(|h| {
-                        let parity = if h.num % 2 == num % 2 { 0 } else { 5 };
-                        (h.num.abs_diff(num) as u32 * 2 + if h.num == num { 0 } else { parity }, h.sfx.abs_diff(sfx))
-                    });
-                    if let Some(h) = near {
-                        hit.at = deg(h.lat, h.lon);
-                        hit.dist_m = req.near.map(|n| dist(n, hit.at));
-                        if h.num == num {
-                            hit.id = None;
-                            hit.kind = "address".into();
-                            hit.name = format!("{} {}", hit.name, label(h));
-                            score += 0.5;
-                        }
+        let ground = |k: u8| ["street", "square"].contains(&KINDS[k as usize].0);
+        // Die Hausnummer hebt nur eine Straße, die auch sonst fast so gut passt wie die beste:
+        // Fehlt die Nummer in der richtigen, darf keine andere mit dieser Nummer vor sie.
+        let first = best.iter().filter(|b| ground(entries[b.1].kind)).max_by(|a, b| a.0.total_cmp(&b.0));
+        let top = first.map_or(f32::MIN, |b| b.0);
+        let any = best.iter().map(|b| b.0).fold(f32::MIN, f32::max);
+        // Steht die Zahl im Namen dieser Straße („Carrer 24“), ist sie nirgends eine Hausnummer.
+        let taken = first.map_or_else(Vec::new, |b| words(self.string(entries[b.1].name)));
+        let mut hits: Vec<(f32, Hit)> = vec![];
+        for &(score, i) in &best {
+            let e = &entries[i];
+            let mut hit = self.hit(e, req.near);
+            hit.id = self.info(i).map(|_| i.to_string());
+            // Zahlen aus dem Namen („Carrer 9 d'Octubre“) sind keine Hausnummer.
+            let named = words(&hit.name);
+            let free = |n: &&(u16, u8)| !named.contains(&n.0.to_string()) && !taken.contains(&n.0.to_string());
+            let Some(&(num, sfx)) = numbers.iter().find(free) else {
+                hits.push((score, hit));
+                continue;
+            };
+            let list = self.houses_of(i);
+            let near = list.iter().min_by_key(|h| {
+                let parity = if h.num % 2 == num % 2 { 0 } else { 5 };
+                // Gleicher Zusatz, sonst ohne, sonst der nächste Buchstabe.
+                let other = if h.sfx == sfx { 0 } else if h.sfx == 0 { 1 } else { 2 + u16::from(h.sfx.abs_diff(sfx)) };
+                (h.num.abs_diff(num) as u32 * 2 + if h.num == num { 0 } else { parity }, other)
+            });
+            if let Some(h) = near {
+                hit.at = deg(h.lat, h.lon);
+                hit.dist_m = req.near.map(|n| dist(n, hit.at));
+            }
+            let strong = if score >= top - 0.1 { 1.0 } else { 0.0 };
+            let address = |h: &House, hit: &Hit| Hit { id: None, kind: "address".into(), name: format!("{} {}", hit.name, label(h.num, h.sfx)), ..hit.clone() };
+            match near.filter(|h| h.num == num) {
+                Some(h) if h.sfx == sfx => hits.push((score + 0.5 * strong, address(h, &hit))),
+                same => {
+                    // Erst dieselbe Nummer mit anderem Zusatz, dann die Straße selbst.
+                    if let Some(h) = same {
+                        hits.push((score + 0.4 * strong, address(h, &hit)));
                     }
+                    if !list.is_empty() || ground(e.kind) {
+                        hit.missing = Some(label(num, sfx));
+                    }
+                    // Wer eine Adresse sucht, meint eher die Straße als das gleichnamige Café daneben.
+                    let lift = if same.is_some() { 0.39 * strong } else if ground(e.kind) && !list.is_empty() && score >= any - 0.1 { 0.2 } else { 0.0 };
+                    hits.push((score + lift, hit));
                 }
-                (score, hit)
-            })
-            .collect();
+            }
+        }
         hits.sort_by(|a, b| b.0.total_cmp(&a.0));
         let limit = if req.limit == 0 { 10 } else { req.limit.min(50) as usize };
         let mut out: Vec<Hit> = vec![];
@@ -665,7 +815,9 @@ impl Search {
             let ground = |h: &Hit| ["street", "square", "place"].contains(&h.kind.as_str());
             let same = |o: &Hit| o.name == h.name && !h.name.is_empty() && dist(o.at, h.at) < 400.0
                 && (o.kind == h.kind || ground(o) && ground(&h));
-            if !out.iter().any(same) {
+            // Ein anderes Stück derselben Straße hat die Nummer: dann fehlt sie nicht.
+            let found = |o: &Hit| h.missing.as_ref().is_some_and(|n| o.name == format!("{} {n}", h.name) && dist(o.at, h.at) < 400.0);
+            if !out.iter().any(|o| same(o) || found(o)) {
                 out.push(h);
                 if out.len() == limit {
                     break;
@@ -684,7 +836,7 @@ impl Search {
             name: vec![0.0; self.entries().len()],
             kind: [0.0; KINDS.len()],
             trade: vec![],
-            weight: if number || (is_stop(w) && !all_stop) { 0.15 } else if is_type(w) { 0.35 } else { 1.0 },
+            weight: if number || (is_stop(w) && !all_stop) { 0.15 } else if is_type(w) { TYPE_WEIGHT } else { 1.0 },
             optional: number || (is_stop(w) && !all_stop),
         };
         let mut add = |list: &[u32], v: f32| {
@@ -779,6 +931,7 @@ impl Search {
             kind: KINDS[e.kind as usize].0.into(),
             at,
             dist_m: near.map(|n| dist(n, at)),
+            missing: None,
         }
     }
 
@@ -867,7 +1020,7 @@ impl Search {
             if dist(at, pos) <= 50.0 {
                 let owner = e.partition_point(|e| e.houses as usize <= i).checked_sub(1)?;
                 let mut hit = self.hit(&e[owner], None);
-                hit.name = format!("{} {}", hit.name, label(&h[i]));
+                hit.name = format!("{} {}", hit.name, label(h[i].num, h[i].sfx));
                 hit.kind = "address".into();
                 hit.at = pos;
                 hit.dist_m = Some(dist(at, pos));
@@ -882,9 +1035,9 @@ impl Search {
     }
 }
 
-fn label(h: &House) -> String {
-    let sfx = if h.sfx.is_ascii_lowercase() { (h.sfx as char).to_string() } else { String::new() };
-    format!("{}{sfx}", h.num)
+fn label(num: u16, sfx: u8) -> String {
+    let sfx = if sfx.is_ascii_lowercase() { (sfx as char).to_string() } else { String::new() };
+    format!("{num}{sfx}")
 }
 fn deg(lat: i32, lon: i32) -> LatLon {
     [lat as f64 / 1e7, lon as f64 / 1e7]
@@ -981,6 +1134,102 @@ mod tests {
         info(4, "amenity=cafe", "Mo-Su 09:00-18:00", "javascript:alert(1)");
         raw.strings = f.strings;
         raw
+    }
+
+    /// Straßen ohne Ort drumherum: (Name, Länge in 1e-7°, Hausnummern).
+    fn streets(list: &[(&str, i32, &[(u16, u8)])]) -> Search {
+        let mut f = crate::format::Raw::default();
+        let mut raw = Raw::default();
+        for &(name, lon, houses) in list {
+            let id = raw.entries.len() as u32;
+            raw.entries.push(Entry {
+                lat: 388_400_000, lon, name: f.add_string(name), place: NONE, kind: kind("street"), rank: 100,
+                words: words(name).iter().filter(|w| is_core(w)).count() as u8,
+                points: 0, houses: raw.houses.len() as u32, ..Entry::default()
+            });
+            for w in index_words(name) {
+                raw.words.entry(w).or_default().push(id);
+            }
+            raw.houses.extend(houses.iter().map(|(n, s)| House { lat: 388_400_000, lon, num: *n, sfx: *s, _pad: 0 }));
+        }
+        raw.strings = f.strings;
+        Search::from_bytes(&raw.to_bytes()).unwrap()
+    }
+
+    /// Name, Art, fehlende Hausnummer.
+    type Row = (String, String, Option<String>);
+
+    fn all(s: &Search, q: &str) -> Vec<Row> {
+        let h = s.find(&SearchReq { q: q.into(), near: Some([38.84, 0.0]), limit: 5 });
+        h.into_iter().map(|h| (h.name, h.kind, h.missing)).collect()
+    }
+
+    #[test]
+    fn coordinates() {
+        let here = [38.8408, 0.1057];
+        for q in [
+            "38.8408, 0.1057", "38.8408 0.1057", "38.8408,0.1057", "38,8408 0,1057", "38,8408; 0,1057", "38,8408, 0,1057",
+            "38.8408N 0.1057E", "N 38.8408 E 0.1057", "38.8408 N, 0.1057 O", "E 0.1057 N 38.8408", "0,1057° O; 38,8408° N",
+            "38.8408° 0.1057°", " 38.8408, 0.1057. ",
+        ] {
+            let at = coordinate(q).unwrap_or_else(|| panic!("{q}"));
+            assert!(dist(at, here) < 1.0, "{q}: {at:?}");
+        }
+        for q in ["38°50'27\"N 0°6'20\"E", "38° 50′ 27″ N, 0° 6′ 20″ E", "N38°50'27'' E0°6'20''", "38°50.45'N 0°6.333'E"] {
+            let at = coordinate(q).unwrap_or_else(|| panic!("{q}"));
+            assert!(dist(at, [38.84083, 0.10556]) < 3.0, "{q}: {at:?}");
+        }
+        assert_eq!(coordinate("-33.5, -70.25"), Some([-33.5, -70.25]));
+        assert_eq!(coordinate("33.5 S 70.25 W"), Some([-33.5, -70.25]));
+        for q in [
+            "Calle 5 10", "5 10", "38 0", "38.8408", "38,8408", "10 D", "12-14", "91.0, 0.0", "0.0, 181.0", "38.8 N 0.1 S", "-38.8 S 0.1 E",
+            "38°61'N 0°E", "38.8408, 0.1057 Dénia", "Jungfernstieg 7", "", "°", "N E", "38..8 0..1", &"1.0 ".repeat(100),
+        ] {
+            assert_eq!(coordinate(q), None, "{q}");
+        }
+    }
+
+    #[test]
+    fn house_numbers() {
+        let s = streets(&[
+            ("Sender Exemple", 0, &[(2, 0), (10, 0), (10, b'a'), (12, 0), (14, 0)]),
+            ("Carrer 9 d'Octubre", 5_000_000, &[(5, 0), (9, 0)]),
+        ]);
+        let hit = |name: &str, missing: Option<&str>| {
+            let kind = if name.ends_with(|c: char| c.is_ascii_digit() || c == 'a') { "address" } else { "street" };
+            (name.to_string(), kind.to_string(), missing.map(String::from))
+        };
+        for q in ["sender exemple 10a", "Sender Exemple 10 A", "sender exemple 10-A", "sender exemple 10/a"] {
+            assert_eq!(all(&s, q)[0], hit("Sender Exemple 10a", None), "{q}");
+        }
+        for q in ["sender exemple 10", "sender exemple 10 bis", "sender exemple 10bis", "sender exemple 10-12", "10 sender exemple"] {
+            assert_eq!(all(&s, q), [hit("Sender Exemple 10", None)], "{q}");
+        }
+        // Zusatz fehlt: erst ohne Zusatz, dann die Straße, die nach der Nummer fragt.
+        for q in ["sender exemple 10d", "Cami Sender Exemple 10 D"] {
+            assert_eq!(all(&s, q), [hit("Sender Exemple 10", None), hit("Sender Exemple", Some("10d"))], "{q}");
+        }
+        assert_eq!(all(&s, "sender exemple 99"), [hit("Sender Exemple", Some("99"))]);
+        assert_eq!(all(&s, "Camí sender exemple"), [hit("Sender Exemple", None)]);
+        // Eine Zahl im Namen ist keine Hausnummer.
+        assert_eq!(all(&s, "carrer 9 d'octubre")[0], ("Carrer 9 d'Octubre".into(), "street".into(), None));
+        assert_eq!(all(&s, "carrer 9 d'octubre 5")[0].0, "Carrer 9 d'Octubre 5");
+        let s = streets(&[("Sector Carrer 24", 0, &[]), ("Sector Carrer 4", 10_000, &[(24, 0)])]);
+        assert_eq!(all(&s, "sector carrer 24")[0], ("Sector Carrer 24".into(), "street".into(), None));
+    }
+
+    #[test]
+    fn right_street_beats_wrong_number() {
+        let s = streets(&[
+            ("Sender del Exemple", 100_000, &[(2, 0)]),
+            ("Avinguda del Exemple Nou", 0, &[(10, 0)]),
+            ("Camí del Port", 0, &[(10, 0)]),
+            // Gleichnamig und weit weg, mit der Nummer.
+            ("Sender del Exemple", 5_000_000, &[(10, 0)]),
+        ]);
+        let got = all(&s, "Cami Sender del Exemple 10");
+        assert_eq!(got[0], ("Sender del Exemple".into(), "street".into(), Some("10".into())), "{got:?}");
+        assert_eq!(got[1].0, "Sender del Exemple 10", "{got:?}");
     }
 
     fn open(bytes: &[u8], tag: &str) -> io::Result<Search> {

@@ -30,7 +30,7 @@ Ausschnitte (Süd, West, Nord, Ost) stehen in `packer/regions.json`.
 5. `search.rs` sammelt Orte, Straßen, Hausnummern, Kategorien.
 
 ## Kosten (`core/src/cost.rs`)
-Zeit, Sicherheitszeit (gilt auch für „Direkt“) und Unlust. Gefährliche Straßen, unbeleuchtete abgelegene Wege nachts und Schieben haben feste Aufschläge, die Schönheit nicht ausgleichen kann. `sac_scale` ab Stufe 3 ist gesperrt.
+Zeit, Sicherheitszeit (gilt auch für „Direkt“) und Unlust. Gefährliche Straßen, unbeleuchtete abgelegene Wege nachts und Schieben haben feste Aufschläge, die Schönheit nicht ausgleichen kann. Der E-Scooter wird geschoben, wo Fahren verboten und Gehen erlaubt ist. `sac_scale` ab Stufe 3 ist gesperrt.
 
 ## Regeln für alle
 - Kommentare und Texte deutsch, Bezeichner englisch, so wenig Code wie nötig.
@@ -52,9 +52,9 @@ Anfrage `{"m":"<Methode>","p":{…}}`, Antwort `{"ok":…}` oder `{"err":"<Err>"
 |---|---|---|
 | `regions` | `{}` | `[Meta]` geladener Regionen |
 | `reload` | `{}` | wie `regions`, nach Laden/Löschen eines Pakets |
-| `route` | `RouteReq` | `Routes` |
+| `route` | `RouteReq`, `via`: bis 10 Zwischenziele `[lat,lon]` in Reihenfolge | `Routes`; eine durchgehende Route, `skipped_via`: ausgelassene Nummern (>500 m vom Weg oder nicht erreichbar) |
 | `round` | `RoundReq` | `Routes` (bis zu 3 Vorschläge, `kind` = `round`) |
-| `search` | `SearchReq` | `[Hit]` |
+| `search` | `SearchReq`; `q` darf auch Koordinaten sein (dezimal oder Grad/Minuten/Sekunden, `O` = Ost) | `[Hit]`; `kind` = `coordinate` auch ohne Region; `missing`: gefragte Hausnummer, die der Straße fehlt |
 | `reverse` | `{"at":[lat,lon]}` | `Hit` oder `null` |
 | `sun` | `{"at":[lat,lon],"time":unix}` | `{"az":…,"alt":…,"sunset":unix oder null}` |
 | `nav_start` | `{"route":Route,"profile":…,"state":NavState?}` | `NavView` oder `null` |

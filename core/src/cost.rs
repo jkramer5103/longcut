@@ -69,10 +69,16 @@ impl Ctx {
             && match self.profile {
                 Profile::Foot => a & access::FOOT != 0,
                 Profile::Bike => a & (access::BIKE | access::PUSH) != 0,
-                Profile::Scooter => a & access::PUSH != 0 || self.scooter(e, a),
+                // Wo Fahren verboten ist, darf man den Roller dort schieben, wo man gehen darf.
+                Profile::Scooter => a & (access::PUSH | access::FOOT) != 0 || self.scooter(e, a),
                 // `CAR_DEST` nur nahe Start oder Ziel; das entscheidet die Suche.
                 Profile::Car => a & access::CARS != 0,
             }
+    }
+
+    /// Gefährliche Straße für die Art, wie man hier unterwegs ist: Schieben ist Gehen.
+    pub fn danger(&self, e: &Edge, push: bool) -> bool {
+        self.profile != Profile::Car && e.has(if self.profile == Profile::Foot || push { flag::DANGER_FOOT } else { flag::DANGER_BIKE })
     }
 
     /// Schatten 0..=1 bei aktuellem Sonnenstand; `bearing` ist die Wegrichtung in Grad.
@@ -123,14 +129,15 @@ impl Ctx {
         let t = self.seconds(e, rev, push);
         let car = self.profile == Profile::Car;
         let mut extra = 0.0; // Aufschlag, gilt für alle Routenarten
-        if e.has(if self.profile == Profile::Foot { flag::DANGER_FOOT } else { flag::DANGER_BIKE }) && !push && !car {
+        if self.danger(e, push) {
             extra += 6.0;
         }
         if e.has(flag::DESTINATION) {
             extra += 1.0;
         }
         if push {
-            extra += 0.3;
+            // Der Roller wird oft weit geschoben, weil Fahren verboten ist: ein fahrbarer Umweg soll dann öfter gewinnen.
+            extra += if self.profile == Profile::Scooter { 1.0 } else { 0.3 };
         }
         // Fahrplan und Fahrkarte kennt die App nicht: nur übersetzen, wenn es an Land viel weiter wäre.
         if e.class == Class::Ferry as u8 {

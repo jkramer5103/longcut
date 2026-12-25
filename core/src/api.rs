@@ -26,6 +26,8 @@ pub struct Taste(pub [f32; crate::format::feat::COUNT]);
 pub struct RouteReq {
     pub from: LatLon,
     pub to: LatLon,
+    /// Zwischenziele in dieser Reihenfolge, höchstens 10.
+    pub via: Vec<LatLon>,
     pub profile: Profile,
     pub taste: Taste,
     /// Startzeit in Unix-Sekunden; bestimmt Schatten, Sonnenuntergang und Nachtregeln.
@@ -246,6 +248,9 @@ pub struct Routes {
     pub ms: f64,
     /// Region, die gerechnet hat.
     pub region: String,
+    /// Zwischenziele (Index in `via`), die ausgelassen wurden: kein Weg näher als 500 m oder nicht erreichbar.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skipped_via: Vec<u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -282,10 +287,13 @@ pub struct Hit {
     pub name: String,
     /// Ort oder Stadtteil, sonst leer.
     pub area: String,
-    /// `address`, `street`, `place` oder Kategorie wie `beach`, `cafe`, `station`.
+    /// `address`, `street`, `place`, `coordinate` oder Kategorie wie `beach`, `cafe`, `station`.
     pub kind: String,
     pub at: LatLon,
     pub dist_m: Option<f64>,
+    /// Gefragte Hausnummer, die diese Straße in der Karte nicht hat; die App kann online nachfragen.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub missing: Option<String>,
 }
 
 // ---- Orte ----
