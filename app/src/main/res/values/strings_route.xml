@@ -23,6 +23,7 @@
     <string name="route_ok">Apply</string>
     <string name="route_go_foot">Start walking</string>
     <string name="route_go_ride">Start riding</string>
+    <string name="route_go_car">Start driving</string>
     <string name="route_more">Show more details</string>
     <string name="route_less">Show less</string>
     <string name="route_why">Why it’s beautiful</string>

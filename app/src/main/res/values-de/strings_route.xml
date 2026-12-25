@@ -23,6 +23,7 @@
     <string name="route_ok">Übernehmen</string>
     <string name="route_go_foot">Losgehen</string>
     <string name="route_go_ride">Losfahren</string>
+    <string name="route_go_car">Losfahren</string>
     <string name="route_more">Mehr Details zeigen</string>
     <string name="route_less">Weniger zeigen</string>
     <string name="route_why">Warum schön?</string>

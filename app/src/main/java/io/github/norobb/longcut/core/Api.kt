@@ -15,6 +15,7 @@ enum class Profile {
     @SerialName("foot") FOOT,
     @SerialName("bike") BIKE,
     @SerialName("scooter") SCOOTER,
+    @SerialName("car") CAR,
 }
 
 @Serializable

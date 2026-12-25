@@ -314,7 +314,7 @@ private fun RoundMenu(open: Boolean, setOpen: (Boolean) -> Unit, round: (Int) ->
 private fun Toolbar(active: Profile, on: HomeActions, modifier: Modifier) {
     BoxWithConstraints(modifier.fillMaxWidth(), Alignment.Center) {
         // Der Name der aktiven Art passt nur bei genug Platz; sonst tragen Form und Farbe die Auswahl.
-        val named = maxWidth >= 392.dp && LocalDensity.current.fontScale <= 1.15f
+        val named = maxWidth >= 440.dp && LocalDensity.current.fontScale <= 1.15f
         HorizontalFloatingToolbar(expanded = true, contentPadding = PaddingValues(8.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
                 Profile.entries.forEachIndexed { i, p ->
@@ -329,7 +329,8 @@ private fun Toolbar(active: Profile, on: HomeActions, modifier: Modifier) {
                             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                         },
                         colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, checkedContainerColor = MaterialTheme.colorScheme.primary, checkedContentColor = MaterialTheme.colorScheme.onPrimary),
-                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        // Vier Arten und drei Knöpfe müssen auch auf 360 dp nebeneinander passen.
+                        contentPadding = PaddingValues(horizontal = 8.dp),
                     ) {
                         Icon(painterResource(p.icon), null)
                         if (named && p == active) Text(name, Modifier.padding(start = 6.dp), maxLines = 1)

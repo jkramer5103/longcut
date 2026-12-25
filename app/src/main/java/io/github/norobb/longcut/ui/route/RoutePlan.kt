@@ -372,7 +372,13 @@ private fun StartButton(plan: Plan, profile: Profile, actions: PlanActions) {
     ) {
         Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
         Text(
-            stringResource(if (profile == Profile.FOOT) R.string.route_go_foot else R.string.route_go_ride),
+            stringResource(
+                when (profile) {
+                    Profile.FOOT -> R.string.route_go_foot
+                    Profile.BIKE, Profile.SCOOTER -> R.string.route_go_ride
+                    Profile.CAR -> R.string.route_go_car
+                },
+            ),
             Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(height), textAlign = TextAlign.Center,
         )
     }

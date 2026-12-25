@@ -29,9 +29,9 @@ fun Resources.minutes(s: Double): String {
 fun clock(ctx: android.content.Context, unixMs: Long): String = DateUtils.formatDateTime(ctx, unixMs, DateUtils.FORMAT_SHOW_TIME)
 
 @get:StringRes
-val Profile.label get() = when (this) { Profile.FOOT -> R.string.profile_foot; Profile.BIKE -> R.string.profile_bike; Profile.SCOOTER -> R.string.profile_scooter }
+val Profile.label get() = when (this) { Profile.FOOT -> R.string.profile_foot; Profile.BIKE -> R.string.profile_bike; Profile.SCOOTER -> R.string.profile_scooter; Profile.CAR -> R.string.profile_car }
 @get:DrawableRes
-val Profile.icon get() = when (this) { Profile.FOOT -> R.drawable.ic_foot; Profile.BIKE -> R.drawable.ic_bike; Profile.SCOOTER -> R.drawable.ic_scooter }
+val Profile.icon get() = when (this) { Profile.FOOT -> R.drawable.ic_foot; Profile.BIKE -> R.drawable.ic_bike; Profile.SCOOTER -> R.drawable.ic_scooter; Profile.CAR -> R.drawable.ic_car }
 
 @get:StringRes
 val Like.label get() = when (this) {
