@@ -4,7 +4,7 @@ use proptest::prelude::*;
 use longcut_core::api::{Err, Kind, Profile, RoundReq, RouteReq, Taste, Turn};
 use longcut_core::cost::dist;
 use longcut_core::format::{Class, Edge, Graph, Meta, Node, Raw, access, feat, flag};
-use longcut_core::route::Region;
+use longcut_core::route::{Region, deg};
 
 const N: i32 = 9;
 const LAT: i32 = 535_500_000;
@@ -33,7 +33,7 @@ fn city(bits: &[u32]) -> Raw {
                 if b % 11 == 0 {
                     continue;
                 }
-                let deg = |n: Node| [n.lat as f64 * 1e-7, n.lon as f64 * 1e-7];
+
                 let len = dist(deg(r.nodes[a as usize]), deg(r.nodes[c as usize]));
                 let acc = match b % 9 {
                     0 => access::FOOT,
@@ -121,7 +121,7 @@ proptest! {
             prop_assert!(on_allowed(&r.g, prof, &x.line), "{:?} benutzt gesperrten Weg", x.kind);
             let cap = match max_s {
                 Some(m) if m >= direct.dur_s => m,
-                _ => direct.dur_s * 1.6 + 300.0,
+                _ => direct.dur_s * 1.6 + 900.0,
             };
             prop_assert!(x.kind == Kind::Direct || x.dur_s <= cap + 1.0, "{} > {cap}", x.dur_s);
             // Länge stimmt mit der Linie überein, Abschnitte und Schritte sind geordnet.
@@ -167,4 +167,33 @@ fn most_requests_find_a_way() {
     }
     println!("{routes} Routen, {kinds} mit Auswahl, {rounds} Rundwege von 100");
     assert!(routes > 70 && kinds > 30 && rounds > 50, "{routes} {kinds} {rounds}");
+}
+
+/// Der Prüfstein aus dem Auftrag: Start und Ziel liegen an einer Straße, zwei Querwege führen zur Promenade.
+/// Die kürzeste Summe bliebe auf der Straße; „Schönste“ muss ans Meer.
+#[test]
+fn scenic_goes_to_the_sea() {
+    let at = |y: i32, x: i32| Node { lat: 388_400_000 + y * 18_000, lon: 1_100_000 + x * 23_000 };
+    let mut r = Raw { nodes: (0..2).flat_map(|y| (0..4).map(move |x| at(y, x))).collect(), ..Raw::default() };
+    let mut way = |a: u32, b: u32, beauty: u8, sea: u8, quiet: u8| {
+        let mut f = [0; feat::COUNT];
+        (f[feat::SEA], f[feat::QUIET]) = (sea, quiet);
+        let m = dist(deg(r.nodes[a as usize]), deg(r.nodes[b as usize]));
+        r.edges.push(Edge { a, b, len_dm: (m * 10.0) as u32, access: 0xff, beauty, f, flags: flag::LIT, ..Edge::default() });
+    };
+    for x in 0..3 {
+        way(x, x + 1, 110, 0, 60);
+        way(x + 4, x + 5, 200, 220, 230);
+    }
+    way(0, 4, 130, 40, 200);
+    way(3, 7, 130, 40, 200);
+    r.edges.push(Edge::default());
+    r.meta.bbox = [38.83, 0.10, 38.86, 0.13];
+    r.link();
+    let region = Region::new(Graph::from_raw(&r), 1000);
+    let req = RouteReq { from: deg(at(0, 0)), to: deg(at(0, 3)), time: 1_782_040_000, ..RouteReq::default() };
+    let out = region.route(&req).unwrap().routes;
+    assert!(out[0].why.iter().any(|w| w.k == "sea" && w.m > 500.0), "{:?}", out[0].why);
+    let direct = out.last().unwrap();
+    assert!(out[0].dur_s > direct.dur_s && out[0].beauty > direct.beauty + 20.0);
 }

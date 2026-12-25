@@ -95,6 +95,13 @@ impl Ctx {
                 s += 0.35 * w * f(i);
             }
         }
+        // Direkt am Wasser zu gehen ist mehr wert, als das Modell aus Straßenfotos kennt; Lärm nimmt es wieder.
+        // Eine Überfahrt zählt nur als hübsch, sonst wäre die Fähre der schönste Spaziergang.
+        if e.has(flag::FERRY) {
+            return 0.5;
+        }
+        s += 0.3 * f(feat::SEA).max(0.7 * f(feat::WATER)) * f(feat::QUIET);
+        s -= 0.3 * (1.0 - f(feat::QUIET)).powi(2);
         if self.heat > 0.0 {
             s += 0.3 * self.heat * (self.shade(e, bearing) - 0.5);
         }
@@ -130,7 +137,15 @@ impl Ctx {
             let wild = matches!(Class::from_u8(e.class), Class::Path | Class::Track | Class::Bridleway | Class::Steps);
             extra += if wild && remote > 50 || e.sac > 0 { 12.0 } else if remote > 50 { 2.0 } else { 0.6 };
         }
-        let mut pain = 1.0 - self.beauty(e, bearing);
+        // Quadratisch: Ein sehr schöner Weg darf ein Mehrfaches eines mittelmäßigen dauern.
+        let mut pain = (1.0 - self.beauty(e, bearing)).powi(2);
+        // Ein ausdrücklicher Wunsch („ans Meer“) macht Wege ohne das Gewünschte teurer, nicht nur solche damit schöner.
+        let wish = |i: usize| (self.taste.0[i] - 0.5).max(0.0) * 2.0;
+        let want = (0..feat::COUNT).map(wish).fold(0.0, f32::max);
+        if want > 0.0 {
+            let has = (0..feat::COUNT).map(|i| wish(i) * e.f[i] as f32 / 255.0).fold(0.0, f32::max);
+            pain += 0.6 * (want - has).max(0.0);
+        }
         if e.has(flag::STEPS) && self.profile == Profile::Foot {
             pain += 0.1;
         }

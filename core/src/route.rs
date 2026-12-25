@@ -6,13 +6,13 @@ use crate::describe;
 use crate::format::{Edge, Graph, Node, REV};
 use crate::solve::{Arc, Item, NONE, Path, Sub};
 use crate::sun;
-use std::collections::{BinaryHeap, HashSet};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 
 /// Gewicht der reinen Zeit gegenüber der Unlust: klein = Umwege lohnen sich eher.
-const LAMBDA_SCENIC: f64 = 0.25;
-const LAMBDA_BALANCED: f64 = 1.0;
+const LAMBDA_SCENIC: f64 = 0.08;
+const LAMBDA_BALANCED: f64 = 0.4;
 /// Mit fester Ankunftszeit darf die freie Zeit ausgeschöpft werden.
-const LAMBDA_FREE: f64 = 0.1;
+const LAMBDA_FREE: f64 = 0.03;
 /// Obergrenze der Label-Suche; darüber wird die Restlücke gemeldet.
 const LABELS: usize = 60_000;
 
@@ -357,7 +357,7 @@ impl Region {
         if dist(from.at, to.at) < 10.0 {
             return Err(Err::TooClose);
         }
-        let limit = |t: f64| (t * 1.6 + 300.0).min(t + 2700.0);
+        let limit = |t: f64| (t * 1.6 + 900.0).min(t + 2700.0);
         // Für jede Art derselbe Ausschnitt: sonst liefert „nur Direct“ eine andere Route als die Auswahl.
         let widest = |t: f64| match r.max_s {
             Some(m) => m.min(4.0 * t + 1800.0).max(t),
@@ -389,7 +389,7 @@ impl Region {
                     };
                     let s = l.sub.constrained(l.s, l.e, lambda, budget.max(base), LABELS).ok_or(Err::NoRoute)?;
                     out.gap = f64::max(out.gap, s.gap);
-                    s.path
+                    if kind == Kind::Scenic { self.detour(&l, s.path, lambda, budget.max(base)) } else { s.path }
                 }
             };
             // Fast gleiche Wege nur einmal anbieten.
@@ -407,6 +407,54 @@ impl Region {
             taken.push(path);
         }
         Ok(out)
+    }
+
+    /// Die kleinste Summe geht nie freiwillig ans Meer, wenn Start und Ziel abseits liegen: Jede zusätzliche
+    /// Minute kostet. Darum gegen Wege über schöne Zwischenorte antreten lassen, gemessen je Minute.
+    fn detour(&self, l: &Local, plain: Path, lambda: f64, budget: f64) -> Path {
+        const CANDIDATES: usize = 10;
+        const CELL_M: f64 = 350.0;
+        let w = |a: &Arc| a.pain as f64 + lambda * a.t as f64;
+        let time = |p: &[u32]| l.sub.sum(p, |a| a.t as f64);
+        let (there, home) = (l.sub.tree(l.s, false, NONE, w), l.sub.tree(l.e, true, NONE, w));
+        let (go, back) = (self.along(l, &there, false), self.along(l, &home, true));
+        let base = time(&plain);
+        let rate = |pain: f64, t: f64| pain / t + 0.06 * (t / base - 1.0);
+        let mut cells: HashMap<(i32, i32), (f64, u32)> = HashMap::new();
+        for (i, &n) in l.nodes.iter().enumerate() {
+            let t = go[i] + back[i];
+            if !t.is_finite() || t > budget {
+                continue;
+            }
+            let r = rate(there.dist[i] + home.dist[i], t);
+            let p = deg(self.g.nodes()[n as usize]);
+            let step = CELL_M / 111_195.0;
+            let cell = ((p[0] / step) as i32, (p[1] * l.from.at[0].to_radians().cos() / step) as i32);
+            let best = cells.entry(cell).or_insert((f64::INFINITY, NONE));
+            if (r, i as u32) < *best {
+                *best = (r, i as u32);
+            }
+        }
+        let mut turn: Vec<(f64, u32)> = cells.into_values().collect();
+        turn.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let pain = |p: &[u32]| l.sub.sum(p, w);
+        // Der Umweg muss deutlich schöner sein, sonst bleibt es beim einfachen Weg.
+        let mut best = (0.85 * rate(pain(&plain), base), plain);
+        for (_, n) in turn.into_iter().take(CANDIDATES) {
+            let Some(out) = l.sub.path(&there, n, false) else { continue };
+            let used: HashSet<u32> = out.iter().map(|&i| l.sub.arcs[i as usize].id & !REV).collect();
+            let again = |a: &Arc| used.contains(&(a.id & !REV));
+            let rest = l.sub.tree(n, false, l.e, |a| w(a) * if again(a) { 5.0 } else { 1.0 });
+            let Some(rest) = l.sub.path(&rest, l.e, false) else { continue };
+            let twice = l.sub.sum(&rest, |a| if again(a) { a.t as f64 } else { 0.0 });
+            let path: Path = out.into_iter().chain(rest).collect();
+            let t = time(&path);
+            let r = rate(pain(&path), t) + 1.5 * twice / t;
+            if t <= budget && r < best.0 {
+                best = (r, path);
+            }
+        }
+        best.1
     }
 
     /// Rundwege: schöner Weg zu einem Umkehrpunkt, zurück möglichst auf anderen Wegen.
@@ -431,7 +479,7 @@ impl Region {
         const DIRS: usize = 12;
         const RINGS: usize = 3;
         let mut turn = [(f64::INFINITY, NONE); DIRS * RINGS];
-        let time = self.along(&l, &there, |a| a.t as f64);
+        let time = self.along(&l, &there, false);
         for (i, &n) in l.nodes.iter().enumerate() {
             let (t, c) = (time[i], there.dist[i]);
             let ring = (t / r.dur_s - 0.26) / 0.08;
@@ -484,14 +532,19 @@ impl Region {
         if out.routes.is_empty() { Err(Err::NoRoute) } else { Ok(out) }
     }
 
-    /// Summe von `w` entlang der Balongcute zu jedem Knoten.
-    fn along(&self, l: &Local, t: &crate::solve::Tree, w: impl Fn(&Arc) -> f64) -> Vec<f64> {
+    /// Dauer entlang des Baums zu jedem Knoten; `back` für rückwärts gesuchte Bäume.
+    fn along(&self, l: &Local, t: &crate::solve::Tree, back: bool) -> Vec<f64> {
         let mut order: Vec<u32> = (0..l.sub.n as u32).filter(|&n| t.dist[n as usize].is_finite()).collect();
         order.sort_unstable_by(|a, b| t.dist[*a as usize].total_cmp(&t.dist[*b as usize]));
         let mut out = vec![f64::INFINITY; l.sub.n];
         for n in order {
             let via = t.via[n as usize];
-            out[n as usize] = if via == NONE { 0.0 } else { let a = &l.sub.arcs[via as usize]; out[a.from as usize] + w(a) };
+            out[n as usize] = if via == NONE {
+                0.0
+            } else {
+                let a = &l.sub.arcs[via as usize];
+                out[if back { a.to } else { a.from } as usize] + a.t as f64
+            };
         }
         out
     }
