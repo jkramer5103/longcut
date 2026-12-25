@@ -3,6 +3,7 @@
 const maplibre = window.maplibregl;
 const protocol = new window.pmtiles.Protocol();
 maplibre.addProtocol('pmtiles', protocol.tile);
+maplibre.addProtocol('local', async () => ({ data: new ArrayBuffer(0) }));
 
 const url = (p) => new URL(p, document.baseURI).href;
 export const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -13,7 +14,7 @@ function mix(a, b, t) {
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
-function style(lang) {
+function style(lang, extrude) {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const [land, ink, water, moss, post, blaze] = ['--ground', '--ink', '--water', '--moss', '--post', '--blaze'].map(token);
   const on = (t) => mix(land, ink, t);
@@ -46,7 +47,8 @@ function style(lang) {
 
   return {
     version: 8,
-    glyphs: url('glyphs/') + '{fontstack}/{range}.pbf',
+    // Keine Glyphendateien: die leere Antwort lässt MapLibre die Zeichen selbst rendern.
+    glyphs: 'local://{fontstack}/{range}',
     sources: {
       map: { type: 'vector', url: 'pmtiles://' + url('data/new-york/map.pmtiles'), attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps' },
       routes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -57,7 +59,9 @@ function style(lang) {
       fill('sand', 'landuse', kind('beach', 'sand', 'pedestrian'), mix(land, '#E2B94A', dark ? 0.16 : 0.3)),
       fill('sea', 'water', ['==', ['geometry-type'], 'Polygon'], mix(land, water, dark ? 0.28 : 0.32)),
       line('river', 'water', ['==', ['geometry-type'], 'LineString'], mix(land, water, 0.4), zoom(10, 0.6, 16, 4), 10),
-      fill('building', 'buildings', ['==', ['geometry-type'], 'Polygon'], on(dark ? 0.07 : 0.08), { minzoom: 13.5 }),
+      extrude
+        ? { id: 'building', type: 'fill-extrusion', source: 'map', 'source-layer': 'buildings', minzoom: 14.5, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-extrusion-color': on(dark ? 0.13 : 0.11), 'fill-extrusion-height': ['coalesce', ['get', 'height'], 6], 'fill-extrusion-opacity': 0.8 } }
+        : fill('building', 'buildings', ['==', ['geometry-type'], 'Polygon'], on(dark ? 0.07 : 0.08), { minzoom: 13.5 }),
       line('ferry', 'roads', kind('ferry'), mix(land, water, 0.7), 1.4, 9, { 'line-dasharray': [3, 3] }),
       line('rail', 'roads', kind('rail'), on(0.22), zoom(11, 0.5, 18, 2), 11),
       line('minor-edge', 'roads', small, edge, zoom(12, 0.6, 14, 3, 18, 15), 13),
@@ -100,17 +104,17 @@ export function bounds(points) {
 }
 
 /** Karte, die sofort steht und bei Farbschema- oder Sprachwechsel ihren Stil neu lädt. */
-export function createMap(el, { view, box, lang, interactive = true, locale, onSelect }) {
+export function createMap(el, { view, box, lang, interactive = true, locale, onSelect, extrude = false }) {
   const [s, w, n, e] = box;
   const map = new maplibre.Map({
-    container: el, style: style(lang), bounds: view, fitBoundsOptions: { padding: 64 },
+    container: el, style: style(lang, extrude), bounds: view, fitBoundsOptions: { padding: 64 },
     maxBounds: [[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]], interactive, cooperativeGestures: interactive,
     attributionControl: { compact: true }, locale, dragRotate: false, pitchWithRotate: false, touchPitch: false,
   });
   let data = null, currentLang = lang;
   const put = () => data && map.getSource('routes')?.setData(data);
   map.on('style.load', put);
-  const restyle = (l = currentLang) => { currentLang = l; map.setStyle(style(l), { diff: false }); };
+  const restyle = (l = currentLang) => { currentLang = l; map.setStyle(style(l, extrude), { diff: false }); };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => restyle());
   if (interactive) {
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
@@ -122,8 +126,15 @@ export function createMap(el, { view, box, lang, interactive = true, locale, onS
   return { map, show(routes, selected) { data = routeData(routes, selected); put(); }, restyle };
 }
 
+/** Laufender Punkt ohne Bedienung. */
+export function dot(map, cls, at) {
+  const el = document.createElement('div');
+  el.className = cls;
+  return new maplibre.Marker({ element: el }).setLngLat([at[1], at[0]]).addTo(map);
+}
+
 /** Ziehbare Marke; per Tastatur mit den Pfeiltasten verschiebbar (WCAG 2.5.7). */
-export function marker(map, kind, at, onMove) {
+export function marker(map, kind, at, onMove, onDrag) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = `mark mark-${kind}`;
@@ -134,6 +145,7 @@ export function marker(map, kind, at, onMove) {
     .setLngLat([at[1], at[0]]).addTo(map);
   const report = () => { const p = m.getLngLat(); onMove([p.lat, p.lng]); };
   m.on('dragend', report);
+  m.on('drag', () => { const p = m.getLngLat(); onDrag([p.lat, p.lng]); });
   let wait;
   el.addEventListener('keydown', (ev) => {
     const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key];
