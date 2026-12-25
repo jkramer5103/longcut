@@ -7,10 +7,12 @@ publish.workspace = true
 
 [dependencies]
 bytemuck.workspace = true
-memmap2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 fst.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+memmap2.workspace = true
 
 [dev-dependencies]
 proptest = "1"
