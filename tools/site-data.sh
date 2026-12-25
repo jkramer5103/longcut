@@ -39,7 +39,7 @@ done
 cd "$root"
 # Erst bauen, dann die Programme direkt starten: der Wrapper hängt -j8 hinten an alle Argumente.
 nice "$cargo" build --release -q -p longcut-packer
-nice "$cargo" build --release -q --target wasm32-unknown-unknown -p longcut-wasm
+RUSTFLAGS="--remap-path-prefix=$HOME=~" nice "$cargo" build --release -q --target wasm32-unknown-unknown -p longcut-wasm
 nice "$CARGO_TARGET_DIR/release/longcut-packer" graph --region "$id" --data "$work" --out "$work/region"
 nice "$CARGO_TARGET_DIR/release/search" build "$bbox" "$work/search.bin" "$work/osm/$id.osm.pbf"
 cp "$work/region/graph.bin" "$work/search.bin" "$out/"

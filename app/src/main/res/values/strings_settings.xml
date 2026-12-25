@@ -10,7 +10,7 @@
     <string name="settings_learned_less">Likes less: %1$s</string>
     <string name="settings_learned_how">From your ratings and the ways you take. This stays on your device.</string>
     <string name="settings_learned_nothing">Nothing learned yet</string>
-    <string name="settings_learned_nothing_hint">Rate a walk and Longcut adjusts to your taste.</string>
+    <string name="settings_learned_nothing_hint">Rate a trip and Longcut adjusts to your taste.</string>
     <string name="settings_reset">Reset what was learned</string>
     <string name="settings_reset_title">Reset what was learned?</string>
     <string name="settings_reset_text">Longcut forgets what your ratings and routes have taught it. Your preferences and saved walks stay.</string>

@@ -1,7 +1,7 @@
 <resources>
-    <string name="walk_title">Your walks</string>
+    <string name="walk_title">Your trips</string>
     <string name="walk_arrived">You made it</string>
-    <string name="walk_ended">Walk ended</string>
+    <string name="walk_ended">Trip ended</string>
     <string name="walk_summary_round">Round trip in %1$s</string>
     <string name="walk_summary_to">%1$s to %2$s</string>
     <string name="walk_passed">Highlights along the way</string>
@@ -18,8 +18,8 @@
     <string name="walk_ended_early">Ended early</string>
     <string name="walk_rated_yes">Rated beautiful</string>
     <string name="walk_rated_no">Rated not so beautiful</string>
-    <string name="walk_empty_title">No walks yet</string>
-    <string name="walk_empty_text">Finish a walk and it shows up here, with its shape, the map and what you passed.</string>
+    <string name="walk_empty_title">No trips yet</string>
+    <string name="walk_empty_text">Finish a trip and it shows up here, with its shape, the map and what you passed.</string>
     <string name="walk_to_map">Go to the map</string>
     <string name="walk_distance">Distance</string>
     <string name="walk_time">Time</string>
@@ -37,8 +37,8 @@
     <string name="walk_why_quiet">Quiet, little traffic</string>
     <string name="walk_why_shade">In the shade</string>
     <string name="walk_why_lit">Lit paths</string>
-    <string name="walk_delete">Delete walk</string>
-    <string name="walk_delete_title">Delete this walk?</string>
+    <string name="walk_delete">Delete trip</string>
+    <string name="walk_delete_title">Delete this trip?</string>
     <string name="walk_delete_text">It will be removed from this phone for good. What Longcut learned from your answer stays.</string>
     <string name="share_open">Share</string>
     <string name="share_title">Share route</string>
@@ -52,7 +52,7 @@
     <string name="share_preview_cut">Preview: the dashed ends are not shared</string>
     <string name="share_gpx">Share GPX file</string>
     <plurals name="walk_count">
-        <item quantity="one">%d walk</item>
-        <item quantity="other">%d walks</item>
+        <item quantity="one">%d trip</item>
+        <item quantity="other">%d trips</item>
     </plurals>
 </resources>
