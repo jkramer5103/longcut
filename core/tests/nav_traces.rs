@@ -41,7 +41,7 @@ fn route(pts: &[P], speed: f64) -> Route {
     for w in pts.windows(2) {
         m.push(m[m.len() - 1] + dist(w[0], w[1]));
     }
-    let step = |i: usize, turn| Step { i: i as u32, m: m[i], turn, name: String::new(), class: 1, exit: 0 };
+    let step = |i: usize, turn| Step { i: i as u32, m: m[i], turn, name: String::new(), class: 1, exit: 0, exit_ref: String::new(), destination: String::new(), speeds: vec![] };
     let mut steps = vec![step(0, Turn::Depart)];
     for i in 1..pts.len() - 1 {
         let dir = |a: P, b: P| (b.0 - a.0).atan2(b.1 - a.1).to_degrees();

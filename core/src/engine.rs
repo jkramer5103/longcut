@@ -1,6 +1,6 @@
 //! Ein Eingang für alles: `call("{"m":…,"p":…}")`. Hält die geladenen Regionen und die laufende Führung.
 
-use crate::api::{Err, LatLon, NavState, Profile, RoundReq, Route, RouteReq, Routes, SearchReq};
+use crate::api::{CameraReq, Err, LatLon, NavState, Profile, RoundReq, Route, RouteReq, Routes, SearchReq};
 use crate::format::Graph;
 use crate::nav::Nav;
 use crate::route::Region;
@@ -149,6 +149,22 @@ impl Engine {
                 let r: RoundReq = arg(c.p)?;
                 valid(r.from)?;
                 self.timed(|x| x.round(&r))
+            }
+            "cameras" => {
+                let r: CameraReq = arg(c.p)?;
+                match (&r.bbox, &r.route) {
+                    (Some(b), None) => {
+                        valid([b[0], b[1]])?;
+                        valid([b[2], b[3]])?;
+                    }
+                    (None, Some(l)) if l.line.len() >= 2 => l.line.iter().try_for_each(|&p| valid(p))?,
+                    _ => return Err(Err::BadRequest),
+                }
+                let mut all: Vec<_> = self.all().iter().flat_map(|l| l.region.cameras(&r)).collect();
+                // Überlappende Regionen kennen denselben Blitzer.
+                all.sort_by(|a, b| a.m.unwrap_or(0.0).total_cmp(&b.m.unwrap_or(0.0)).then(a.at[0].total_cmp(&b.at[0])).then(a.at[1].total_cmp(&b.at[1])));
+                all.dedup_by(|a, b| a.at == b.at && a.m == b.m);
+                ok(all)
             }
             "search" => {
                 let r: SearchReq = arg(c.p)?;

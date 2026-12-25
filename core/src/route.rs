@@ -1,9 +1,9 @@
 //! Von zwei Punkten zu fertigen Routen: einrasten, Teilgraph bilden, lösen.
 
-use crate::api::{Err, Kind, LatLon, Profile, RoundReq, RouteReq, Routes, Warn};
+use crate::api::{Camera, CameraKind, CameraReq, Err, Kind, LatLon, Live, Profile, RoundReq, RouteReq, Routes, Warn};
 use crate::cost::{Ctx, bearing, dist};
 use crate::describe;
-use crate::format::{Class, Edge, Graph, Node, REV, access};
+use crate::format::{Class, Edge, Graph, Node, REV, access, camera};
 use crate::solve::{Arc, Item, NONE, Path, Sub};
 use crate::sun;
 use std::collections::{BinaryHeap, HashMap, HashSet};
@@ -129,6 +129,8 @@ struct Query<'a> {
     ctx: &'a Ctx,
     /// Kanten mit `CAR_DEST`, die von Start oder Ziel aus ohne freie Straße erreichbar sind.
     local: HashSet<u32>,
+    /// Zeitverlust je Halbkante aus der Verkehrslage, `INFINITY` = gesperrt. Nur fürs Auto belegt.
+    live: HashMap<u32, f32>,
 }
 
 impl Query<'_> {
@@ -240,7 +242,7 @@ impl Region {
     fn open(&self, q: &Query, h: u32) -> bool {
         let e = &self.g.edges()[(h & !REV) as usize];
         let rev = h & REV != 0;
-        q.ctx.allowed(e, rev) && (!q.car() || e.access(rev) & access::CAR != 0 || q.local.contains(&(h & !REV)))
+        q.ctx.allowed(e, rev) && (!q.car() || e.access(rev) & access::CAR != 0 || q.local.contains(&(h & !REV))) && q.live.get(&h).is_none_or(|d| d.is_finite())
     }
 
     /// Sekunden für diese Halbkante, falls befahrbar.
@@ -248,11 +250,11 @@ impl Region {
         if !self.open(q, h) {
             return None;
         }
-        q.ctx.time(&self.g.edges()[(h & !REV) as usize], h & REV != 0)
+        q.ctx.time(&self.g.edges()[(h & !REV) as usize], h & REV != 0).map(|t| t + q.live.get(&h).copied().unwrap_or(0.0))
     }
 
     /// Fahrtrichtung am Anfang (`end` = am Ende) der Halbkante.
-    fn heading(&self, h: u32, end: bool) -> Option<f32> {
+    pub(crate) fn heading(&self, h: u32, end: bool) -> Option<f32> {
         let (i, rev) = (h & !REV, h & REV != 0);
         let e = &self.g.edges()[i as usize];
         let (a, b) = (self.g.nodes()[e.a as usize], self.g.nodes()[e.b as usize]);
@@ -390,8 +392,10 @@ impl Region {
         let ctx = q.ctx;
         let dir = if ctx.heat > 0.0 { bearing(self.g.nodes()[e.a as usize], self.g.nodes()[e.b as usize]) } else { 0.0 };
         let c = ctx.cost(e, rev, dir)?;
-        // Abbiegen ist verlorene Zeit, schön ist daran nichts.
-        Some(Arc { from, to, t: c.t * part + turn, safe: c.safe * part + turn, pain: c.pain * part + turn, id: half })
+        // Stau und Abbiegen sind verlorene Zeit, schön ist daran nichts.
+        let jam = q.live.get(&half).copied().unwrap_or(0.0);
+        let add = |v: f32| (v + jam) * part + turn;
+        Some(Arc { from, to, t: add(c.t), safe: add(c.safe), pain: add(c.pain), id: half })
     }
 
     /// Bögen vom Einrastpunkt zu den Kantenenden (bzw. umgekehrt): (Knoten, Halbkante, Anteil).
@@ -429,9 +433,139 @@ impl Region {
         out
     }
 
-    fn query<'a>(&self, ctx: &'a Ctx, ends: &[u32]) -> Query<'a> {
-        let local = if ctx.profile == Profile::Car { self.local_ways(ends) } else { HashSet::new() };
-        Query { ctx, local }
+    fn query<'a>(&self, ctx: &'a Ctx, ends: &[u32], live: &[Live]) -> Query<'a> {
+        let car = ctx.profile == Profile::Car;
+        let local = if car { self.local_ways(ends) } else { HashSet::new() };
+        let mut live = if car { self.traffic(live) } else { HashMap::new() };
+        // Wer schon auf der gesperrten Strecke steht oder dort wohnt, darf hin und weg.
+        live.retain(|h, d| d.is_finite() || !ends.contains(&(h & !REV)));
+        Query { ctx, local, live }
+    }
+
+    /// Befahrbare Halbkante nahe `p` (≤ 25 m), die in Richtung `head` führt (±45°).
+    fn matching(&self, p: LatLon, head: f64) -> Option<u32> {
+        let (dy, dx) = (25.0 / 111_195.0, 25.0 / (111_195.0 * p[0].to_radians().cos().max(0.05)));
+        let cell = |y: f64, x: f64| self.grid.cell(Node { lat: (y * 1e7) as i32, lon: (x * 1e7) as i32 });
+        let ((y0, x0), (y1, x1)) = (cell(p[0] - dy, p[1] - dx), cell(p[0] + dy, p[1] + dx));
+        let mut best = (25.0, None);
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                for &i in self.grid.at(y, x) {
+                    let e = &self.g.edges()[i as usize];
+                    let drive = [e.access(false), e.access(true)].map(|a| a & access::CARS != 0);
+                    if drive == [false; 2] {
+                        continue;
+                    }
+                    let mut a = deg(self.g.nodes()[e.a as usize]);
+                    for &n in self.g.geom(i).iter().chain([&self.g.nodes()[e.b as usize]]) {
+                        let b = deg(n);
+                        let (_, off) = project(p, a, b);
+                        if off <= best.0 {
+                            let dir = bearing_deg(a, b);
+                            if drive[0] && angle(dir, head).abs() <= 45.0 {
+                                best = (off, Some(i));
+                            } else if drive[1] && angle(dir + 180.0, head).abs() <= 45.0 {
+                                best = (off, Some(i | REV));
+                            }
+                        }
+                        a = b;
+                    }
+                }
+            }
+        }
+        best.1
+    }
+
+    /// Verkehrslinien auf Halbkanten abbilden: alle 10 m eine Probe.
+    fn traffic(&self, live: &[Live]) -> HashMap<u32, f32> {
+        const EVERY: f64 = 10.0;
+        // shortcut: nach 500 km Linie ist Schluss; der Rest zählt nicht.
+        let mut samples = 50_000u32;
+        let mut out: HashMap<u32, f32> = HashMap::new();
+        for l in live {
+            let delay = l.delay_s.clamp(0.0, 4.0 * 3600.0);
+            if !l.closed && (delay.is_nan() || delay <= 0.0) {
+                continue;
+            }
+            let mut hit: HashMap<u32, f64> = HashMap::new();
+            for w in l.line.windows(2) {
+                let (a, b) = (w[0], w[1]);
+                // Weit außerhalb (oder Unsinn) gar nicht erst abtasten.
+                if !self.contains(a) && !self.contains(b) {
+                    continue;
+                }
+                let len = dist(a, b);
+                let n = ((len / EVERY).ceil() as u32).clamp(1, samples.max(1)).min(samples);
+                samples -= n;
+                for k in 0..n {
+                    let t = (k as f64 + 0.5) / n as f64;
+                    if let Some(h) = self.matching([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])], bearing_deg(a, b)) {
+                        *hit.entry(h).or_default() += len / n as f64;
+                    }
+                }
+            }
+            // Ein paar Meter an einer Kreuzung sind noch nicht „diese Straße“.
+            hit.retain(|h, m| *m >= (self.g.edges()[(h & !REV) as usize].len_dm as f64 / 20.0).min(20.0));
+            let all: f64 = hit.values().sum();
+            for (h, m) in hit {
+                let d = out.entry(h).or_default();
+                *d += if l.closed { f32::INFINITY } else { (delay * m / all) as f32 };
+            }
+        }
+        out
+    }
+
+    /// Blitzer im Ausschnitt bzw. die, an denen die Route in überwachter Richtung vorbeiführt.
+    pub fn cameras(&self, r: &CameraReq) -> Vec<Camera> {
+        let line = r.route.as_ref().map(|l| l.line.as_slice());
+        let [s, w, n, e] = match line {
+            Some(l) => l.iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p[0] - 0.0005), b[1].min(p[1] - 0.001), b[2].max(p[0] + 0.0005), b[3].max(p[1] + 0.001)]),
+            None => r.bbox.unwrap_or_default(),
+        };
+        let at = line.map(describe::running).unwrap_or_default();
+        let all = self.g.cameras();
+        let start = all.partition_point(|c| (c.lat as f64) < s * 1e7);
+        let mut out = vec![];
+        for c in all[start..].iter().take_while(|c| c.lat as f64 <= n * 1e7) {
+            let here = [c.lat as f64 * 1e-7, c.lon as f64 * 1e-7];
+            if here[1] < w || here[1] > e {
+                continue;
+            }
+            let kind = match c.kind {
+                camera::RED_LIGHT => CameraKind::RedLight,
+                camera::SECTION => CameraKind::Section,
+                _ => CameraKind::Fixed,
+            };
+            let dir = (c.dir != camera::ANY_DIR).then_some(c.dir);
+            let found = |m| Camera { at: here, kmh: c.speed, kind, dir, m };
+            let Some(line) = line else {
+                out.push(found(None));
+                continue;
+            };
+            // Je Vorbeifahrt einmal, an der nächsten Stelle: (Abstand, Meter ab Start).
+            let mut pass: Option<(f64, f64)> = None;
+            for i in 1..line.len() {
+                let (t, off) = project(here, line[i - 1], line[i]);
+                if off > 30.0 || dir.is_some_and(|d| angle(bearing_deg(line[i - 1], line[i]), d as f64).abs() > 60.0) {
+                    continue;
+                }
+                let m = at[i - 1] + t * (at[i] - at[i - 1]);
+                match pass {
+                    Some((best, near)) if m - near < 100.0 => {
+                        if off < best {
+                            pass = Some((off, m));
+                        }
+                    }
+                    _ => {
+                        out.extend(pass.map(|p| found(Some(p.1))));
+                        pass = Some((off, m));
+                    }
+                }
+            }
+            out.extend(pass.map(|p| found(Some(p.1))));
+        }
+        out.sort_by(|a, b| a.m.unwrap_or(0.0).total_cmp(&b.m.unwrap_or(0.0)));
+        out
     }
 
     /// Alle Wege, die Start und Ziel innerhalb des Budgets verbinden können.
@@ -560,7 +694,7 @@ impl Region {
             Some(m) => m.min(4.0 * t + 1800.0).max(t),
             None => limit(t),
         };
-        let q = self.query(&ctx, &[from.edge, to.edge]);
+        let q = self.query(&ctx, &[from.edge, to.edge], &r.live);
         let l = self.local(&q, from, to, widest, r.heading)?;
         let direct = {
             let t = l.sub.tree(l.s, false, l.e, |a| a.safe as f64);
@@ -618,7 +752,7 @@ impl Region {
         let ctx = Ctx::new(r.profile, r.taste, r.time + (r.dur_s * 0.6) as i64, r.from);
         let at = self.snap(r.from, &ctx, 1500.0, None).ok_or(Err::NoWayStart)?;
         let cap = r.dur_s as f32;
-        let q = self.query(&ctx, &[at.edge]);
+        let q = self.query(&ctx, &[at.edge], &r.live);
         let seeds: Vec<(u32, f32)> = self.starts(&q, at).iter().map(|s| (s.0, s.1)).collect();
         let tf = self.reach(&q, &seeds, false, |_, t| t <= cap * 0.6).ok_or(Err::TooFar)?;
         let back: Vec<(u32, f32)> = self.goals(&q, at).iter().map(|g| (g.state, g.rest)).collect();
@@ -725,7 +859,8 @@ fn hash(a: u32, b: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::format::{Ban, Meta, Raw};
+    use crate::api::{Line, Speed};
+    use crate::format::{Ban, Camera, Meta, Raw};
     use proptest::prelude::*;
 
     const N: u32 = 3;
@@ -791,7 +926,8 @@ mod tests {
     impl Full<'_> {
         fn usable(&self, h: u32) -> bool {
             let (e, rev) = (&self.r.g.edges()[(h & !REV) as usize], h & REV != 0);
-            self.q.ctx.allowed(e, rev) && (!self.q.car() || e.access(rev) & access::CAR != 0 || self.q.local.contains(&(h & !REV)))
+            let shut = self.q.live.get(&h) == Some(&f32::INFINITY);
+            self.q.ctx.allowed(e, rev) && !shut && (!self.q.car() || e.access(rev) & access::CAR != 0 || self.q.local.contains(&(h & !REV)))
         }
 
         fn end(&mut self, a: Arc, t: f64, value: f64, safe: f64) {
@@ -843,6 +979,50 @@ mod tests {
         (0.0..1.0f64, 0.0..1.0f64).prop_map(|(y, x)| [53.55 + y * 0.0026, 9.99 + x * 0.0045])
     }
 
+    /// Gerade Straße A–B–C–E mit einem Umweg über D von A nach C.
+    fn fork() -> Region {
+        let mut raw = Raw { meta: Meta { id: "test".into(), bbox: [53.54, 9.98, 53.56, 10.01], ..Meta::default() }, ..Raw::default() };
+        for (lat, lon) in [(53.5500, 9.9900), (53.5500, 9.9930), (53.5500, 9.9960), (53.5512, 9.9930), (53.5500, 9.9990)] {
+            raw.nodes.push(Node { lat: (lat * 1e7) as i32, lon: (lon * 1e7) as i32 });
+        }
+        for (a, b) in [(0, 1), (1, 2), (0, 3), (3, 2), (2, 4)] {
+            let len_dm = (dist(deg(raw.nodes[a]), deg(raw.nodes[b])) * 10.0) as u32;
+            raw.edges.push(Edge { a: a as u32, b: b as u32, len_dm, class: Class::Tertiary as u8, access: access::CAR | access::CAR << access::BACK, speed: [50, 30], ..Edge::default() });
+        }
+        raw.link();
+        // Misst ostwärts, auf halbem Weg von A nach B.
+        raw.cameras.push(Camera { lat: 535_500_000, lon: 99_915_000, dir: 90, speed: 50, kind: camera::FIXED });
+        Region::new(Graph::from_raw(&raw), 1_000)
+    }
+
+    #[test]
+    fn traffic_cameras_and_limits() {
+        let r = fork();
+        let (a, c) = ([53.55, 9.9901], [53.55, 9.998]);
+        let drive = |from, to, live: &[Live]| {
+            let req = RouteReq { from, to, profile: Profile::Car, only: Some(Kind::Direct), live: live.to_vec(), time: 1_782_040_000, ..RouteReq::default() };
+            r.route(&req).unwrap().routes.remove(0)
+        };
+        let jam = |closed, delay_s| vec![Live { line: vec![[53.55001, 9.9931], [53.55001, 9.9959]], closed, delay_s }];
+        // Nur die Fahrtrichtung der Linie ist betroffen, und davon nur B–C.
+        assert_eq!(r.traffic(&jam(true, 0.0)).into_keys().collect::<Vec<_>>(), [1]);
+        let free = drive(a, c, &[]);
+        let slow = drive(a, c, &jam(false, 8.0));
+        assert!((slow.dur_s - free.dur_s - 8.0).abs() < 0.5, "{} gegen {}", slow.dur_s, free.dur_s);
+        assert!(drive(a, c, &jam(true, 0.0)).len_m > free.len_m + 50.0);
+        assert!(drive(c, a, &jam(true, 0.0)).len_m < free.len_m + 5.0);
+
+        let seen = |line| r.cameras(&CameraReq { route: Some(Line { line }), ..CameraReq::default() });
+        let east = seen(free.line.clone());
+        assert_eq!(east.len(), 1);
+        assert!((east[0].m.unwrap() - 92.0).abs() < 5.0, "{:?}", east[0].m);
+        assert!(seen(drive(c, a, &[]).line).is_empty());
+        assert_eq!(r.cameras(&CameraReq { bbox: Some([53.54, 9.98, 53.56, 10.01]), ..CameraReq::default() }).len(), 1);
+
+        assert_eq!(free.steps[0].speeds, [Speed { m: 0.0, kmh: 50, assumed: false }]);
+        assert_eq!(drive(c, a, &[]).steps[0].speeds, [Speed { m: 0.0, kmh: 30, assumed: false }]);
+    }
+
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(1500))]
 
@@ -855,11 +1035,18 @@ mod tests {
             profile in prop_oneof![Just(Profile::Car), Just(Profile::Car), Just(Profile::Foot), Just(Profile::Bike), Just(Profile::Scooter)],
             budget in 20.0..600.0f64,
             lambda in 0.0..2.0f64,
+            jam in prop::collection::vec(any::<u8>(), 24),
         ) {
             let r = Region::new(Graph::from_raw(&town(&bits)), 1_000_000);
             let ctx = Ctx::new(profile, Default::default(), 1_782_040_000, a);
             let (Some(from), Some(to)) = (r.snap(a, &ctx, 1500.0, None), r.snap(b, &ctx, 1500.0, None)) else { return Ok(()) };
-            let q = r.query(&ctx, &[from.edge, to.edge]);
+            let mut q = r.query(&ctx, &[from.edge, to.edge], &[]);
+            let car = q.car();
+            for (i, &v) in jam.iter().enumerate().filter(|_| car) {
+                if v % 4 == 0 {
+                    q.live.insert(half(i as u32), if v % 3 == 0 { f32::INFINITY } else { v as f32 });
+                }
+            }
             let mut full = Full { r: &r, q: &q, goals: r.goals(&q, to), budget, lambda, best: (f64::INFINITY, f64::INFINITY), seen: vec![] };
             let direct = if from.frac <= to.frac { from.edge } else { from.edge | REV };
             if from.edge == to.edge && full.usable(direct) {

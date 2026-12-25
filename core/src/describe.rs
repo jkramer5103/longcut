@@ -1,9 +1,9 @@
 //! Macht aus Kantenstücken eine Route: Linie, Abschnitte, Gründe, Sehenswertes, Anweisungen.
 //! Behauptet wird nur, was in den Kanten steht.
 
-use crate::api::{Kind, LatLon, Profile, Route, RoutePoi, Seg, Step, Turn, Warn, Why};
+use crate::api::{Kind, LatLon, Profile, Route, RoutePoi, Seg, Speed, Step, Turn, Warn, Why};
 use crate::cost::{Ctx, bearing, dist};
-use crate::format::{Edge, PoiKind, REV, feat, flag};
+use crate::format::{Class, Edge, PoiKind, REV, feat, flag};
 use crate::route::{Piece, Region, angle, bearing_deg, deg, project};
 
 /// Ein Kantenstück mit allem, was die folgenden Schritte brauchen.
@@ -253,7 +253,11 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
     let before = |m: f64| bearing_deg(point_at(line, at, (m - look).max(0.0)), point_at(line, at, m));
     let after = |m: f64| bearing_deg(point_at(line, at, m), point_at(line, at, (m + look).min(total)));
     let named = |p: &Part| r.g.string(p.e.name).to_string();
-    let step = |i: usize, turn: Turn, p: &Part, exit: u8| Step { i: i as u32, m: at[i], turn, name: named(p), class: p.e.class, exit };
+    let step = |i: usize, turn: Turn, p: &Part, exit: u8| {
+        let sign = r.g.sign(half(p)).filter(|_| ctx.profile == Profile::Car);
+        let text = |at: Option<u32>| at.map_or(String::new(), |at| r.g.string(at).to_string());
+        Step { i: i as u32, m: at[i], turn, name: named(p), class: p.e.class, exit, exit_ref: text(sign.map(|s| s.exit)), destination: text(sign.map(|s| s.dest)), speeds: vec![] }
+    };
     let Some(first) = parts.first() else { return vec![] };
     let mut v = vec![step(0, Turn::Depart, first, 0)];
 
@@ -261,6 +265,21 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
     while k < parts.len() {
         let (a, b) = (&parts[k - 1], &parts[k]);
         let m = at[b.i0];
+        // Ausfahrten zweigen oft so flach ab, dass der Winkel allein nichts sagt.
+        let motorway = |p: &Part| p.e.class == Class::Motorway as u8 && !p.e.has(flag::MOTORWAY_LINK);
+        if ctx.profile == Profile::Car && motorway(a) && b.e.has(flag::MOTORWAY_LINK) {
+            let node = if b.rev { b.e.b } else { b.e.a };
+            let on = r.g.out(node).iter().find(|h| {
+                let i = h.edge & !REV;
+                let e = &r.g.edges()[i as usize];
+                i != a.edge && e.class == Class::Motorway as u8 && !e.has(flag::MOTORWAY_LINK) && ctx.allowed(e, h.edge & REV != 0)
+            });
+            let link = bearing_deg(point_at(line, at, m), point_at(line, at, (m + 100.0).min(total)));
+            let ahead = on.and_then(|h| r.heading(h.edge, false)).map_or_else(|| before(m), f64::from);
+            v.push(step(b.i0, if angle(ahead, link) < 0.0 { Turn::SlightLeft } else { Turn::SlightRight }, b, 0));
+            k += 1;
+            continue;
+        }
         let special = special(a, b, ctx);
         if ctx.profile != Profile::Foot && !b.push && b.e.has(flag::ROUNDABOUT) && !a.e.has(flag::ROUNDABOUT) {
             let mut exit = 0u8;
@@ -312,8 +331,36 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
         k = j + 1;
     }
     let last = line.len() - 1;
-    v.push(Step { i: last as u32, m: total, turn: Turn::Arrive, name: String::new(), class: 0, exit: 0 });
+    v.push(Step { i: last as u32, m: total, turn: Turn::Arrive, name: String::new(), class: 0, exit: 0, exit_ref: String::new(), destination: String::new(), speeds: vec![] });
+    if ctx.profile == Profile::Car {
+        limits(parts, at, &mut v);
+    }
     v
+}
+
+fn half(p: &Part) -> u32 {
+    p.edge | if p.rev { REV } else { 0 }
+}
+
+/// Tempolimits auf die Schritte verteilen; jeder beginnt mit dem, was an seinem Anfang gilt.
+fn limits(parts: &[Part], at: &[f64], steps: &mut [Step]) {
+    let mut all: Vec<Speed> = vec![];
+    for p in parts {
+        let kmh = p.e.speed[usize::from(p.rev)];
+        let assumed = p.e.has(flag::SPEED_ASSUMED);
+        if all.last().is_none_or(|s| (s.kmh, s.assumed) != (kmh, assumed)) {
+            all.push(Speed { m: at[p.i0], kmh, assumed });
+        }
+    }
+    for k in 1..steps.len() {
+        let (from, to) = (steps[k - 1].m, steps[k].m);
+        let first = all.partition_point(|s| s.m <= from).saturating_sub(1);
+        let mut own: Vec<Speed> = all[first..].iter().take_while(|s| s.m < to).copied().collect();
+        if let Some(s) = own.first_mut() {
+            s.m = from;
+        }
+        steps[k - 1].speeds = own;
+    }
 }
 
 /// Wechsel, die unabhängig vom Winkel angesagt werden.

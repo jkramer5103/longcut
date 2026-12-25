@@ -36,6 +36,18 @@ pub struct RouteReq {
     pub only: Option<Kind>,
     /// Fahrt-/Gehrichtung in Grad, vermeidet Kehrtwenden bei Neuberechnung.
     pub heading: Option<f64>,
+    /// Aktuelle Verkehrslage, wirkt nur aufs Auto.
+    pub live: Vec<Live>,
+}
+
+/// Stau oder Sperrung: eine Linie in Fahrtrichtung.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Live {
+    pub line: Vec<LatLon>,
+    pub closed: bool,
+    /// Zeitverlust über die ganze Linie in Sekunden.
+    pub delay_s: f64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -49,6 +61,41 @@ pub struct RoundReq {
     pub dur_s: f64,
     /// Andere Zahl = anderer Vorschlag.
     pub seed: u32,
+    pub live: Vec<Live>,
+}
+
+/// Blitzer in einem Ausschnitt `[Süd, West, Nord, Ost]` oder entlang einer Route.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct CameraReq {
+    pub bbox: Option<[f64; 4]>,
+    pub route: Option<Line>,
+}
+
+/// Von einer `Route` zählt hier nur die Linie.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+pub struct Line {
+    pub line: Vec<LatLon>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Camera {
+    pub at: LatLon,
+    /// Überwachtes Tempo in km/h, 0 = unbekannt.
+    pub kmh: u8,
+    pub kind: CameraKind,
+    /// Überwachte Fahrtrichtung in Grad, `None` = unbekannt.
+    pub dir: Option<u16>,
+    /// Meter ab Start, nur bei Anfrage mit Route.
+    pub m: Option<f64>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CameraKind {
+    Fixed,
+    RedLight,
+    Section,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -151,6 +198,25 @@ pub struct Step {
     pub class: u8,
     /// Ausfahrt im Kreisverkehr, 0 = keiner.
     pub exit: u8,
+    /// Nummer der Ausfahrt (`junction:ref`), sonst leer.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub exit_ref: String,
+    /// Wegweiser, sonst leer.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub destination: String,
+    /// Nur Auto: Tempolimits bis zum nächsten Schritt.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub speeds: Vec<Speed>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct Speed {
+    /// Meter ab Start, ab denen das gilt.
+    pub m: f64,
+    /// km/h, 255 = ohne Begrenzung, 0 = keine Angabe (Fähre).
+    pub kmh: u8,
+    /// Landesvorgabe, kein eingetragenes Limit.
+    pub assumed: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]

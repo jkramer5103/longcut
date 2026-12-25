@@ -8,7 +8,7 @@ use rayon::prelude::*;
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 use longcut_core::api::{Profile, Taste};
 use longcut_core::cost::{Ctx, bearing, dist};
-use longcut_core::format::{Ban, Class, Edge, Half, Node, REV, Raw, access as bit, feat, flag};
+use longcut_core::format::{Ban, Class, Edge, Half, Node, REV, Raw, Sign, access as bit, feat, flag};
 use longcut_core::route::{deg, project};
 
 /// Längere Kanten werden geteilt, damit Merkmale und Höhen zur Stelle passen.
@@ -259,8 +259,46 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
     let (bans, skipped) = restrictions(o, &raw, &way, &|id| index.get(&id).map(|&n| node_to[n as usize]).filter(|&n| n != u32::MAX));
     eprintln!("{} Abbiegeverbote, {skipped} Relationen nicht abbildbar", bans.len());
     raw.bans = bans;
+    let tags: Vec<&Tags> = edge_from.iter().map(|&i| src[drawn[i] as usize].tags).collect();
+    let junctions: HashMap<u32, &str> = o
+        .nodes
+        .iter()
+        .filter(|n| tag(&n.2, "highway") == Some("motorway_junction"))
+        .filter_map(|n| Some((node_to[*index.get(&n.0)? as usize], tag(&n.2, "ref")?)))
+        .collect();
+    signs(&mut raw, &tags, &junctions);
     paint(&mut raw, env, model);
     raw
+}
+
+/// Wegweiser und Ausfahrtnummern je Fahrtrichtung. `tags` gehört zu den Kanten, `junctions` zu den Knoten.
+fn signs(raw: &mut Raw, tags: &[&Tags], junctions: &HashMap<u32, &str>) {
+    let mut seen: HashMap<String, u32> = HashMap::new();
+    let mut out = vec![];
+    for (i, t) in tags.iter().enumerate() {
+        let e = raw.edges[i];
+        for (rev, way, half) in [(false, "forward", i as u32), (true, "backward", i as u32 | REV)] {
+            if e.access(rev) & bit::CARS == 0 {
+                continue;
+            }
+            // Ohne Richtungszusatz gilt ein Wegweiser nur auf Einbahnen.
+            let oneway = e.access(!rev) & bit::CARS == 0;
+            let get = |key: &str| tag(t, &format!("{key}:{way}")).or_else(|| if oneway { tag(t, key) } else { None });
+            let dest = get("destination").or_else(|| get("destination:ref")).unwrap_or("");
+            let junction = junctions.get(&if rev { e.b } else { e.a }).filter(|_| e.flags & flag::MOTORWAY_LINK != 0);
+            let exit = tag(t, "junction:ref").or(junction.copied()).unwrap_or("");
+            if dest.is_empty() && exit.is_empty() {
+                continue;
+            }
+            let [exit, dest] = [exit, dest].map(|s| {
+                let s = s.replace(';', ", ");
+                *seen.entry(s).or_insert_with_key(|s| raw.add_string(s))
+            });
+            out.push(Sign { half, exit, dest });
+        }
+    }
+    out.sort_unstable_by_key(|s| s.half);
+    raw.signs = out;
 }
 
 /// Art eines Abbiegeverbots fürs Auto: (nur erlaubte Richtung, Wenden).
@@ -1018,6 +1056,22 @@ mod tests {
         let got = crossings(&src, &[11, 11, 1], &|id| id < 8);
         // Je Paar eine Kante; über die reine Fußlinie bleibt nur der Fußgänger.
         assert_eq!(got.iter().map(|c| (c.2[c.2.len() - 1], c.2[0], c.1)).collect::<Vec<_>>(), [(1, 2, 11), (1, 3, 1), (2, 3, 1)]);
+    }
+
+    #[test]
+    fn exits_and_destinations() {
+        let mut raw = Raw { nodes: vec![Node::default(); 2], ..Raw::default() };
+        raw.add_string("");
+        raw.edges.push(Edge { a: 0, b: 1, access: bit::CAR, flags: flag::MOTORWAY_LINK, ..Edge::default() });
+        let way = tags(&[("destination", "Kiel;Flensburg")]);
+        signs(&mut raw, &[&way], &HashMap::from([(0, "27")]));
+        let s = raw.signs[0];
+        let text = |at: u32| {
+            let at = at as usize;
+            let len = u16::from_le_bytes([raw.strings[at], raw.strings[at + 1]]) as usize;
+            String::from_utf8_lossy(&raw.strings[at + 2..at + 2 + len]).into_owned()
+        };
+        assert_eq!((raw.signs.len(), s.half, text(s.exit), text(s.dest)), (1, 0, "27".into(), "Kiel, Flensburg".into()));
     }
 
     #[test]
