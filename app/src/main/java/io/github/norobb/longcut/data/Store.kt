@@ -35,6 +35,8 @@ data class Settings(
     val likes: Set<Like> = emptySet(),
     /** Aus Rückmeldungen gelernt, je Merkmal −1..1. */
     val learned: List<Float> = List(Feat.COUNT) { 0f },
+    /** Aus den Bildpaaren der Einführung, je Merkmal −1..1. */
+    val pictures: List<Float> = List(Feat.COUNT) { 0f },
     val voice: Boolean = true,
     val gender: Gender = Gender.FEMALE,
     /** Alles Folgende geht ins Netz oder ist rechtlich heikel und bleibt ab Werk aus. */
@@ -46,7 +48,7 @@ data class Settings(
     fun warnsAt(country: String) = cameraWarn[country] ?: CameraLaw.enabledByDefault(country)
 
     val taste: List<Float>
-        get() = List(Feat.COUNT) { f -> (learned[f] + if (likes.any { f in it.feats }) 0.6f else 0f).coerceIn(-1f, 1f) }
+        get() = List(Feat.COUNT) { f -> (learned[f] + 0.5f * pictures[f] + if (likes.any { f in it.feats }) 0.6f else 0f).coerceIn(-1f, 1f) }
 }
 
 /** Ein Weg im Rückblick. */

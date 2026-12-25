@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pairs_question">Hangi yolu tercih edersin? %1$d / %2$d</string>
+    <string name="pairs_either">İkisi de olur</string>
+    <string name="pairs_done">Tamam. Rotaların artık seçimlerine göre belirleniyor.</string>
+    <string name="pairs_again">Baştan başla</string>
+    <string name="pairs_credit">Fotoğraf: %1$s, %2$s, kırpıldı</string>
+</resources>

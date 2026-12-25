@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pairs_question">Którą drogę wolisz? %1$d z %2$d</string>
+    <string name="pairs_either">Obie są dobre</string>
+    <string name="pairs_done">Gotowe. Twoje trasy uwzględniają teraz ten wybór.</string>
+    <string name="pairs_again">Od nowa</string>
+    <string name="pairs_credit">Zdjęcie: %1$s, %2$s, przycięte</string>
+</resources>
