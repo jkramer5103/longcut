@@ -89,7 +89,7 @@ class LiveTest {
         val huge = DgtSource({ _, _ -> HttpReply(200, emptyMap(), endless) })
         assertEquals(SourceFailure.TooLarge, huge.failure(SPAIN))
         assertEquals(SourceFailure.Http, DgtSource({ _, _ -> reply(ByteArray(0), 500) }).failure(SPAIN))
-        assertEquals(SourceFailure.Invalid, TomTomSource("k", serving("[]".encodeToByteArray())).failure(SPAIN))
+        assertEquals(SourceFailure.Invalid, TomTomSource({ "k" }, serving("[]".encodeToByteArray())).failure(SPAIN))
     }
 
     @Test fun cachesThreeMinutesThenRevalidates() = runBlocking {
@@ -111,7 +111,7 @@ class LiveTest {
     @Test fun tomtomSendsRoundedBoxAndKeyOnlyInHeader() = runBlocking {
         var url = ""
         var header: String? = null
-        TomTomSource("my-key", { u, h ->
+        TomTomSource({ "my-key" }, { u, h ->
             url = u
             header = h["TomTom-Api-Key"]
             reply("""{"incidents":[]}""".encodeToByteArray())
@@ -119,7 +119,7 @@ class LiveTest {
         assertEquals("my-key", header)
         assertFalse("my-key" in url)
         assertTrue("bbox=-74.1,40.0,-73.9,40.1" in url)
-        assertEquals(SourceFailure.MissingKey, TomTomSource("").failure(SPAIN))
+        assertEquals(SourceFailure.MissingKey, TomTomSource({ "" }).failure(SPAIN))
     }
 
     @Test fun repositoryMergesDoublesAndKeepsOldEventsOnFailure() = runBlocking {

@@ -130,7 +130,7 @@ class NycSpeedSource(http: LiveHttp = defaultHttp, clock: () -> Instant = Instan
 }
 
 /** Schlüssel des Nutzers; er steht nur im Kopf der Anfrage. TomTom lehnt Ausschnitte über 10 000 km² ab. */
-class TomTomSource(private val apiKey: String, http: LiveHttp = defaultHttp, clock: () -> Instant = Instant::now) :
+class TomTomSource(private val apiKey: () -> String, http: LiveHttp = defaultHttp, clock: () -> Instant = Instant::now) :
     HttpLiveSource("tomtom", null, 4L shl 20, http, clock) {
     override fun urls(bbox: BBox) = listOf(
         listOf(
@@ -140,14 +140,14 @@ class TomTomSource(private val apiKey: String, http: LiveHttp = defaultHttp, clo
     )
 
     override fun requestHeaders() = mapOf(
-        "TomTom-Api-Key" to apiKey,
+        "TomTom-Api-Key" to apiKey(),
         "TomTom-Api-Version" to "2",
         "Attributes" to "incidents(type,geometry(type,coordinates),properties(id,iconCategory,startTime,endTime," +
             "delayInSeconds,roadNumbers,events(description)))",
     )
 
     override suspend fun fetch(bbox: BBox): FetchResult =
-        if (apiKey.isBlank()) FetchResult.Failure(SourceFailure.MissingKey) else super.fetch(bbox)
+        if (apiKey().isBlank()) FetchResult.Failure(SourceFailure.MissingKey) else super.fetch(bbox)
 
     override fun parse(url: String, input: InputStream): List<LiveEvent> =
         (json(input).obj()?.get("incidents") as JsonArray).mapNotNull { item ->

@@ -28,6 +28,10 @@ import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.data.mapFiles
 import io.github.norobb.longcut.map.MapFiles
+import io.github.norobb.longcut.TOMTOM_FILE
+import io.github.norobb.longcut.core.Live
+import io.github.norobb.longcut.core.Routes
+import io.github.norobb.longcut.nav.withTraffic
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.ui.place.Category
 import io.github.norobb.longcut.ui.place.zoneFor
@@ -49,6 +53,7 @@ sealed interface Page {
     data object Settings : Page
     data object Sources : Page
     data class Place(val id: String) : Page
+    data object Drive : Page
     data object Keys : Page
     data object Wish : Page
 }
@@ -90,7 +95,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var searchText by mutableStateOf<String?>(null)
 
     private val aiVault = KeyVault(File(app.filesDir, "ai.bin"))
-    private val tomtomVault = KeyVault(File(app.filesDir, "tomtom.bin"))
+    private val tomtomVault = KeyVault(File(app.filesDir, TOMTOM_FILE))
     /** Das eine aktive KI-Konto; null ohne Schlüssel. */
     var ai by mutableStateOf(aiVault.load())
         private set
@@ -176,9 +181,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 plan = plan?.copy(status = PlanStatus.LOADING)
                 val now = System.currentTimeMillis() / 1000
                 val s = settings.let { it.copy(likes = it.likes + p.likes) }
-                val r = if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed))
-                else core.route(RouteReq(from, p.to!!.at, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }))
+                val ask: suspend (List<Live>) -> Routes = { live ->
+                    if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed, live))
+                    else core.route(RouteReq(from, p.to!!.at, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }, live = live))
+                }
+                val r = ask(emptyList())
                 plan = if (r.routes.isEmpty()) p.copy(status = PlanStatus.FAILED, err = Err.NO_ROUTE) else p.copy(status = PlanStatus.READY, routes = r.routes, picked = 0, err = null)
+                getApplication<App>().withTraffic(s.profile, r.routes) { ask(it).routes }?.let { better ->
+                    plan = plan?.let { it.copy(routes = better, picked = it.picked.coerceAtMost(better.lastIndex)) }
+                }
             } catch (e: CoreError) {
                 plan = p.copy(status = PlanStatus.FAILED, err = e.err)
             }

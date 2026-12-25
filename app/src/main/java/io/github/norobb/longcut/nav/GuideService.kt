@@ -26,12 +26,7 @@ import io.github.norobb.longcut.core.Meta
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.live.AlertStage
-import io.github.norobb.longcut.live.AutobahnSource
 import io.github.norobb.longcut.live.CameraAlerts
-import io.github.norobb.longcut.live.DgtSource
-import io.github.norobb.longcut.live.LiveRepository
-import io.github.norobb.longcut.live.NdwSource
-import io.github.norobb.longcut.live.NycSpeedSource
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.ui.clock
 import io.github.norobb.longcut.ui.distance
@@ -70,8 +65,7 @@ class GuideService : Service() {
     private var camerasFor: Route? = null
     private var cameras = emptyList<Camera>()
     private val alerts = CameraAlerts()
-    private var motorways = emptyList<String>()
-    private val live = LiveRepository(listOf(AutobahnSource({ motorways }), DgtSource(), NdwSource(), NycSpeedSource()))
+    private val live get() = app.live
     private var lastTraffic = 0L
     /** Stau und Sperrungen, nach denen schon gefragt wurde. */
     private var baselineS = 0
@@ -281,7 +275,7 @@ class GuideService : Service() {
         if (view.offRoute || s.rerouting || now - lastTraffic < TRAFFIC_MS) return
         lastTraffic = now
         val box = boxAhead(s.session.route.line, view.state.m) ?: return
-        motorways = roads(s.session.route, view.step)
+        app.motorways = roads(s.session.route, view.step)
         scope.launch(job!!) {
             live.refresh(box)
             consider()

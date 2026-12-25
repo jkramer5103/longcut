@@ -13,7 +13,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
+import io.github.norobb.longcut.ui.sign.SwitchMark
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -124,7 +124,7 @@ fun DriveContent(
             SegmentedListItem(
                 shapes = ListItemDefaults.segmentedShapes(0, 2),
                 colors = rowColors(),
-                supportingContent = { Text(stringResource(R.string.drive_model_about)) },
+                supportingContent = if (model.installed) null else ({ Text(stringResource(R.string.drive_model_about)) }),
             ) {
                 Column {
                     Text(stringResource(if (model.installed) R.string.drive_model_on else R.string.drive_model_off))
@@ -203,7 +203,7 @@ private fun Toggle(i: Int, count: Int, title: String, detail: String, on: Boolea
             selectedContentColor = scheme.onSurface,
             selectedSupportingContentColor = scheme.onSurfaceVariant,
         ),
-        trailingContent = { Switch(on, null) },
+        trailingContent = { SwitchMark(on) },
         supportingContent = { Text(detail) },
     ) { Text(title) }
 }

@@ -21,7 +21,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedListItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
@@ -46,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.norobb.longcut.BuildConfig
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.ui.sign.SwitchMark
 import io.github.norobb.longcut.core.Feat
 import io.github.norobb.longcut.core.Meta
 import io.github.norobb.longcut.core.Profile
@@ -88,6 +88,7 @@ fun SettingsPage(m: AppModel) {
         },
         onSources = { m.open(Page.Sources) },
         onBack = m::back,
+        onDrive = { m.open(Page.Drive) },
         onKeys = { m.open(Page.Keys) },
         onIntro = { m.update { it.copy(welcomed = false) } },
     )
@@ -106,6 +107,7 @@ fun SettingsContent(
     onBack: () -> Unit,
     askReset: Boolean = false,
     scrollTo: Int = 0,
+    onDrive: () -> Unit = {},
     onKeys: () -> Unit = {},
     onIntro: () -> Unit = {},
 ) {
@@ -125,7 +127,7 @@ fun SettingsContent(
             SegmentedListItem(
                 checked = settings.voice,
                 onCheckedChange = { v -> onChange { it.copy(voice = v) } },
-                shapes = ListItemDefaults.segmentedShapes(0, 1),
+                shapes = ListItemDefaults.segmentedShapes(0, 2),
                 modifier = Modifier.semantics { role = Role.Switch },
                 colors = ListItemDefaults.segmentedColors(
                     containerColor = MaterialTheme.colorScheme.surfaceBright,
@@ -135,9 +137,18 @@ fun SettingsContent(
                     selectedLeadingContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                 ),
                 leadingContent = { Icon(painterResource(if (settings.voice) R.drawable.ic_voice else R.drawable.ic_mute), null) },
-                trailingContent = { Switch(settings.voice, null) },
+                trailingContent = { SwitchMark(settings.voice) },
                 supportingContent = { Text(stringResource(R.string.settings_voice_hint)) },
             ) { Text(stringResource(R.string.settings_voice)) }
+        }
+        item {
+            SegmentedListItem(
+                onClick = onDrive,
+                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_car), null) },
+                supportingContent = { Text(stringResource(R.string.drive_what)) },
+            ) { Text(stringResource(R.string.drive_title)) }
         }
 
         header { stringResource(R.string.settings_learned) }

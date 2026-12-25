@@ -1,5 +1,8 @@
 package io.github.norobb.longcut.nav
 
+import io.github.norobb.longcut.App
+import io.github.norobb.longcut.core.Profile
+import kotlinx.coroutines.withTimeoutOrNull
 import io.github.norobb.longcut.core.Camera
 import io.github.norobb.longcut.core.CameraType
 import io.github.norobb.longcut.core.LatLon
@@ -122,3 +125,17 @@ fun GuideState.mapTraffic() = traffic.map {
 }
 
 fun GuideState.mapCameras() = cameras.map { SpeedCamera(it.at) }
+
+/**
+ * Verkehr entlang der gefundenen Wege holen und damit noch einmal planen. Null, wenn nichts stört, der Nutzer
+ * Live-Verkehr nicht will oder die Quellen zu lange brauchen: Dann bleibt der erste Vorschlag.
+ */
+suspend fun App.withTraffic(profile: Profile, first: List<Route>, again: suspend (List<Live>) -> List<Route>): List<Route>? {
+    if (profile != Profile.CAR || first.isEmpty() || !store.settings().liveTraffic) return null
+    motorways = first.flatMap { roads(it, 0) }.distinct()
+    val box = boxAhead(first.flatMap { it.line }, 0.0) ?: return null
+    withTimeoutOrNull(15_000) { live.refresh(box) } ?: return null
+    val events = live.state.value.events
+    if (first.none { r -> ahead(events, r.line, 0.0).let { it.closed || it.delayS > 0 } }) return null
+    return again(liveFor(events)).ifEmpty { null }
+}

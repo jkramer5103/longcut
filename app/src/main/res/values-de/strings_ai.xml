@@ -13,7 +13,7 @@
     <string name="ai_own">Eigener Server</string>
     <string name="ai_own_cost">Jeder Server mit OpenAI-kompatibler Schnittstelle. Er kostet, was dein Server kostet.</string>
     <string name="ai_tomtom">TomTom Verkehr</string>
-    <string name="ai_tomtom_cost">Monatliches Freikontingent ohne Kreditkarte, 20.000 Abrufe für die Verkehrsdaten, mit denen der Schlüssel geprüft wird. Longcut zeigt noch keinen TomTom-Verkehr, der Schlüssel wird dafür nur aufbewahrt. Stand Dezember 2026.</string>
+    <string name="ai_tomtom_cost">Monatliches Freikontingent ohne Kreditkarte, 20.000 Abrufe für Verkehrsdaten. Mit dem Schlüssel zeigt Longcut Verkehr überall, wo TomTom ihn kennt. Schalte dafür unter Fahren den Live-Verkehr ein. Stand Dezember 2026.</string>
     <string name="ai_open_page">Amtliche Seite öffnen</string>
     <string name="ai_address">Adresse des Servers</string>
     <string name="ai_address_hint">Mit https, oder http://127.0.0.1 auf diesem Handy. Endet meist auf /v1.</string>
@@ -30,7 +30,7 @@
     <string name="ai_delete">Schlüssel löschen</string>
     <string name="ai_replaces">Longcut nutzt immer nur einen KI-Dienst. Speichern hier ersetzt den anderen.</string>
     <string name="ai_openrouter_sends">Gesendet wird: dein Wunsch, wie du ihn tippst, oder für eine Beschreibung Länge, Dauer, Höhenmeter, Schönheitswert, was den Weg säumt und Namen von Orten daran. Keine Koordinaten, Straßen, Start oder Ziel. OpenRouter sagt, Eingaben würden standardmäßig nicht protokolliert; was der Betreiber eines Gratis-Modells damit macht, liegt bei ihm.</string>
-    <string name="ai_tomtom_sends">Beim Prüfen gehen der Schlüssel und ein fester Testpunkt in Dénia an TomTom, nicht dein Standort.</string>
+    <string name="ai_tomtom_sends">Beim Prüfen gehen der Schlüssel und ein fester Testpunkt in Dénia an TomTom, nicht dein Standort. Mit Live-Verkehr geht beim Fahren die Gegend um deine Route an TomTom.</string>
     <string name="ai_err_address">Diese Adresse geht nicht. Nimm https.</string>
     <string name="ai_err_net">Der Dienst hat nicht geantwortet. Prüfe die Verbindung und versuch es noch einmal.</string>
     <string name="ai_err_key">Der Dienst lehnt den Schlüssel ab. Kopiere ihn neu oder erstelle einen neuen.</string>

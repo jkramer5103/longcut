@@ -13,7 +13,7 @@
     <string name="ai_own">Tu propio servidor</string>
     <string name="ai_own_cost">Cualquier servidor con interfaz compatible con OpenAI. Cuesta lo que cueste tu servidor.</string>
     <string name="ai_tomtom">Tráfico de TomTom</string>
-    <string name="ai_tomtom_cost">Peticiones gratis cada mes sin tarjeta, 20.000 para los datos de tráfico con los que se comprueba la clave. Longcut aún no muestra tráfico de TomTom; la clave solo se guarda para ello. A fecha de diciembre de 2026.</string>
+    <string name="ai_tomtom_cost">Peticiones gratis cada mes sin tarjeta, 20.000 para datos de tráfico. Con la clave, Longcut muestra el tráfico donde TomTom lo tiene. Activa el tráfico en directo en Conducir. A fecha de diciembre de 2026.</string>
     <string name="ai_open_page">Abrir la página oficial</string>
     <string name="ai_address">Dirección del servidor</string>
     <string name="ai_address_hint">Con https, o http://127.0.0.1 en este móvil. Suele terminar en /v1.</string>
@@ -30,7 +30,7 @@
     <string name="ai_delete">Borrar clave</string>
     <string name="ai_replaces">Longcut usa un solo servicio de IA a la vez. Guardar aquí sustituye al otro.</string>
     <string name="ai_openrouter_sends">Se envía: tu deseo tal como lo escribes o, para una descripción, la distancia, la duración, el desnivel, la nota de belleza, lo que acompaña el camino y nombres de lugares. Ni coordenadas, ni calles, ni salida ni destino. OpenRouter dice que por defecto no registra las entradas; lo que haga con ellas quien aloja un modelo gratuito depende de él.</string>
-    <string name="ai_tomtom_sends">Al comprobar se envían a TomTom la clave y un punto de prueba fijo en Dénia, no tu ubicación.</string>
+    <string name="ai_tomtom_sends">Al comprobar se envían a TomTom la clave y un punto de prueba fijo en Dénia, no tu ubicación. Con el tráfico en directo, TomTom recibe la zona de tu ruta al conducir.</string>
     <string name="ai_err_address">Esta dirección no sirve. Usa https.</string>
     <string name="ai_err_net">El servicio no respondió. Revisa la conexión e inténtalo de nuevo.</string>
     <string name="ai_err_key">El servicio rechaza la clave. Cópiala de nuevo o crea otra.</string>
