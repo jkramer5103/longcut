@@ -17,10 +17,16 @@
     <string name="region_err_corrupt">A file arrived damaged. Resume to download it again.</string>
     <string name="region_err_import">This file is damaged or is not a Longcut region.</string>
     <string name="region_asking">Looking for regions</string>
-    <string name="region_unreachable">The server cannot be reached, so there is nothing to download right now.</string>
-    <string name="region_none_offered">The server offers no regions yet.</string>
+    <string name="region_unreachable">No connection, so the list of regions could not be fetched.</string>
+    <string name="region_none_offered">No regions have been published yet.</string>
     <string name="region_import">Import from a file</string>
     <string name="region_importing">Reading the file</string>
     <string name="region_delete_title">Delete %1$s?</string>
     <string name="region_delete_text">Frees %1$s. Without it there is no map and no route in this area.</string>
+    <string name="region_ask">See what you can download</string>
+    <string name="region_ask_why">Fetches the list from GitHub. Nothing goes online before you tap.</string>
+    <string name="region_list_broken">The list of regions arrived damaged.</string>
+    <string name="region_list_newer">This list needs a newer version of Longcut.</string>
+    <string name="region_needs_app">This region needs a newer version of Longcut.</string>
+    <string name="region_err_gone">This region is no longer offered. You can discard the download.</string>
 </resources>

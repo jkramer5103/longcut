@@ -17,10 +17,16 @@
     <string name="region_err_corrupt">Un archivo llegó dañado. Reanuda para descargarlo otra vez.</string>
     <string name="region_err_import">El archivo está dañado o no es una región de Longcut.</string>
     <string name="region_asking">Buscando regiones</string>
-    <string name="region_unreachable">No se puede contactar con el servidor; ahora no hay nada que descargar.</string>
-    <string name="region_none_offered">El servidor aún no ofrece regiones.</string>
+    <string name="region_unreachable">Sin conexión: no se pudo obtener la lista de regiones.</string>
+    <string name="region_none_offered">Todavía no se ha publicado ninguna región.</string>
     <string name="region_import">Importar desde un archivo</string>
     <string name="region_importing">Leyendo el archivo</string>
     <string name="region_delete_title">¿Borrar %1$s?</string>
     <string name="region_delete_text">Libera %1$s. Sin ella no habrá mapa ni rutas en esa zona.</string>
+    <string name="region_ask">Ver las regiones disponibles</string>
+    <string name="region_ask_why">Descarga la lista de GitHub. Nada se conecta antes de que toques.</string>
+    <string name="region_list_broken">La lista de regiones llegó dañada.</string>
+    <string name="region_list_newer">Esta lista necesita una versión más nueva de Longcut.</string>
+    <string name="region_needs_app">Esta región necesita una versión más nueva de Longcut.</string>
+    <string name="region_err_gone">Esta región ya no se ofrece. Puedes descartar la descarga.</string>
 </resources>
