@@ -10,9 +10,11 @@ const [id, web] = process.argv.slice(2);
 const SITES = {
   'new-york': {
     tz: 'America/New_York',
-    from: ['Washington Square', [40.73095, -73.99735]],
-    to: ['Brooklyn Bridge Park', [40.70230, -73.99640]],
-    places: [['The High Line', [40.74800, -74.00480]], ['Battery Park', [40.70330, -74.01700]], ['Tompkins Square Park', [40.72650, -73.98170]], ['Domino Park', [40.71400, -73.96770]]],
+    from: ['Grand Central', [40.75270, -73.97720]],
+    to: ['The Met', [40.77920, -73.96250]],
+    // Die Höhenmodelle kennen keine Häuser: in Manhattan meldet der Kern „Meer in Sicht“ auch mitten im Central Park.
+    mute: ['sea', 'view'],
+    places: [['Times Square', [40.75800, -73.98550]], ['Battery Park', [40.70330, -74.01700]], ['Washington Square', [40.73095, -73.99735]], ['Domino Park', [40.71400, -73.96770]], ['Brooklyn Bridge Park', [40.70230, -73.99640]]],
   },
   denia: {
     tz: 'Europe/Madrid',
@@ -58,7 +60,7 @@ for (const h of HOURS) sun[h] = engine.call('sun', { at: site.from[1], time: whe
 const named = ([name, at]) => ({ name, at });
 writeFileSync(`${dir}/routes.json`, JSON.stringify({
   region: id, tz: site.tz, date, osm_date: meta.osm_date, bbox: meta.bbox, attribution: meta.attribution,
-  from: named(site.from), to: named(site.to), places: site.places.map(named), hours: HOURS, sets, sun,
+  mute: site.mute ?? [], from: named(site.from), to: named(site.to), places: site.places.map(named), hours: HOURS, sets, sun,
 }));
 
 const bytes = [...files, `${dir}/routes.json`].reduce((n, f) => n + statSync(f).size, 0);

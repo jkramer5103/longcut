@@ -51,7 +51,8 @@ function setLang(next) {
 const num = (v, digits = 0) => v.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const dist = (m) => (m < 950 ? `${num(Math.round(m / 10) * 10)} m` : `${num(m / 1000, 1)} km`);
 const mins = (s) => `${num(Math.max(1, Math.round(s / 60)))} min`;
-const reason = (w) => (t.why[w.k] ? t.why[w.k](dist(w.m)) : null);
+// `mute`: Gründe, die für diese Stadt nachweislich nicht stimmen (siehe tools/site-routes.mjs).
+const reason = (w) => (t.why[w.k] && !data.mute.includes(w.k) ? t.why[w.k](dist(w.m)) : null);
 
 /** Fehlt eine Art, ist sie derselbe Weg wie die nächstschönere (der Kern streicht Doppelte). */
 function pick(routes, kind) {

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Erzeugt web/data/new-york/ und web/wasm/ aus Paketdaten. Nach jeder Änderung am Format einfach neu starten.
-#   tools/site-data.sh [new-york|denia]     denia ist der Ersatz, solange New York noch nicht geladen ist
+#   tools/site-data.sh [new-york|denia]     denia zum Vergleich mit den Prüforten in Spanien
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 build=$HOME/build/umweg-app
@@ -11,9 +11,9 @@ export CARGO_TARGET_DIR=$build/target-site RAYON_NUM_THREADS=6
 id=${1:-new-york}
 
 case $id in
-  new-york) # Manhattan bis Harlem samt Ufer von Brooklyn
-    data=$HOME/build/umweg/world/new-york; bbox=40.690,-74.025,40.815,-73.945
-    pbf=$data/osm/new-york.osm.pbf; map=$data/maps/new-york-map.pmtiles ;;
+  new-york) # Manhattan bis zum Met samt Ufer von Brooklyn
+    data=$HOME/build/umweg/world/new-york; bbox=40.695,-74.022,40.790,-73.945
+    pbf=$data/osm/new-york.osm.pbf; map=$(ls "$data"/maps/map-*.pmtiles | tail -1) ;;
   denia)
     data=$HOME/build/umweg/data; bbox=38.800,0.050,38.870,0.170
     pbf=$data/osm/valencia.osm.pbf; map=$HOME/build/umweg/maps/denia-map.pmtiles ;;
@@ -42,6 +42,6 @@ nice "$CARGO_TARGET_DIR/release/longcut-packer" graph --region "$id" --data "$wo
 nice "$CARGO_TARGET_DIR/release/search" build "$bbox" "$work/search.bin" "$work/osm/$id.osm.pbf"
 cp "$work/region/graph.bin" "$work/search.bin" "$out/"
 cp "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/longcut_wasm.wasm" "$root/web/wasm/"
-"$pmtiles" extract "$map" "$out/map.pmtiles" --bbox="$w,$s,$e,$n" --maxzoom=15 --quiet
+"$pmtiles" extract "$map" "$out/map.pmtiles" --bbox="$w,$s,$e,$n" --maxzoom=14 --quiet
 node --test tools/site-test.mjs
 node tools/site-routes.mjs "$id" "$root/web"
