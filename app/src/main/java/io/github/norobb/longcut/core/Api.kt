@@ -2,6 +2,7 @@ package io.github.norobb.longcut.core
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonClassDiscriminator
 import kotlinx.serialization.ExperimentalSerializationApi
 
@@ -15,6 +16,7 @@ enum class Profile {
     @SerialName("foot") FOOT,
     @SerialName("bike") BIKE,
     @SerialName("scooter") SCOOTER,
+    @SerialName("car") CAR,
 }
 
 @Serializable
@@ -125,7 +127,16 @@ enum class Turn {
 }
 
 @Serializable
-data class Step(val i: Int, val m: Double, val turn: Turn, val name: String = "", val `class`: Int = 0, val exit: Int = 0)
+data class Step(
+    val i: Int,
+    val m: Double,
+    val turn: Turn,
+    val name: String = "",
+    val `class`: Int = 0,
+    val exit: Int = 0,
+    /** Nummer der Autobahnausfahrt; liefert der Kern erst mit dem Auto. */
+    @SerialName("exit_ref") val exitRef: String? = null,
+)
 
 @Serializable
 enum class Warn {
@@ -152,8 +163,6 @@ enum class Err {
     @SerialName("too_far") TOO_FAR,
     @SerialName("bad_request") BAD_REQUEST,
     @SerialName("internal") INTERNAL,
-    /** Nur App: Server nicht erreichbar oder überlastet. */
-    OFFLINE,
 }
 
 @Serializable
@@ -184,7 +193,15 @@ data class Meta(
 data class Sun(val az: Double, val alt: Double, val sunset: Long? = null)
 
 @Serializable
-data class Fix(val at: LatLon, val acc: Double, val t: Long, val speed: Double? = null, val bearing: Double? = null)
+data class Fix(
+    val at: LatLon,
+    val acc: Double,
+    val t: Long,
+    val speed: Double? = null,
+    val bearing: Double? = null,
+    /** `SystemClock.elapsedRealtime` der Messung: die Uhrzeit kann springen. Geht nicht an den Kern. */
+    @Transient val elapsedMs: Long = 0,
+)
 
 @Serializable
 data class NavState(
@@ -203,6 +220,8 @@ data class NavState(
     @SerialName("mark_m") val markM: Double = 0.0,
     @SerialName("peak_m") val peakM: Double = 0.0,
     val weak: Boolean = false,
+    /** Geglättetes gemessenes Tempo in m/s. */
+    val speed: Double? = null,
 )
 
 @OptIn(ExperimentalSerializationApi::class)

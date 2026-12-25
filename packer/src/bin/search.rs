@@ -2,9 +2,10 @@
 //!   search build <S,W,N,O> <ausgabe> <pbf>…
 //!   search query <search.bin> <lat,lon> <text>
 //!   search eval <hamburg|denia> <search.bin>   Prüfliste, automatische Tippfehler, Antwortzeiten
+//!   search call <regionenordner> <json>        Anfrage an die Engine, wie die App sie stellt
 
 use std::{error::Error, path::Path, time::Instant};
-use longcut_core::api::{Hit, LatLon, SearchReq};
+use longcut_core::api::{Hit, LatLon, Open, PlacesReq, SearchReq};
 use longcut_core::search::Search;
 
 fn numbers<const N: usize>(s: &str) -> Result<[f64; N], Box<dyn Error>> {
@@ -38,6 +39,23 @@ fn check_list(s: &Search, near: LatLon, list: &str) {
         }
     }
     println!("Prüfliste: {n} Anfragen, Platz 1: {first}, unter den ersten 3: {third}");
+}
+
+/// Wie viele der echten Öffnungszeiten der Auswerter versteht (an einem Montag ohne Feiertag).
+fn check_hours(s: &Search) {
+    let all: Vec<_> = (0..s.entries().len()).filter_map(|i| s.place(i, Some(1_797_249_600), 3600, "DE")).collect();
+    let with: Vec<_> = all.iter().filter(|p| !p.opening_hours.is_empty()).collect();
+    let mut unknown: std::collections::HashMap<&str, u32> = Default::default();
+    for p in with.iter().filter(|p| p.open == Some(Open::Unknown)) {
+        *unknown.entry(&p.opening_hours).or_default() += 1;
+    }
+    println!(
+        "{} Orte, {} mit Öffnungszeiten, davon unbekannt {}",
+        all.len(), with.len(), unknown.values().sum::<u32>()
+    );
+    let mut top: Vec<_> = unknown.into_iter().collect();
+    top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
+    top.iter().take(15).for_each(|(spec, n)| println!("   {n} × {spec}"));
 }
 
 /// Zufällige Einträge der Datei selbst, mit ihrem Namen, einem Tippfehler oder halb getippt gesucht.
@@ -91,6 +109,16 @@ fn check_random(s: &Search, near: LatLon) {
         }
     }
     println!("je Tastendruck: {}", times(ms));
+    // Orte: ohne Filter, eine Kategorie, „jetzt offen“ und der schlechteste Fall (offen, aber nichts passt).
+    for (what, cat, open_at) in [("alle", "", None), ("cafe", "cafe", None), ("jetzt offen", "", Some(1_797_249_600)), ("nachts offen", "", Some(1_797_213_600))] {
+        let ms = (0..20).map(|i| {
+            let req = PlacesReq { at: [near[0] + i as f64 * 1e-3, near[1]], cat: cat.into(), open_at, tz_s: 3600, ..PlacesReq::default() };
+            let t = Instant::now();
+            std::hint::black_box(s.places(&req, "DE"));
+            t.elapsed().as_secs_f64() * 1e3
+        }).collect();
+        println!("Orte ({what}): {}", times(ms));
+    }
     let t = Instant::now();
     (0..50).for_each(|i| drop(std::hint::black_box(s.reverse([near[0] + i as f64 * 1e-4, near[1]]))));
     println!("rückwärts: {:.1} ms im Mittel", t.elapsed().as_secs_f64() * 20.0);
@@ -124,17 +152,30 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
         ["eval", region, file] => {
             let s = Search::open(Path::new(file))?;
-            let (near, list) = match region {
-                "hamburg" => ([53.5511, 9.9937], HAMBURG),
-                "denia" => ([38.8408, 0.1057], DENIA),
+            let (near, list, fresh, second) = match region {
+                "hamburg" => ([53.5511, 9.9937], HAMBURG, HAMBURG_FRESH, HAMBURG_CHECK),
+                "denia" => ([38.8408, 0.1057], DENIA, DENIA_FRESH, DENIA_CHECK),
                 _ => return Err("unbekannte Region".into()),
             };
             let streets: Vec<bool> = s.entries().windows(2).filter(|e| e[0].kind == 1).map(|e| e[1].houses > e[0].houses).collect();
             println!("{} von {} Straßen haben Hausnummern", streets.iter().filter(|h| **h).count(), streets.len());
+            check_hours(&s);
             check_list(&s, near, list);
+            println!("Frische Anfragen:");
+            check_list(&s, near, fresh);
+            println!("Zweite Runde:");
+            check_list(&s, near, second);
             check_random(&s, near);
         }
-        _ => return Err("search build|query|eval …, siehe Quelltext".into()),
+        ["call", root, ref requests @ ..] => {
+            let engine = longcut_core::engine::Engine::open(root.into(), 1);
+            for r in requests {
+                let t = Instant::now();
+                let answer = engine.call(r.as_bytes());
+                println!("{:.1} ms {}", t.elapsed().as_secs_f64() * 1e3, String::from_utf8_lossy(&answer));
+            }
+        }
+        _ => return Err("search build|query|eval|call …, siehe Quelltext".into()),
     }
     Ok(())
 }
@@ -423,4 +464,98 @@ const DENIA: &str = "
     bus station | station | Autobusos | Dénia
     comisaria | police | |
     tourist info | tourist_info | | Dénia
+";
+
+/// Vor dem ersten Lauf aufgeschrieben, danach nicht mehr geändert.
+const HAMBURG_FRESH: &str = "
+    Rindermarkthalle | market,shop,mall | Rindermarkthalle |
+    tankstelle altona | fuel | | Altona
+    ladesäule winterhude | charging | | Winterhude
+    parking jungfernstieg | parking | |
+    geldautomat st pauli | bank | | St. Pauli
+    boulangerie ottensen | bakery | | Ottensen
+    farmacia eppendorf | pharmacy | | Eppendorf
+    ristorante hafencity | restaurant | | HafenCity
+    buchhandlung eimsbüttel | shop | | Eimsbüttel
+    friseur barmbek | shop | | Barmbek
+    Alsterhaus | mall,shop | Alsterhaus |
+    Europa Passage | mall | Europa Passage |
+    Chilehaus | | Chilehaus |
+    Planetarium Hamburg | | Planetarium |
+    Isemarkt | market,street | Isemarkt |
+    Deichtorhallen | | Deichtorhallen |
+    Holstenwall 24 | address | Holstenwall 24 |
+    eppendorfer baum | station,street | Eppendorfer Baum |
+    kawiarnia sternschanze | cafe | | Sternschanze
+    fahrradverleih hafencity | bike_rental | | HafenCity
+";
+
+const DENIA_FRESH: &str = "
+    Consum | supermarket | Consum |
+    gasolinera denia | fuel | | Dénia
+    cargador coche electrico | charging | |
+    aparcamiento puerto denia | parking | |
+    cajero denia | bank | | Dénia
+    boulangerie les rotes | bakery | | Rotes
+    ferretería denia | shop | | Dénia
+    peluquería denia | shop | | Dénia
+    veterinario denia | doctor,poi,shop | | Dénia
+    estanco denia | shop | | Dénia
+    Teatre Auditori Dénia | theatre | |
+    Museu del Mar | museum | Mar |
+    Hospital Dénia Marina Salud | hospital | |
+    Carrer Sandunga | street | Sandunga | Dénia
+    Plaza del Consell 1 | address | Consell 1 | Dénia
+    Playa de la Marineta Cassiana | beach | Marineta |
+    Camino de la Bota | street | Bota |
+    spiaggia javea | beach | | Xàbia
+    lody denia | ice_cream | | Dénia
+    oficina de correos | post | |
+";
+
+/// Zweite Runde nach den Verbesserungen, ebenfalls vor ihrem ersten Lauf aufgeschrieben.
+const HAMBURG_CHECK: &str = "
+    optiker wandsbek | shop | | Wandsbek
+    blumenladen altona | shop | | Altona
+    tierarzt winterhude | doctor,poi,shop | | Winterhude
+    drogerie ottensen | shop,pharmacy | | Ottensen
+    kiosk st pauli | shop | | St. Pauli
+    librairie altstadt | shop | | Altstadt
+    peluqueria eimsbüttel | shop | | Eimsbüttel
+    stazione di ricarica altona | charging | | Altona
+    station service wandsbek | fuel | | Wandsbek
+    gare routiere | station | |
+    point de vue blankenese | viewpoint | | Blankenese
+    apteka barmbek | pharmacy | | Barmbek
+    Rote Flora | | Rote Flora |
+    Zeise Kinos | cinema,poi,theatre,shop | Zeise |
+    Markthalle Harburg | market,poi,mall,shop | Markthalle |
+    Wandsbek Markt | station,street,square,stop | Wandsbek Markt |
+    Eppendorfer Landstraße 46 | address | Eppendorfer Landstraße 46 |
+    Museumsschiff Cap San Diego | museum,attraction,poi | Cap San Diego |
+    kinderspielplatz stadtpark | playground | |
+    waschsalon altona | shop | | Altona
+";
+
+const DENIA_CHECK: &str = "
+    óptica denia | shop | | Dénia
+    floristería denia | shop | | Dénia
+    carnicería denia | shop | | Dénia
+    tabac denia | shop | | Dénia
+    zapatería denia | shop | | Dénia
+    libreria denia | shop,library | | Dénia
+    colmado les marines | supermarket,shop | | Marines
+    borne de recharge javea | charging | | Xàbia
+    station service denia | fuel | | Dénia
+    belvedere javea | viewpoint | | Xàbia
+    pharmacie moraira | pharmacy | | Moraira
+    apteka calpe | pharmacy | | Calp
+    Masymas | supermarket | Masymas |
+    Portal de la Marina | mall | Portal de la Marina |
+    Calle Patricio Ferrándiz 20 | address | Patricio Ferr |
+    Carrer Sant Josep | street | Sant Josep | Dénia
+    Parque Torrecremada | park | Torrecremada |
+    Muelle Balearia | ferry,harbour,poi,street,stop | |
+    lavandería denia | shop | | Dénia
+    ferretería javea | shop | | Xàbia
 ";

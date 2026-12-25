@@ -1,0 +1,11 @@
+# Engineering journal
+
+This records evidence in the repository, not a complete history of every investigation.
+
+- The constrained search was checked against exhaustive search on generated small graphs. `core/src/solve.rs` configures 4,000 property cases in `equals_full_search`; `gap_is_honest` checks the reported gap when labels are limited. The state file says the core is complete, while performance on real production regions remains open.
+- A counterexample showed that the direct-only route searched a narrower area than route selection and could return a different route. The regression is retained in `core/tests/routing.proptest-regressions`; `docs/STATE.md` says direct-route timings still need to be measured after the fix.
+- Damaged binary data received explicit rejection and no-panic coverage: `core/src/format.rs` has `rejects_damage`, and `core/src/search.rs` has `damaged_files_never_panic`.
+- The app integration had a map crash caused by an infinite loop in `MapState.run`. The merge commit `e179035` records the fix; `docs/STATE-APP.md` says the merged `Root.kt` was translated but not yet operated end to end.
+- The project moved from the earlier server-assisted plan to local-only operation. Commit `908c773` records the rename to Longcut and server removal; `docs/STATE.md` says the server is gone and the app still needs end-to-end offline checks.
+- The beauty model was trained on 212,212 ScenicOrNot photographs and tested on held-out 100 km blocks. Spearman correlation: hand-written rule 0.486, linear 0.626, boosted trees 0.641; in towns 0.262, 0.330 and 0.370. The trees also beat the rule in four British areas left out entirely. Outside Britain only our own look at the map has judged it.
+- "Scenic" was hardly more scenic than direct: 23 minutes instead of 22 from Dénia castle to the Marineta beach, along the same streets. Discomfort was summed up over time, and a sum never goes to the sea voluntarily, because every extra minute costs something. Two changes fixed it. Discomfort now grows with the square of the missing beauty, and ways through beautiful places in between compete with the plain optimum, measured per minute. The same request now takes 26 minutes and passes 1.3 km of water instead of 0.85 km. The case is kept as `scenic_goes_to_the_sea` in `core/tests/routing.rs`.

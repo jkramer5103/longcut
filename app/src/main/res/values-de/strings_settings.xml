@@ -32,7 +32,7 @@
     <string name="settings_regions_none">Noch keine geladen</string>
     <string name="settings_language">App-Sprache</string>
     <string name="settings_privacy">Privatsphäre</string>
-    <string name="settings_privacy_text">Alles bleibt auf deinem Gerät. An den eigenen Server geht nur etwas, wenn du eine zu lange Strecke dort berechnen lässt oder Regionen lädst.</string>
+    <string name="settings_privacy_text">Alles bleibt auf deinem Gerät. Ins Netz geht Longcut nur, wenn du es willst, etwa um eine Region zu laden.</string>
     <string name="settings_about">Über Longcut</string>
     <string name="settings_sources">Datenquellen und Lizenzen</string>
     <string name="settings_version">Version</string>

@@ -37,8 +37,9 @@ val welcomeShots: Shots = mapOf(
     "welcome-4" to welcome(WelcomeState(3, location = Grant.GRANTED)),
     "welcome-4-denied" to welcome(WelcomeState(3, location = Grant.DENIED, notifications = Grant.DENIED)),
     "region-list" to regions(RegionsState(mixed)),
-    "region-error" to regions(RegionsState(broken, Catalog.FAILED, importError = LoadError.CORRUPT)),
-    "region-noserver" to regions(RegionsState(catalog = Catalog.NO_SERVER)),
+    "region-error" to regions(RegionsState(broken, Catalog.OFFLINE, importError = LoadError.CORRUPT)),
+    "region-idle" to regions(RegionsState()),
+    "region-newer" to regions(RegionsState(listOf(offered[0].copy(needsApp = true)), Catalog.OK, importError = LoadError.NEWER)),
     "region-asking" to regions(RegionsState(catalog = Catalog.LOADING, importing = true)),
     "region-delete" to regions(RegionsState(mixed), "denia"),
 )

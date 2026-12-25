@@ -22,6 +22,7 @@ fun Location.toFix() = Fix(
     t = time,
     speed = if (hasSpeed()) speed.toDouble() else null,
     bearing = if (hasBearing()) bearing.toDouble() else null,
+    elapsedMs = elapsedRealtimeNanos / 1_000_000,
 )
 
 /** Standorte direkt vom System, ohne Play-Dienste. Ohne Berechtigung bleibt der Fluss leer. */

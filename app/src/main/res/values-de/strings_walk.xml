@@ -51,8 +51,6 @@
     <string name="share_preview_full">Vorschau: Der ganze Weg wird geteilt</string>
     <string name="share_preview_cut">Vorschau: Die gestrichelten Enden werden nicht geteilt</string>
     <string name="share_gpx">GPX-Datei teilen</string>
-    <string name="share_link">Link teilen</string>
-    <string name="share_link_note">Die Strecke steht im Link hinter dem #. Der Server bekommt sie nie.</string>
     <plurals name="walk_count">
         <item quantity="one">%d Weg</item>
         <item quantity="other">%d Wege</item>

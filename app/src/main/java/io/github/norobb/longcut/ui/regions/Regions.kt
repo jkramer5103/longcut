@@ -70,14 +70,16 @@ data class RegionRow(
     val date: String,
     val size: Long,
     val installed: Boolean,
-    /** Der Server hat einen neueren Stand. */
+    /** Im Release liegt ein neuerer Stand. */
     val newer: Boolean = false,
+    /** Laden ginge erst mit einer neueren App. */
+    val needsApp: Boolean = false,
     val load: Load? = null,
 )
 
 data class RegionsState(
     val rows: List<RegionRow> = emptyList(),
-    val catalog: Catalog = Catalog.OK,
+    val catalog: Catalog = Catalog.IDLE,
     val importing: Boolean = false,
     val importError: LoadError? = null,
 )
@@ -98,11 +100,12 @@ fun regionRows(installed: List<Meta>, sizeOf: (String) -> Long, offers: List<Reg
         val load = loads[id]
         RegionRow(
             id = id,
-            name = have?.name ?: offer?.name?.ifEmpty { null } ?: load?.name ?: id,
+            name = offer?.label() ?: have?.name ?: load?.name ?: id,
             date = have?.osmDate ?: offer?.osmDate.orEmpty(),
             size = if (have != null) sizeOf(id) else offer?.size ?: load?.total ?: 0,
             installed = have != null,
-            newer = have != null && offer != null && offer.osmDate > have.osmDate,
+            newer = have != null && offer != null && !offer.tooNew && offer.osmDate > have.osmDate,
+            needsApp = offer?.tooNew == true && (have == null || offer.osmDate > have.osmDate),
             load = load,
         )
     }.sortedWith(compareBy({ !it.installed }, { it.name }))
@@ -118,7 +121,6 @@ fun rememberRegions(m: AppModel): Pair<RegionsState, RegionActions> {
     LaunchedEffect(loader) {
         loader.onChange = { m.reloadRegions() }
         m.reloadRegions()
-        loader.refresh()
     }
     val state = RegionsState(
         regionRows(m.regions.orEmpty(), loader::sizeOf, loader.offers, loader.loads),
@@ -170,13 +172,21 @@ fun RegionList(state: RegionsState, actions: RegionActions, modifier: Modifier =
         val note = MaterialTheme.typography.bodyLarge
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         when (state.catalog) {
-            Catalog.NO_SERVER -> Text(stringResource(R.string.region_no_server), style = note, color = quiet)
+            Catalog.IDLE -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = actions.retry, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_download, R.string.region_ask) }
+                Text(stringResource(R.string.region_ask_why), style = MaterialTheme.typography.bodyMedium, color = quiet)
+            }
             Catalog.LOADING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LoadingIndicator(Modifier.size(48.dp))
                 Text(stringResource(R.string.region_asking), Modifier.weight(1f), style = note, color = quiet)
             }
-            Catalog.FAILED -> Column {
-                Text(stringResource(R.string.region_unreachable), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = note)
+            Catalog.OFFLINE, Catalog.BROKEN, Catalog.NEWER -> Column {
+                val text = when (state.catalog) {
+                    Catalog.OFFLINE -> R.string.region_unreachable
+                    Catalog.BROKEN -> R.string.region_list_broken
+                    else -> R.string.region_list_newer
+                }
+                Text(stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = note)
                 TextButton(onClick = actions.retry) { Text(stringResource(R.string.retry)) }
             }
             Catalog.OK -> if (state.rows.isEmpty()) Text(stringResource(R.string.region_none_offered), style = note, color = quiet)
@@ -192,7 +202,13 @@ fun RegionList(state: RegionsState, actions: RegionActions, modifier: Modifier =
             }
             state.importError?.let {
                 Text(
-                    stringResource(if (it == LoadError.SPACE) R.string.region_err_space else R.string.region_err_import),
+                    stringResource(
+                        when (it) {
+                            LoadError.SPACE -> R.string.region_err_space
+                            LoadError.NEWER -> R.string.region_needs_app
+                            else -> R.string.region_err_import
+                        },
+                    ),
                     Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = note,
                 )
             }
@@ -243,10 +259,17 @@ private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit)
                 style = MaterialTheme.typography.bodyMedium,
             )
             load.error?.let {
-                val text = when (it) { LoadError.NET -> R.string.region_err_net; LoadError.SPACE -> R.string.region_err_space; LoadError.CORRUPT -> R.string.region_err_corrupt }
+                val text = when (it) {
+                    LoadError.NET -> R.string.region_err_net
+                    LoadError.SPACE -> R.string.region_err_space
+                    LoadError.CORRUPT -> R.string.region_err_corrupt
+                    LoadError.NEWER -> R.string.region_needs_app
+                    LoadError.GONE -> R.string.region_err_gone
+                }
                 Text(stringResource(text), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
         }
+        if (row.needsApp) Text(stringResource(R.string.region_needs_app), style = MaterialTheme.typography.bodyMedium)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             when {
                 load?.running == true -> FilledTonalButton(onClick = { actions.pause(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_pause, R.string.region_pause) }
@@ -254,7 +277,7 @@ private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit)
                     Button(onClick = { actions.load(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_play, R.string.region_resume) }
                     TextButton(onClick = { actions.discard(row.id) }) { Text(stringResource(R.string.region_discard)) }
                 }
-                !row.installed -> Button(onClick = { actions.load(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_download, R.string.region_load) }
+                !row.installed && !row.needsApp -> Button(onClick = { actions.load(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_download, R.string.region_load) }
                 row.newer -> Button(onClick = { actions.load(row.id) }, shapes = ButtonDefaults.shapes()) { Label(R.drawable.ic_refresh, R.string.region_update) }
             }
             if (row.installed) TextButton(onClick = onDelete) { Label(R.drawable.ic_delete, R.string.delete) }

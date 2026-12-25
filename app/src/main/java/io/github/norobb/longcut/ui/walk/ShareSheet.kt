@@ -17,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -37,46 +36,37 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import io.github.norobb.longcut.App
-import io.github.norobb.longcut.BuildConfig
 import io.github.norobb.longcut.R
-import io.github.norobb.longcut.core.Core
 import io.github.norobb.longcut.core.LatLon
-import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.data.canTrim
 import io.github.norobb.longcut.data.gpx
 import io.github.norobb.longcut.data.isLoop
-import io.github.norobb.longcut.data.shareLink
 import io.github.norobb.longcut.data.trim
 import io.github.norobb.longcut.data.visiblePois
 import java.io.File
 
-/** Teilen als GPX oder Link. [hide] = Start und Ziel anfangs verbergen (eigene Wege). */
+/** Teilen als GPX. [hide] = Start und Ziel anfangs verbergen (eigene Wege). */
 @Composable
 fun ShareSheet(
     route: Route,
     title: String,
     onClose: () -> Unit,
     hide: Boolean = false,
-    /** Null = das eingestellte Fortbewegungsmittel. */
-    profile: Profile? = null,
 ) {
     val ctx = LocalContext.current
-    val mode = profile ?: remember { (ctx.applicationContext as App).store.settings().profile }
     var hideStart by rememberSaveable { mutableStateOf(hide) }
     var hideEnd by rememberSaveable { mutableStateOf(hide) }
     val generic = stringResource(R.string.share_generic_name)
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         ShareContent(
-            route.line, hideStart, hideEnd, Core.hasServer,
+            route.line, hideStart, hideEnd,
             onHide = { s, e -> hideStart = s; hideEnd = e },
             onGpx = {
                 // Der Zielname würde das verborgene Ziel verraten.
                 val name = if (hideEnd && canTrim(route.line)) generic else title
                 sendGpx(ctx, gpx(name, trim(route.line, hideStart, hideEnd), visiblePois(route, hideStart, hideEnd)))
             },
-            onLink = { send(ctx, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareLink(BuildConfig.SERVER, mode, trim(route.line, hideStart, hideEnd)))) },
         )
     }
 }
@@ -98,10 +88,8 @@ fun ShareContent(
     line: List<LatLon>,
     hideStart: Boolean,
     hideEnd: Boolean,
-    hasLink: Boolean,
     onHide: (start: Boolean, end: Boolean) -> Unit,
     onGpx: () -> Unit,
-    onLink: () -> Unit,
 ) {
     val possible = remember(line) { canTrim(line) }
     val loop = remember(line) { isLoop(line) }
@@ -122,10 +110,6 @@ fun ShareContent(
             }
             Text(stringResource(if (possible) R.string.share_hide_note else R.string.share_too_short), color = MaterialTheme.colorScheme.onSurfaceVariant)
             Button(onGpx, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.share_gpx)) }
-            if (hasLink) {
-                OutlinedButton(onLink, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.share_link)) }
-                Text(stringResource(R.string.share_link_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
         }
     }
 }

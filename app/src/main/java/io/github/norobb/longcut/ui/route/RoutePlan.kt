@@ -77,7 +77,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
-import io.github.norobb.longcut.core.Core
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Err
 import io.github.norobb.longcut.core.Profile
@@ -94,7 +93,7 @@ import kotlinx.coroutines.delay
 class PlanActions(
     val close: () -> Unit = {},
     val search: (start: Boolean) -> Unit = {},
-    val retry: (server: Boolean) -> Unit = {},
+    val retry: () -> Unit = {},
     val pick: (Int) -> Unit = {},
     val arriveBy: (Long?) -> Unit = {},
     val start: () -> Unit = {},
@@ -114,11 +113,11 @@ fun PlanOverlay(m: AppModel, map: MapState) {
     }
     val actions = remember(m) {
         PlanActions(
-            close = m::closePlan, search = { m.open(Page.Search(it)) }, retry = { m.retry(it) }, pick = m::pick,
+            close = m::closePlan, search = { m.open(Page.Search(it)) }, retry = m::retry, pick = m::pick,
             arriveBy = { m.arriveBy(it) }, start = m::start, round = { m.roundTrip(it) }, otherRounds = m::otherRounds,
         )
     }
-    PlanContent(plan, map, actions, m.settings.profile, Core.hasServer, sunset)
+    PlanContent(plan, map, actions, m.settings.profile, sunset)
 }
 
 /** Bis zu welchem Meter die gewählte Route gezeichnet wird; `Double.MAX_VALUE` = ganz. */
@@ -142,7 +141,6 @@ fun PlanContent(
     map: MapState?,
     actions: PlanActions,
     profile: Profile,
-    hasServer: Boolean,
     sunset: Long? = null,
     startExpanded: Boolean = false,
     startTimeOpen: Boolean = false,
@@ -183,7 +181,7 @@ fun PlanContent(
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         Header(plan, actions)
                         if (!pinned) StartButton(plan, profile, actions)
-                        Body(plan, actions, hasServer, sunset, startTimeOpen)
+                        Body(plan, actions, sunset, startTimeOpen)
                     }
                     if (pinned) StartButton(plan, profile, actions)
                 }
@@ -225,7 +223,7 @@ fun PlanContent(
                 ) {
                     Handle(expanded) { expanded = it }
                     Column(Modifier.weight(1f, fill = false).nestedScroll(pull).verticalScroll(scroll)) {
-                        Body(plan, actions, hasServer, sunset, startTimeOpen)
+                        Body(plan, actions, sunset, startTimeOpen)
                     }
                     StartButton(plan, profile, actions)
                 }
@@ -291,7 +289,7 @@ private fun Place(icon: Int, name: String, spoken: String, action: String, stron
 }
 
 @Composable
-private fun ColumnScope.Body(plan: Plan, actions: PlanActions, hasServer: Boolean, sunset: Long?, startTimeOpen: Boolean) {
+private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean) {
     plan.roundMin?.let { RoundChoice(it, actions.round) }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -304,7 +302,7 @@ private fun ColumnScope.Body(plan: Plan, actions: PlanActions, hasServer: Boolea
             when {
                 status != plan.status -> Unit // ausblendender Zustand: seine Daten sind schon ersetzt
                 status == PlanStatus.READY -> if (plan.roundMin != null) RoundBody(plan, actions, sunset) else RouteBody(plan, actions, startTimeOpen)
-                status == PlanStatus.FAILED -> Failed(plan, actions, hasServer)
+                status == PlanStatus.FAILED -> Failed(plan, actions)
                 else -> Loading(plan)
             }
         }
@@ -313,9 +311,7 @@ private fun ColumnScope.Body(plan: Plan, actions: PlanActions, hasServer: Boolea
 
 @Composable
 private fun Loading(plan: Plan) {
-    val server = plan.server && plan.status == PlanStatus.LOADING
     val title = when {
-        server -> R.string.route_server_title
         plan.status == PlanStatus.LOCATING -> R.string.route_locating
         plan.roundMin != null -> R.string.route_loading_round
         else -> R.string.route_loading
@@ -324,17 +320,14 @@ private fun Loading(plan: Plan) {
         Modifier.fillMaxWidth().padding(vertical = 20.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        if (server) Icon(painterResource(R.drawable.ic_server), null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.tertiary)
         Text(stringResource(title), style = MaterialTheme.typography.titleLargeEmphasized, textAlign = TextAlign.Center)
-        LinearWavyProgressIndicator(Modifier.fillMaxWidth(), color = if (server) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary)
-        if (server) Text(stringResource(R.string.route_server_text), textAlign = TextAlign.Center)
+        LinearWavyProgressIndicator(Modifier.fillMaxWidth())
     }
 }
 
 @Composable
-private fun Failed(plan: Plan, actions: PlanActions, hasServer: Boolean) {
+private fun Failed(plan: Plan, actions: PlanActions) {
     val err = plan.err
-    val offer = err == Err.TOO_FAR && hasServer && plan.roundMin == null && !plan.server
     Column(
         Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -348,12 +341,7 @@ private fun Failed(plan: Plan, actions: PlanActions, hasServer: Boolean) {
             Icon(painterResource(R.drawable.ic_warning), null, Modifier.padding(top = 2.dp), tint = MaterialTheme.colorScheme.error)
             Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
         }
-        if (offer) {
-            Text(stringResource(R.string.route_server_offer), style = MaterialTheme.typography.bodyLarge)
-            Action(R.string.route_server_button, R.drawable.ic_server) { actions.retry(true) }
-        }
-        if (err == null || err == Err.INTERNAL) Action(R.string.retry, R.drawable.ic_refresh) { actions.retry(false) }
-        if (err == Err.OFFLINE) Action(R.string.route_server_again, R.drawable.ic_server) { actions.retry(true) }
+        if (err == null || err == Err.INTERNAL) Action(R.string.retry, R.drawable.ic_refresh) { actions.retry() }
         if (err == null || err == Err.NO_WAY_START) Action(R.string.route_choose_start, R.drawable.ic_search, tonal = true) { actions.search(true) }
         if (plan.roundMin == null && err in listOf(Err.NO_WAY_END, Err.OUTSIDE_REGION, Err.NO_ROUTE, Err.TOO_CLOSE, Err.TOO_FAR)) {
             Action(R.string.route_other_dest, R.drawable.ic_search, tonal = true) { actions.search(false) }
@@ -384,7 +372,13 @@ private fun StartButton(plan: Plan, profile: Profile, actions: PlanActions) {
     ) {
         Icon(painterResource(R.drawable.ic_play), null, Modifier.size(ButtonDefaults.iconSizeFor(height)))
         Text(
-            stringResource(if (profile == Profile.FOOT) R.string.route_go_foot else R.string.route_go_ride),
+            stringResource(
+                when (profile) {
+                    Profile.FOOT -> R.string.route_go_foot
+                    Profile.BIKE, Profile.SCOOTER -> R.string.route_go_ride
+                    Profile.CAR -> R.string.route_go_car
+                },
+            ),
             Modifier.padding(start = 8.dp), style = ButtonDefaults.textStyleFor(height), textAlign = TextAlign.Center,
         )
     }

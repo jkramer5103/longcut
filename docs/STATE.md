@@ -1,4 +1,7 @@
-# Stand (2026-12-25, Umzug der Steuerung auf den Laptop)
+# Stand (2026-12-25, abends)
+
+**Neu, geht dem Rest vor:** Umbenannt in Longcut, `server/` gelöscht, Schönheitsmodell trainiert (`ml/model.json`), `matches_python` grün, Browser-Kern in `wasm/`, neues Zeichen, „Schönste“ sucht Umwege über schöne Orte (`route.rs`, `detour`). λ jetzt scenic 0,08, balanced 0,4, freie Zeit 0,03; Budget 1,6 · t + 15 min, höchstens 45 min mehr. Im Bau: Format v2 mit Auto und Blitzern (`core-graph`), Suche mit Läden (`core-find`), App-Grundlage (`app-base`), Karte (`app-map`), Verkehr (`app-live`), Android Auto (`app-car`), Website (`web`), Bildpaare (`app-photos`).
+
 
 Zuerst lesen: `BRIEF.md` (samt Erweiterung), `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Die Forschung in `research/` ist gegengeprüft.
 

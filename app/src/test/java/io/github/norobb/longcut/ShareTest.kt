@@ -1,14 +1,10 @@
 package io.github.norobb.longcut
 
 import io.github.norobb.longcut.core.Kind
-import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RoutePoi
 import io.github.norobb.longcut.data.canTrim
-import io.github.norobb.longcut.data.decodeLine
-import io.github.norobb.longcut.data.encodeLine
 import io.github.norobb.longcut.data.gpx
-import io.github.norobb.longcut.data.shareLink
 import io.github.norobb.longcut.data.trim
 import io.github.norobb.longcut.data.visiblePois
 import io.github.norobb.longcut.map.meters
@@ -17,7 +13,6 @@ import java.util.Locale
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -39,6 +34,15 @@ class ShareTest {
         val t = trim(loop, hideStart = true, hideEnd = false)
         assertTrue(meters(loop.first(), t.first()) > 199)
         assertTrue(meters(loop.last(), t.last()) > 199)
+    }
+
+    /** Zickzack vor der Haustür: 600 m Weg, aber keine 200 m weit weg. */
+    @Test fun trimGoesByDistanceNotByPathLength() {
+        val home = line.first()
+        val near = listOf(home, listOf(38.841, 0.1), home, listOf(38.841, 0.1), home, listOf(38.841, 0.1))
+        val t = trim(near + line, hideStart = true, hideEnd = false)
+        assertEquals(200.0, meters(home, t.first()), 1.0)
+        assertTrue(t.all { meters(home, it) > 199 })
     }
 
     @Test fun shortRoutesAreNotTrimmed() {
@@ -69,19 +73,5 @@ class ShareTest {
         } finally {
             Locale.setDefault(before)
         }
-    }
-
-    @Test fun lineSurvivesEncoding() {
-        val l = listOf(listOf(38.84205, -0.10355), listOf(53.5608, 9.983), listOf(-33.9, 151.2))
-        val s = encodeLine(l)
-        assertTrue(s.all { it.isLetterOrDigit() || it == '-' || it == '_' })
-        decodeLine(s)!!.zip(l).forEach { (a, b) -> assertEquals(b[0], a[0], 1e-5); assertEquals(b[1], a[1], 1e-5) }
-        assertNull(decodeLine(s.dropLast(1)))
-        assertNull(decodeLine("a.b"))
-    }
-
-    @Test fun linkKeepsRouteInFragment() {
-        val link = shareLink("https://example.org/", Profile.BIKE, line)
-        assertEquals("https://example.org/r#1.bike.${encodeLine(line)}", link)
     }
 }

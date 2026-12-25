@@ -1,5 +1,11 @@
 package io.github.norobb.longcut.ui
 
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -7,15 +13,23 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
+import io.github.norobb.longcut.R
+import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.map.MapRoute
 import io.github.norobb.longcut.map.MapState
 import io.github.norobb.longcut.map.Mark
@@ -57,6 +71,8 @@ fun Root(m: AppModel) {
     val shown = guide?.session?.route ?: finished?.route ?: plan?.route
     val to = guide?.session?.to ?: plan?.to
 
+    AskLocation(m)
+
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LongcutMap(
             map, m.maps, Modifier.fillMaxSize(),
@@ -94,4 +110,35 @@ fun Root(m: AppModel) {
             }
         })
     }
+}
+
+/** Vor der ersten Führung: genauen Standort erbitten, und wenn er fehlt, sagen, warum nichts startet. */
+@Composable
+private fun AskLocation(m: AppModel) {
+    val ctx = LocalContext.current
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (canLocate(ctx)) {
+            m.locationAsk = LocationAsk.NONE
+            m.locate(true)
+            m.start()
+        } else m.locationAsk = LocationAsk.DENIED
+    }
+    LaunchedEffect(m.locationAsk) {
+        if (m.locationAsk == LocationAsk.REQUEST) {
+            m.locationAsk = LocationAsk.WAITING
+            ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+    }
+    if (m.locationAsk != LocationAsk.DENIED) return
+    AlertDialog(
+        onDismissRequest = { m.locationAsk = LocationAsk.NONE },
+        text = { Text(stringResource(R.string.guide_needs_location)) },
+        confirmButton = {
+            TextButton(onClick = {
+                m.locationAsk = LocationAsk.NONE
+                ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
+            }) { Text(stringResource(R.string.home_app_settings)) }
+        },
+        dismissButton = { TextButton(onClick = { m.locationAsk = LocationAsk.NONE }) { Text(stringResource(R.string.cancel)) } },
+    )
 }

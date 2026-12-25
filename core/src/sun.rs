@@ -30,6 +30,10 @@ pub fn position(unix: i64, lat: f64, lon: f64) -> (f64, f64) {
 
 /// Nächster Sonnenuntergang nach `unix`, falls innerhalb von 24 h einer stattfindet.
 pub fn next_sunset(unix: i64, lat: f64, lon: f64) -> Option<i64> {
+    // Weit außerhalb jedes Kalenders liefe die Suche über den Zahlenbereich.
+    if unix.unsigned_abs() > 1 << 40 {
+        return None;
+    }
     let up = |t: i64| position(t, lat, lon).1 > -0.27; // Oberrand der Sonne, Refraktion schon enthalten
     let mut t = (unix..unix + 86400).step_by(600).find(|&t| up(t) && !up(t + 600))?;
     let mut step = 300;
@@ -66,6 +70,10 @@ mod tests {
         let t = next_sunset(1_782_000_000 + 12 * 3600, 53.55, 10.0).unwrap();
         let (az, alt) = position(t, 53.55, 10.0);
         assert!((alt + 0.27).abs() < 0.05 && az > 300.0, "{az} {alt}");
+        for t in [i64::MIN, i64::MAX, i64::MAX - 86400] {
+            assert_eq!(next_sunset(t, 53.55, 10.0), None);
+            position(t, 53.55, 10.0);
+        }
         // Mitternachtssonne: kein Untergang.
         assert_eq!(next_sunset(1_782_000_000, 78.0, 15.0), None);
     }

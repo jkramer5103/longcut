@@ -16,12 +16,17 @@
     <string name="region_err_space">Zu wenig Speicher. Schaff Platz und versuch es noch einmal.</string>
     <string name="region_err_corrupt">Eine Datei kam beschädigt an. Setz fort, um sie neu zu laden.</string>
     <string name="region_err_import">Diese Datei ist beschädigt oder keine Longcut-Region.</string>
-    <string name="region_no_server">Diese App hat keinen Download-Server. Importiere eine Regionsdatei (.longcut).</string>
     <string name="region_asking">Regionen werden gesucht</string>
-    <string name="region_unreachable">Der Server ist nicht erreichbar, gerade gibt es nichts zu laden.</string>
-    <string name="region_none_offered">Der Server bietet noch keine Regionen an.</string>
+    <string name="region_unreachable">Keine Verbindung, die Liste der Regionen ließ sich nicht holen.</string>
+    <string name="region_none_offered">Es ist noch keine Region veröffentlicht.</string>
     <string name="region_import">Aus Datei importieren</string>
     <string name="region_importing">Datei wird gelesen</string>
     <string name="region_delete_title">%1$s löschen?</string>
     <string name="region_delete_text">Gibt %1$s frei. Ohne sie gibt es dort keine Karte und keine Wege.</string>
+    <string name="region_ask">Verfügbare Regionen zeigen</string>
+    <string name="region_ask_why">Holt die Liste von GitHub. Vor deinem Tipp geht nichts ins Netz.</string>
+    <string name="region_list_broken">Die Liste der Regionen kam beschädigt an.</string>
+    <string name="region_list_newer">Diese Liste braucht eine neuere Version von Longcut.</string>
+    <string name="region_needs_app">Diese Region braucht eine neuere Version von Longcut.</string>
+    <string name="region_err_gone">Diese Region wird nicht mehr angeboten. Du kannst den Download verwerfen.</string>
 </resources>

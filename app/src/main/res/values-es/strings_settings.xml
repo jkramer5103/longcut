@@ -32,7 +32,7 @@
     <string name="settings_regions_none">Aún no hay ninguna descargada</string>
     <string name="settings_language">Idioma de la aplicación</string>
     <string name="settings_privacy">Privacidad</string>
-    <string name="settings_privacy_text">Todo se queda en tu dispositivo. Solo se envía algo a nuestro propio servidor cuando pides que calcule una ruta demasiado larga o descargas regiones.</string>
+    <string name="settings_privacy_text">Todo se queda en tu dispositivo. Longcut solo se conecta cuando tú lo pides, por ejemplo para descargar una región.</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_sources">Fuentes de datos y licencias</string>
     <string name="settings_version">Versión</string>

@@ -439,3 +439,201 @@ fn nonsense_is_survived() {
         }
     }
 }
+
+// ---- Auto, Tunnel, Kreuzungen, Sprünge ----
+
+fn car(r: Route) -> Nav {
+    Nav::car(r, None)
+}
+
+/// Route mit eigenem Tempo je Abschnitt und die wahre Fahrt dazu (ein Ort je Sekunde).
+fn drive(pts: &[P], speeds: &[f64]) -> (Route, Vec<P>, Vec<f64>) {
+    let mut r = route(pts, speeds[0]);
+    for (s, v) in r.segs.iter_mut().zip(speeds) {
+        s.dur_s = (s.len_m as f64 / v) as f32;
+    }
+    r.dur_s = r.segs.iter().map(|s| s.dur_s as f64).sum();
+    let (mut truth, mut at_m, mut done, mut left) = (vec![pts[0]], vec![0.0], 0.0, 1.0);
+    for (w, v) in pts.windows(2).zip(speeds) {
+        let len = dist(w[0], w[1]);
+        let mut x = 0.0;
+        while x + left * v <= len {
+            x += left * v;
+            left = 1.0;
+            truth.push((w[0].0 + (w[1].0 - w[0].0) * x / len, w[0].1 + (w[1].1 - w[0].1) * x / len));
+            at_m.push(done + x);
+        }
+        left -= (len - x) / v;
+        done += len;
+    }
+    truth.extend(stay(pts[pts.len() - 1], 40));
+    at_m.extend([done; 40]);
+    (r, truth, at_m)
+}
+
+/// Stadt, Land und Schnellstraße gemischt.
+fn country(rng: &mut Rng, n: usize) -> (Vec<P>, Vec<f64>) {
+    let (mut p, mut dir) = ((0.0, 0.0), rng.range(0.0, std::f64::consts::TAU));
+    let (mut pts, mut speeds) = (vec![p], vec![]);
+    for _ in 0..n {
+        let (v, len) = match (rng.uniform() * 4.0) as u32 {
+            0 => (8.3, rng.range(80.0, 300.0)),
+            1 => (13.9, rng.range(150.0, 800.0)),
+            2 => (27.8, rng.range(800.0, 3000.0)),
+            _ => (36.1, rng.range(1500.0, 5000.0)),
+        };
+        p = (p.0 + len * f64::sin(dir), p.1 + len * f64::cos(dir));
+        pts.push(p);
+        speeds.push(v);
+        dir += rng.range(0.7, 2.1) * if rng.uniform() < 0.5 { -1.0 } else { 1.0 };
+    }
+    (pts, speeds)
+}
+
+/// Ansageabstände der Abbiegung `k`: (Stufe, Meter).
+fn calls(views: &[NavView], k: usize) -> Vec<(u8, f64)> {
+    views.iter().flat_map(|v| &v.events)
+        .filter_map(|e| match *e {
+            NavEvent::Turn { step, stage, dist_m } if step == k as u32 => Some((stage, dist_m)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn car_drive() {
+    for acc in [5.0, 10.0, 15.0] {
+        let (mut alarms, mut secs, mut turns, mut missed, mut twice, mut late, mut no_end) = (0, 0, 0, 0, 0, 0, 0);
+        let (mut fast, mut fast_full, mut err) = (0, 0, vec![]);
+        for seed in FIRST..FIRST + 200 {
+            let mut rng = Rng(seed * 1000 + acc as u64);
+            let (pts, speeds) = country(&mut rng, 12);
+            let (r, truth, truth_m) = drive(&pts, &speeds);
+            let v = run(&mut car(r.clone()), &fixes(&truth, acc, &mut rng));
+            alarms += off(&v);
+            secs += v.len();
+            no_end += v.iter().all(|v| !v.state.arrived) as usize;
+            err.extend(v.iter().zip(&truth_m).take_while(|(v, _)| !v.state.arrived).map(|(v, m)| (v.state.m - m).abs()));
+            for (k, s) in r.steps.iter().enumerate().filter(|(_, s)| ![Turn::Depart, Turn::Arrive].contains(&s.turn)) {
+                turns += 1;
+                let said = calls(&v, k);
+                let now: Vec<_> = said.iter().filter(|c| c.0 == 2).collect();
+                missed += now.is_empty() as usize;
+                twice += now.len().saturating_sub(1);
+                twice += said.windows(2).filter(|w| w[0].0 == 1 && w[1].0 == 1 && w[0].1 - w[1].1 < 100.0).count();
+                late += v.iter().zip(&truth_m).any(|(v, m)| *m > s.m + 3.0 && v.events.iter().any(|e| matches!(e, NavEvent::Turn { step, stage: 2, .. } if *step == k as u32))) as usize;
+                // Lange Anfahrt auf der Schnellstraße: 2 km, 1 km, 400 m.
+                let i = s.i as usize;
+                if speeds[i - 1] > 22.0 && s.m - r.steps[k - 1].m > 2300.0 {
+                    fast += 1;
+                    fast_full += [2000.0, 1000.0, 400.0].iter().all(|d| said.iter().any(|c| c.0 == 1 && c.1 <= *d && c.1 > d * 0.6)) as usize;
+                }
+            }
+        }
+        err.sort_by(f64::total_cmp);
+        let h = secs as f64 / 3600.0;
+        println!(
+            "Auto {acc:>2} m: {h:.1} h, falsch verlassen {alarms}, {turns} Abbiegungen, verpasst {missed}, doppelt {twice}, zu spät {late}, nicht angekommen {no_end}, 2 km/1 km/400 m {fast_full} von {fast}, Fehler entlang Median {:.0} m, 95 % {:.0} m",
+            err[err.len() / 2], err[err.len() * 95 / 100]
+        );
+        assert!(alarms as f64 / h < 0.25 && no_end == 0);
+        assert!(missed * 500 < turns && twice == 0 && late * 100 < turns);
+        assert!(fast_full * 100 > fast * 95, "{fast_full} von {fast}");
+    }
+}
+
+/// 1,8 km ohne GPS bei 80 km/h; die Abfahrt liegt 300 m hinter dem Ausgang.
+#[test]
+fn car_tunnel() {
+    let pts = [(0.0, 0.0), (0.0, 3000.0), (500.0, 3000.0)];
+    let (mut warned, mut worst, mut blind) = (0, 0.0f64, 0.0f64);
+    for seed in FIRST..FIRST + 100 {
+        let (r, truth, truth_m) = drive(&pts, &[22.2, 13.9]);
+        let mut f = fixes(&truth, 10.0, &mut Rng(seed));
+        let (from, to) = (truth_m.iter().position(|m| *m > 900.0).unwrap(), truth_m.iter().position(|m| *m > 2700.0).unwrap());
+        for x in &mut f[from..to] {
+            *x = Fix { at: [f64::NAN; 2], acc: f64::NAN, t: x.t, ..Fix::default() };
+        }
+        let v = run(&mut car(r), &f);
+        assert_eq!((count(&v, |e| *e == NavEvent::WeakGps), off(&v), arrived(&v)), (1, 0, 1), "seed {seed}");
+        let said = calls(&v, 1);
+        warned += said.iter().any(|c| c.0 == 1 && c.1 > 150.0) as usize;
+        assert!(said.iter().any(|c| c.0 == 2), "seed {seed}");
+        blind = blind.max((from + 15..to).map(|i| (r_m(&v[i]) - truth_m[i]).abs()).fold(0.0, f64::max));
+        worst = worst.max((v[to + 5].state.m - truth_m[to + 5]).abs());
+    }
+    println!("Tunnel: Vorankündigung {warned} von 100, im Tunnel höchstens {blind:.0} m daneben, 5 s nach dem Ausgang {worst:.0} m");
+    assert!(warned == 100 && blind < 150.0 && worst < 60.0);
+}
+/// Angezeigter Fortschritt, auch wenn er nur geschätzt ist.
+fn r_m(v: &NavView) -> f64 {
+    3500.0 - v.left_m
+}
+
+#[test]
+fn car_pause_and_way_back() {
+    let pts = [(0.0, 0.0), (0.0, 2000.0), (0.0, 0.0)];
+    let (mut alarms, mut walked, mut worst) = (0, 0.0f64, 0.0f64);
+    for seed in FIRST..FIRST + 100 {
+        let (r, mut truth, mut truth_m) = drive(&pts, &[22.2, 22.2]);
+        let at = truth_m.iter().position(|m| *m > 1000.0).unwrap();
+        truth.splice(at..at, stay((6.0, truth[at].1), 600));
+        truth_m.splice(at..at, vec![truth_m[at]; 600]);
+        let v = run(&mut car(r), &fixes(&truth, 15.0, &mut Rng(seed)));
+        alarms += off(&v);
+        assert_eq!(arrived(&v), 1, "seed {seed}");
+        walked = walked.max((v[v.len() - 1].state.walked_m - 4000.0).abs());
+        worst = v.iter().zip(&truth_m).take_while(|(v, _)| !v.state.arrived).map(|(v, m)| (v.state.m - m).abs()).fold(worst, f64::max);
+    }
+    println!("Auto, Hin und Rück mit 10 min Pause bei 15 m: {alarms} Fehlalarme, Strecke höchstens {walked:.0} von 4000 m falsch, Ort höchstens {worst:.0} m");
+    assert!(alarms <= 1 && walked < 400.0 && worst < 150.0);
+}
+
+/// Acht, die sich in der Mitte selbst kreuzt.
+#[test]
+fn crossing_loop() {
+    let loop_of = |r: f64| -> Vec<P> {
+        (0..=48).map(|i| f64::to_radians(i as f64 * 7.5)).map(|a| (r * a.sin(), r * a.sin() * a.cos())).collect()
+    };
+    for (profile, speed, size) in [("zu Fuß", 1.35, 250.0), ("Auto", 13.9, 600.0)] {
+        let pts = loop_of(size);
+        let (mut alarms, mut worst, mut wrong) = (0, 0.0f64, 0);
+        for seed in FIRST..FIRST + 100 {
+            let (r, truth, truth_m) = drive(&pts, &vec![speed; pts.len() - 1]);
+            let mut nav = if speed > 2.0 { car(r) } else { Nav::new(r, Profile::Foot, None) };
+            let v = run(&mut nav, &fixes(&truth, 12.0, &mut Rng(seed)));
+            alarms += off(&v);
+            assert_eq!(arrived(&v), 1, "{profile} {seed}");
+            let e = v.iter().zip(&truth_m).take_while(|(v, _)| !v.state.arrived).map(|(v, m)| (v.state.m - m).abs()).fold(0.0, f64::max);
+            worst = worst.max(e);
+            wrong += (e > 100.0) as usize;
+        }
+        println!("Acht {profile}: {alarms} Fehlalarme, {wrong} von 100 auf den falschen Ast, höchstens {worst:.0} m daneben");
+        assert!(alarms <= 1 && wrong == 0);
+    }
+}
+
+/// Einzelne GPS-Sprünge dürfen die gegangene Strecke nicht verlängern.
+#[test]
+fn jumps_are_not_walked() {
+    let mut worst = [0.0f64; 2];
+    for seed in FIRST..FIRST + 100 {
+        let mut rng = Rng(seed);
+        let truth = walk(&LINE, 1.35);
+        let real = 1200.0;
+        let clean = fixes(&truth, 8.0, &mut rng);
+        let mut jumpy = clean.clone();
+        for i in (60..jumpy.len() - 60).step_by(90) {
+            // 40 bis 160 m zur Seite, mit so schlechter gemeldeter Genauigkeit, dass der Fix durchgeht.
+            let far = rng.range(40.0, 160.0);
+            jumpy[i].at[1] += far / (111_195.0 * ORIGIN[0].to_radians().cos());
+            jumpy[i].acc = far / 3.0;
+        }
+        for (k, f) in [clean, jumpy].iter().enumerate() {
+            let v = run(&mut Nav::new(route(&LINE, 1.35), Profile::Foot, None), f);
+            worst[k] = worst[k].max(v[v.len() - 1].state.walked_m - real);
+        }
+    }
+    println!("Gegangene Strecke (1200 m): ohne Sprünge höchstens {:.0} m zu viel, mit Sprüngen {:.0} m", worst[0], worst[1]);
+    assert!(worst[1] < worst[0] + 60.0);
+}

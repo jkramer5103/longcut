@@ -5,7 +5,7 @@ use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use longcut_core::format::{self, Node};
-use longcut_core::search::{Entry, House, NONE, Raw, house_number, index_words, is_core, kind, words};
+use longcut_core::search::{Entry, House, Info, NONE, Raw, WHEELCHAIR, house_number, index_words, is_core, kind, words};
 
 /// Gemeinden am Rand reichen über den Ausschnitt hinaus; ihre Grenzen müssen geschlossen sein.
 const PAD: f64 = 0.12;
@@ -23,6 +23,13 @@ fn classify(t: &Tags) -> Option<(&'static str, u8, bool)> {
     let is = |k: &str, v: &str| tag(t, k).is_some_and(|x| x.split(';').any(|x| x == v));
     let any = |k: &str, vs: &[&str]| vs.iter().any(|v| is(k, v));
     if tag(t, "access").is_some_and(|a| a == "private") && !any("leisure", &["marina", "golf_course"]) {
+        return None;
+    }
+    // Namenlose Parkplätze nur, wenn jeder hin darf; Buchten am Fahrbahnrand sind keine Ziele.
+    let parking = is("amenity", "parking");
+    if parking && tag(t, "name").is_none()
+        && (any("access", &["no", "permit", "residents", "customers", "delivery"]) || any("parking", &["street_side", "lane"]))
+    {
         return None;
     }
     let gone = ["disused", "abandoned", "demolished", "removed"];
@@ -75,7 +82,10 @@ fn classify(t: &Tags) -> Option<(&'static str, u8, bool)> {
         _ if is("amenity", "marketplace") => ("market", 70, false),
         _ if is("amenity", "police") => ("police", 60, false),
         _ if is("amenity", "post_office") => ("post", 45, true),
-        _ if any("amenity", &["bank", "atm"]) => ("bank", 30, false),
+        _ if any("amenity", &["bank", "atm", "bureau_de_change"]) => ("bank", 30, true),
+        _ if is("amenity", "fuel") => ("fuel", 40, true),
+        _ if is("amenity", "charging_station") => ("charging", 25, true),
+        _ if parking => ("parking", 20, true),
         _ if any("amenity", &["school", "language_school", "music_school"]) => ("school", 50, false),
         _ if any("amenity", &["university", "college"]) => ("university", 90, false),
         _ if is("amenity", "kindergarten") => ("kindergarten", 30, false),
@@ -114,8 +124,10 @@ fn classify(t: &Tags) -> Option<(&'static str, u8, bool)> {
             || tag(t, "historic").is_some_and(|v| v != "no")
             || any("landuse", &["forest", "allotments", "recreation_ground"])
             || any("leisure", &["common", "dog_park", "slipway"]) => ("poi", 40, false),
-        _ if tag(t, "amenity").is_some_and(|v| !["parking", "parking_space", "bench", "waste_basket", "recycling", "bicycle_parking", "vending_machine", "charging_station", "post_box", "hunting_stand", "parking_entrance", "telephone"].contains(&v))
-            || tag(t, "office").is_some() || tag(t, "craft").is_some() || tag(t, "healthcare").is_some() || is("tourism", "chalet") => ("poi", 25, false),
+        _ if tag(t, "amenity").is_some_and(|v| !["parking_space", "bench", "waste_basket", "recycling", "bicycle_parking", "vending_machine", "post_box", "hunting_stand", "parking_entrance", "telephone"].contains(&v))
+            || ["office", "craft", "healthcare"].iter().any(|k| tag(t, k).is_some())
+            || tag(t, "tourism").is_some_and(|v| v != "information" || tag(t, "name").is_some())
+            || tag(t, "leisure").is_some() => ("poi", 25, false),
         _ => return None,
     })
 }
@@ -136,6 +148,71 @@ fn place_rank(t: &Tags) -> Option<u8> {
     };
     let people: f64 = tag(t, "population").and_then(|p| p.parse().ok()).unwrap_or(0.0);
     Some(base + (people.max(1.0).log10() * 1.6) as u8)
+}
+
+/// OSM-Schlüssel, deren Wert als Art eines Orts taugt, in dieser Reihenfolge.
+const SUBS: &[&str] = &[
+    "amenity", "shop", "tourism", "leisure", "office", "craft", "healthcare", "historic", "natural", "man_made",
+    "railway", "public_transport", "highway", "aeroway", "waterway", "boundary", "landuse", "place",
+];
+
+#[derive(Default, Clone, PartialEq, Debug)]
+struct Detail {
+    sub: String,
+    addr: String,
+    brand: String,
+    hours: String,
+    phone: String,
+    web: String,
+    wheelchair: u8,
+}
+impl Detail {
+    fn of(t: &Tags) -> Detail {
+        let first = |keys: &[&str]| {
+            keys.iter().filter_map(|k| tag(t, k)).map(str::trim).find(|v| !v.is_empty()).unwrap_or("")
+        };
+        // Mehrere Nummern oder Adressen: die erste genügt.
+        let one = |keys: &[&str]| first(keys).split(';').next().unwrap_or("").trim().to_string();
+        let short = |s: &str, max: usize| if s.len() > max { String::new() } else { s.to_string() };
+        let sub = SUBS.iter().find_map(|k| tag(t, k).map(|v| format!("{k}={}", v.split(';').next().unwrap_or(v))));
+        let street = first(&["addr:street", "addr:place"]);
+        let mut addr = format!("{street} {}", first(&["addr:housenumber"])).trim().to_string();
+        let town = format!("{} {}", first(&["addr:postcode"]), first(&["addr:city"])).trim().to_string();
+        if street.is_empty() {
+            addr.clear();
+        } else if !town.is_empty() {
+            addr = format!("{addr}, {town}");
+        }
+        let web = one(&["website", "contact:website", "url"]);
+        let web = if web.starts_with("https://") || web.starts_with("http://") { short(&web, 300) } else { String::new() };
+        Detail {
+            sub: sub.unwrap_or_default(),
+            addr: short(&addr, 200),
+            brand: short(first(&["brand"]), 100),
+            // Abgeschnitten wäre falsch, also lieber keine.
+            hours: short(first(&["opening_hours"]), 255),
+            phone: short(&one(&["phone", "contact:phone"]), 40),
+            web,
+            wheelchair: WHEELCHAIR.iter().position(|w| *w == first(&["wheelchair"])).unwrap_or(0) as u8,
+        }
+    }
+    /// Ergänzt Lücken aus dem Doppel (Punkt und Gebäude desselben Ladens).
+    fn fill(&mut self, other: &Detail) {
+        if self.sub != other.sub {
+            return;
+        }
+        for (a, b) in [
+            (&mut self.addr, &other.addr), (&mut self.brand, &other.brand), (&mut self.hours, &other.hours),
+            (&mut self.phone, &other.phone), (&mut self.web, &other.web),
+        ] {
+            if a.is_empty() {
+                a.clone_from(b);
+            }
+        }
+        if self.wheelchair == 0 {
+            self.wheelchair = other.wheelchair;
+        }
+    }
 }
 
 fn names(t: &Tags) -> Vec<&str> {
@@ -520,7 +597,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     }
 
     // 4. Kategorien und benannte Punkte.
-    struct Spot<'a> { at: Node, kind: u8, rank: u8, names: Vec<&'a str>, place: u32 }
+    struct Spot<'a> { at: Node, kind: u8, rank: u8, names: Vec<&'a str>, place: u32, detail: Detail }
     let spot = |at: Node, t: &'_ Tags, size: f64| -> Option<(Node, u8, u8)> {
         let (k, base, unnamed) = classify(t).filter(|_| inside(at))?;
         if !unnamed && tag(t, "name").is_none() && tag(t, "brand").is_none() {
@@ -547,37 +624,55 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     let extent = |line: &[Node]| line.iter().map(|p| metres(line[0], *p)).fold(0.0, f64::max);
     let mut found: Vec<Spot> = osm.nodes.par_iter().filter_map(|(_, at, t)| {
         let (at, kind, rank) = spot(*at, t, 0.0)?;
-        Some(Spot { at, kind, rank, names: all_names(t), place: place_of(at) })
+        Some(Spot { at, kind, rank, names: all_names(t), place: place_of(at), detail: Detail::of(t) })
     }).collect();
     found.par_extend(osm.ways.par_iter().filter(|w| tag(&w.tags, "highway").is_none() || tag(&w.tags, "place").is_some()).filter_map(|w| {
         let line: Vec<Node> = w.refs.iter().filter_map(|r| osm.coord(*r)).collect();
         let (at, kind, rank) = spot(middle(&line)?, &w.tags, extent(&line))?;
-        Some(Spot { at, kind, rank, names: all_names(&w.tags), place: place_of(at) })
+        Some(Spot { at, kind, rank, names: all_names(&w.tags), place: place_of(at), detail: Detail::of(&w.tags) })
     }));
     found.par_extend(osm.rels.par_iter().filter(|r| !admin(&r.tags)).filter_map(|r| {
         let line: Vec<Node> = r.ways.iter().filter_map(|w| osm.way(w.0)).flat_map(|w| &w.refs).filter_map(|i| osm.coord(*i)).collect();
         let (at, kind, rank) = spot(rel_point(r)?, &r.tags, extent(&line))?;
-        Some(Spot { at, kind, rank, names: all_names(&r.tags), place: place_of(at) })
+        Some(Spot { at, kind, rank, names: all_names(&r.tags), place: place_of(at), detail: Detail::of(&r.tags) })
     }));
     // Wichtigste zuerst; dieselbe Sache als Punkt und Fläche oder je Bahnsteig nur einmal.
     found.sort_by(|a, b| b.rank.cmp(&a.rank).then((a.at.lat, a.at.lon, a.kind).cmp(&(b.at.lat, b.at.lon, b.kind))));
-    let mut seen: HashMap<(u8, String), Vec<Node>> = HashMap::new();
+    let mut seen: HashMap<(u8, String), Vec<(Node, usize)>> = HashMap::new();
+    let mut kept: Vec<(&Spot, Detail)> = vec![];
     let total = found.len();
     for f in &found {
-        {
-            let name = f.names.first().unwrap_or(&"");
-            let near = match longcut_core::search::KINDS[f.kind as usize].0 {
-                "station" | "stop" | "beach" | "park" | "water" | "harbour" => 400.0,
-                _ => 100.0,
-            };
-            let at = seen.entry((f.kind, words(name).join(" "))).or_default();
-            if at.iter().any(|p| metres(*p, f.at) < near) {
-                continue;
+        let name = f.names.first().unwrap_or(&"");
+        let near = match longcut_core::search::KINDS[f.kind as usize].0 {
+            "station" | "stop" | "beach" | "park" | "water" | "harbour" => 400.0,
+            _ => 100.0,
+        };
+        let at = seen.entry((f.kind, words(name).join(" "))).or_default();
+        if let Some(&(_, first)) = at.iter().find(|p| metres(p.0, f.at) < near) {
+            // Namenlose Nachbarn sind eher zwei Dinge als eines.
+            if !name.is_empty() {
+                kept[first].1.fill(&f.detail);
             }
-            at.push(f.at);
+            continue;
         }
+        at.push((f.at, kept.len()));
+        kept.push((f, f.detail.clone()));
+    }
+    for (f, d) in kept {
         let id = b.push(f.kind, f.rank, f.at, &f.names);
         b.out.entries[id as usize].place = f.place;
+        let info = Info {
+            entry: id,
+            sub: b.string(&d.sub),
+            addr: b.string(&d.addr),
+            brand: b.string(&d.brand),
+            hours: b.string(&d.hours),
+            phone: b.string(&d.phone),
+            web: b.string(&d.web),
+            wheelchair: d.wheelchair,
+            _pad: [0; 3],
+        };
+        b.out.infos.push(info);
     }
 
     // 5. Anzeige des Orts: „Ottensen, Hamburg“.
