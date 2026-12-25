@@ -37,7 +37,8 @@ Es wurde **nichts auf einem Android-Gerät getestet** und **kein Planetiler-Lauf
 ### Offene Issues, die uns treffen
 | Issue | Wirkung | Umgang |
 |---|---|---|
-| [#4852](https://github.com/maplibre/maplibre-native/issues/4852) | PMTiles-Quelle gibt Anfragen nie frei; berichtet: nativer Heap 138 auf 215 MB in 2 h bei mitlaufender Karte (gemessen mit maplibre-compose 0.20.0). Fix-PR [#4832](https://github.com/maplibre/maplibre-native/pull/4832) am 2026-10-27 **ohne Merge geschlossen**, Datei auf `main` unverändert | Trifft lange Navigation direkt. Auf dem Gerät messen; Version beobachten |
+| [#4852](https://github.com/maplibre/maplibre-native/issues/4852) | PMTiles-Quelle gibt Anfragen nie frei; berichtet: nativer Heap 138 auf 215 MB in 2 h bei mitlaufender Karte (gemessen mit maplibre-compose 0.20.0). Fix-PR [#4832](https://github.com/maplibre/maplibre-native/pull/4832) am 2026-10-27 **ohne Merge geschlossen**. Nachfolger [#4858](https://github.com/maplibre/maplibre-native/pull/4858) und [#5192](https://github.com/maplibre/maplibre-native/pull/5192) sind **offen**; Datei auf `main` identisch mit 13.8.1. #5192 misst auf iPhone 12: Zuwachs ca. 76 statt 10 MiB über 20 Schritte | Trifft lange Navigation direkt. Auf dem Gerät messen; Version beobachten |
+| [#4421](https://github.com/maplibre/maplibre-native/issues/4421) | Verzeichnis-Cache wirft bei vielen gleichzeitigen Anfragen (Liste > 100 Einträge) noch benutzte Verzeichnisse weg; Meldung `Error parsing PMTiles directory: map::at: key not found`, Kacheln bleiben bis zur Neuanforderung leer. Auch mit regionalen Offline-Archiven auf Android berichtet (220 MB, zwei Quellen auf derselben Datei). Fix-PR [#4629](https://github.com/maplibre/maplibre-native/pull/4629) offen, in 13.8.1 nicht enthalten | Je Datei nur **eine** Quelle im Style; Log auf diese Meldung prüfen |
 | [#4786](https://github.com/maplibre/maplibre-native/issues/4786) | Header/Verzeichnis je URL werden nie erneuert | Kartendatei **nie am selben Pfad ersetzen**, Datum in den Dateinamen |
 | [#4462](https://github.com/maplibre/maplibre-native/issues/4462) | iOS 6.28: Archiv mit gzip-Verzeichnis lädt nicht. Ursache offen, Beispieldatei fehlt. Protomaps-Auszüge sind gzip/gzip (selbst geprüft) und laufen laut #4398 auf Android | Früh einmal auf dem Gerät prüfen |
 | [#5191](https://github.com/maplibre/maplibre-native/issues/5191) | Vulkan 13.8.0, Mali: Hillshade ruckelt (60,4 auf 52,5 fps, 117 Aussetzer > 50 ms in 60 s) | spricht für OpenGL-Artefakt |
@@ -48,7 +49,7 @@ Es wurde **nichts auf einem Android-Gerät getestet** und **kein Planetiler-Lauf
 | [#5037](https://github.com/maplibre/maplibre-native/issues/5037), [#5114](https://github.com/maplibre/maplibre-native/issues/5114) | Abstürze/verlorene Frames mit spezialisierter Location-Ebene | Position ggf. als eigene GeoJSON-Ebene |
 | [#4771](https://github.com/maplibre/maplibre-native/issues/4771) | `vulkan-opengl` wählt auf manchen Geräten/Custom-ROMs fälschlich Vulkan und stürzt ab | reines OpenGL-Artefakt |
 
-(alle Abr. 25.12.) Bereits behoben, Issue teils noch offen: `raster-dem` ignorierte Inline-`minzoom/maxzoom` (13.8.0, #4885); Vulkan-Hillshade unsichtbar über Flächen (13.8.0, #4149). (Changelog, Abr. 25.12.)
+(alle Abr. 25.12.) Bereits behoben, Issue teils noch offen: `raster-dem` ignorierte Inline-`minzoom/maxzoom` (13.8.0, Fix-PR #4557, Issue #4885); Vulkan-Hillshade unsichtbar über Flächen (13.8.0, #4149). (Changelog, Abr. 25.12.)
 
 ### Glyphs und Sprites offline
 - `asset://` und `file://` werden vom selben Lader bedient wie andere Ressourcen, also `"glyphs": "asset://fonts/{fontstack}/{range}.pbf"` und `"sprite": "asset://sprites/light"`. Prozentkodierung wird dekodiert, Ordnernamen mit Leerzeichen gehen. (https://github.com/maplibre/maplibre-native/blob/android-v13.8.1/platform/android/MapLibreAndroid/src/cpp/asset_manager_file_source.cpp, Abr. 25.12.; Beispiel selbst nicht auf Gerät getestet)
@@ -77,6 +78,7 @@ Es wurde **nichts auf einem Android-Gerät getestet** und **kein Planetiler-Lauf
 pmtiles extract https://build.protomaps.com/20261225.pmtiles hamburg-20261225.pmtiles \
   --bbox=9.70,53.38,10.35,53.75 --maxzoom=14   # --dry-run zeigt nur die Größe
 ```
+Die Datums-URL verschwindet nach etwa einer Woche; vor dem Schneiden das neueste `key` aus `builds.json` nehmen, nicht fest eintragen.
 
 - **Gemessen** (Dry-Run, 2026-12-25, diese Box um Hamburg): **z14 = 28 MB** (1 301 Kacheln), **z15 = 64 MB** (4 839 Kacheln), je unter 5 s Ermittlung. Alternativ `--region=<GeoJSON-Polygon>`.
 - Ein kleiner echter Auszug (2,5 MB) bestand `pmtiles verify`; Verzeichnis und Kacheln sind gzip, Inhalt MVT (selbst geprüft).
@@ -123,12 +125,13 @@ Quellen (Abr. 25.12.): https://github.com/openmaptiles/openmaptiles/blob/master/
 - Die Protomaps-Styles sind für MapLibre GL JS erzeugt; ob jeder Ausdruck in Native läuft, ist nicht belegt. Einmal laden und Log prüfen.
 
 ## 3. Schrift-Glyphs
-- **`protomaps/basemaps-assets`**: Noto Sans Regular, Medium, Italic (je 256 Bereiche: 6,2 / 3,6 / 1,2 MB), **OFL 1.1**; Sprites v4 dazu MIT-abgeleitet, 6-29 KB je Bogen. (https://github.com/protomaps/basemaps-assets, Abr. 25.12.)
+- **`protomaps/basemaps-assets`**: Noto Sans Regular, Medium, Italic (je 256 Bereiche: 6,2 / 3,6 / 1,2 MB) und `Noto Sans Devanagari Regular v1` (0,4 MB; vom Protomaps-Style 5.7.2 für Devanagari-Namen angefordert, sonst unnötig), **OFL 1.1**; Sprites v4 dazu MIT-abgeleitet, 6-29 KB je Bogen. (https://github.com/protomaps/basemaps-assets, Abr. 25.12.)
 - Für Deutsch und westliche Namen reichen die Bereiche 0-255, 256-511, 7680-7935, 8192-8447: zusammen rund **0,4 MB je Schnitt** (Regular: 76+128+135+64 KB). (Größen aus der GitHub-Tree-API, Abr. 25.12.; Auswahl = Schluss)
 - **`versatiles-fonts` 3.2.0** (2026-12-08): u. a. `roboto.tar.gz` 2,0 MB, Fira Sans, Lato, Open Sans, Source Sans 3; Repo MIT, Schriften OFL (Roboto dort als Apache 2.0 geführt). Ordnernamen in der Form `noto_sans_regular`. (https://github.com/versatiles-org/versatiles-fonts, Abr. 25.12.)
 - **Roboto Flex** und **Google Sans Flex**: beide in Google Fonts unter **OFL**, als variable TTF (`RobotoFlex[GRAD,opsz,slnt,wdth,wght].ttf` u. a.; `GoogleSansFlex[ROND,opsz,slnt,wdth,wght].ttf`). (https://github.com/google/fonts/tree/main/ofl/robotoflex, https://github.com/google/fonts/tree/main/ofl/googlesansflex, Abr. 25.12.) Fertige PBF-Glyphs davon: in den geprüften Sammlungen nicht enthalten.
 - Selbst erzeugen: `versatiles_glyphs` 0.13.0 (2026-12-18, Rust, Linux-ARM64-Binary). Variable Schriften werden nur in der Standardinstanz gerendert, daher vorher mit `fonttools varLib.instancer` feste Schnitte erzeugen. (https://github.com/versatiles-org/versatiles-glyphs-rs, Abr. 25.12.) Alternative `maplibre/font-maker` (BSD-3, Web-Oberfläche oder selbst kompiliertes CLI). (https://github.com/maplibre/font-maker, Abr. 25.12.)
-- OFL-Text der Schrift in die App aufnehmen.
+- OFL-Text der Schrift in die App aufnehmen; bei Nutzung der Protomaps-Sprites auch den MIT-Hinweis von Tangram Icons (Mapzen, Linux Foundation). (https://github.com/protomaps/basemaps/blob/main/LICENSE_DATA.md, Abr. 25.12.)
+- Jede Symbol-Ebene braucht ein ausdrückliches `text-font`: Der Standard ist `Open Sans Regular, Arial Unicode MS Regular` und fehlt offline. (Style-Spec v8.json, Abr. 25.12.)
 
 ## 4. Relief / Hillshade
 - **Mapterhorn** 0.0.13 (2026-09-11): Terrarium-kodierte WebP-Kacheln, verlustfrei, **512 px**, als PMTiles. `planet.pmtiles` z0-12 (356 GB), z13-17 je Regionsdatei; Hamburg liegt in `6-33-20.pmtiles` (62 GB). (https://mapterhorn.com/data-access/, https://download.mapterhorn.com/download_urls.json, Abr. 25.12.)
@@ -140,14 +143,45 @@ pmtiles extract https://download.mapterhorn.com/planet.pmtiles relief-hamburg.pm
 ```json
 "relief": { "type": "raster-dem", "url": "pmtiles://file:///…/relief-hamburg.pmtiles", "tileSize": 512, "encoding": "terrarium" }
 ```
-- `tileSize` und `encoding` müssen im Style stehen: Standard ist sonst Mapbox-Kodierung; Native liest beide Angaben auch bei `url`-Quellen. (https://github.com/maplibre/maplibre-native/blob/android-v13.8.1/src/mln/style/conversion/source.cpp, Style-Spec v8.json, Abr. 25.12.)
-- Lizenz: Code BSD-3; Daten je Quelle, laut FAQ höchstens CC-BY-artig, ohne NC/SA, **Offline-Speicherung erlaubt**, Verweis auf https://mapterhorn.com/attribution genügt. Hier relevant: Hamburg DGM1 (dl-de/by-2-0, LGV), Schleswig-Holstein (CC BY 4.0, GeoBasis-DE/LVermGeo SH), Niedersachsen (CC BY 4.0, LGLN), Copernicus GLO-30. (https://mapterhorn.com/faq/, https://download.mapterhorn.com/attribution.json, Abr. 25.12.) Offline: Quellen als Text in „Über" ablegen, nicht nur verlinken (Schluss).
+- `encoding` **muss** im Style stehen, sonst gilt Mapbox-Kodierung (falsche Höhen). `tileSize` ist entbehrlich, der Standard ist in Spec und Native bereits 512; Native liest beide Angaben auch bei `url`-Quellen. (https://github.com/maplibre/maplibre-native/blob/android-v13.8.1/src/mln/style/conversion/source.cpp, Style-Spec v8.json, Abr. 25.12.)
+- Lizenz: Code BSD-3; Daten je Quelle, keine eigene Mapterhorn-Lizenz. Laut FAQ ist „CC-BY-artig, ohne NC/SA“ das **Ziel** („we aim“), **Offline-Speicherung erlaubt** „to the best of our knowledge“, also keine Zusage; Verweis auf https://mapterhorn.com/attribution genügt. Hier relevant: Hamburg DGM1 (dl-de/by-2-0, LGV), Schleswig-Holstein (CC BY 4.0, GeoBasis-DE/LVermGeo SH), Niedersachsen (CC BY 4.0, LGLN), Copernicus GLO-30. (https://mapterhorn.com/faq/, https://download.mapterhorn.com/attribution.json, Abr. 25.12.) Offline: Quellen als Text in „Über" ablegen, nicht nur verlinken (Schluss).
 - **AWS Terrain Tiles / Terrarium (Tilezen Joerd)**: PNG, meist 256 px, lange Pflichtliste von Quellenangaben, für Europa EU-DEM. Mapterhorn dokumentiert den Umstieg davon. (https://github.com/tilezen/joerd/blob/master/docs/attribution.md, https://github.com/mapterhorn/mapterhorn, Abr. 25.12.)
 - Selbst erzeugen: `rio-pmtiles` 1.2.2 (2026-09-14, MIT) schreibt Raster als PMTiles, `rio-rgbify` 0.4.0 (2022, BSD) kodiert Höhen als RGB. Für uns unnötig. (https://pypi.org/project/rio-pmtiles/, https://pypi.org/project/rio-rgbify/, Abr. 25.12.)
 - Höhenwerte fürs Routing (Steigung) können aus denselben Terrarium-Kacheln kommen: Höhe = R*256 + G + B/256 - 32768 (https://github.com/tilezen/joerd/blob/master/docs/formats.md, Abr. 25.12.).
 
 ## Offen / zu prüfen
-1. Speicherwachstum (#4852) auf echtem Gerät bei 1-2 h Navigation.
+1. Speicherwachstum (#4852) und leere Kacheln (#4421) auf echtem Gerät bei 1-2 h Navigation.
 2. Laden von Karte + Relief per `pmtiles://file://` mit OpenGL auf Android 17.
 3. Protomaps-Style in Native ohne Fehler im Log.
 4. Ob INTERNET-Berechtigung ohne Nebenwirkung entfernt werden kann.
+
+## Gegenprüfung 2026-12-25
+Jeweils an der Primärquelle geprüft (Maven Central, GitHub-Quelltext/Issues, Hersteller-Doku), Abruf 2026-12-25.
+
+**Geprüft, nicht widerlegt**
+1. MapLibre 13.8.1 (2026-12-22) ist die neueste stabile Version; Maven-`latest`/`release` zeigt auf die Vorabversion `2026.11.2-globe`, also fest pinnen. BSD-2-Clause laut POM.
+2. AAR `android-sdk-opengl:13.8.1`: minSdk 23, 15 975 688 Byte, LOAD-Ausrichtung `0x4000` bei arm64 und x86_64 (AAR geladen, `readelf`); verlangt compileSdk ≥ 34.
+3. `android-sdk` = Vulkan seit 13.0.0; OpenGL nur als `-opengl` bzw. `-vulkan-opengl`.
+4. `pmtiles://file://` + absoluter Pfad, `pmtiles://asset://` mit Teilbereichs-Lesen ab 13.7.1, nur none/gzip (Doku, Changelog, Quelltext).
+5. `file://`-Anfragen gehen im Quelltext nicht durch die Ambient-Cache-Datenbank.
+6. `line-gradient` nur mit `line-progress` und `lineMetrics`; `line-color` datengetrieben (Spec).
+7. `maplibre-compose` 0.22.0 nutzt `mln-rs` („experimental“), 0.21.0 noch MapLibre Native.
+8. Protomaps: Build 20261225 abrufbar (HTTP 200, 140,57 GB, 4.15.2); Code BSD-3, Design CC0, Kacheln ODbL, „© OpenStreetMap“ Pflicht, Protomaps-Nennung freiwillig.
+9. Dry-Runs wiederholt: Karte z14 28 MB / z15 64 MB, Relief z0-11 2,9 MB / z0-12 6,8 MB, identisch.
+10. OpenMapTiles verlangt sichtbare Nennung (CC-BY 4.0), Shortbread ist CC0; Shortbread 1.1 hat `foot`/`bicycle` als yes/limited/no ab z13.
+11. Planetiler 0.11.2, go-pmtiles 1.31.2 jeweils mit Linux-ARM64-Paket; Planetiler-jar braucht Java 25+; `planetiler shortbread` ist dokumentiert.
+12. Mapterhorn 0.0.13, 512 px WebP Terrarium, Hamburg in `6-33-20.pmtiles` (62,1 GB); Landesquellen und Lizenzen laut `attribution.json`.
+
+**Korrigiert / ergänzt**
+- #4852: Es gibt zwei offene Nachfolge-PRs (#4858, #5192); bisher las es sich, als sei die Behebung aufgegeben.
+- Neu: #4421 (leere Kacheln durch Verzeichnis-Cache), betrifft auch regionale Offline-Archive.
+- `raster-dem`-Fix in 13.8.0 ist PR #4557, #4885 ist nur das Issue.
+- `tileSize: 512` ist Standard und keine Pflichtangabe; Pflicht ist nur `encoding`.
+- Mapterhorn-FAQ nennt ein Ziel, keine Lizenzgarantie.
+- `basemaps-assets` enthält zusätzlich eine Devanagari-Schrift, die der Protomaps-Style anspricht; MIT-Hinweis für Sprites; `text-font`-Standard; Datums-URL läuft ab.
+
+**Nicht belegbar**
+- Zusage für Android 17 (API 37): keine. In #4331 läuft nur die **Vulkan**-Test-App auf dem API-37-Emulator; für das OpenGL-Artefakt fand sich kein Beleg.
+- Speicherwachstum #4852 mit dem Android-SDK 13.8.1 selbst: keine Messung gefunden (Messungen: maplibre-compose 0.20.0, iOS 7.0.0).
+- Fehlerfreier Lauf des Protomaps-Styles in Native und Entfernen der INTERNET-Berechtigung: weiterhin nur am Gerät zu klären.
+- Nicht erneut geprüft: Planetiler-Eingabegrößen (außer Wasserflächen), `rio-*`, Joerd, `versatiles_glyphs`-Verhalten bei variablen Schriften, fps-Zahlen aus #5191.

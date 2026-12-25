@@ -1,0 +1,649 @@
+//! Baut `search.bin` aus OSM: Orte, Straßen mit Hausnummern, Plätze und Punkte nach Kategorie.
+
+use crate::osm::{Bbox, Osm, Tags, tag};
+use rayon::prelude::*;
+use std::collections::{BTreeMap, HashMap};
+use std::path::PathBuf;
+use umweg_core::format::{self, Node};
+use umweg_core::search::{Entry, House, NONE, Raw, house_number, index_words, is_core, kind, words};
+
+/// Gemeinden am Rand reichen über den Ausschnitt hinaus; ihre Grenzen müssen geschlossen sein.
+const PAD: f64 = 0.12;
+const NAMES: &[&str] = &[
+    "name", "name:de", "name:en", "name:es", "name:ca", "name:val", "official_name", "alt_name", "old_name",
+    "short_name", "loc_name",
+];
+const ROADS: &[&str] = &[
+    "motorway", "trunk", "primary", "secondary", "tertiary", "unclassified", "residential", "living_street",
+    "pedestrian", "service", "track", "path", "footway", "cycleway", "bridleway", "steps", "road", "busway",
+];
+
+/// Kategorie, Grundbedeutung und ob der Punkt auch ohne Namen nützlich ist.
+fn classify(t: &Tags) -> Option<(&'static str, u8, bool)> {
+    let is = |k: &str, v: &str| tag(t, k).is_some_and(|x| x.split(';').any(|x| x == v));
+    let any = |k: &str, vs: &[&str]| vs.iter().any(|v| is(k, v));
+    if tag(t, "access").is_some_and(|a| a == "private") && !any("leisure", &["marina", "golf_course"]) {
+        return None;
+    }
+    let gone = ["disused", "abandoned", "demolished", "removed"];
+    if gone.iter().any(|k| tag(t, k) == Some("yes")) {
+        return None;
+    }
+    Some(match () {
+        _ if any("place", &["island", "islet"]) => ("island", 90, false),
+        _ if is("place", "square") => ("square", 95, false),
+        _ if any("railway", &["station", "halt"]) && !is("station", "miniature") => {
+            let main = tag(t, "name").is_some_and(|n| n.contains("Hbf") || n.contains("Hauptbahnhof"));
+            ("station", if main { 210 } else { 130 }, false)
+        }
+        _ if is("public_transport", "station") && !is("amenity", "ferry_terminal") => ("station", 100, false),
+        _ if is("railway", "tram_stop") || is("highway", "bus_stop") || is("amenity", "bus_station") => ("stop", 40, false),
+        _ if is("amenity", "ferry_terminal") => ("ferry", 80, true),
+        _ if is("aeroway", "aerodrome") => ("airport", 110, false),
+        _ if is("leisure", "bathing_place") || any("natural", &["beach"]) || is("leisure", "beach_resort") => ("beach", 100, true),
+        _ if any("natural", &["bay"]) => ("bay", 80, false),
+        _ if is("tourism", "viewpoint") => ("viewpoint", 70, true),
+        _ if any("natural", &["peak", "hill"]) => ("peak", 80, false),
+        _ if any("leisure", &["marina"]) || is("harbour", "yes") || any("industrial", &["port"]) || is("landuse", "harbour") => ("harbour", 100, false),
+        _ if any("tourism", &["museum"]) => ("museum", 110, false),
+        _ if is("tourism", "gallery") => ("gallery", 60, false),
+        _ if any("tourism", &["zoo", "aquarium"]) => ("zoo", 120, false),
+        _ if is("tourism", "theme_park") || is("leisure", "water_park") => ("theme_park", 110, false),
+        _ if any("historic", &["castle", "fort", "fortress", "citywalls", "manor"]) => ("castle", 100, false),
+        _ if is("man_made", "lighthouse") => ("lighthouse", 100, true),
+        _ if any("amenity", &["place_of_worship"]) || any("building", &["church", "chapel", "cathedral"]) => {
+            if is("religion", "muslim") { ("mosque", 60, false) }
+            else if is("religion", "jewish") { ("synagogue", 70, false) }
+            else { ("church", 70, false) }
+        }
+        _ if is("amenity", "townhall") => ("townhall", 130, false),
+        _ if is("amenity", "hospital") || is("healthcare", "hospital") => ("hospital", 130, false),
+        _ if is("amenity", "pharmacy") => ("pharmacy", 50, true),
+        _ if any("amenity", &["doctors", "dentist", "clinic"]) => ("doctor", 40, false),
+        _ if any("amenity", &["cafe"]) => ("cafe", 50, false),
+        _ if is("amenity", "ice_cream") || is("shop", "ice_cream") => ("ice_cream", 45, false),
+        _ if any("amenity", &["restaurant", "food_court"]) => ("restaurant", 50, false),
+        _ if is("amenity", "fast_food") => ("fast_food", 40, false),
+        _ if any("amenity", &["bar", "pub", "biergarten", "nightclub"]) => ("bar", 45, false),
+        _ if is("amenity", "toilets") => ("toilets", 30, true),
+        _ if any("amenity", &["drinking_water", "water_point"]) || (is("amenity", "fountain") && is("drinking_water", "yes")) => ("drinking_water", 30, true),
+        _ if is("amenity", "fountain") => ("fountain", 40, false),
+        _ if any("amenity", &["theatre", "arts_centre", "concert_hall"]) => ("theatre", 100, false),
+        _ if is("amenity", "cinema") => ("cinema", 70, false),
+        _ if is("amenity", "library") => ("library", 60, false),
+        _ if is("amenity", "marketplace") => ("market", 70, false),
+        _ if is("amenity", "police") => ("police", 60, false),
+        _ if is("amenity", "post_office") => ("post", 45, true),
+        _ if any("amenity", &["bank", "atm"]) => ("bank", 30, false),
+        _ if any("amenity", &["school", "language_school", "music_school"]) => ("school", 50, false),
+        _ if any("amenity", &["university", "college"]) => ("university", 90, false),
+        _ if is("amenity", "kindergarten") => ("kindergarten", 30, false),
+        _ if any("diplomatic", &["embassy", "consulate"]) || is("office", "diplomatic") => ("embassy", 50, false),
+        _ if is("amenity", "bicycle_rental") => ("bike_rental", 35, true),
+        _ if any("shop", &["supermarket"]) => ("supermarket", 55, true),
+        _ if any("shop", &["bakery", "pastry"]) => ("bakery", 45, true),
+        _ if is("shop", "bicycle") => ("bike_shop", 45, false),
+        _ if is("shop", "mall") => ("mall", 110, false),
+        _ if is("tourism", "hostel") => ("hostel", 50, false),
+        _ if any("tourism", &["hotel", "guest_house", "motel", "apartment"]) => ("hotel", 50, false),
+        _ if any("tourism", &["camp_site", "caravan_site"]) => ("campsite", 60, false),
+        _ if is("tourism", "information") && any("information", &["office", "visitor_centre"]) => ("tourist_info", 80, true),
+        _ if any("tourism", &["picnic_site"]) => ("picnic", 40, true),
+        _ if any("man_made", &["tower", "communications_tower"]) => ("tower", 70, false),
+        _ if any("historic", &["ruins", "archaeological_site"]) => ("ruins", 60, false),
+        _ if any("historic", &["monument", "memorial"]) => ("monument", if is("historic", "monument") { 70 } else { 25 }, false),
+        _ if is("tourism", "artwork") => ("art", 25, false),
+        _ if any("natural", &["cave_entrance"]) => ("cave", 70, false),
+        _ if any("natural", &["cape"]) => ("cape", 80, false),
+        _ if any("natural", &["spring"]) => ("spring", 45, false),
+        _ if is("waterway", "waterfall") => ("waterfall", 70, false),
+        _ if any("leisure", &["nature_reserve"]) || is("boundary", "national_park") || is("boundary", "protected_area") => ("nature_reserve", 90, false),
+        _ if any("leisure", &["park", "garden"]) => ("park", 70, false),
+        _ if any("leisure", &["playground"]) => ("playground", 25, true),
+        _ if any("leisure", &["swimming_pool", "swimming_area"]) || is("amenity", "public_bath") => ("swimming", 60, false),
+        _ if any("leisure", &["stadium"]) => ("sports", 100, false),
+        _ if any("leisure", &["sports_centre", "pitch", "fitness_centre", "sports_hall"]) => ("sports", 45, false),
+        _ if is("leisure", "golf_course") => ("golf", 60, false),
+        _ if is("landuse", "cemetery") || is("amenity", "grave_yard") => ("cemetery", 65, false),
+        _ if any("natural", &["water"]) || is("landuse", "reservoir") => ("water", 70, false),
+        _ if is("man_made", "bridge") => ("bridge", 60, false),
+        _ if tag(t, "shop").is_some_and(|v| !["vacant", "no"].contains(&v)) => ("shop", 30, false),
+        _ if is("tourism", "attraction") => ("attraction", 90, false),
+        _ if any("natural", &["wood", "cliff", "heath", "arch", "valley", "rock", "stone", "wetland", "dune"])
+            || tag(t, "historic").is_some_and(|v| v != "no")
+            || any("landuse", &["forest", "allotments", "recreation_ground"])
+            || any("leisure", &["common", "dog_park", "slipway"]) => ("poi", 40, false),
+        _ if tag(t, "amenity").is_some_and(|v| !["parking", "parking_space", "bench", "waste_basket", "recycling", "bicycle_parking", "vending_machine", "charging_station", "post_box", "hunting_stand", "parking_entrance", "telephone"].contains(&v))
+            || tag(t, "office").is_some() || tag(t, "craft").is_some() || tag(t, "healthcare").is_some() || is("tourism", "chalet") => ("poi", 25, false),
+        _ => return None,
+    })
+}
+
+/// Bedeutung eines Orts aus Art und Einwohnerzahl.
+fn place_rank(t: &Tags) -> Option<u8> {
+    let base = match tag(t, "place")? {
+        "city" => 245,
+        "town" => 205,
+        "village" => 175,
+        "suburb" => 170,
+        "borough" => 165,
+        "quarter" => 140,
+        "hamlet" => 120,
+        "neighbourhood" => 115,
+        "isolated_dwelling" | "locality" | "farm" => 60,
+        _ => return None,
+    };
+    let people: f64 = tag(t, "population").and_then(|p| p.parse().ok()).unwrap_or(0.0);
+    Some(base + (people.max(1.0).log10() * 1.6) as u8)
+}
+
+fn names(t: &Tags) -> Vec<&str> {
+    let mut v: Vec<&str> = NAMES.iter().filter_map(|k| tag(t, k)).flat_map(|n| n.split(';')).map(str::trim).collect();
+    v.retain(|n| !n.is_empty());
+    v
+}
+
+struct Area {
+    level: u8,
+    entry: u32,
+    /// Süd, West, Nord, Ost.
+    bbox: [i32; 4],
+    edges: Vec<(Node, Node)>,
+}
+impl Area {
+    /// Gerade-ungerade-Regel; die Reihenfolge der Grenzstücke ist dabei egal.
+    fn contains(&self, p: Node) -> bool {
+        let [s, w, n, e] = self.bbox;
+        if p.lat < s || p.lat > n || p.lon < w || p.lon > e {
+            return false;
+        }
+        self.edges.iter().filter(|(a, b)| {
+            (a.lat > p.lat) != (b.lat > p.lat)
+                && (p.lon as f64)
+                    < a.lon as f64
+                        + (b.lon - a.lon) as f64 * (p.lat as i64 - a.lat as i64) as f64 / (b.lat as i64 - a.lat as i64) as f64
+        }).count() % 2 == 1
+    }
+}
+
+fn metres(a: Node, b: Node) -> f64 {
+    let k = 0.011_119_5;
+    let x = (a.lon as f64 - b.lon as f64) * k * (a.lat as f64 / 1e7).to_radians().cos();
+    x.hypot((a.lat as f64 - b.lat as f64) * k)
+}
+/// Rasterzelle von rund 220 × 130–170 m für die Nachbarschaftssuche.
+fn cell(p: Node) -> (i32, i32) {
+    (p.lat.div_euclid(20_000), p.lon.div_euclid(20_000))
+}
+fn around(c: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
+    (-1..=1).flat_map(move |y| (-1..=1).map(move |x| (c.0 + y, c.1 + x)))
+}
+
+/// Vereinigt alles, was Punkte in benachbarten Zellen hat; liefert je Teil die Gruppennummer.
+fn cluster(parts: &[&[Node]]) -> Vec<usize> {
+    let mut root: Vec<usize> = (0..parts.len()).collect();
+    fn find(r: &mut [usize], mut i: usize) -> usize {
+        while r[i] != i {
+            r[i] = r[r[i]];
+            i = r[i];
+        }
+        i
+    }
+    let mut cells: HashMap<(i32, i32), usize> = HashMap::new();
+    for (i, p) in parts.iter().enumerate() {
+        for &q in *p {
+            cells.entry(cell(q)).or_insert(i);
+            for c in around(cell(q)) {
+                if let Some(&j) = cells.get(&c) {
+                    let (a, b) = (find(&mut root, i), find(&mut root, j));
+                    root[a.max(b)] = a.min(b);
+                }
+            }
+        }
+    }
+    (0..parts.len()).map(|i| find(&mut root, i)).collect()
+}
+
+/// Name ohne Gattungs- und Füllwörter: „Calle del Mar“ = „Carrer de la Mar“.
+fn key(name: &str) -> String {
+    let all = words(name);
+    let core: Vec<&str> = all.iter().filter(|w| is_core(w)).map(|w| &**w).collect();
+    if core.is_empty() { all.join(" ") } else { core.join(" ") }
+}
+
+fn house_numbers(s: &str) -> Vec<(u16, u8)> {
+    // „12-14“, „12;14“, „7 A“
+    let s: String = s.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
+    s.split([';', ',', '-', '/', '+', '–']).filter_map(house_number).filter(|n| n.0 > 0).collect()
+}
+
+struct Place {
+    at: Node,
+    entry: u32,
+    rank: u8,
+    municipality: u32,
+}
+
+#[derive(Default)]
+struct Builder {
+    raw: format::Raw,
+    out: Raw,
+    known: HashMap<String, u32>,
+}
+impl Builder {
+    fn string(&mut self, s: &str) -> u32 {
+        if let Some(&at) = self.known.get(s) {
+            return at;
+        }
+        let at = self.raw.add_string(s);
+        self.known.insert(s.into(), at);
+        at
+    }
+    fn push(&mut self, kind: u8, rank: u8, at: Node, names: &[&str]) -> u32 {
+        let id = self.out.entries.len() as u32;
+        let need = |n: &&str| words(n).iter().filter(|w| is_core(w)).count().clamp(1, 255) as u8;
+        let name = self.string(names.first().unwrap_or(&""));
+        self.out.entries.push(Entry {
+            lat: at.lat,
+            lon: at.lon,
+            name,
+            place: NONE,
+            points: self.out.points.len() as u32,
+            houses: self.out.houses.len() as u32,
+            kind,
+            rank,
+            words: names.iter().map(need).min().unwrap_or(1),
+            ..Entry::default()
+        });
+        for n in names {
+            for w in index_words(n) {
+                self.out.words.entry(w).or_default().push(id);
+            }
+        }
+        id
+    }
+}
+
+pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let admin = |t: &Tags| {
+        tag(t, "boundary") == Some("administrative")
+            && tag(t, "admin_level").is_some_and(|l| ["4", "8", "9", "10", "11"].contains(&l))
+    };
+    let useful = |t: &Tags| {
+        tag(t, "addr:housenumber").is_some() || (tag(t, "place").is_some() && tag(t, "name").is_some()) || classify(t).is_some()
+    };
+    let wide = [bbox[0] - PAD, bbox[1] - PAD, bbox[2] + PAD, bbox[3] + PAD];
+    let osm = Osm::read(
+        files,
+        wide,
+        useful,
+        |t| (tag(t, "highway").is_some() && tag(t, "name").is_some()) || tag(t, "addr:interpolation").is_some() || useful(t),
+        |t| admin(t) || (tag(t, "type").is_some_and(|v| v == "multipolygon" || v == "boundary") && useful(t)),
+    )?;
+    let [s, w, n, e] = bbox.map(|v| (v * 1e7) as i32);
+    let inside = |p: Node| p.lat >= s && p.lat <= n && p.lon >= w && p.lon <= e;
+    let mut b = Builder::default();
+
+    // 1. Orte: Knoten, dann Grenzen, denen sie zugeordnet werden.
+    let mut places: Vec<Place> = vec![];
+    for (_, at, t) in &osm.nodes {
+        if let (Some(rank), true) = (place_rank(t), inside(*at)) {
+            let entry = b.push(kind("place"), rank, *at, &names(t));
+            places.push(Place { at: *at, entry, rank, municipality: NONE });
+        }
+    }
+    let mut areas: Vec<Area> = vec![];
+    for r in osm.rels.iter().filter(|r| admin(&r.tags)) {
+        let mut edges = vec![];
+        let mut whole = true;
+        for (id, role) in &r.ways {
+            if !["outer", "inner", ""].contains(&&**role) {
+                continue;
+            }
+            let Some(way) = osm.way(*id) else { whole = false; continue };
+            let line: Vec<_> = way.refs.iter().filter_map(|r| osm.coord(*r)).collect();
+            whole &= line.len() == way.refs.len();
+            edges.extend(line.windows(2).map(|p| (p[0], p[1])));
+        }
+        let level: u8 = tag(&r.tags, "admin_level").and_then(|l| l.parse().ok()).unwrap_or(0);
+        let own = names(&r.tags);
+        // Hamburg ist zugleich Land (4); Neuwerk liegt außerhalb, daher dort offene Ränder dulden.
+        if edges.is_empty() || own.is_empty() || (!whole && !(level == 4 && own[0] == "Hamburg")) || (level == 4 && own[0] != "Hamburg") {
+            continue;
+        }
+        let bbox = edges.iter().fold([i32::MAX, i32::MAX, i32::MIN, i32::MIN], |[s, w, n, e], (p, _)| {
+            [s.min(p.lat), w.min(p.lon), n.max(p.lat), e.max(p.lon)]
+        });
+        let mut a = Area { level, entry: NONE, bbox, edges };
+        let mid = Node { lat: ((bbox[0] as i64 + bbox[2] as i64) / 2) as i32, lon: ((bbox[1] as i64 + bbox[3] as i64) / 2) as i32 };
+        let keys: Vec<String> = own.iter().map(|n| words(n).join(" ")).collect();
+        let node = places
+            .iter()
+            .filter(|p| p.rank >= 100 && a.contains(p.at) && keys.contains(&words(b.raw_name(p.entry)).join(" ")))
+            .max_by_key(|p| p.rank);
+        a.entry = match node {
+            Some(p) => p.entry,
+            None if inside(mid) => b.push(kind("place"), if level == 8 { 180 } else { 150 }, mid, &own),
+            None => {
+                // Nur als Zusatz („… Gemeinde“) nötig, der Mittelpunkt liegt außerhalb.
+                b.push(kind("place"), 100, mid, &own)
+            }
+        };
+        areas.push(a);
+    }
+    areas.sort_by_key(|a| a.level);
+    let municipality = |p: Node| areas.iter().filter(|a| a.level <= 8 && a.contains(p)).map(|a| a.entry).next_back().unwrap_or(NONE);
+    for a in &areas {
+        let at = { let e = &b.out.entries[a.entry as usize]; Node { lat: e.lat, lon: e.lon } };
+        let up = areas.iter().filter(|o| o.level < a.level && o.entry != a.entry && o.contains(at)).map(|o| o.entry).next_back();
+        b.out.entries[a.entry as usize].place = up.unwrap_or(NONE);
+    }
+    for p in &mut places {
+        p.municipality = municipality(p.at);
+        if b.out.entries[p.entry as usize].place == NONE && p.municipality != p.entry {
+            b.out.entries[p.entry as usize].place = p.municipality;
+        }
+    }
+    let mut place_cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    let big = |p: Node| (p.lat.div_euclid(200_000), p.lon.div_euclid(200_000));
+    for (i, p) in places.iter().enumerate().filter(|(_, p)| p.rank >= 100) {
+        place_cells.entry(big(p.at)).or_default().push(i);
+    }
+    // Feinster Ort: Stadtteilgrenze, sonst nächster Ortsteil-Knoten derselben Gemeinde.
+    let place_of = |p: Node| -> u32 {
+        let within = areas.iter().filter(|a| a.contains(p)).max_by_key(|a| a.level);
+        if let Some(a) = within.filter(|a| a.level > 8) {
+            return a.entry;
+        }
+        let town = within.map_or(NONE, |a| a.entry);
+        around(big(p))
+            .filter_map(|c| place_cells.get(&c))
+            .flatten()
+            .map(|&i| &places[i])
+            .filter(|q| q.municipality == town || town == NONE)
+            // Größere Orte reichen weiter: Kern einer Gemeinde bis rund 2,5 km, Siedlung 700 m.
+            .map(|q| (metres(p, q.at) / if q.rank >= 175 { 2500.0 } else if q.rank >= 135 { 1200.0 } else { 700.0 }, q.entry))
+            .filter(|(d, _)| *d <= 1.0)
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map_or(town, |(_, e)| e)
+    };
+
+    // 2. Straßen: gleichnamige Stücke derselben Gemeinde, die sich nahe kommen, werden eins.
+    struct Piece<'a> { names: Vec<&'a str>, line: Vec<Node>, class: usize, town: u32 }
+    let pieces: Vec<Piece> = osm
+        .ways
+        .par_iter()
+        .filter_map(|way| {
+            let class = ROADS.iter().position(|r| tag(&way.tags, "highway").is_some_and(|h| h.trim_end_matches("_link") == *r))?;
+            let line: Vec<Node> = way.refs.iter().filter_map(|r| osm.coord(*r)).filter(|p| inside(*p)).collect();
+            let names = names(&way.tags);
+            (!line.is_empty() && tag(&way.tags, "name").is_some()).then(|| Piece { names, town: municipality(line[line.len() / 2]), line, class })
+        })
+        .collect();
+    let mut groups: BTreeMap<(u32, String), Vec<usize>> = BTreeMap::new();
+    for (i, p) in pieces.iter().enumerate() {
+        groups.entry((p.town, key(p.names[0]))).or_default().push(i);
+    }
+    struct Address { at: Node, street: String, num: (u16, u8) }
+    let point = |refs: &[i64]| -> Option<Node> {
+        let line: Vec<Node> = refs.iter().filter_map(|r| osm.coord(*r)).collect();
+        middle(&line)
+    };
+    let mut addresses: Vec<Address> = vec![];
+    let mut address = |at: Node, t: &Tags| {
+        let street = tag(t, "addr:street").or(tag(t, "addr:place")).or(tag(t, "addr:suburb"));
+        if let (Some(h), Some(street), true) = (tag(t, "addr:housenumber"), street, inside(at)) {
+            addresses.extend(house_numbers(h).into_iter().map(|num| Address { at, street: street.into(), num }));
+        }
+    };
+    let rel_point = |r: &crate::osm::Rel| {
+        let line: Vec<Node> = r.ways.iter().filter(|w| &*w.1 != "inner").filter_map(|w| osm.way(w.0)).flat_map(|w| &w.refs).filter_map(|i| osm.coord(*i)).collect();
+        middle(&line)
+    };
+    for (_, at, t) in &osm.nodes {
+        address(*at, t);
+    }
+    for way in &osm.ways {
+        if let Some(at) = point(&way.refs) {
+            address(at, &way.tags);
+        }
+    }
+    for r in &osm.rels {
+        if let Some(at) = rel_point(r) {
+            address(at, &r.tags);
+        }
+    }
+    let ends: HashMap<i64, (&Tags, Node)> = osm.nodes.iter().filter(|n| tag(&n.2, "addr:housenumber").is_some()).map(|n| (n.0, (&n.2, n.1))).collect();
+    let mut guessed = 0;
+    for way in &osm.ways {
+        let step = match tag(&way.tags, "addr:interpolation") {
+            Some("odd" | "even") => 2,
+            Some("all") => 1,
+            _ => continue,
+        };
+        let known: Vec<_> = way.refs.iter().filter_map(|r| ends.get(r)).collect();
+        for p in known.windows(2) {
+            let num = |t| tag(t, "addr:housenumber").and_then(|h| house_numbers(h).first().copied());
+            let (Some(a), Some(z), Some(street)) = (num(p[0].0), num(p[1].0), tag(p[0].0, "addr:street")) else { continue };
+            let (lo, hi, from, to) = if a.0 < z.0 { (a.0, z.0, p[0].1, p[1].1) } else { (z.0, a.0, p[1].1, p[0].1) };
+            for n in (lo + step..hi).step_by(step as usize) {
+                let f = (n - lo) as f64 / (hi - lo) as f64;
+                let at = Node { lat: from.lat + ((to.lat - from.lat) as f64 * f) as i32, lon: from.lon + ((to.lon - from.lon) as f64 * f) as i32 };
+                if inside(at) {
+                    addresses.push(Address { at, street: street.into(), num: (n, 0) });
+                    guessed += 1;
+                }
+            }
+        }
+    }
+
+    struct Street { names: Vec<String>, points: Vec<Node>, class: usize, len: f64, houses: Vec<(Node, (u16, u8))> }
+    let mut streets: Vec<Street> = vec![];
+    for list in groups.values() {
+        let lines: Vec<&[Node]> = list.iter().map(|&i| &*pieces[i].line).collect();
+        let mut merged: BTreeMap<usize, Street> = BTreeMap::new();
+        for (root, &i) in cluster(&lines).into_iter().zip(list) {
+            let p = &pieces[i];
+            let s = merged.entry(root).or_insert(Street { names: vec![], points: vec![], class: p.class, len: 0.0, houses: vec![] });
+            for n in &p.names {
+                if !s.names.iter().any(|o| o == n) {
+                    s.names.push((*n).into());
+                }
+            }
+            s.class = s.class.min(p.class);
+            s.len += p.line.windows(2).map(|w| metres(w[0], w[1])).sum::<f64>();
+            sample(&p.line, &mut s.points);
+        }
+        streets.extend(merged.into_values());
+    }
+    // 3. Hausnummern an die nächste gleichnamige Straße; sonst entsteht sie aus den Adressen selbst.
+    let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
+    for (i, s) in streets.iter().enumerate() {
+        let mut keys: Vec<String> = s.names.iter().map(|n| key(n)).collect();
+        keys.sort();
+        keys.dedup();
+        for k in keys {
+            by_key.entry(k).or_default().push(i);
+        }
+    }
+    let owners: Vec<Option<usize>> = addresses
+        .par_iter()
+        .map(|a| {
+            let list = by_key.get(&key(&a.street))?;
+            list.iter()
+                .map(|&i| (streets[i].points.iter().map(|p| metres(*p, a.at)).fold(f64::MAX, f64::min), i))
+                .min_by(|a, b| a.0.total_cmp(&b.0))
+                .filter(|(d, _)| *d < 1000.0)
+                .map(|(_, i)| i)
+        })
+        .collect();
+    let mut lost: BTreeMap<String, Vec<usize>> = BTreeMap::new();
+    for (i, o) in owners.iter().enumerate() {
+        match o {
+            Some(s) => streets[*s].houses.push((addresses[i].at, addresses[i].num)),
+            None => lost.entry(key(&addresses[i].street)).or_default().push(i),
+        }
+    }
+    let orphans: usize = lost.values().map(Vec::len).sum();
+    for list in lost.values() {
+        let points: Vec<[Node; 1]> = list.iter().map(|&i| [addresses[i].at]).collect();
+        let parts: Vec<&[Node]> = points.iter().map(|p| &p[..]).collect();
+        let mut merged: BTreeMap<usize, Street> = BTreeMap::new();
+        for (root, &i) in cluster(&parts).into_iter().zip(list) {
+            let a = &addresses[i];
+            let s = merged.entry(root).or_insert(Street { names: vec![a.street.clone()], points: vec![], class: ROADS.len(), len: 0.0, houses: vec![] });
+            s.points.push(a.at);
+            s.houses.push((a.at, a.num));
+        }
+        streets.extend(merged.into_values());
+    }
+    eprintln!(
+        "{} Straßen aus {} Stücken, {} Adressen ({guessed} interpoliert, {orphans} ohne passende Straße)",
+        streets.len(), pieces.len(), addresses.len()
+    );
+
+    let spots: Vec<(Node, u32)> = streets.par_iter().map(|s| {
+        let at = middle_of_street(&s.points);
+        (at, place_of(at))
+    }).collect();
+    for (s, (at, place)) in streets.iter_mut().zip(spots) {
+        let class = [90, 90, 85, 75, 65, 50, 50, 55, 70, 30, 30, 25, 30, 40, 25, 35, 40, 30, 30][s.class];
+        let rank = class + ((s.len / 50.0).max(1.0).log2() * 5.0).min(40.0) as u8;
+        let names: Vec<&str> = s.names.iter().map(|n| &**n).collect();
+        let id = b.push(kind("street"), rank, at, &names);
+        b.out.entries[id as usize].place = place;
+        b.out.points.extend(&s.points);
+        s.houses.sort_by_key(|h| (h.1, h.0.lat, h.0.lon));
+        s.houses.dedup_by_key(|h| h.1);
+        b.out.houses.extend(s.houses.iter().map(|(p, (num, sfx))| House { lat: p.lat, lon: p.lon, num: *num, sfx: *sfx, _pad: 0 }));
+    }
+
+    // 4. Kategorien und benannte Punkte.
+    struct Spot<'a> { at: Node, kind: u8, rank: u8, names: Vec<&'a str>, place: u32 }
+    let spot = |at: Node, t: &'_ Tags, size: f64| -> Option<(Node, u8, u8)> {
+        let (k, base, unnamed) = classify(t).filter(|_| inside(at))?;
+        if !unnamed && tag(t, "name").is_none() && tag(t, "brand").is_none() {
+            return None;
+        }
+        let fame = if tag(t, "wikipedia").is_some() { 60 } else if tag(t, "wikidata").is_some() { 30 } else { 0 };
+        let named = if tag(t, "name").is_some() { 10 } else { 0 };
+        let big = ((size / 100.0).max(1.0).log2() * 8.0).min(40.0) as u16;
+        // Filialen haben Wikidata über die Marke, nicht über den Ort.
+        let fame = if tag(t, "brand").is_some() { 0 } else { fame };
+        Some((at, kind(k), (base as u16 + fame + named + big).min(230) as u8))
+    };
+    fn all_names(t: &Tags) -> Vec<&str> {
+        let mut v = if tag(t, "name").is_some() { names(t) } else { vec![] };
+        v.extend(tag(t, "brand").filter(|b| !v.contains(b)));
+        if tag(t, "railway") == Some("station") && v.iter().any(|n| n.contains("Hbf") || n.contains("Hauptbahnhof")) {
+            v.extend(["Central Station", "Main Station", "Estación Central"]);
+        }
+        v
+    }
+    let extent = |line: &[Node]| line.iter().map(|p| metres(line[0], *p)).fold(0.0, f64::max);
+    let mut found: Vec<Spot> = osm.nodes.par_iter().filter_map(|(_, at, t)| {
+        let (at, kind, rank) = spot(*at, t, 0.0)?;
+        Some(Spot { at, kind, rank, names: all_names(t), place: place_of(at) })
+    }).collect();
+    found.par_extend(osm.ways.par_iter().filter(|w| tag(&w.tags, "highway").is_none() || tag(&w.tags, "place").is_some()).filter_map(|w| {
+        let line: Vec<Node> = w.refs.iter().filter_map(|r| osm.coord(*r)).collect();
+        let (at, kind, rank) = spot(middle(&line)?, &w.tags, extent(&line))?;
+        Some(Spot { at, kind, rank, names: all_names(&w.tags), place: place_of(at) })
+    }));
+    found.par_extend(osm.rels.par_iter().filter(|r| !admin(&r.tags)).filter_map(|r| {
+        let line: Vec<Node> = r.ways.iter().filter_map(|w| osm.way(w.0)).flat_map(|w| &w.refs).filter_map(|i| osm.coord(*i)).collect();
+        let (at, kind, rank) = spot(rel_point(r)?, &r.tags, extent(&line))?;
+        Some(Spot { at, kind, rank, names: all_names(&r.tags), place: place_of(at) })
+    }));
+    // Wichtigste zuerst; dieselbe Sache als Punkt und Fläche oder je Bahnsteig nur einmal.
+    found.sort_by(|a, b| b.rank.cmp(&a.rank).then((a.at.lat, a.at.lon, a.kind).cmp(&(b.at.lat, b.at.lon, b.kind))));
+    let mut seen: HashMap<(u8, String), Vec<Node>> = HashMap::new();
+    let total = found.len();
+    for f in &found {
+        if let Some(name) = f.names.first() {
+            let near = match umweg_core::search::KINDS[f.kind as usize].0 {
+                "station" | "stop" | "beach" | "park" | "water" | "harbour" => 400.0,
+                _ => 100.0,
+            };
+            let at = seen.entry((f.kind, words(name).join(" "))).or_default();
+            if at.iter().any(|p| metres(*p, f.at) < near) {
+                continue;
+            }
+            at.push(f.at);
+        }
+        let id = b.push(f.kind, f.rank, f.at, &f.names);
+        b.out.entries[id as usize].place = f.place;
+    }
+
+    // 5. Anzeige des Orts: „Ottensen, Hamburg“.
+    for i in 0..b.out.entries.len() {
+        let e = b.out.entries[i];
+        let own = b.raw_name(i as u32).to_string();
+        let mut chain: Vec<String> = vec![];
+        let mut p = e.place;
+        while p != NONE && chain.len() < 4 {
+            chain.push(b.raw_name(p).into());
+            p = b.out.entries[p as usize].place;
+        }
+        // Bezirke zwischen Stadtteil und Stadt weglassen.
+        if chain.len() > 2 {
+            chain.drain(1..chain.len() - 1);
+        }
+        chain.dedup();
+        chain.retain(|c| *c != own);
+        b.out.entries[i].area = b.string(&chain.join(", "));
+    }
+    eprintln!("{} Orte, {} Grenzen, {total} Punkte (vor dem Zusammenfassen), {} Einträge, {} Wörter",
+        places.len(), areas.len(), b.out.entries.len(), b.out.words.len());
+    b.out.strings = std::mem::take(&mut b.raw.strings);
+    Ok(b.out.to_bytes())
+}
+
+impl Builder {
+    fn raw_name(&self, entry: u32) -> &str {
+        let (s, at) = (&self.raw.strings, self.out.entries[entry as usize].name as usize);
+        let len = u16::from_le_bytes([s[at], s[at + 1]]) as usize;
+        std::str::from_utf8(&s[at + 2..at + 2 + len]).expect("aus &str entstanden")
+    }
+}
+
+/// Mitte der Hülle; liegt sie außerhalb der Fläche, der nächste Randpunkt.
+fn middle(line: &[Node]) -> Option<Node> {
+    let first = *line.first()?;
+    let (mut lo, mut hi) = (first, first);
+    for p in line {
+        lo = Node { lat: lo.lat.min(p.lat), lon: lo.lon.min(p.lon) };
+        hi = Node { lat: hi.lat.max(p.lat), lon: hi.lon.max(p.lon) };
+    }
+    let mid = Node { lat: ((lo.lat as i64 + hi.lat as i64) / 2) as i32, lon: ((lo.lon as i64 + hi.lon as i64) / 2) as i32 };
+    let ring = Area { level: 0, entry: NONE, bbox: [lo.lat, lo.lon, hi.lat, hi.lon], edges: line.windows(2).map(|w| (w[0], w[1])).collect() };
+    if ring.contains(mid) { Some(mid) } else { line.iter().copied().min_by(|a, b| metres(*a, mid).total_cmp(&metres(*b, mid))) }
+}
+
+fn middle_of_street(points: &[Node]) -> Node {
+    let n = points.len() as i64;
+    let mid = Node {
+        lat: (points.iter().map(|p| p.lat as i64).sum::<i64>() / n) as i32,
+        lon: (points.iter().map(|p| p.lon as i64).sum::<i64>() / n) as i32,
+    };
+    *points.iter().min_by(|a, b| metres(**a, mid).total_cmp(&metres(**b, mid))).expect("Straßen haben Punkte")
+}
+
+/// Punkte im Abstand von höchstens 30 m, für „nächste Straße“.
+fn sample(line: &[Node], out: &mut Vec<Node>) {
+    out.push(line[0]);
+    let mut rest = 0.0;
+    for w in line.windows(2) {
+        let len = metres(w[0], w[1]);
+        let mut at = 30.0 - rest;
+        while at <= len {
+            let f = at / len;
+            out.push(Node { lat: w[0].lat + ((w[1].lat - w[0].lat) as f64 * f) as i32, lon: w[0].lon + ((w[1].lon - w[0].lon) as f64 * f) as i32 });
+            at += 30.0;
+        }
+        rest = len - (at - 30.0);
+    }
+    if rest > 10.0 {
+        out.push(line[line.len() - 1]);
+    }
+}

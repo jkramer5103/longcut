@@ -1,0 +1,922 @@
+//! Zugang, Wegart und Gefahr eines Wegs aus seinen OSM-Tags. Umsetzung von docs/research/regeln.md, Abschnitt 3.
+
+use crate::osm::{Tags, tag};
+use umweg_core::format::{Class, Surface, access, flag};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Land {
+    De,
+    Es,
+}
+
+/// Gebiete, in denen ein Weg liegt (Bits von `Place`).
+pub mod place {
+    pub const URBAN: u16 = 1;
+    /// Parks und Wald zählen nur im Land Hamburg (GrAnlV, LWaldG).
+    pub const PARK: u16 = 2;
+    pub const FOREST: u16 = 4;
+    pub const MONTGO: u16 = 8;
+    pub const BEACH: u16 = 16;
+    pub const MILITARY: u16 = 32;
+    /// Hafen, Baustelle, Steinbruch: Betriebswege dort sind nicht öffentlich.
+    pub const PREMISES: u16 = 64;
+    pub const INDUSTRIAL: u16 = 128;
+    pub const PLAYGROUND: u16 = 256;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Rules {
+    pub access: u8,
+    pub class: Class,
+    pub surface: Surface,
+    pub sac: u8,
+    pub flags: u16,
+}
+
+/// Wert eines Zugangsschlüssels, vom strengsten zum freiesten.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum V {
+    No,
+    Sidepath,
+    Dismount,
+    Dest,
+    Yes,
+}
+
+fn value(s: &str) -> V {
+    let one = |v: &str| match v.trim() {
+        "yes" | "designated" | "permissive" | "official" | "optional_sidepath" | "only" => V::Yes,
+        "destination" | "customers" | "delivery" => V::Dest,
+        "dismount" => V::Dismount,
+        "use_sidepath" => V::Sidepath,
+        _ => V::No,
+    };
+    // `destination;agricultural` erlaubt beides; ein ausdrückliches `no` in der Liste gewinnt.
+    if s.split(';').any(|v| v.trim() == "no") { V::No } else { s.split(';').map(one).max().unwrap_or(V::No) }
+}
+
+/// Strengster Wert aus `*:conditional`. Bedingungen zu Gewicht, Maßen und Gefahrgut betreffen uns nie.
+fn conditional(s: &str) -> Option<V> {
+    let mut depth = 0;
+    s.split(|c| {
+        depth += (c == '(') as i32 - (c == ')') as i32;
+        c == ';' && depth <= 0
+    })
+    .filter_map(|r| r.split_once('@'))
+    .filter(|(_, c)| !["weight", "height", "length", "width", "axle", "hazmat", "trailer"].iter().any(|k| c.contains(k)))
+    .map(|(v, _)| value(v.trim()))
+    .min()
+}
+
+/// Wie weit ein Fahrzeug darf.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Go {
+    No,
+    Push,
+    Ride,
+}
+
+/// Randanlage einer Straße (Gehweg oder Radweg).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Side {
+    Unknown,
+    None,
+    /// Als eigene Linie eingetragen.
+    Separate,
+    Own,
+}
+
+struct Way<'a> {
+    tags: &'a Tags,
+    /// Aus `traffic_sign` abgeleitete Tags; gelten, wo nichts Ausdrückliches steht.
+    sign: Vec<(&'static str, &'static str)>,
+    land: Land,
+    at: u16,
+    class: Class,
+    urban: bool,
+    name: String,
+}
+
+/// Schlüssel des Profils, der entschieden hat.
+type Hit<'k> = Option<(&'k str, V)>;
+
+impl<'a> Way<'a> {
+    fn get(&self, key: &str) -> Option<&'a str> {
+        let sign = || self.sign.iter().find(|s| s.0 == key).map(|s| s.1);
+        match tag(self.tags, key) {
+            Some("yes") if key == "bicycle" && sign() == Some("designated") => Some("designated"),
+            Some(v) => Some(v),
+            None => sign(),
+        }
+    }
+    fn is(&self, key: &str, values: &[&str]) -> bool {
+        self.get(key).is_some_and(|v| values.contains(&v))
+    }
+    fn on(&self, bit: u16) -> bool {
+        self.at & bit != 0
+    }
+
+    /// Genauester Schlüssel zuerst, je Schlüssel die Richtung zuerst. Zweiter Wert: Verschärfung
+    /// durch Bedingungen, die wir nicht auswerten.
+    fn pick<'k>(&self, keys: &[&'k str], back: bool) -> (Hit<'k>, Hit<'k>) {
+        let mut cap: Hit = None;
+        for &k in keys {
+            if let Some(v) = tag(self.tags, &format!("{k}:conditional")).and_then(conditional)
+                && cap.is_none_or(|c| v < c.1)
+            {
+                cap = Some((k, v));
+            }
+            let dir = format!("{k}:{}", if back { "backward" } else { "forward" });
+            if let Some(v) = self.get(&dir).or_else(|| self.get(k)) {
+                return (Some((k, value(v))), cap);
+            }
+        }
+        (None, cap)
+    }
+
+    fn speed(&self) -> Option<u32> {
+        let v = self.get("maxspeed")?;
+        let digits: String = v.chars().skip_while(|c| !c.is_ascii_digit()).take_while(char::is_ascii_digit).collect();
+        match digits.parse::<u32>() {
+            Ok(n) if v.contains("mph") => Some(n * 8 / 5),
+            Ok(n) => Some(n),
+            _ if v == "none" => Some(130),
+            _ if v == "walk" || v.contains("living") => Some(10),
+            _ => None,
+        }
+    }
+    /// Spuren je Richtung.
+    fn lanes(&self) -> Option<u32> {
+        let n: u32 = self.get("lanes")?.parse().ok()?;
+        Some(if self.is("oneway", &["yes", "-1"]) { n } else { n.div_ceil(2) })
+    }
+
+    fn sides(&self, key: &str, read: impl Fn(&str) -> Side) -> Side {
+        let v: Vec<Side> = [String::new(), ":both".into(), ":left".into(), ":right".into()]
+            .iter()
+            .filter_map(|s| self.get(&format!("{key}{s}")).map(&read))
+            .collect();
+        [Side::Own, Side::Separate, Side::None].into_iter().find(|s| v.contains(s)).unwrap_or(Side::Unknown)
+    }
+    fn sidewalk(&self) -> Side {
+        self.sides("sidewalk", |v| match v {
+            "separate" | "use_sidepath" => Side::Separate,
+            "no" | "none" => Side::None,
+            _ => Side::Own,
+        })
+    }
+    fn cycleway(&self) -> Side {
+        if !road(self.class) {
+            return Side::Unknown;
+        }
+        self.sides("cycleway", |v| match v {
+            "track" | "lane" | "opposite_track" | "opposite_lane" | "share_busway" | "shoulder" => Side::Own,
+            "separate" | "sidepath" | "use_sidepath" => Side::Separate,
+            "no" | "none" => Side::None,
+            _ => Side::Unknown,
+        })
+    }
+    fn sidewalk_cycling(&self) -> bool {
+        ["left", "right", "both"].iter().any(|s| self.is(&format!("sidewalk:{s}:bicycle"), &["yes", "designated"]))
+    }
+    fn cycle_street(&self) -> bool {
+        self.is("bicycle_road", &["yes"]) || self.is("cyclestreet", &["yes"])
+    }
+    fn tunnel(&self) -> bool {
+        self.get("tunnel").is_some_and(|v| !matches!(v, "no" | "building_passage" | "culvert"))
+    }
+
+    /// Betretbar? Zweiter Wert: nur für Anlieger.
+    fn foot(&self, back: bool) -> (bool, bool) {
+        let one_way = match self.get("conveying").or_else(|| self.get("oneway:foot")) {
+            Some("forward" | "yes") if self.get("conveying") != Some("yes") => back,
+            Some("backward" | "-1") => !back,
+            Some("reversible") => true,
+            _ => false,
+        };
+        if one_way {
+            return (false, false);
+        }
+        let (hit, cap) = self.pick(&["foot", "access"], back);
+        let base = self.foot_default();
+        let apply = |h: Hit| match h {
+            Some(("foot", v)) => (v >= V::Dest, v == V::Dest),
+            Some((_, v)) => (v >= V::Dest && base, v == V::Dest),
+            None => (base, false),
+        };
+        let (a, b) = (apply(hit), apply(cap));
+        (a.0 && (cap.is_none() || b.0), a.1 || cap.is_some() && b.1)
+    }
+
+    fn foot_default(&self) -> bool {
+        let walk = self.sidewalk();
+        match self.class {
+            Class::Trunk => walk == Side::Own,
+            Class::Bridleway | Class::Corridor => false,
+            Class::Cycleway => walk == Side::Own,
+            _ if walk == Side::Separate && road(self.class) => false,
+            c if road(c) && self.tunnel() && self.urban && self.speed().is_none_or(|s| s > 30) => walk == Side::Own,
+            _ => true,
+        }
+    }
+
+    /// Einbahnregel: Ist `back` für das Rad die verbotene Richtung? Zweiter Wert: nur für das Rad geöffnet.
+    fn against(&self, back: bool) -> (bool, bool) {
+        let turn = |v: &str| match v {
+            "yes" | "true" | "1" => Some(back),
+            "-1" | "reverse" => Some(!back),
+            "no" | "alternating" => Some(false),
+            _ => Some(true),
+        };
+        let round = self.is("junction", &["roundabout", "circular"]);
+        let all = self.get("oneway").or(round.then_some("yes")).and_then(turn).unwrap_or(false);
+        let opposite = ["cycleway", "cycleway:left", "cycleway:right", "cycleway:both"].iter().any(|k| self.get(k).is_some_and(|v| v.starts_with("opposite")))
+            || ["left", "right", "both"].iter().any(|s| self.is(&format!("cycleway:{s}:oneway"), &["no", "-1"]));
+        let dir = if back { "bicycle:backward" } else { "bicycle:forward" };
+        let bike = match self.get("oneway:bicycle").and_then(turn) {
+            Some(v) => v,
+            None => all && !opposite && !self.get(dir).is_some_and(|v| value(v) >= V::Dest),
+        };
+        (bike, all && !bike)
+    }
+
+    fn bike(&self, back: bool, foot: bool) -> (Go, bool) {
+        let push = if foot { Go::Push } else { Go::No };
+        let base = self.bike_default(push);
+        let (hit, cap) = self.pick(&["bicycle", "vehicle", "access"], back);
+        let explicit = hit.is_some_and(|h| h.0 == "bicycle" && h.1 >= V::Dest);
+        let trail = matches!(self.class, Class::Path | Class::Footway);
+        if self.on(place::MONTGO) && trail || self.on(place::BEACH) && !road(self.class) && !explicit {
+            return (Go::No, false);
+        }
+        let apply = |h: Hit| match h {
+            Some(("bicycle", V::Yes | V::Dest)) => Go::Ride,
+            Some(("bicycle" | "vehicle", V::No | V::Sidepath | V::Dismount)) => push,
+            Some((_, V::Yes | V::Dest)) | None => base,
+            Some(_) => Go::No,
+        };
+        let mut go = apply(hit);
+        if cap.is_some() {
+            go = go.min(apply(cap));
+        }
+        let rough = matches!(self.class, Class::Path | Class::Footway | Class::Track)
+            && (self.is("smoothness", &["horrible", "very_horrible", "impassable"])
+                || self.is("sac_scale", &["mountain_hiking"])
+                || self.get("mtb:scale").is_some_and(|v| !v.starts_with(['0', '1'])));
+        if matches!(self.class, Class::Steps | Class::Corridor) || self.on(place::PLAYGROUND) || rough || self.against(back).0 {
+            go = go.min(push);
+        }
+        (go, [hit, cap].into_iter().flatten().any(|h| h.1 == V::Dest))
+    }
+
+    fn bike_default(&self, push: Go) -> Go {
+        match self.class {
+            Class::Trunk if self.cycleway() != Side::Own && !self.sidewalk_cycling() => Go::No,
+            Class::Bridleway | Class::Corridor => Go::No,
+            Class::Pedestrian | Class::Steps => push,
+            // In Hamburger Parks und Wäldern darf auf Wegen gefahren werden, ein Gehsteig ist keiner davon.
+            Class::Footway if self.at & (place::PARK | place::FOREST) != 0 && self.get("footway").is_none() => Go::Ride,
+            Class::Footway => if via_verda(&self.name) && self.land == Land::Es { Go::Ride } else { push },
+            // Ein nur für Fußgänger beschilderter Pfad ist ein Gehweg.
+            Class::Path if self.is("foot", &["designated", "official"]) => push,
+            _ => Go::Ride,
+        }
+    }
+
+    /// E-Scooter. `later` = deutsche Regeln ab 2027-03-01.
+    fn scooter(&self, back: bool, foot: bool, bike: Go, later: bool) -> Go {
+        let push = if foot { Go::Push } else { Go::No };
+        let (barred, bike_only) = self.against(back);
+        let wrong_way = barred || bike_only && !later;
+        let limit = |g: Go| if wrong_way { g.min(push) } else { g };
+        if let (Some((_, v)), cap) = self.pick(&["small_electric_vehicle", "electric_scooter"], back) {
+            let v = cap.map_or(v, |c| v.min(c.1));
+            return match v {
+                V::Yes | V::Dest => limit(Go::Ride),
+                V::Dismount | V::Sidepath => push,
+                V::No => Go::No,
+            };
+        }
+        // Schlüssel fürs Rad gelten mit; `access=no` öffnet auch `bicycle=yes` nicht.
+        let shut = |keys| {
+            let (hit, cap) = self.pick(keys, back);
+            [hit, cap].into_iter().flatten().map(|h| h.1).min().unwrap_or(V::Yes)
+        };
+        if shut(&["access"]) < V::Dest && tag(self.tags, "vehicle").is_none_or(|v| value(v) < V::Dest) {
+            return Go::No;
+        }
+        let g = if self.land == Land::De { self.scooter_de(push, bike, later, back, shut(&["vehicle"]), shut(&["motor_vehicle"])) } else { self.scooter_es(push, bike, shut(&["vehicle"])) };
+        limit(g).min(bike)
+    }
+
+    fn scooter_de(&self, push: Go, bike: Go, later: bool, back: bool, vehicle: V, motor: V) -> Go {
+        use Class::*;
+        let signed = self.is("bicycle", &["designated", "official"]);
+        let opened = self.pick(&["bicycle"], back).0.is_some_and(|h| h.1 >= V::Dest);
+        let way = matches!(self.class, Path | Footway | Track | Pedestrian | Service);
+        if self.on(place::PARK) && way && !signed {
+            return push;
+        }
+        if self.on(place::FOREST) && way || self.on(place::BEACH) && !road(self.class) {
+            return Go::No;
+        }
+        if vehicle < V::Dest && !(later && opened) {
+            return push;
+        }
+        // Z. 260 gilt heute auch für E-Scooter, auch mit „Anlieger frei“.
+        if !later && motor < V::Yes && (road(self.class) || self.class == Track) && !signed && !self.cycle_street() {
+            return push;
+        }
+        match self.class {
+            Path | Track => if signed || later && opened { Go::Ride } else { Go::No },
+            Footway if signed => Go::Ride,
+            Footway | Pedestrian => if later && opened { Go::Ride } else { push },
+            Bridleway | Steps | Corridor => Go::No,
+            Trunk if self.cycleway() != Side::Own => Go::No,
+            // Ein vorhandener Radweg muss heute benutzt werden.
+            c if road(c) && !later && self.cycleway() == Side::Separate => push,
+            _ => bike,
+        }
+    }
+
+    fn scooter_es(&self, push: Go, bike: Go, vehicle: V) -> Go {
+        use Class::*;
+        if self.on(place::BEACH) && !road(self.class) || self.on(place::MONTGO) && matches!(self.class, Path | Footway | Track) || via_verda(&self.name) {
+            return Go::No;
+        }
+        if self.is("bicycle", &["no", "use_sidepath"]) {
+            return Go::No;
+        }
+        if vehicle < V::Dest {
+            return push;
+        }
+        let signed = self.is("bicycle", &["designated", "official"]);
+        // Wo langsam gefahren wird, darf auch der E-Scooter; `ref` steht für überörtliche Straßen und Ortsdurchfahrten.
+        let calm = self.urban && self.get("ref").is_none() && !self.tunnel();
+        let slow = self.speed().is_some_and(|s| s <= 30);
+        let ok = match self.class {
+            Cycleway => true,
+            Footway if signed && !promenade(&self.name) => true,
+            Footway | Pedestrian => return push,
+            Path | Track => signed,
+            Steps | Bridleway | Corridor => false,
+            LivingStreet => !self.tunnel(),
+            Service => self.urban && !self.tunnel(),
+            Residential => calm && (slow || self.speed().is_none() && self.lanes().is_none_or(|l| l <= 1)),
+            Unclassified | Tertiary => calm && slow,
+            _ => false,
+        };
+        let own_track = !self.urban && road(self.class) && ["cycleway", "cycleway:both", "cycleway:left", "cycleway:right"].iter().any(|k| self.is(k, &["track"]));
+        if ok || own_track { bike } else { Go::No }
+    }
+
+    /// Schnelle oder große Straße ohne eigenen Platz für das Profil.
+    fn danger(&self, side: Side, foot: bool) -> bool {
+        use Class::*;
+        let big = matches!(self.class, Tertiary | Secondary | Primary | Trunk);
+        if !road(self.class) || side == Side::Own || self.get("shoulder").is_some_and(|v| v != "no") || !foot && self.cycle_street() {
+            return false;
+        }
+        let tagged = self.speed();
+        let speed = tagged.unwrap_or(match (self.land, self.urban) {
+            (Land::De, true) => 50,
+            (Land::De, false) => 100,
+            (Land::Es, true) => if big || self.lanes().is_some_and(|l| l > 1) { 50 } else { 30 },
+            (Land::Es, false) => 90,
+        });
+        if self.tunnel() && speed > 30 {
+            return true;
+        }
+        if !big {
+            // Untergeordnete Straßen sind meist leer; gefährlich nur, wenn sie ausgebaut und schnell sind.
+            return tagged.is_some_and(|s| s >= 70) && (self.lanes().is_some() || self.get("ref").is_some());
+        }
+        if !self.urban {
+            return speed > 50;
+        }
+        let wide = self.lanes().is_some_and(|l| l >= 2);
+        match (foot, side) {
+            (true, Side::Unknown) => speed > 50 || wide && speed > 30,
+            (true, _) => speed > 30,
+            (false, _) if matches!(self.class, Primary | Trunk) => speed >= 50,
+            (false, Side::Unknown) => speed > 50 || wide && speed > 30,
+            (false, _) => speed > 50 || self.class == Secondary && speed >= 50 || wide && speed > 30,
+        }
+    }
+}
+
+/// Fahrbahn für den allgemeinen Verkehr.
+pub fn road(c: Class) -> bool {
+    use Class::*;
+    matches!(c, Residential | Unclassified | Tertiary | Secondary | Primary | Trunk | Service | LivingStreet)
+}
+
+pub fn via_verda(name: &str) -> bool {
+    ["via verda", "vía verde", "via verde", "camí natural", "camino natural"].iter().any(|n| name.contains(n))
+}
+
+/// Name einer Strand- oder Uferpromenade (klein geschrieben).
+pub fn promenade(name: &str) -> bool {
+    ["passeig marítim", "paseo marítimo", "passeig de la mar", "marineta cas", "promenade", "strandweg", "elbuferweg", "uferweg", "paseo del mar"]
+        .iter()
+        .any(|n| name.contains(n))
+}
+
+/// Verkehrszeichen auf Tags übersetzt (nur die, die Zugang regeln).
+fn signs(tags: &Tags) -> Vec<(&'static str, &'static str)> {
+    let Some(s) = tag(tags, "traffic_sign") else { return vec![] };
+    let codes: Vec<&str> = s.split([',', ';']).map(|c| c.trim().trim_start_matches("DE:").split(['[', ' ']).next().unwrap_or("")).collect();
+    let has = |c: &str| codes.contains(&c);
+    let mut v = vec![];
+    let residents = has("1020-30");
+    if has("237") {
+        v.extend([("bicycle", "designated"), ("foot", "no")]);
+    }
+    if codes.iter().any(|c| *c == "240" || c.starts_with("241")) {
+        v.extend([("bicycle", "designated"), ("foot", "designated")]);
+    }
+    if has("254") {
+        v.push(("bicycle", "no"));
+    }
+    if has("259") {
+        v.push(("foot", "no"));
+    }
+    if has("1022-10") && ["239", "242", "242.1", "250"].iter().any(|c| has(c)) {
+        v.push(("bicycle", "yes"));
+    }
+    if has("1022-16") {
+        v.push(("small_electric_vehicle", "yes"));
+    }
+    if has("250") {
+        v.push(("vehicle", if residents { "destination" } else { "no" }));
+    }
+    if has("260") {
+        v.push(("motor_vehicle", if residents { "destination" } else { "no" }));
+    }
+    if codes.iter().any(|c| c.starts_with("244")) {
+        v.push(("bicycle_road", "yes"));
+    }
+    if codes.iter().any(|c| c.starts_with("331")) {
+        v.push(("motorroad", "yes"));
+    }
+    v
+}
+
+fn class(highway: &str) -> Option<Class> {
+    use Class::*;
+    Some(match highway {
+        "path" => Path,
+        "footway" => Footway,
+        "pedestrian" => Pedestrian,
+        "steps" => Steps,
+        "track" => Track,
+        "cycleway" => Cycleway,
+        "living_street" => LivingStreet,
+        "service" => Service,
+        "residential" | "road" => Residential,
+        "unclassified" => Unclassified,
+        "tertiary" | "tertiary_link" => Tertiary,
+        "secondary" | "secondary_link" => Secondary,
+        "primary" | "primary_link" => Primary,
+        "trunk" | "trunk_link" => Trunk,
+        "bridleway" => Bridleway,
+        "corridor" => Corridor,
+        // Autobahn, Baustelle, geplant, Busspur, Klettersteig …
+        _ => return None,
+    })
+}
+
+fn urban(tags: &Tags, at: u16) -> bool {
+    for k in ["zone:traffic", "maxspeed:type", "source:maxspeed", "zone:maxspeed", "maxspeed"] {
+        let v = tag(tags, k).unwrap_or("").to_ascii_lowercase();
+        if v.contains("rural") {
+            return false;
+        }
+        if v.contains("urban") || v.contains(":zone") || v.contains("living") {
+            return true;
+        }
+    }
+    let fast = tag(tags, "maxspeed").and_then(|v| v.parse::<u32>().ok()).is_some_and(|s| s >= 70);
+    at & place::URBAN != 0 && !fast
+}
+
+fn surface(tags: &Tags, class: Class) -> Surface {
+    use Surface::*;
+    let grade = tag(tags, "tracktype");
+    let s = match tag(tags, "surface").map(|s| s.split([';', ',', ':']).next().unwrap_or("")) {
+        Some("compacted" | "fine_gravel") => Compacted,
+        Some("sett" | "cobblestone" | "unhewn_cobblestone") => Cobble,
+        Some("gravel" | "pebblestone" | "shells" | "rock" | "stone" | "stepping_stones" | "unpaved") => Gravel,
+        Some("ground" | "dirt" | "earth" | "grass" | "mud" | "woodchips" | "grass_paver" | "soil" | "clay") => Ground,
+        Some("sand") => Sand,
+        Some(_) => Paved,
+        None => match (class, grade) {
+            (_, Some("grade1")) => Paved,
+            (_, Some("grade2")) => Compacted,
+            (_, Some("grade3")) => Gravel,
+            (_, Some(_)) => Ground,
+            (Class::Track, _) => Gravel,
+            (Class::Path | Class::Bridleway, _) => Ground,
+            _ => Paved,
+        },
+    };
+    let bad = matches!(tag(tags, "smoothness"), Some("very_bad" | "horrible" | "very_horrible" | "impassable"));
+    if bad && (s as u8) < Gravel as u8 { Gravel } else { s }
+}
+
+fn sac(tags: &Tags) -> u8 {
+    let s = match tag(tags, "sac_scale") {
+        None => 0,
+        Some("strolling" | "hiking") => 1,
+        Some("mountain_hiking") => 2,
+        Some("alpine_hiking") => 4,
+        Some("demanding_alpine_hiking") => 5,
+        Some("difficult_alpine_hiking") => 6,
+        // Unbekanntes wie die erste gesperrte Stufe behandeln.
+        Some(_) => 3,
+    };
+    let climb = ["ladder", "rungs", "assisted_trail", "safety_rope"].iter().any(|k| tag(tags, k).is_some_and(|v| v != "no"));
+    let lost = matches!(tag(tags, "trail_visibility"), Some("horrible" | "no"));
+    if climb || lost { s.max(3) } else { s }
+}
+
+/// `None` = für kein Profil nutzbar.
+pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
+    let class = if tag(tags, "man_made") == Some("pier") && tag(tags, "highway").is_none() { Class::Footway } else { class(tag(tags, "highway")?)? };
+    let name = tag(tags, "name").unwrap_or("").to_lowercase();
+    let w = Way { tags, sign: signs(tags), land, at, class, urban: urban(tags, at), name };
+    if w.is("motorroad", &["yes"]) || w.is("tidal", &["yes"]) || ["disused", "abandoned"].iter().any(|k| w.is(k, &["yes"])) || w.is("service", &["private", "privatweg"]) {
+        return None;
+    }
+    // Auf fremdem Gelände nur, was ausdrücklich freigegeben ist.
+    let opened = ["access", "foot", "bicycle"].iter().any(|k| w.get(k).is_some_and(|v| value(v) >= V::Dest));
+    let through = matches!(class, Class::Tertiary | Class::Secondary | Class::Primary | Class::Trunk);
+    if !opened && (w.on(place::MILITARY) && !through || w.on(place::PREMISES) && matches!(class, Class::Service | Class::Track | Class::Path)) {
+        return None;
+    }
+
+    let (mut bits, mut later, mut dest) = (0u8, true, false);
+    let mut any_later = false;
+    for (back, shift) in [(false, 0), (true, 4)] {
+        let (foot, d1) = w.foot(back);
+        // Schieben geht, wo man in dieser oder der Gegenrichtung zu Fuß gehen darf.
+        let (bike, d2) = w.bike(back, foot);
+        let scooter = w.scooter(back, foot, bike, false);
+        let mut b = 0;
+        if foot {
+            b |= access::FOOT;
+        }
+        if bike == Go::Ride {
+            b |= access::BIKE;
+        }
+        if scooter == Go::Ride {
+            b |= access::SCOOTER;
+        }
+        if bike == Go::Push || scooter == Go::Push {
+            b |= access::PUSH;
+        }
+        bits |= b << shift;
+        dest |= d1 && foot || d2 && bike == Go::Ride;
+        if land == Land::De && bike == Go::Ride {
+            let new = w.scooter(back, foot, bike, true) == Go::Ride;
+            later &= new;
+            any_later |= new && scooter != Go::Ride;
+        }
+    }
+    if bits == 0 {
+        return None;
+    }
+
+    let mut flags = 0;
+    let mut set = |on: bool, f: u16| if on { flags |= f };
+    set(later && any_later, flag::SCOOTER_LATER);
+    let private = matches!(tag(tags, "service"), Some("driveway" | "drive-through" | "emergency_access")) || w.on(place::INDUSTRIAL) && class == Class::Service;
+    set(dest || private && !opened, flag::DESTINATION);
+    let lit = tag(tags, "lit");
+    let street = road(class) && !matches!(class, Class::Service | Class::Trunk) || class == Class::Pedestrian || tag(tags, "footway").is_some();
+    set(lit.map_or(w.urban && street, |v| !matches!(v, "no" | "disused")), flag::LIT);
+    set(lit.is_some(), flag::LIT_KNOWN);
+    set(class == Class::Steps, flag::STEPS);
+    set(w.tunnel(), flag::TUNNEL);
+    set(tag(tags, "bridge").is_some_and(|v| v != "no"), flag::BRIDGE);
+    set(w.is("junction", &["roundabout", "circular"]), flag::ROUNDABOUT);
+    let kind = [tag(tags, "footway"), tag(tags, "path"), tag(tags, "cycleway").filter(|_| !road(class))];
+    set(kind.iter().flatten().any(|v| matches!(*v, "crossing" | "traffic_island")), flag::CROSSING);
+    set(kind.iter().flatten().any(|v| matches!(*v, "sidewalk" | "sidepath")) || w.is("is_sidepath", &["yes"]), flag::SIDEPATH);
+    set(w.danger(w.sidewalk(), true), flag::DANGER_FOOT);
+    let cycle = if w.sidewalk_cycling() { Side::Own } else { w.cycleway() };
+    set(w.danger(cycle, false), flag::DANGER_BIKE);
+    // Beschilderter Radweg, in OSM oft `highway=path`: so breit und eben wie ein `cycleway`.
+    let shown = if class == Class::Path && w.is("bicycle", &["designated"]) { Class::Cycleway } else { class };
+    Some(Rules { access: bits, class: shown, surface: surface(tags, shown), sac: sac(tags), flags })
+}
+
+/// Fähre: nur öffentliche Überfahrten, keine Rundfahrten für Gäste.
+pub fn ferry(tags: &Tags) -> Option<Rules> {
+    let v = |k| tag(tags, k);
+    let public = v("foot").or(v("access")) == Some("yes");
+    if !public || ["abandoned", "disused"].iter().any(|k| v(k) == Some("yes")) {
+        return None;
+    }
+    let bike = v("bicycle") == Some("yes");
+    let one = access::FOOT | if bike { access::BIKE | access::PUSH } else { 0 };
+    Some(Rules { access: one | one << 4, class: Class::Ferry, surface: Surface::Paved, sac: 0, flags: flag::FERRY | flag::LIT })
+}
+
+/// Bits, die an einem Knoten nicht vorbeikommen (Tor, Zaun, Drehkreuz).
+pub fn barrier(tags: &Tags) -> u8 {
+    const WHEELS: u8 = access::BIKE | access::SCOOTER | access::PUSH;
+    const ALL: u8 = access::FOOT | WHEELS;
+    let Some(b) = tag(tags, "barrier").or_else(|| tag(tags, "entrance").or_else(|| tag(tags, "door")).map(|_| "door")) else { return 0 };
+    let base = match b {
+        // Durchgehende Hindernisse, an denen in OSM ein Weg nur versehentlich weiterläuft.
+        "wall" | "fence" | "hedge" | "ditch" | "retaining_wall" | "city_wall" | "guard_rail" => ALL,
+        "full-height_turnstile" => ALL,
+        "stile" | "turnstile" => WHEELS,
+        "kissing_gate" => access::BIKE | access::SCOOTER,
+        _ if matches!(tag(tags, "locked"), Some("yes")) => ALL,
+        _ => 0,
+    };
+    let get = |k: &str| {
+        let hard = tag(tags, k).map(value);
+        let soft = tag(tags, &format!("{k}:conditional")).and_then(conditional);
+        match (hard, soft) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (a, b) => a.or(b.filter(|b| *b < V::Dest)),
+        }
+    };
+    let foot = match get("foot").or_else(|| get("access")) {
+        Some(v) if v >= V::Dest => 0,
+        Some(_) => access::FOOT,
+        None => base & access::FOOT,
+    };
+    let ride = match get("bicycle").or_else(|| get("vehicle")).or_else(|| get("access")) {
+        Some(v) if v >= V::Dest => 0,
+        Some(_) => access::BIKE | access::SCOOTER,
+        None => base & (access::BIKE | access::SCOOTER),
+    };
+    // Schieben zählt an einem Tor wie Gehen, außer es ist baulich zu eng.
+    let push = if ride != 0 && (foot != 0 || base == WHEELS) { access::PUSH } else { 0 };
+    foot | ride | push
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use place::*;
+
+    fn tags(s: &str) -> Tags {
+        s.split_whitespace().map(|t| t.split_once('=').unwrap()).map(|(k, v)| (k.into(), if k == "name" { v.replace('_', " ") } else { v.into() }.into())).collect()
+    }
+    /// Ergebnis hin (und zurück): F Fuß, B Rad, S E-Scooter, P schieben, L E-Scooter ab 2027-03-01, D Anlieger.
+    fn both(t: &Tags, land: Land, at: u16) -> [String; 2] {
+        let Some(r) = rules(t, land, at) else { return ["-".into(), "-".into()] };
+        [r.access & 15, r.access >> 4].map(|a| {
+            let mut s = String::new();
+            for (b, c) in [(access::FOOT, 'F'), (access::BIKE, 'B'), (access::SCOOTER, 'S'), (access::PUSH, 'P')] {
+                if a & b != 0 {
+                    s.push(c);
+                }
+            }
+            for (f, c) in [(flag::SCOOTER_LATER, 'L'), (flag::DESTINATION, 'D')] {
+                if r.flags & f != 0 {
+                    s.push(c);
+                }
+            }
+            s
+        })
+    }
+    fn check(rows: &[(&str, Land, u16, &str)]) {
+        for (t, land, at, want) in rows {
+            assert_eq!(both(&tags(t), *land, *at)[0], *want, "{t} {land:?} {at:#b}");
+        }
+    }
+    use Land::{De, Es};
+
+    /// regeln.md 3.2, jede Zeile
+    #[test]
+    fn defaults() {
+        check(&[
+            ("highway=motorway", De, 0, "-"),
+            ("highway=motorway_link", Es, 0, "-"),
+            ("highway=primary motorroad=yes foot=yes", De, 0, "-"),
+            ("highway=trunk", De, 0, "-"),
+            ("highway=trunk sidewalk=right cycleway:right=track", De, 0, "FBS"),
+            ("highway=trunk sidewalk=both cycleway=lane", Es, URBAN, "FB"),
+            ("highway=primary", De, URBAN, "FBS"),
+            ("highway=secondary", De, 0, "FBS"),
+            ("highway=primary", Es, URBAN, "FB"),
+            ("highway=secondary maxspeed=30", Es, URBAN, "FB"),
+            ("highway=tertiary", De, 0, "FBS"),
+            ("highway=tertiary maxspeed=30", Es, URBAN, "FBS"),
+            ("highway=tertiary", Es, URBAN, "FB"),
+            ("highway=tertiary maxspeed=30 ref=CV-1", Es, URBAN, "FB"),
+            ("highway=tertiary maxspeed=30", Es, 0, "FB"),
+            ("highway=unclassified", De, 0, "FBS"),
+            ("highway=unclassified", Es, URBAN, "FB"),
+            ("highway=unclassified maxspeed=30", Es, URBAN, "FBS"),
+            ("highway=residential", De, URBAN, "FBS"),
+            ("highway=residential", Es, URBAN, "FBS"),
+            ("highway=residential lanes=2", Es, URBAN, "FBS"),
+            ("highway=residential lanes=2 oneway=yes", Es, URBAN, "FB"),
+            ("highway=residential maxspeed=50", Es, URBAN, "FB"),
+            ("highway=residential", Es, 0, "FB"),
+            ("highway=living_street", De, URBAN, "FBS"),
+            ("highway=living_street", Es, 0, "FBS"),
+            ("highway=service", De, 0, "FBS"),
+            ("highway=service", Es, 0, "FB"),
+            ("highway=service", Es, URBAN, "FBS"),
+            ("highway=residential bicycle_road=yes motor_vehicle=no", De, URBAN, "FBS"),
+            ("highway=residential cyclestreet=yes maxspeed=30", Es, URBAN, "FBS"),
+            ("highway=residential cyclestreet=yes maxspeed=30", Es, 0, "FB"),
+            ("highway=cycleway", De, 0, "BS"),
+            ("highway=cycleway foot=designated", De, 0, "FBS"),
+            ("highway=cycleway", Es, 0, "BS"),
+            ("highway=pedestrian", De, URBAN, "FP"),
+            ("highway=pedestrian", Es, URBAN, "FP"),
+            ("highway=footway", De, URBAN, "FP"),
+            ("highway=footway footway=sidewalk", Es, URBAN, "FP"),
+            ("highway=path", De, 0, "FB"),
+            ("highway=path", Es, 0, "FB"),
+            ("highway=path", Es, MONTGO, "F"),
+            ("highway=track", De, 0, "FB"),
+            ("highway=track", Es, MONTGO, "FB"),
+            ("highway=bridleway", De, 0, "-"),
+            ("highway=bridleway foot=yes", De, 0, "F"),
+            ("highway=steps", De, 0, "FP"),
+            ("highway=steps bicycle=yes", Es, 0, "FP"),
+            ("highway=construction", De, 0, "-"),
+            ("highway=proposed foot=yes", De, 0, "-"),
+            ("highway=corridor", De, 0, "-"),
+            ("highway=corridor foot=yes", De, 0, "F"),
+        ]);
+    }
+
+    /// regeln.md 3.3, jede Zeile
+    #[test]
+    fn overrides() {
+        check(&[
+            ("highway=service access=private", De, 0, "-"),
+            ("highway=service access=no bicycle=yes", De, 0, "B"),
+            ("highway=service access=private foot=yes", Es, URBAN, "F"),
+            ("highway=service access=no small_electric_vehicle=yes", De, 0, "S"),
+            ("highway=residential foot=no", De, 0, "BS"),
+            ("highway=residential bicycle=no", De, 0, "FP"),
+            ("highway=residential bicycle=no foot=no", De, 0, "-"),
+            ("highway=residential bicycle=no", Es, URBAN, "FP"),
+            ("highway=path bicycle=dismount", De, 0, "FP"),
+            ("highway=residential vehicle=no", De, 0, "FP"),
+            ("highway=residential vehicle=no bicycle=yes", De, 0, "FBPL"),
+            ("highway=residential vehicle=no", Es, URBAN, "FP"),
+            ("highway=unclassified motor_vehicle=no", De, 0, "FBPL"),
+            ("highway=unclassified motor_vehicle=destination", De, 0, "FBPL"),
+            ("highway=unclassified motor_vehicle=no", Es, 0, "FB"),
+            ("highway=path bicycle=designated foot=designated", De, 0, "FBS"),
+            ("highway=footway bicycle=designated", De, 0, "FBS"),
+            ("highway=track bicycle=designated motor_vehicle=no", De, 0, "FBS"),
+            ("highway=path bicycle=designated", Es, 0, "FBS"),
+            ("highway=footway bicycle=designated name=Marineta_Casiana", Es, 0, "FBP"),
+            ("highway=footway bicycle=yes", De, URBAN, "FBPL"),
+            ("highway=pedestrian bicycle=yes", De, URBAN, "FBPL"),
+            ("highway=footway bicycle=yes", Es, URBAN, "FBP"),
+            ("highway=path bicycle=yes", De, 0, "FBL"),
+            ("highway=path bicycle=yes", De, PARK, "FBP"),
+            ("highway=path bicycle=yes", De, FOREST, "FB"),
+            ("highway=path bicycle=yes", Es, 0, "FB"),
+            ("highway=footway small_electric_vehicle=yes", De, 0, "FSP"),
+            ("highway=cycleway small_electric_vehicle=discouraged", De, 0, "B"),
+            ("highway=footway small_electric_vehicle=only", De, 0, "FSP"),
+            ("highway=footway bicycle=yes small_electric_vehicle=no", De, 0, "FB"),
+            ("highway=cycleway electric_scooter=no", Es, 0, "B"),
+            ("highway=cycleway small_electric_vehicle=no", De, 0, "B"),
+            ("highway=secondary cycleway:both=lane", De, URBAN, "FBS"),
+            ("highway=secondary cycleway:both=separate", De, URBAN, "FBPL"),
+            ("highway=tertiary cycleway:both=lane maxspeed=30", Es, URBAN, "FBS"),
+            ("highway=tertiary cycleway:both=lane maxspeed=50", Es, URBAN, "FB"),
+            ("highway=secondary cycleway:right=track", Es, 0, "FBS"),
+            ("highway=secondary bicycle=use_sidepath", De, URBAN, "FP"),
+            ("highway=secondary sidewalk=no", De, 0, "FBS"),
+            ("highway=secondary sidewalk=separate", De, URBAN, "BS"),
+            ("highway=secondary bicycle=no sidewalk:right:bicycle=yes", De, URBAN, "FP"),
+            ("highway=trunk sidewalk=both sidewalk:right:bicycle=yes", De, 0, "FB"),
+            ("highway=secondary tunnel=yes", De, URBAN, "BS"),
+            ("highway=secondary tunnel=yes sidewalk=both", De, URBAN, "FBS"),
+            ("highway=residential tunnel=yes maxspeed=30", Es, URBAN, "FB"),
+            ("highway=cycleway tunnel=yes", Es, URBAN, "BS"),
+            ("highway=path traffic_sign=DE:240", De, 0, "FBS"),
+            ("highway=path traffic_sign=DE:237", De, 0, "BS"),
+            ("highway=footway traffic_sign=DE:239,1022-10", De, 0, "FBPL"),
+            ("highway=footway traffic_sign=DE:1022-10", De, 0, "FP"),
+            ("highway=unclassified traffic_sign=DE:260,1026-36", De, 0, "FBPL"),
+            ("highway=track traffic_sign=DE:250", De, 0, "FP"),
+            ("highway=service traffic_sign=DE:250,1020-30", De, 0, "FBSD"),
+            ("highway=path traffic_sign=DE:254", De, 0, "FP"),
+            // Unbekanntes und Bedingtes: der strengere Wert
+            ("highway=service access=quark", De, 0, "-"),
+            ("highway=service access=agricultural;destination", De, 0, "FBSD"),
+            ("highway=pedestrian bicycle:conditional=yes@(20:00-10:00)", De, 0, "FP"),
+            ("highway=footway bicycle=yes bicycle:conditional=no@(08:00-20:00)", De, 0, "FP"),
+            ("highway=path access:conditional=no@Sep-Oct", De, 0, "-"),
+            ("highway=residential vehicle:conditional=no@(weight>3.5)", De, 0, "FBS"),
+        ]);
+    }
+
+    #[test]
+    fn one_way() {
+        let t = |s: &str, l| both(&tags(s), l, URBAN);
+        assert_eq!(t("highway=residential oneway=yes", De), ["FBS", "FP"]);
+        assert_eq!(t("highway=residential oneway=-1", De), ["FP", "FBS"]);
+        assert_eq!(t("highway=residential oneway=yes oneway:bicycle=no", De), ["FBSL", "FBPL"]);
+        assert_eq!(t("highway=residential oneway=yes oneway:bicycle=no", Es), ["FBS", "FBP"]);
+        assert_eq!(t("highway=tertiary junction=roundabout", De), ["FBS", "FP"]);
+        assert_eq!(t("highway=cycleway oneway=yes foot=yes", De), ["FBS", "FP"]);
+        assert_eq!(t("highway=residential vehicle:backward=no bicycle:backward=yes", De), ["FBSL", "FBPL"]);
+        assert_eq!(t("highway=steps conveying=forward", De), ["FP", ""]);
+    }
+
+    /// regeln.md 3.4 und gesperrte Flächen
+    #[test]
+    fn areas() {
+        check(&[
+            ("highway=footway", De, PARK, "FBP"),
+            ("highway=footway bicycle=no", De, PARK, "FP"),
+            ("highway=footway", De, PARK | PLAYGROUND, "FP"),
+            ("highway=cycleway", De, PARK, "BS"),
+            ("highway=path bicycle=designated", De, PARK, "FBS"),
+            ("highway=path small_electric_vehicle=yes", De, PARK, "FBS"),
+            ("highway=footway", De, FOREST, "FB"),
+            ("highway=track", De, FOREST, "FB"),
+            ("highway=footway", Es, MONTGO, "F"),
+            ("highway=footway bicycle=yes name=Via_Verda", Es, 0, "FB"),
+            ("highway=footway bicycle=yes name=Marineta_Casiana", Es, 0, "FBP"),
+            ("highway=pedestrian name=Marqués_de_Campo", Es, URBAN, "FP"),
+            ("highway=pedestrian name=Carrer_la_Via bicycle=yes", Es, URBAN, "FBP"),
+            ("highway=path", Es, BEACH, "F"),
+            ("highway=track", De, MILITARY, "-"),
+            ("highway=residential", De, MILITARY, "-"),
+            ("highway=secondary", De, MILITARY, "FBS"),
+            ("highway=path foot=yes", De, MILITARY, "FB"),
+            ("highway=service", De, PREMISES, "-"),
+            ("highway=tertiary", De, PREMISES, "FBS"),
+            ("highway=service", De, INDUSTRIAL, "FBSD"),
+            ("highway=service service=driveway", De, 0, "FBSD"),
+        ]);
+    }
+
+    #[test]
+    fn danger() {
+        let f = |s: &str, l, at| {
+            let r = rules(&tags(s), l, at).unwrap().flags;
+            (r & flag::DANGER_FOOT != 0, r & flag::DANGER_BIKE != 0)
+        };
+        assert_eq!(f("highway=secondary", De, 0), (true, true));
+        assert_eq!(f("highway=secondary", De, URBAN), (false, false));
+        assert_eq!(f("highway=secondary sidewalk=no", De, URBAN), (true, false));
+        assert_eq!(f("highway=primary sidewalk=both", De, URBAN), (false, true));
+        assert_eq!(f("highway=primary sidewalk=both cycleway:both=lane", De, URBAN), (false, false));
+        assert_eq!(f("highway=secondary lanes=4", De, URBAN), (true, true));
+        assert_eq!(f("highway=secondary maxspeed=30", De, 0), (false, false));
+        assert_eq!(f("highway=tertiary shoulder=both", Es, 0), (false, false));
+        assert_eq!(f("highway=tertiary", Es, 0), (true, true));
+        assert_eq!(f("highway=unclassified", Es, 0), (false, false));
+        assert_eq!(f("highway=unclassified maxspeed=100 lanes=2", De, 0), (true, true));
+        assert_eq!(f("highway=residential tunnel=yes maxspeed=50 foot=yes", De, URBAN), (true, true));
+        assert_eq!(f("highway=path", De, 0), (false, false));
+    }
+
+    #[test]
+    fn details() {
+        let r = |s: &str| rules(&tags(s), De, 0).unwrap();
+        assert_eq!(r("highway=path sac_scale=quark").sac, 3);
+        assert_eq!(r("highway=path trail_visibility=no").sac, 3);
+        assert_eq!(r("highway=path sac_scale=mountain_hiking").access & 15, access::FOOT | access::PUSH);
+        assert_eq!(r("highway=track tracktype=grade2").surface, Surface::Compacted);
+        assert_eq!(r("highway=footway surface=asphalt smoothness=horrible").surface, Surface::Gravel);
+        assert_eq!(r("highway=path bicycle=designated").class, Class::Cycleway);
+        assert!(r("highway=residential lit=no").flags & (flag::LIT | flag::LIT_KNOWN) == flag::LIT_KNOWN);
+        assert_eq!(rules(&tags("highway=residential"), De, URBAN).unwrap().flags, flag::LIT);
+        assert_eq!(ferry(&tags("route=ferry foot=yes bicycle=yes")).unwrap().access, 0xBB);
+        assert!(ferry(&tags("route=ferry foot=customers")).is_none());
+        assert!(ferry(&tags("route=ferry")).is_none());
+    }
+
+    #[test]
+    fn barriers() {
+        const W: u8 = access::BIKE | access::SCOOTER | access::PUSH;
+        for (t, want) in [
+            ("barrier=bollard", 0),
+            ("barrier=gate", 0),
+            ("barrier=gate access=private", 15),
+            ("barrier=gate access=private foot=yes", access::BIKE | access::SCOOTER),
+            ("barrier=gate access=private foot=yes bicycle=yes", 0),
+            ("barrier=gate locked=yes", 15),
+            ("barrier=stile", W),
+            ("barrier=wall", 15),
+            ("barrier=cycle_barrier bicycle=dismount", access::BIKE | access::SCOOTER),
+            ("entrance=yes access=no", 15),
+            ("highway=crossing", 0),
+        ] {
+            assert_eq!(barrier(&tags(t)), want, "{t}");
+        }
+    }
+}

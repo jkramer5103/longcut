@@ -96,7 +96,7 @@ impl Engine {
 
     fn run(&self, req: &[u8]) -> Result<Value, Err> {
         let c: Call = serde_json::from_slice(req).map_err(|_| Err::BadRequest)?;
-        let mut nav = || self.nav.lock().unwrap_or_else(|e| e.into_inner());
+        let nav = || self.nav.lock().unwrap_or_else(|e| e.into_inner());
         match c.m.as_str() {
             "reload" => {
                 self.reload();

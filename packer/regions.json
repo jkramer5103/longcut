@@ -1,0 +1,14 @@
+{
+  "denia": {
+    "name": { "de": "Dénia & Costa Blanca", "en": "Dénia & Costa Blanca", "es": "Dénia y Costa Blanca" },
+    "country": "ES",
+    "bbox": [38.50, -0.30, 39.02, 0.26],
+    "osm": ["valencia"]
+  },
+  "hamburg": {
+    "name": { "de": "Hamburg", "en": "Hamburg", "es": "Hamburgo" },
+    "country": "DE",
+    "bbox": [53.36, 9.55, 53.80, 10.42],
+    "osm": ["hamburg", "schleswig-holstein", "niedersachsen"]
+  }
+}

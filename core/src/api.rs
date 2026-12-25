@@ -249,7 +249,14 @@ pub struct NavState {
     pub arrived: bool,
     /// Gemessenes Tempo relativ zur Planung, 1 = wie geplant.
     pub pace: f64,
+    /// Marke der letzten echten Bewegung: Ort, Zeit und Fortschritt.
     pub last_at: Option<LatLon>,
+    pub mark_t: i64,
+    pub mark_m: f64,
+    /// Weitester Fortschritt seit dem letzten Sprung.
+    pub peak_m: f64,
+    /// `WeakGps` wurde gemeldet.
+    pub weak: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
