@@ -1,0 +1,18 @@
+<resources>
+    <string name="search_hint">Ziel suchen</string>
+    <string name="search_hint_start">Start suchen</string>
+    <string name="search_clear">Eingabe löschen</string>
+    <string name="search_my_location">Mein Standort</string>
+    <string name="search_recents">Zuletzt gesucht</string>
+    <string name="search_recents_clear">Verlauf leeren</string>
+    <string name="search_cat_beach">Strand</string>
+    <string name="search_cat_viewpoint">Aussichtspunkt</string>
+    <string name="search_cat_park">Park</string>
+    <string name="search_cat_cafe">Café</string>
+    <string name="search_cat_station">Bahnhof</string>
+    <string name="search_cat_water">Trinkwasser</string>
+    <string name="search_cat_toilets">Toilette</string>
+    <string name="search_none">Nichts gefunden. Prüfe die Schreibweise oder versuch ein anderes Wort.</string>
+    <string name="search_no_region">Die Suche geht, sobald du eine Region geladen hast.</string>
+    <string name="search_load_region">Region laden</string>
+</resources>
