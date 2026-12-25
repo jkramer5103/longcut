@@ -15,6 +15,9 @@ fn dist(a: P, b: P) -> f64 {
     (a.0 - b.0).hypot(a.1 - b.1)
 }
 
+/// Zum Nachprüfen mit anderen Zufallszahlen ändern; abgestimmt wurde mit 0.
+const FIRST: u64 = 0;
+
 struct Rng(u64);
 impl Rng {
     fn uniform(&mut self) -> f64 {
@@ -118,7 +121,7 @@ fn arrived(views: &[NavView]) -> usize {
 
 /// Zufälliger Stadtweg: Stücke von 25 bis 250 m mit Abzweigen von 40 bis 120°.
 fn city(rng: &mut Rng, n: usize) -> Vec<P> {
-    let (mut p, mut dir) = ((0.0, 0.0), rng.range(0.0, 6.28));
+    let (mut p, mut dir) = ((0.0, 0.0), rng.range(0.0, std::f64::consts::TAU));
     let mut out = vec![p];
     for _ in 0..n {
         let len = 25.0 * (10f64).powf(rng.uniform());
@@ -152,11 +155,12 @@ fn said(r: &Route, truth_m: &[f64], views: &[NavView], out: &mut Said, max_early
     }
 }
 
+/// Fehlalarme je Stunde und Anteil fehlender, doppelter, später Ansagen; Grenzen je Genauigkeit.
 fn normal(profile: Profile, speed: f64, runs: u64) {
     for acc in [5.0, 10.0, 15.0, 25.0] {
         let (mut s, mut alarms, mut secs, mut no_end, mut early_end) = (Said::default(), 0, 0, 0, 0);
         let mut err = vec![];
-        for seed in 0..runs {
+        for seed in FIRST..FIRST + runs {
             let mut rng = Rng(seed * 1000 + acc as u64);
             let pts = city(&mut rng, 14);
             let r = route(&pts, 1.05 * speed);
@@ -165,9 +169,6 @@ fn normal(profile: Profile, speed: f64, runs: u64) {
             truth.extend(stay(pts[pts.len() - 1], 40));
             let v = run(&mut Nav::new(r.clone(), profile, None), &fixes(&truth, acc, &mut rng));
             alarms += off(&v);
-            for (i, x) in v.iter().enumerate().filter(|(_, x)| x.events.contains(&NavEvent::OffRoute)) {
-                println!("   Fehlalarm seed {seed}: i {i} wahr {:.0} m {:.0} off {:.0}", truth_m[i], x.state.m, x.off_m);
-            }
             secs += v.len();
             said(&r, &truth_m, &v, &mut s, 60.0 * speed / 1.3);
             match v.iter().position(|v| v.state.arrived) {
@@ -181,6 +182,13 @@ fn normal(profile: Profile, speed: f64, runs: u64) {
             "{profile:?} {acc:>2} m: {:.1} h, falsch verlassen {alarms}, {s:?}, nicht angekommen {no_end}, zu früh {early_end}, Fehler entlang Median {:.0} m, 95 % {:.0} m",
             secs as f64 / 3600.0, err[err.len() / 2], err[err.len() * 95 / 100]
         );
+        let share = |n: usize| n as f64 / s.turns as f64;
+        let bad = acc > 15.0;
+        assert!(alarms as f64 / (secs as f64 / 3600.0) < 0.25);
+        assert!(share(s.missed) < if bad { 0.01 } else { 0.002 });
+        assert!(share(s.twice) < if bad { 0.01 } else { 0.001 });
+        assert!(share(s.late) < if bad { 0.03 } else { 0.01 });
+        assert!(early_end + no_end <= if bad { runs as usize / 20 } else { 1 });
     }
 }
 
@@ -189,20 +197,245 @@ fn normal_walk_and_ride() {
     normal(Profile::Foot, 1.35, 300);
     normal(Profile::Bike, 4.8, 300);
 }
+
+const LINE: [P; 4] = [(0.0, 0.0), (0.0, 400.0), (300.0, 400.0), (300.0, 900.0)];
+
 #[test]
-fn zz() {
-    for (seed, acc, to) in [(148u64, 25.0, 64), (283, 25.0, 54), (65, 15.0, 160)] {
-        let mut rng = Rng(seed * 1000 + acc as u64);
-        let pts = city(&mut rng, 14);
-        let r = route(&pts, 1.05 * 4.8);
-        println!("Schritte {:?}", r.steps.iter().map(|s| s.m as i32).collect::<Vec<_>>());
-        println!("Ecken {:?}", pts.iter().map(|s| (s.0 as i32, s.1 as i32)).collect::<Vec<_>>());
-        let truth = walk(&pts, 4.8);
-        let f = fixes(&truth, acc, &mut rng);
-        let v = run(&mut Nav::new(r, Profile::Bike, None), &f);
-        for i in to - 35..to {
-            let b = ((f[i].at[1] - ORIGIN[1]) * 111195.0 * 0.594, (f[i].at[0] - ORIGIN[0]) * 111195.0);
-            println!("Spur: {i} wahr {:.0} ({:.0},{:.0}) fix ({:.0},{:.0}) acc {:.0} v {:.1} b {:.0} m {:.0} off {:.0} brg {:.0}", i as f64 * 4.8, truth[i].0, truth[i].1, b.0, b.1, f[i].acc, f[i].speed.unwrap(), f[i].bearing.unwrap_or(-1.0), v[i].state.m, v[i].off_m, v[i].bearing);
+fn detour_and_return() {
+    let (mut lost, mut back, mut delay) = (0, 0, vec![]);
+    for seed in FIRST..FIRST + 200 {
+        let mut rng = Rng(seed);
+        let truth = walk(&[(0.0, 0.0), (0.0, 200.0), (-120.0, 200.0), (-120.0, 330.0), (0.0, 330.0), LINE[1], LINE[2], LINE[3]], 1.35);
+        let v = run(&mut Nav::new(route(&LINE, 1.35), Profile::Foot, None), &fixes(&truth, 8.0, &mut rng));
+        assert_eq!(off(&v), 1, "seed {seed}");
+        assert_eq!(count(&v, |e| *e == NavEvent::BackOnRoute), 1, "seed {seed}");
+        assert_eq!(arrived(&v), 1, "seed {seed}");
+        let at = |e: NavEvent| v.iter().position(|v| v.events.contains(&e)).unwrap();
+        let (l, b) = (at(NavEvent::OffRoute), at(NavEvent::BackOnRoute));
+        lost += l - 148; // Abzweig nach 200 m
+        back += b.abs_diff(422); // wieder auf der Route
+        delay.push(-truth[l].0);
+        assert!(v[l..b].iter().all(|v| v.off_route));
+    }
+    delay.sort_by(f64::total_cmp);
+    println!("Umweg: erkannt nach {} s, bei {:.0} m (höchstens {:.0} m), Rückkehr auf {} s genau", lost / 200, delay[100], delay[199], back / 200);
+}
+
+#[test]
+fn leaving_for_good() {
+    for (profile, speed, most) in [(Profile::Foot, 1.35, 75.0), (Profile::Bike, 4.8, 110.0), (Profile::Scooter, 5.0, 110.0)] {
+        for seed in FIRST..FIRST + 100 {
+            let truth = walk(&[(0.0, 0.0), (0.0, 250.0), (-900.0, 250.0)], speed);
+            let v = run(&mut Nav::new(route(&LINE, speed), profile, None), &fixes(&truth, 10.0, &mut Rng(seed)));
+            assert_eq!((off(&v), count(&v, |e| *e == NavEvent::BackOnRoute)), (1, 0), "{profile:?} {seed}");
+            let i = v.iter().position(|v| v.off_route).unwrap();
+            assert!(-truth[i].0 > 5.0 && -truth[i].0 < most, "{profile:?} {seed}: {}", truth[i].0);
+            assert!(v[i..].iter().all(|v| v.off_route) && !v[v.len() - 1].state.arrived);
+        }
+    }
+}
+
+#[test]
+fn two_minutes_without_gps() {
+    let mut worst: f64 = 0.0;
+    for seed in FIRST..FIRST + 200 {
+        let mut rng = Rng(seed);
+        let truth = [walk(&LINE, 1.35), stay(LINE[3], 30)].concat();
+        let mut f = fixes(&truth, 8.0, &mut rng);
+        let from = 150 + (rng.uniform() * 300.0) as usize;
+        // Die App schickt währenddessen alle 5 s einen leeren Fix.
+        for x in &mut f[from..from + 120] {
+            *x = Fix { at: [f64::NAN; 2], acc: f64::NAN, t: x.t, ..Fix::default() };
+        }
+        let f: Vec<Fix> = f.into_iter().enumerate().filter(|(i, x)| x.at[0].is_finite() || i % 5 == 0).map(|x| x.1).collect();
+        let v = run(&mut Nav::new(route(&LINE, 1.35), Profile::Foot, None), &f);
+        assert_eq!((count(&v, |e| *e == NavEvent::WeakGps), off(&v), arrived(&v)), (1, 0, 1), "seed {seed}");
+        let i = f.iter().position(|x| x.t >= T0 + (from as i64 + 125) * 1000).unwrap();
+        worst = worst.max((v[i].state.m - (f[i].t - T0) as f64 / 1000.0 * 1.35).abs());
+    }
+    println!("Ausfall: 5 s danach höchstens {worst:.0} m daneben");
+    assert!(worst < 45.0);
+}
+
+#[test]
+fn pause_in_a_cafe() {
+    let (mut walked, mut spread, mut alarms) = (0.0f64, 0.0f64, 0);
+    for seed in FIRST..FIRST + 100 {
+        let mut truth = walk(&LINE[..2], 1.35);
+        let before = truth.len();
+        truth.extend(stay((8.0, 400.0), 2400));
+        truth.extend(walk(&LINE[1..], 1.35));
+        truth.extend(stay(LINE[3], 30));
+        let v = run(&mut Nav::new(route(&LINE, 1.35), Profile::Foot, None), &fixes(&truth, 20.0, &mut Rng(seed)));
+        let (a, b) = (&v[before + 5], &v[before + 2400]);
+        walked = walked.max(b.state.walked_m - a.state.walked_m);
+        spread = v[before..before + 2400].iter().map(|v| (v.left_s - 800.0 / 1.35).abs()).fold(spread, f64::max);
+        alarms += off(&v);
+        assert_eq!(arrived(&v), 1, "seed {seed}");
+    }
+    println!("Café, 40 min bei 20 m: Restzeit höchstens {spread:.0} s daneben, {walked:.0} m Scheinstrecke, {alarms} Fehlalarme in 67 h");
+    assert!(spread < 180.0 && alarms <= 3);
+}
+
+#[test]
+fn round_trip() {
+    let ring: Vec<P> = (0..=36).map(|i| f64::to_radians(i as f64 * 10.0)).map(|a| (200.0 * a.sin(), 200.0 - 200.0 * a.cos())).collect();
+    let back: Vec<P> = ring.iter().rev().copied().collect();
+    let mut alarms = 0;
+    for seed in FIRST..FIRST + 100 {
+        let r = route(&ring, 1.35);
+        let truth = [walk(&ring, 1.35), stay(ring[0], 30)].concat();
+        let v = run(&mut Nav::new(r.clone(), Profile::Foot, None), &fixes(&truth, 12.0, &mut Rng(seed)));
+        let end = v.iter().position(|v| v.state.arrived).expect("angekommen");
+        assert!(end as f64 * 1.35 > r.len_m - 70.0, "seed {seed}: zu früh bei {end} s");
+        alarms += off(&v);
+        // Falsch herum gelaufen: verlassen, aber nicht gleich „angekommen“.
+        let half: Vec<P> = walk(&back, 1.35).into_iter().take(600).collect();
+        let v = run(&mut Nav::new(r, Profile::Foot, None), &fixes(&half, 12.0, &mut Rng(seed)));
+        assert_eq!((off(&v), arrived(&v)), (1, 0), "seed {seed}");
+    }
+    println!("Rundweg bei 12 m: {alarms} Fehlalarme in 26 h");
+    assert!(alarms <= 1);
+}
+
+#[test]
+fn hairpins_15_m_apart() {
+    let pts: Vec<P> = (0..16).map(|i| (if (i + 1) / 2 % 2 == 0 { 0.0 } else { 120.0 }, (i / 2) as f64 * 15.0)).collect();
+    for acc in [5.0, 10.0, 15.0] {
+        let (mut err, mut wrong, mut alarms) = (vec![], 0, 0);
+        for seed in FIRST..FIRST + 100 {
+            let r = route(&pts, 1.2);
+            let v = run(&mut Nav::new(r.clone(), Profile::Foot, None), &fixes(&walk(&pts, 1.2), acc, &mut Rng(seed)));
+            alarms += off(&v);
+            err.extend(v.iter().enumerate().take_while(|(_, v)| !v.state.arrived).map(|(i, v)| (v.state.m - i as f64 * 1.2).abs()));
+            wrong += v.iter().enumerate().any(|(i, v)| (v.state.m - i as f64 * 1.2).abs() > 130.0) as usize;
+        }
+        err.sort_by(f64::total_cmp);
+        println!("Serpentinen {acc} m: Median {:.0} m, 95 % {:.0} m, {wrong} von 100 zeitweise eine Kehre falsch, {alarms} Fehlalarme", err[err.len() / 2], err[err.len() * 95 / 100]);
+        assert!(err[err.len() * 95 / 100] < 45.0 && alarms <= 2 && wrong <= if acc > 10.0 { 10 } else { 2 });
+    }
+}
+
+#[test]
+fn there_and_back_on_the_same_street() {
+    let pts = [(0.0, 0.0), (600.0, 0.0), (0.0, 0.0)];
+    for early in [0.0, 25.0, 60.0, 250.0] {
+        for seed in FIRST..FIRST + 100 {
+            let r = route(&pts, 1.35);
+            let mut truth = walk(&[(0.0, 0.0), (600.0 - early, 0.0), (0.0, 0.0)], 1.35);
+            truth.extend(stay((0.0, 0.0), 30));
+            let v = run(&mut Nav::new(r, Profile::Foot, None), &fixes(&truth, 10.0, &mut Rng(seed)));
+            let end = v.iter().position(|v| v.state.arrived).unwrap_or_else(|| panic!("{early} {seed}: nie angekommen"));
+            assert!((end as f64) > truth.len() as f64 - 80.0, "{early} {seed}: zu früh");
+            assert!(v[..truth.len() / 2 - 55].iter().all(|v| v.state.m < 600.0), "{early} {seed}: zu früh auf dem Rückweg");
+            assert_eq!(off(&v), 0);
+        }
+    }
+}
+
+#[test]
+fn killed_and_resumed_anywhere() {
+    let mut rng = Rng(7);
+    let truth = walk(&[(0.0, 0.0), (0.0, 200.0), (-90.0, 200.0), (-90.0, 330.0), (0.0, 330.0), LINE[1], LINE[2], LINE[3]], 1.35);
+    let mut f = fixes(&truth, 12.0, &mut rng);
+    for x in &mut f[500..540] {
+        x.acc = 500.0;
+    }
+    let mut r = route(&LINE, 1.35);
+    r.pois = vec![poi(560.0, 180)];
+    let whole = run(&mut Nav::new(r.clone(), Profile::Foot, None), &f);
+    assert!(off(&whole) > 0 && count(&whole, |e| *e == NavEvent::WeakGps) == 1 && arrived(&whole) == 1);
+    for cut in 0..f.len() {
+        let mut nav = Nav::new(r.clone(), Profile::Foot, None);
+        run(&mut nav, &f[..cut]);
+        let saved = nav.view().map(|v| serde_json::to_string(&v.state).unwrap());
+        let mut nav = Nav::new(r.clone(), Profile::Foot, saved.map(|s| serde_json::from_str(&s).unwrap()));
+        for (v, w) in run(&mut nav, &f[cut..]).iter().zip(&whole[cut..]) {
+            assert_eq!(kinds(v), kinds(w), "Schnitt {cut}");
+            assert!((v.state.m - w.state.m).abs() < 1e-6 && (v.left_s - w.left_s).abs() < 1e-6 && v.off_route == w.off_route, "Schnitt {cut}");
+        }
+    }
+}
+fn kinds(v: &NavView) -> Vec<(u8, u32, u8)> {
+    v.events.iter().map(|e| match *e {
+        NavEvent::Turn { step, stage, .. } => (0, step, stage),
+        NavEvent::Poi { idx, .. } => (1, idx, 0),
+        NavEvent::OffRoute => (2, 0, 0),
+        NavEvent::BackOnRoute => (3, 0, 0),
+        NavEvent::WeakGps => (4, 0, 0),
+        NavEvent::Arrived => (5, 0, 0),
+    }).collect()
+}
+
+fn poi(m: f64, rank: u8) -> RoutePoi {
+    RoutePoi { at: ORIGIN, m, off_m: 10.0, kind: "viewpoint".into(), name: "Aussicht".into(), rank }
+}
+
+#[test]
+fn beautiful_points() {
+    let mut r = route(&LINE, 1.35);
+    // Bedeutend; direkt an der Ecke; zu nah am ersten; unbedeutend.
+    r.pois = vec![poi(250.0, 200), poi(400.0, 150), poi(300.0, 120), poi(1000.0, 40), poi(1100.0, 110)];
+    for seed in FIRST..FIRST + 50 {
+        let v = run(&mut Nav::new(r.clone(), Profile::Foot, None), &fixes(&walk(&LINE, 1.35), 8.0, &mut Rng(seed)));
+        let said: Vec<_> = v.iter().enumerate().flat_map(|(i, v)| v.events.iter().map(move |e| (i, e))).collect();
+        let pois: Vec<u32> = said.iter().filter_map(|(_, e)| if let NavEvent::Poi { idx, .. } = e { Some(*idx) } else { None }).collect();
+        assert_eq!(pois, [0, 4], "seed {seed}");
+        for (i, e) in &said {
+            if let NavEvent::Poi { dist_m, .. } = e {
+                assert!((5.0..80.0).contains(dist_m));
+                assert!(said.iter().all(|(j, t)| !matches!(t, NavEvent::Turn { .. }) || i.abs_diff(*j) >= 4), "seed {seed}");
+            }
+        }
+    }
+}
+
+#[test]
+fn remaining_time_follows_pace() {
+    let line = [(0.0, 0.0), (0.0, 3000.0)];
+    let v = run(&mut Nav::new(route(&line, 1.35), Profile::Foot, None), &fixes(&walk(&line, 0.9), 10.0, &mut Rng(3)));
+    let half = &v[v.len() / 2];
+    let real = v.len() as f64 / 2.0;
+    println!("Langsamer Geher: Rest {:.0} s, wirklich {real:.0} s", half.left_s);
+    assert!((half.left_s - real).abs() < 0.12 * real);
+}
+
+#[test]
+fn nonsense_is_survived() {
+    let mut rng = Rng(5);
+    let f = fixes(&walk(&LINE, 1.35), 8.0, &mut rng);
+    let bad = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 0.0, -5.0, 1e300, 91.0];
+    let pick = |r: &mut Rng| bad[(r.uniform() * bad.len() as f64) as usize];
+    let mut mixed = vec![];
+    for x in &f {
+        mixed.push(*x);
+        // Zeit bleibt sinnvoll, der Rest ist Unsinn.
+        mixed.push(Fix { at: [pick(&mut rng), pick(&mut rng)], acc: 8.0, t: x.t + 300, speed: Some(pick(&mut rng)), bearing: Some(pick(&mut rng)) });
+        // Ausreißer um 300 m
+        mixed.push(Fix { at: [x.at[0] + 0.0027, x.at[1]], t: x.t + 600, ..*x });
+    }
+    let v = run(&mut Nav::new(route(&LINE, 1.35), Profile::Foot, None), &mixed);
+    assert_eq!((off(&v), arrived(&v)), (0, 1));
+    // Uhr springt weit vor und wieder zurück.
+    let mut jumpy = f.clone();
+    jumpy[100].t = i64::MAX;
+    jumpy[200].t = i64::MIN;
+    let v = run(&mut Nav::new(route(&LINE, 1.35), Profile::Foot, None), &jumpy);
+    assert!(v.iter().all(|v| v.left_s.is_finite() && v.state.m.is_finite()));
+    assert_eq!(arrived(&v), 1);
+    // Leere und kaputte Routen, kaputter Zustand.
+    let mut empty = route(&LINE, 1.35);
+    (empty.line, empty.segs, empty.steps) = (vec![], vec![], vec![]);
+    let mut odd = route(&LINE, 1.35);
+    odd.steps[1].i = 9999;
+    odd.segs[0].dur_s = f32::NAN;
+    odd.pois = vec![poi(f64::NAN, 255), poi(-1e9, 255)];
+    let state = NavState { m: f64::NAN, pace: f64::NAN, said_step: u32::MAX, said_stage: 9, said_poi: u32::MAX, mark_m: f64::NAN, started: 1, last_t: i64::MAX, ..NavState::default() };
+    for r in [empty, odd] {
+        for s in [None, Some(state.clone())] {
+            let mut nav = Nav::new(r.clone(), Profile::Bike, s);
+            let _ = nav.view();
+            assert!(run(&mut nav, &mixed).iter().all(|v| v.state.m.is_finite() && v.left_s.is_finite()));
         }
     }
 }

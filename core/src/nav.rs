@@ -33,6 +33,8 @@ const POI_EVERY: f64 = 150.0;
 const POI_RANK: u8 = 100;
 /// Glättung des Fortschritts, Sekunden.
 const SMOOTH: f64 = 2.0;
+/// Darunter (m/s, geglättet) steht der Nutzer.
+const STILL: f64 = 0.4;
 /// Gewicht der Laufrichtung bei der Ortung.
 const COURSE: f64 = 2.5;
 
@@ -154,6 +156,13 @@ impl Nav {
             return Some(fix.at);
         }
 
+        // Der Ort wandert im Stehen, das gemessene Tempo nicht.
+        if let Some(v) = speed {
+            let old = s.speed.unwrap_or(v);
+            s.speed = Some(old + (v - old) * (1.0 - (-dt / 10.0).exp()));
+        }
+        let still = s.speed.is_some_and(|v| v < STILL);
+
         // Bewegungsrichtung: GPS-Kurs in Fahrt, sonst der Weg seit der letzten Marke.
         let heading = match (fix.bearing, speed) {
             (Some(b), Some(v)) if v > 1.0 && b.is_finite() => Some(b),
@@ -181,7 +190,7 @@ impl Nav {
                 s.peak_m = foot.m;
             } else {
                 // Glättet das Zittern (träger bei schlechtem GPS); nach Lücken zählt der neue Punkt voll.
-                let k = if s.last_at.is_none() { 1.0 } else { 1.0 - (-dt / SMOOTH).exp() };
+                let k = if s.last_at.is_none() { 1.0 } else { (1.0 - (-dt / SMOOTH).exp()) * if still { 0.1 } else { 1.0 } };
                 let guess = (s.m + forward).min(len);
                 s.m = guess + (foot.m - guess) * k;
                 s.peak_m = s.peak_m.max(s.m);
@@ -190,17 +199,29 @@ impl Nav {
             if was_off {
                 events.push(NavEvent::BackOnRoute);
             }
+        } else if still && !was_off {
+            s.off_since = None;
         } else if s.off_since.is_none() || (dt * 1000.0 > WEAK_MS as f64 && !was_off) {
             s.off_since = Some(fix.t);
-        } else if self.is_off() && !was_off {
-            events.push(NavEvent::OffRoute);
+        } else if !was_off {
+            // Parallel zur Route ist es eher GPS-Versatz als ein falscher Weg: die Frist läuft langsamer.
+            let parallel = foot.d < 1.5 * limit && heading.is_some_and(|h| turn(h, self.bearing_at(foot.m)).abs() < 35.0);
+            if parallel {
+                self.state.off_since = self.state.off_since.map(|o| o.saturating_add((dt * 650.0) as i64));
+            }
+            if self.is_off() {
+                events.push(NavEvent::OffRoute);
+            }
         }
 
-        self.measure(fix, hop, near && !jumped);
+        if !still {
+            self.measure(fix, hop, near && !jumped);
+        }
         if !near {
             return Some(fix.at);
         }
-        if len - self.state.m <= self.rule.arrive_m {
+        // Wer kurz davor stehen bleibt, ist da: Eingänge liegen selten genau am Routenende.
+        if len - self.state.m <= self.rule.arrive_m + if still { acc.min(15.0) } else { 0.0 } {
             self.state.arrived = true;
             events.push(NavEvent::Arrived);
         } else {
@@ -216,9 +237,9 @@ impl Nav {
         let s = &self.state;
         let v = self.speed_at(s.m) * s.pace;
         // Kurz neben der Route (Abkürzung an der Ecke) läuft der Fortschritt weiter.
-        let since = s.off_since.map_or(dt, |o| t.saturating_sub(o) as f64 / 1000.0).clamp(dt, 3600.0);
+        let since = s.off_since.filter(|_| !off).map_or(dt, |o| t.saturating_sub(o) as f64 / 1000.0).max(dt).min(3600.0);
         let ahead = s.m + v * dt.min(3600.0);
-        let wide = 6.0 + 0.7 * acc + v * since;
+        let wide = 8.0 + acc + v * since;
         let (lo, hi) = (s.m - 20.0 - acc - v * 1.5 * since, s.m + 30.0 + acc + v * 2.0 * since);
         let cost = |f: &Foot| {
             let gap = f.m - ahead;
@@ -237,8 +258,9 @@ impl Nav {
         // vor dem Wendepunkt umgedreht. Je weiter zurück, desto weiter darf der Sprung sein.
         let back = s.peak_m - here.m;
         if against && back > (1.5 * acc).max(20.0) && here.d <= limit {
+            let reach = if back < 100.0 { (4.0 * back + 60.0).min(200.0) } else { 4.0 * back + 60.0 };
             let next = self
-                .feet(at, s.peak_m, s.peak_m + 4.0 * back + 60.0)
+                .feet(at, s.peak_m, s.peak_m + reach)
                 .filter(|f| f.d <= here.d + 3.0 && along(f))
                 .min_by(|a, b| a.m.total_cmp(&b.m));
             if let Some(f) = next {
@@ -249,11 +271,18 @@ impl Nav {
             return (here, false);
         }
         // Neben der Route: ein naher Abschnitt voraus zählt nur in Laufrichtung (Rundwege rückwärts
-        // enden sonst sofort). Erst nach dem Verlassen auch weit entfernte Abschnitte.
-        let far = if off { self.len() } else { s.m + 300.0 };
-        self.feet(at, if off { 0.0 } else { s.m }, far)
-            .filter(|f| f.d <= limit * 0.5 && (along(f) || (off && (f.m - s.m).abs() < 150.0)))
-            .min_by(|a, b| (a.m - s.m).abs().total_cmp(&(b.m - s.m).abs()))
+        // enden sonst sofort) und nicht beim ersten Ausreißer. Nach dem Verlassen gilt die ganze Route.
+        if !off && since < 0.5 * self.rule.off_s {
+            return (here, false);
+        }
+        let score = |f: &Foot| {
+            let gap = f.m - s.m - v * since;
+            (f.d / (4.0 + acc / 1.5)).powi(2) + if gap < 0.0 { -3.0 * gap } else { gap } / 40.0
+        };
+        let (lo, hi) = if off { (0.0, self.len()) } else { (s.m, s.m + 300.0) };
+        self.feet(at, lo, hi)
+            .filter(|f| f.d <= limit * 0.6 && (along(f) || (off && (f.m - s.m).abs() < 150.0)))
+            .min_by(|a, b| score(a).total_cmp(&score(b)))
             .map_or((here, false), |f| (f, true))
     }
 
@@ -274,7 +303,7 @@ impl Nav {
         })
     }
 
-    /// Strecke und Tempo, in Schritten von mindestens `hop` Metern, damit Zittern nicht zählt.
+    /// Zurückgelegte Strecke und Tempo, in Schritten von mindestens `hop` Metern, damit Zittern nicht zählt.
     fn measure(&mut self, fix: Fix, hop: f64, steady: bool) {
         let m = self.state.m;
         let moved = self.state.last_at.map(|a| dist(a, fix.at));
