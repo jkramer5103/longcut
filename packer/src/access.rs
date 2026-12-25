@@ -26,11 +26,11 @@ pub mod place {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rules {
-    pub access: u8,
+    pub access: u16,
     pub class: Class,
     pub surface: Surface,
     pub sac: u8,
-    pub flags: u16,
+    pub flags: u32,
 }
 
 /// Wert eines Zugangsschlüssels, vom strengsten zum freiesten.
@@ -464,6 +464,13 @@ fn signs(tags: &Tags) -> Vec<(&'static str, &'static str)> {
     v
 }
 
+/// Zahl aus einem `maxspeed`-Wert in km/h.
+pub fn kmh(v: &str) -> Option<u32> {
+    let digits: String = v.chars().skip_while(|c| !c.is_ascii_digit()).take_while(char::is_ascii_digit).collect();
+    let n = digits.parse::<u32>().ok()?;
+    Some(if v.contains("mph") { (n * 1609 + 500) / 1000 } else { n })
+}
+
 fn class(highway: &str) -> Option<Class> {
     use Class::*;
     Some(match highway {
@@ -557,7 +564,7 @@ pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
         return None;
     }
 
-    let (mut bits, mut later, mut dest) = (0u8, true, false);
+    let (mut bits, mut later, mut dest) = (0u16, true, false);
     let mut any_later = false;
     for (back, shift) in [(false, 0), (true, 4)] {
         let (foot, d1) = w.foot(back);
@@ -590,7 +597,7 @@ pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
     }
 
     let mut flags = 0;
-    let mut set = |on: bool, f: u16| if on { flags |= f };
+    let mut set = |on: bool, f: u32| if on { flags |= f };
     set(later && any_later, flag::SCOOTER_LATER);
     let private = matches!(tag(tags, "service"), Some("driveway" | "drive-through" | "emergency_access")) || w.on(place::INDUSTRIAL) && class == Class::Service;
     set(dest || private && !opened, flag::DESTINATION);
@@ -628,9 +635,9 @@ pub fn ferry(tags: &Tags) -> Option<Rules> {
 }
 
 /// Bits, die an einem Knoten nicht vorbeikommen (Tor, Zaun, Drehkreuz).
-pub fn barrier(tags: &Tags) -> u8 {
-    const WHEELS: u8 = access::BIKE | access::SCOOTER | access::PUSH;
-    const ALL: u8 = access::FOOT | WHEELS;
+pub fn barrier(tags: &Tags) -> u16 {
+    const WHEELS: u16 = access::BIKE | access::SCOOTER | access::PUSH;
+    const ALL: u16 = access::FOOT | WHEELS;
     let Some(b) = tag(tags, "barrier").or_else(|| tag(tags, "entrance").or_else(|| tag(tags, "door")).map(|_| "door")) else { return 0 };
     let base = match b {
         // Durchgehende Hindernisse, an denen in OSM ein Weg nur versehentlich weiterläuft.
@@ -908,7 +915,7 @@ mod tests {
 
     #[test]
     fn barriers() {
-        const W: u8 = access::BIKE | access::SCOOTER | access::PUSH;
+        const W: u16 = access::BIKE | access::SCOOTER | access::PUSH;
         for (t, want) in [
             ("barrier=bollard", 0),
             ("barrier=gate", 0),

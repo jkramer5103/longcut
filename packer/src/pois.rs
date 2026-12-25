@@ -1,10 +1,11 @@
 //! Sehenswertes und Nützliches als Punkte, mit Bedeutung und ohne Dubletten.
 
+use crate::access::kmh;
 use crate::graph::rings;
-use crate::osm::{Osm, Tags, tag};
-use std::collections::HashMap;
-use longcut_core::cost::dist;
-use longcut_core::format::{Edge, Node, Poi, PoiKind, Raw, access};
+use crate::osm::{Bbox, Osm, Rel, Tags, tag};
+use std::collections::{HashMap, HashSet};
+use longcut_core::cost::{bearing, dist};
+use longcut_core::format::{Camera, Edge, Node, Poi, PoiKind, Raw, access, camera};
 use longcut_core::route::{deg, project};
 
 pub fn wants(t: &Tags) -> bool {
@@ -177,6 +178,93 @@ pub fn find(o: &Osm, raw: &mut Raw) {
     }
 }
 
+/// Straßenrichtung an einem Knoten, in Speicherreihenfolge des Wegs.
+fn along(o: &Osm, wanted: &HashSet<i64>) -> HashMap<i64, f32> {
+    let mut out = HashMap::new();
+    for w in o.ways.iter().filter(|w| tag(&w.tags, "highway").is_some()) {
+        for (i, id) in w.refs.iter().enumerate().filter(|(_, id)| wanted.contains(id)) {
+            let (a, b) = (o.coord(w.refs[i.saturating_sub(1)]), o.coord(w.refs[(i + 1).min(w.refs.len() - 1)]));
+            if let (Some(a), Some(b)) = (a.or(o.coord(*id)), b.or(o.coord(*id)))
+                && a != b
+            {
+                out.insert(*id, bearing(a, b));
+            }
+        }
+    }
+    out
+}
+
+/// Feste Blitzer aus `enforcement`-Relationen und `highway=speed_camera`, nach `lat` sortiert.
+pub fn cameras(o: &Osm, bbox: Bbox) -> Vec<Camera> {
+    let rels: Vec<&Rel> = o.rels.iter().filter(|r| tag(&r.tags, "type") == Some("enforcement")).collect();
+    let single: Vec<(i64, &Tags)> = o.nodes.iter().filter(|n| tag(&n.2, "highway") == Some("speed_camera")).map(|n| (n.0, &n.2)).collect();
+    let roads = along(o, &rels.iter().flat_map(|r| r.nodes.iter().map(|n| n.0)).chain(single.iter().map(|n| n.0)).collect());
+    let speed = |v: Option<&str>| v.and_then(kmh).filter(|&v| v < 255).map(|v| v as u8);
+    let own = |id: i64| o.nodes.binary_search_by_key(&id, |n| n.0).ok().and_then(|i| speed(tag(&o.nodes[i].2, "maxspeed")));
+    let off = |a: f32, b: f32| ((a - b + 540.0) % 360.0 - 180.0).abs();
+    let degrees = |d: f32| (d.round() as u16) % 360;
+    let [s, w, n, e] = bbox.map(|v| (v * 1e7) as i32);
+    let mut out: Vec<Camera> = vec![];
+    let mut add = |id: i64, dir: u16, speed: u8, kind: u8, from_rel: bool| {
+        let Some(p) = o.coord(id).filter(|p| p.lat >= s && p.lat <= n && p.lon >= w && p.lon <= e) else { return };
+        // Dasselbe Gerät steht oft zweimal in den Daten: als Punkt und in der Relation.
+        let twin = out.iter().any(|c| {
+            dist(deg(p), deg(Node { lat: c.lat, lon: c.lon })) < 30.0
+                && (!from_rel || c.kind == kind && (c.dir == dir || c.dir != camera::ANY_DIR && dir != camera::ANY_DIR && off(c.dir as f32, dir as f32) < 45.0))
+        });
+        if !twin {
+            out.push(Camera { lat: p.lat, lon: p.lon, dir, speed, kind });
+        }
+    };
+    let mut used = HashSet::new();
+    for r in &rels {
+        let is = |v: &str| tag(&r.tags, "enforcement").is_some_and(|x| x.split(';').any(|x| x.trim() == v));
+        let kind = if is("traffic_signals") {
+            camera::RED_LIGHT
+        } else if is("average_speed") {
+            camera::SECTION
+        } else if is("maxspeed") {
+            camera::FIXED
+        } else {
+            continue;
+        };
+        let role = |name: &str| r.nodes.iter().filter(|n| &*n.1 == name).map(|n| n.0).collect::<Vec<_>>();
+        let (from, to, device) = (role("from"), role("to"), role("device"));
+        used.extend(device.iter().copied());
+        // Die Abschnittskontrolle warnt an ihrem Anfang.
+        let at = match kind {
+            camera::SECTION if !from.is_empty() => from.clone(),
+            _ if device.is_empty() => to.clone(),
+            _ => device,
+        };
+        for id in at {
+            let target = to.first().copied().unwrap_or(id);
+            let dir = from.first().and_then(|&f| {
+                // Steht der Punkt selbst auf `from`, zeigt nur `to` die Richtung.
+                let (a, b) = (o.coord(f)?, o.coord(target)?);
+                (a != b).then(|| {
+                    let line = bearing(a, b);
+                    // Die Luftlinie sagt nur, welche Richtung der Straße gemeint ist.
+                    let road = roads.get(&id).or_else(|| roads.get(&target));
+                    degrees(road.map_or(line, |&d| if off(d, line) > 90.0 { (d + 180.0) % 360.0 } else { d }))
+                })
+            });
+            add(id, dir.unwrap_or(camera::ANY_DIR), speed(tag(&r.tags, "maxspeed")).or_else(|| own(id)).unwrap_or(0), kind, true);
+        }
+    }
+    for (id, t) in single.into_iter().filter(|c| !used.contains(&c.0)) {
+        // Gradangaben meinen die Blickrichtung der Kamera und sagen nichts über den überwachten Verkehr.
+        let dir = match (tag(t, "direction"), roads.get(&id)) {
+            (Some("forward"), Some(&d)) => degrees(d),
+            (Some("backward"), Some(&d)) => degrees(d + 180.0),
+            _ => camera::ANY_DIR,
+        };
+        add(id, dir, speed(tag(t, "maxspeed")).unwrap_or(0), camera::FIXED, false);
+    }
+    out.sort_by_key(|c| (c.lat, c.lon, c.dir));
+    out
+}
+
 /// Begehbare Kanten im Raster.
 struct Near {
     cells: HashMap<(i32, i32), Vec<(Node, Node)>>,
@@ -233,6 +321,25 @@ mod tests {
         let (a, c) = centroid(&[n(0, 0), n(0, 10_000), n(10_000, 10_000), n(10_000, 0), n(0, 0)]);
         assert_eq!(c, n(5000, 5000));
         assert!((a - 111.195f64.powi(2)).abs() < 1.0, "{a}");
+    }
+
+    #[test]
+    fn cameras_know_their_direction() {
+        let mut o = Osm::default();
+        let at = |lat, lon| Node { lat, lon };
+        // Straße West → Ost auf 53,5°; Gerät 1 steht daneben, 4 auf der Straße.
+        o.push_node(1, at(535_000_500, 100_002_000), &[]);
+        o.push_node(2, at(535_000_000, 99_990_000), &[]);
+        o.push_node(3, at(535_000_000, 100_000_000), &[]);
+        o.push_node(4, at(535_000_000, 100_020_000), &[("highway", "speed_camera"), ("direction", "backward"), ("maxspeed", "50")]);
+        o.push_node(5, at(535_000_100, 100_002_100), &[("highway", "speed_camera")]);
+        let tags = |t: &[(&str, &str)]| t.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect::<Tags>();
+        o.ways.push(crate::osm::Way { id: 7, tags: tags(&[("highway", "primary")]), refs: vec![2, 3, 4] });
+        let member = |id, role: &str| (id, role.into());
+        o.rels.push(Rel { id: 9, tags: tags(&[("type", "enforcement"), ("enforcement", "maxspeed"), ("maxspeed", "70")]), ways: vec![], nodes: vec![member(2, "from"), member(1, "device"), member(3, "to")] });
+        let c = cameras(&o, [53.0, 9.0, 54.0, 11.0]);
+        // Der doppelte Punkt 5 neben Gerät 1 fällt weg.
+        assert_eq!(c.iter().map(|c| (c.dir, c.speed, c.kind)).collect::<Vec<_>>(), [(270, 50, camera::FIXED), (90, 70, camera::FIXED)]);
     }
 
     #[test]

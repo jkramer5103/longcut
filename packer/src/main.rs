@@ -59,6 +59,7 @@ fn pack(id: &str, data: &Path, out: &Path) -> Res<()> {
         attribution: ATTRIBUTION.map(String::from).to_vec(),
     };
     pois::find(&o, &mut raw);
+    raw.cameras = pois::cameras(&o, bbox);
     eprintln!("Graph fertig, {:.0?}", t.elapsed());
 
     std::fs::create_dir_all(out)?;
@@ -101,7 +102,7 @@ fn stats(file: &Path) -> Res<()> {
         let c = |f: &dyn Fn(&Edge) -> bool| km(&|e| only(e) && f(e));
         println!("{name:14} {n:9} {:8.0} {:9.0} {:9.0} {:10.0} {:8.0} {:9.0}", c(&|_| true), c(&|e| rides(&foot, e)), c(&|e| rides(&bike, e)), c(&|e| rides(&scooter, e)), c(&|e| rides(&later, e)), c(&|e| e.access & (access::PUSH | access::PUSH << 4) != 0));
     };
-    for c in 0..=16 {
+    for c in 0..=17 {
         row(&format!("{:?}", Class::from_u8(c)), &|e| e.class == c);
     }
     row("gesamt", &|_| true);
@@ -116,13 +117,14 @@ fn stats(file: &Path) -> Res<()> {
         *kinds.entry(format!("{:?}", PoiKind::ALL[p.kind as usize])).or_default() += 1;
     }
     println!("Punkte: {kinds:?}");
+    println!("Abbiegeverbote {}, Blitzer {}, Wegweiser {}", g.bans().len(), g.cameras().len(), g.signs().len());
     let mut top: Vec<_> = g.pois().iter().collect();
     top.sort_by_key(|p| std::cmp::Reverse(p.rank));
     println!("Wichtigste: {}", top.iter().take(25).map(|p| format!("{} {}", g.string(p.name), p.rank)).collect::<Vec<_>>().join(", "));
     Ok(())
 }
 
-const FLAGS: [(&str, u16); 16] = [
+const FLAGS: [(&str, u32); 19] = [
     ("lit", flag::LIT),
     ("lit_known", flag::LIT_KNOWN),
     ("steps", flag::STEPS),
@@ -139,6 +141,9 @@ const FLAGS: [(&str, u16); 16] = [
     ("signal_a", flag::SIGNAL_A),
     ("promenade", flag::PROMENADE),
     ("scooter_later", flag::SCOOTER_LATER),
+    ("toll", flag::TOLL),
+    ("motorway_link", flag::MOTORWAY_LINK),
+    ("speed_assumed", flag::SPEED_ASSUMED),
 ];
 
 fn geojson(file: &Path, bbox: &str) -> Res<()> {
@@ -147,7 +152,7 @@ fn geojson(file: &Path, bbox: &str) -> Res<()> {
     let [s, w, n, e] = b[..] else { return Err("--bbox S,W,N,O".into()) };
     let ll = |p: &Node| [p.lon as f64 * 1e-7, p.lat as f64 * 1e-7];
     let inside = |p: &Node| (w..=e).contains(&ll(p)[0]) && (s..=n).contains(&ll(p)[1]);
-    let bits = |a: u8| [('F', access::FOOT), ('B', access::BIKE), ('S', access::SCOOTER), ('P', access::PUSH)].iter().filter(|x| a & x.1 != 0).map(|x| x.0).collect::<String>();
+    let bits = |a: u16| [('F', access::FOOT), ('B', access::BIKE), ('S', access::SCOOTER), ('P', access::PUSH)].iter().filter(|x| a & x.1 != 0).map(|x| x.0).collect::<String>();
     let mut out = vec![];
     for (i, x) in g.edges().iter().enumerate() {
         let line = g.line(i as u32, false);

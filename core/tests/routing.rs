@@ -55,7 +55,7 @@ fn city(bits: &[u32]) -> Raw {
                     up_dm: (b % 40) as u16,
                     down_dm: (b / 40 % 40) as u16,
                     class: if b % 13 == 0 { Class::Steps } else { Class::Residential } as u8,
-                    access: acc | back << 4,
+                    access: acc | back << access::BACK,
                     sac: if b % 17 == 0 { 4 } else { 0 },
                     flags: if b % 13 == 0 { flag::STEPS } else { 0 } | if b % 5 == 0 { flag::DANGER_FOOT } else { 0 } | if b % 2 == 0 { flag::LIT } else { 0 },
                     beauty: (b >> 8) as u8,

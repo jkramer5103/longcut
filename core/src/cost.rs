@@ -48,7 +48,7 @@ impl Ctx {
         }
     }
 
-    fn scooter(&self, e: &Edge, a: u8) -> bool {
+    fn scooter(&self, e: &Edge, a: u16) -> bool {
         a & access::SCOOTER != 0 || self.scooter_later && e.has(flag::SCOOTER_LATER) && a & access::BIKE != 0
     }
 

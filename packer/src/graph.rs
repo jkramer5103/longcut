@@ -8,7 +8,7 @@ use rayon::prelude::*;
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 use longcut_core::api::{Profile, Taste};
 use longcut_core::cost::{Ctx, bearing, dist};
-use longcut_core::format::{Class, Edge, Node, REV, Raw, access as bit, feat, flag};
+use longcut_core::format::{Ban, Class, Edge, Half, Node, REV, Raw, access as bit, feat, flag};
 use longcut_core::route::{deg, project};
 
 /// Längere Kanten werden geteilt, damit Merkmale und Höhen zur Stelle passen.
@@ -22,10 +22,13 @@ pub fn wants_way(t: &Tags) -> bool {
     tag(t, "highway").is_some() || is("man_made", &["pier"]) || is("route", &["ferry"]) || area_bits(t) != 0
 }
 pub fn wants_node(t: &Tags) -> bool {
-    ["barrier", "entrance", "door"].iter().any(|k| tag(t, k).is_some()) || signal(t) != 0
+    ["barrier", "entrance", "door"].iter().any(|k| tag(t, k).is_some()) || signal(t) != 0 || matches!(tag(t, "highway"), Some("speed_camera" | "motorway_junction"))
 }
 pub fn wants_rel(t: &Tags) -> bool {
-    area_bits(t) != 0 || tag(t, "route") == Some("ferry") && tag(t, "type") == Some("route") || tag(t, "type") == Some("multipolygon") && tag(t, "highway").is_some()
+    area_bits(t) != 0
+        || tag(t, "route") == Some("ferry") && tag(t, "type") == Some("route")
+        || tag(t, "type") == Some("multipolygon") && tag(t, "highway").is_some()
+        || tag(t, "type").is_some_and(|v| v == "enforcement" || v.starts_with("restriction"))
 }
 
 /// Nur intern: Land Hamburg.
@@ -205,7 +208,7 @@ struct Draft {
     /// Index in `Build::src`.
     src: u32,
     /// Bits, die hier nicht durchkommen (nur Verbindungsstücke an Toren).
-    block: u8,
+    block: u16,
     r: Rules,
     name: String,
     up: f64,
@@ -213,6 +216,8 @@ struct Draft {
 }
 
 struct Src<'a> {
+    /// OSM-Weg, 0 bei Flächenrelationen.
+    id: i64,
     tags: &'a Tags,
     ferry: bool,
     runs: Vec<Vec<i64>>,
@@ -222,7 +227,7 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
     let areas = Areas::new(o, bbox, land);
     let src = sources(o, land);
     eprintln!("{} Wege", src.len());
-    let (nodes, mut d) = drafts(o, &src);
+    let (nodes, index, mut d) = drafts(o, &src);
     eprintln!("{} Knoten, {} Kanten roh", nodes.len(), d.len());
     d.par_iter_mut().for_each(|e| {
         let s = &src[e.src as usize];
@@ -244,16 +249,72 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
     d.retain(|e| e.r.access != 0);
     names(&src, &mut d);
     climbs(&nodes, &mut d, env);
+    let drawn: Vec<u32> = d.iter().map(|e| e.src).collect();
     let mut raw = assemble(&nodes, d);
     islands(&mut raw);
-    let mut raw = compact(raw);
+    let (mut raw, node_to, edge_from) = compact(raw);
+    let way: Vec<i64> = edge_from.iter().map(|&i| src[drawn[i] as usize].id).collect();
+    let (bans, skipped) = restrictions(o, &raw, &way, &|id| index.get(&id).map(|&n| node_to[n as usize]).filter(|&n| n != u32::MAX));
+    eprintln!("{} Abbiegeverbote, {skipped} Relationen nicht abbildbar", bans.len());
+    raw.bans = bans;
     paint(&mut raw, env, model);
     raw
 }
 
+/// Art eines Abbiegeverbots fürs Auto: (nur erlaubte Richtung, Wenden).
+fn restriction(t: &Tags) -> Option<(bool, bool)> {
+    if !matches!(tag(t, "type"), Some("restriction" | "restriction:motorcar" | "restriction:motor_vehicle")) {
+        return None;
+    }
+    if tag(t, "except").is_some_and(|e| e.split(';').any(|v| matches!(v.trim(), "motorcar" | "motor_vehicle"))) {
+        return None;
+    }
+    // Bedingte Verbote gelten immer: lieber ein Umweg als ein verbotenes Abbiegen.
+    let v = ["restriction:motorcar", "restriction:motor_vehicle", "restriction", "restriction:conditional"].iter().find_map(|k| tag(t, k))?;
+    let v = v.split('@').next()?.trim();
+    (v.starts_with("only_") || v.starts_with("no_")).then(|| (v.starts_with("only_"), v.ends_with("u_turn")))
+}
+
+/// Verbote mit Knoten als `via`; zweiter Wert: Relationen, die so nicht abbildbar sind.
+fn restrictions(o: &Osm, raw: &Raw, way: &[i64], node: &dyn Fn(i64) -> Option<u32>) -> (Vec<Ban>, usize) {
+    let (mut out, mut skipped) = (vec![], 0);
+    for r in &o.rels {
+        let Some((only, uturn)) = restriction(&r.tags) else { continue };
+        let vias: Vec<i64> = r.nodes.iter().filter(|n| &*n.1 == "via").map(|n| n.0).collect();
+        // shortcut: `via` als Weg braucht Suchzustände über zwei Kanten; erst, wenn solche Stellen auffallen.
+        if vias.len() != 1 || r.ways.iter().any(|w| &*w.1 == "via") {
+            skipped += 1;
+            continue;
+        }
+        let Some(via) = node(vias[0]) else { continue };
+        let leaving: &[Half] = &raw.halves[raw.first[via as usize] as usize..raw.first[via as usize + 1] as usize];
+        let ids = |role: &str| r.ways.iter().filter(|w| &*w.1 == role).map(|w| w.0).collect::<Vec<_>>();
+        let (from, to) = (ids("from"), ids("to"));
+        let on = |list: &[i64], h: &Half| list.contains(&way[(h.edge & !REV) as usize]);
+        if !leaving.iter().any(|h| on(&from, h)) || !leaving.iter().any(|h| on(&to, h)) {
+            skipped += 1;
+            continue;
+        }
+        let shared = from.iter().any(|w| to.contains(w));
+        for f in leaving.iter().filter(|h| on(&from, h)) {
+            let arrive = f.edge ^ REV;
+            for h in leaving {
+                // Derselbe Weg als `from` und `to`: erst die Kante sagt, ob Wenden oder Geradeaus gemeint ist.
+                let meant = on(&to, h) && (!shared || (h.edge == f.edge) == uturn);
+                if meant != only {
+                    out.push(Ban { from: arrive, via, to: h.edge });
+                }
+            }
+        }
+    }
+    out.sort_unstable_by_key(|b| (b.from, b.to));
+    out.dedup_by_key(|b| (b.from, b.to));
+    (out, skipped)
+}
+
 /// Zugang eines Verbindungsstücks an einem Tor mit gesperrten Bits.
-fn gate(access: u8, block: u8) -> u8 {
-    let one = |a: u8| {
+fn gate(access: u16, block: u16) -> u16 {
+    let one = |a: u16| {
         let rides = a & (bit::BIKE | bit::SCOOTER);
         let mut k = a & !block;
         // Wo Fahren endet, Gehen aber weitergeht, wird geschoben.
@@ -262,7 +323,7 @@ fn gate(access: u8, block: u8) -> u8 {
         }
         k
     };
-    one(access & 15) | one(access >> 4) << 4
+    one(access & bit::DIR) | one(access >> bit::BACK & bit::DIR) << bit::BACK
 }
 
 fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
@@ -284,7 +345,7 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
             let tags = if access::ferry(&w.tags).is_some() { &w.tags } else { ferries.get(&w.id).copied().unwrap_or(&w.tags) };
             let ring = w.refs.first() == w.refs.last();
             if access::ferry(tags).is_some() && whole(&w.refs) && !long && !ring {
-                v.push(Src { tags, ferry: true, runs: vec![w.refs.clone()] });
+                v.push(Src { id: w.id, tags, ferry: true, runs: vec![w.refs.clone()] });
             }
             continue;
         }
@@ -293,19 +354,20 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
         }
         // Am Rand des Ausschnitts endet der Weg.
         let runs = w.refs.split(|&i| o.coord(i).is_none()).filter(|r| r.len() > 1).map(<[i64]>::to_vec).collect();
-        v.push(Src { tags: &w.tags, ferry: false, runs });
+        v.push(Src { id: w.id, tags: &w.tags, ferry: false, runs });
     }
     for r in &o.rels {
         if tag(&r.tags, "route").is_none() && rules(&r.tags, land, 0).is_some() {
             let runs = rings(r, o).into_iter().filter(|c| whole(c)).collect();
-            v.push(Src { tags: &r.tags, ferry: false, runs });
+            v.push(Src { id: 0, tags: &r.tags, ferry: false, runs });
         }
     }
     v
 }
 
-fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
-    let mut marks: HashMap<i64, (u8, u8)> = HashMap::new();
+/// Knoten, Zuordnung OSM-Knoten → Knoten und rohe Kanten.
+fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
+    let mut marks: HashMap<i64, (u16, u8)> = HashMap::new();
     for (id, _, t) in &o.nodes {
         let m = (barrier(t), signal(t));
         if m != (0, 0) {
@@ -364,7 +426,7 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
                     }
                     nodes.push(p);
                     let copy = nodes.len() as u32 - 1;
-                    if block != 15 {
+                    if block != bit::FOOT | bit::BIKE | bit::SCOOTER | bit::PUSH {
                         let mid = at(id, &mut nodes, &mut index, p);
                         d.push(new(copy, mid, vec![p, p], vec![0, 0], k, block));
                     }
@@ -413,7 +475,7 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
             }
         }
     }
-    (nodes, d)
+    (nodes, index, d)
 }
 
 /// Fähren als eine Kante je Überfahrt von Anleger zu Anleger: Jede Fährkante kostet eine Wartezeit,
@@ -798,7 +860,7 @@ fn islands(raw: &mut Raw) {
     }
     for (i, e) in raw.edges[..m].iter_mut().enumerate() {
         for (rev, shift) in [(0, 0), (1, 4)] {
-            let a = e.access >> shift & 15;
+            let a = e.access >> shift & bit::DIR;
             let [foot, bike, scooter, later] = [0, 1, 2, 3].map(|p| good[p][i][rev]);
             let mut k = a;
             if !foot {
@@ -817,7 +879,7 @@ fn islands(raw: &mut Raw) {
             if a & bit::BIKE != 0 && !later {
                 e.flags &= !flag::SCOOTER_LATER;
             }
-            e.access = e.access & !(15 << shift) | k << shift;
+            e.access = e.access & !(bit::DIR << shift) | k << shift;
         }
     }
 }
@@ -839,7 +901,8 @@ fn hilbert(mut x: u32, mut y: u32) -> u64 {
 }
 
 /// Wirft Unbenutzbares weg und sortiert Knoten und Kanten räumlich.
-fn compact(old: Raw) -> Raw {
+/// Dazu: neue Nummer je altem Knoten (`u32::MAX` = entfallen) und alte Nummer je neuer Kante.
+fn compact(old: Raw) -> (Raw, Vec<u32>, Vec<usize>) {
     let m = old.edges.len() - 1;
     let mut used = vec![false; old.nodes.len()];
     for e in old.edges[..m].iter().filter(|e| e.access != 0) {
@@ -869,14 +932,14 @@ fn compact(old: Raw) -> Raw {
         (a.min(b), a.max(b), i)
     });
     let mut raw = Raw { nodes: order.iter().map(|(_, i)| old.nodes[*i as usize]).collect(), strings: old.strings.clone(), ..Raw::default() };
-    for i in edges {
+    for &i in &edges {
         let e = old.edges[i];
         let geom = raw.geom.len() as u32;
         raw.geom.extend(&old.geom[e.geom as usize..old.edges[i + 1].geom as usize]);
         raw.edges.push(Edge { a: to[e.a as usize], b: to[e.b as usize], geom, ..e });
     }
     raw.link();
-    raw
+    (raw, to, edges)
 }
 
 /// Merkmale und Schönheit, an mehreren Punkten je Kante gemittelt.
@@ -909,5 +972,39 @@ fn paint(raw: &mut Raw, env: &Env, model: &Model) {
         if grand {
             e.flags |= flag::PROMENADE;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tags(t: &[(&str, &str)]) -> Tags {
+        t.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect()
+    }
+
+    /// Kreuzung an Knoten 0 mit vier Armen; Kante i gehört zum Weg 10 + i.
+    fn cross(kind: &str, from: i64, to: i64) -> Vec<(u32, u32)> {
+        let mut raw = Raw { nodes: vec![Node::default(); 5], ..Raw::default() };
+        for i in 0..4 {
+            raw.edges.push(Edge { a: 0, b: i + 1, ..Edge::default() });
+        }
+        raw.link();
+        let mut o = Osm::default();
+        let member = |id, role: &str| (id, role.into());
+        o.rels.push(Rel { id: 1, tags: tags(&[("type", "restriction"), ("restriction", kind)]), ways: vec![member(from, "from"), member(to, "to")], nodes: vec![member(100, "via")] });
+        let (bans, skipped) = restrictions(&o, &raw, &[10, 11, 12, 13], &|id| (id == 100).then_some(0));
+        assert_eq!(skipped, 0);
+        bans.iter().map(|b| (b.from & !REV, b.to & !REV)).collect()
+    }
+
+    #[test]
+    fn turn_restrictions() {
+        assert_eq!(cross("no_left_turn", 10, 11), [(0, 1)]);
+        assert_eq!(cross("only_straight_on", 10, 12), [(0, 0), (0, 1), (0, 3)]);
+        assert_eq!(cross("no_u_turn", 10, 10), [(0, 0)]);
+        assert!(restriction(&tags(&[("type", "restriction"), ("restriction", "no_left_turn"), ("except", "bus;motorcar")])).is_none());
+        assert!(restriction(&tags(&[("type", "restriction"), ("restriction:hgv", "no_left_turn")])).is_none());
+        assert_eq!(restriction(&tags(&[("type", "restriction"), ("restriction:conditional", "no_u_turn @ (Mo-Fr 07:00-09:00)")])), Some((false, true)));
     }
 }
