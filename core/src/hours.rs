@@ -1,0 +1,426 @@
+//! `opening_hours` aus OSM, offline ausgewertet. Verstanden werden die häufigen Formen; alles andere
+//! ergibt „unbekannt“, nie eine Vermutung.
+//!
+//! Zeiten sind Ortszeit: Unix-Sekunden plus der Versatz aus der Anfrage, ab hier in Minuten seit 1970.
+
+use crate::api::Open;
+
+const DAY: i64 = 1440;
+
+#[derive(Default, Debug)]
+struct Rule {
+    /// Zeiträume als Monat·100 + Tag, leer = das ganze Jahr.
+    dates: Vec<(u16, u16)>,
+    /// Einzelne Tage sind genannt: gilt auch an Feiertagen.
+    dated: bool,
+    /// Bit 0 = Montag.
+    days: u8,
+    holiday: bool,
+    /// Minuten ab Mitternacht, Ende bis 48:00; leer = geschlossen.
+    spans: Vec<(u16, u16)>,
+    /// Mit Komma angehängt: ergänzt, statt zu ersetzen.
+    add: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Tok {
+    Month(u16),
+    Day(u8),
+    Holiday,
+    Num(u16),
+    Time(u16),
+    Dash,
+    Comma,
+    Semi,
+    Colon,
+    Off,
+    Always,
+}
+
+fn lex(s: &str) -> Option<Vec<Tok>> {
+    let s = s.replace(['–', '—'], "-").to_ascii_lowercase();
+    let b = s.as_bytes();
+    let (mut i, mut out) = (0, vec![]);
+    let digits = |from: usize| from + b[from..].iter().take_while(|c| c.is_ascii_digit()).count();
+    while i < b.len() {
+        let c = b[i];
+        if c.is_ascii_digit() {
+            let j = digits(i);
+            let n: u16 = s[i..j].parse().ok()?;
+            if s[i..].starts_with("24/7") {
+                out.push(Tok::Always);
+                i += 4;
+            } else if b.get(j) == Some(&b':') && b.get(j + 1).is_some_and(u8::is_ascii_digit) {
+                let k = digits(j + 1);
+                let m: u16 = s[j + 1..k].parse().ok()?;
+                if j - i > 2 || k - j != 3 || m > 59 || n > 48 || n * 60 + m > 48 * 60 {
+                    return None;
+                }
+                out.push(Tok::Time(n * 60 + m));
+                i = k;
+            } else {
+                // Jahreszahlen und alles über 31 verstehen wir nicht.
+                if n == 0 || n > 31 {
+                    return None;
+                }
+                out.push(Tok::Num(n));
+                i = j;
+            }
+        } else if c.is_ascii_alphabetic() {
+            let j = i + b[i..].iter().take_while(|c| c.is_ascii_alphabetic()).count();
+            const DAYS: [&str; 7] = ["mo", "tu", "we", "th", "fr", "sa", "su"];
+            const MONTHS: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+            let w = &s[i..j];
+            out.push(if let Some(d) = DAYS.iter().position(|d| *d == w) {
+                Tok::Day(d as u8)
+            } else if let Some(m) = MONTHS.iter().position(|m| *m == w) {
+                Tok::Month(m as u16 + 1)
+            } else {
+                match w {
+                    "ph" => Tok::Holiday,
+                    "off" | "closed" => Tok::Off,
+                    _ => return None,
+                }
+            });
+            i = j;
+        } else {
+            match c {
+                b' ' => {}
+                b'-' => out.push(Tok::Dash),
+                b',' => out.push(Tok::Comma),
+                b';' => out.push(Tok::Semi),
+                b':' => out.push(Tok::Colon),
+                _ => return None,
+            }
+            i += 1;
+        }
+    }
+    Some(out)
+}
+
+fn parse(spec: &str) -> Option<Vec<Rule>> {
+    let t = lex(spec)?;
+    let at = |i: usize| t.get(i).copied();
+    let (mut i, mut add, mut rules) = (0, false, vec![]);
+    while i < t.len() {
+        let mut r = Rule { add, ..Rule::default() };
+        // „Jun 15-Sep 15“, „Apr-Oct“, „Dec 24-31“, „Jan 01,Dec 25“
+        while let Some(Tok::Month(m)) = at(i) {
+            i += 1;
+            let mut range = (m * 100 + 1, m * 100 + 31);
+            if let Some(Tok::Num(d)) = at(i) {
+                range = (m * 100 + d, m * 100 + d);
+                r.dated = true;
+                i += 1;
+            }
+            if at(i) == Some(Tok::Dash) {
+                i += 1;
+                match (at(i)?, at(i + 1)) {
+                    (Tok::Month(n), Some(Tok::Num(d))) => (range.1, i) = (n * 100 + d, i + 2),
+                    (Tok::Month(n), _) => (range.1, i) = (n * 100 + 31, i + 1),
+                    (Tok::Num(d), _) => (range.1, i) = (m * 100 + d, i + 1),
+                    _ => return None,
+                }
+            }
+            r.dates.push(range);
+            if at(i) == Some(Tok::Comma) && matches!(at(i + 1), Some(Tok::Month(_))) {
+                i += 1;
+            }
+        }
+        if !r.dates.is_empty() && at(i) == Some(Tok::Colon) {
+            i += 1;
+        }
+        loop {
+            match at(i) {
+                Some(Tok::Day(a)) => {
+                    let mut b = a;
+                    i += 1;
+                    if at(i) == Some(Tok::Dash) {
+                        let Some(Tok::Day(d)) = at(i + 1) else { return None };
+                        (b, i) = (d, i + 2);
+                    }
+                    let mut d = a;
+                    loop {
+                        r.days |= 1 << d;
+                        if d == b {
+                            break;
+                        }
+                        d = (d + 1) % 7;
+                    }
+                }
+                Some(Tok::Holiday) => (r.holiday, i) = (true, i + 1),
+                _ => break,
+            }
+            if at(i) == Some(Tok::Comma) && matches!(at(i + 1), Some(Tok::Day(_) | Tok::Holiday)) {
+                i += 1;
+            }
+        }
+        let every_day = r.days == 0 && !r.holiday;
+        match at(i) {
+            Some(Tok::Off) => i += 1,
+            Some(Tok::Always) => {
+                (r.holiday, i) = (true, i + 1);
+                r.spans.push((0, DAY as u16));
+            }
+            Some(Tok::Time(_)) => loop {
+                let (Some(Tok::Time(a)), Some(Tok::Dash), Some(Tok::Time(b))) = (at(i), at(i + 1), at(i + 2)) else { return None };
+                let end = if b > a { b } else { b + DAY as u16 };
+                if a >= DAY as u16 || end - a > DAY as u16 {
+                    return None;
+                }
+                r.spans.push((a, end));
+                i += 3;
+                if at(i) == Some(Tok::Comma) && matches!(at(i + 1), Some(Tok::Time(_))) {
+                    i += 1;
+                } else {
+                    break;
+                }
+            },
+            _ => return None,
+        }
+        if every_day {
+            r.days = 0x7f;
+        }
+        rules.push(r);
+        match at(i) {
+            None => break,
+            Some(Tok::Semi) => add = false,
+            Some(Tok::Comma) => add = true,
+            _ => return None,
+        }
+        i += 1;
+    }
+    (!rules.is_empty()).then_some(rules)
+}
+
+/// Tage seit 1970 → (Jahr, Monat, Tag), proleptisch gregorianisch.
+fn civil(z: i64) -> (i64, u16, u16) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = (doy - (153 * mp + 2) / 5 + 1) as u16;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 } as u16;
+    (yoe + era * 400 + i64::from(month <= 2), month, day)
+}
+
+/// Ostersonntag als Monat und Tag (gregorianisch).
+fn easter(y: i64) -> (u16, u16) {
+    let (a, b, c) = (y % 19, y / 100, y % 100);
+    let h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
+    let l = (32 + 2 * (b % 4) + 2 * (c / 4) - h - c % 4) % 7;
+    let n = h + l - 7 * ((a + 11 * h + 22 * l) / 451) + 114;
+    ((n / 31) as u16, (n % 31 + 1) as u16)
+}
+
+/// shortcut: nur die landesweiten Tage und die üblichen der beiden Startregionen (Hamburg, València);
+/// Ortsfeste fehlen. Mehr erst mit einem Feiertagsverzeichnis je Region im Paket.
+fn holiday(day: i64, country: &str) -> bool {
+    let (y, m, d) = civil(day);
+    let (em, ed) = easter(y);
+    // Tage seit Ostersonntag, gezählt über das Jahr des Tages.
+    let since = (0..=60).chain(-3..0).find(|k| {
+        let (_, mm, dd) = civil(day - k);
+        (mm, dd) == (em, ed)
+    });
+    let md = (m, d);
+    let everywhere = matches!(md, (1, 1) | (12, 25));
+    everywhere
+        || match country {
+            "DE" => matches!(md, (5, 1) | (10, 3) | (10, 31) | (12, 26)) || matches!(since, Some(-2 | 1 | 39 | 50)),
+            "ES" => {
+                matches!(md, (1, 6) | (3, 19) | (5, 1) | (8, 15) | (10, 9) | (10, 12) | (11, 1) | (12, 6) | (12, 8))
+                    || matches!(since, Some(-2 | 1))
+            }
+            _ => false,
+        }
+}
+
+/// Öffnungsintervalle eines Tags in Minuten seit 1970; `None` = unbekannt.
+fn day(rules: &[Rule], day: i64, country: &str) -> Option<Vec<(i64, i64)>> {
+    // Ohne Feiertagskalender ist eine Feiertagsregel nicht anwendbar.
+    if !matches!(country, "DE" | "ES") && rules.iter().any(|r| r.holiday && r.spans != [(0, DAY as u16)]) {
+        return None;
+    }
+    let (_, m, d) = civil(day);
+    let md = m * 100 + d;
+    let weekday = (day + 3).rem_euclid(7);
+    let special = holiday(day, country);
+    let mut out: Vec<(u16, u16)> = vec![];
+    let mut applied = false;
+    for r in rules {
+        let in_range = |&(a, b): &(u16, u16)| if a <= b { (a..=b).contains(&md) } else { md >= a || md <= b };
+        if !r.dates.is_empty() && !r.dates.iter().any(in_range) {
+            continue;
+        }
+        // An Feiertagen zählt nur, was sie ausdrücklich meint.
+        let on_weekday = r.days & (1 << weekday) != 0;
+        let fits = if special { r.holiday || r.dated && on_weekday } else { on_weekday };
+        if !fits {
+            continue;
+        }
+        applied = true;
+        if !r.add || r.spans.is_empty() {
+            out.clear();
+        }
+        out.extend(&r.spans);
+    }
+    if special && !applied {
+        return None;
+    }
+    let base = day * DAY;
+    Some(out.iter().map(|&(a, b)| (base + i64::from(a), base + i64::from(b))).collect())
+}
+
+/// Stand zur Zeit `unix` und nächster Wechsel als Ortszeit `JJJJ-MM-TTThh:mm`.
+pub fn status(spec: &str, unix: i64, tz_s: i32, country: &str) -> (Open, Option<String>) {
+    const UNKNOWN: (Open, Option<String>) = (Open::Unknown, None);
+    let Some(rules) = parse(spec) else { return UNKNOWN };
+    let now = unix.saturating_add(i64::from(tz_s)).div_euclid(60);
+    let today = now.div_euclid(DAY);
+    // Gestern wegen der Nächte, danach gut eine Woche für den nächsten Wechsel.
+    let days: Vec<_> = (today - 1..=today + 8).map(|d| day(&rules, d, country)).collect();
+    let mut spans: Vec<(i64, i64)> = days.iter().flatten().flatten().copied().collect();
+    spans.sort_unstable();
+    let mut merged: Vec<(i64, i64)> = vec![];
+    for (a, b) in spans {
+        match merged.last_mut() {
+            Some(l) if a <= l.1 => l.1 = l.1.max(b),
+            _ => merged.push((a, b)),
+        }
+    }
+    let open = merged.iter().find(|s| s.0 <= now && now < s.1);
+    // Ist heute unbekannt, zählt nur eine Nacht von gestern; ist gestern unbekannt, sind die
+    // frühen Stunden offen, solange heute nichts sagt.
+    if open.is_none() && (days[1].is_none() || days[0].is_none() && now - today * DAY < 6 * 60) {
+        return UNKNOWN;
+    }
+    let change = match open {
+        Some(s) => Some(s.1).filter(|end| *end < (today + 8) * DAY),
+        None => merged.iter().map(|s| s.0).find(|start| *start > now),
+    };
+    // Ein unbekannter Tag dazwischen (oder genau am Wechsel) macht den Zeitpunkt wertlos.
+    let change = change.filter(|c| (today + 1..=c.div_euclid(DAY)).all(|d| days[(d - today + 1) as usize].is_some()));
+    let text = change.map(|c| {
+        let (y, m, d) = civil(c.div_euclid(DAY));
+        let t = c.rem_euclid(DAY);
+        format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}", t / 60, t % 60)
+    });
+    (if open.is_some() { Open::Open } else { Open::Closed }, text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ortszeit als Unix-Sekunden bei Versatz 0.
+    fn at(y: i64, m: u16, d: u16, h: i64, min: i64) -> i64 {
+        let day = (-1000..40_000).find(|z| civil(*z) == (y, m, d)).unwrap();
+        day * 86400 + h * 3600 + min * 60
+    }
+
+    fn check(spec: &str, t: i64, open: Open, next: &str) {
+        let got = status(spec, t, 0, "DE");
+        assert_eq!((got.0, got.1.as_deref().unwrap_or("")), (open, next), "{spec} @ {:?}", civil(t / 86400));
+    }
+
+    use Open::{Closed as C, Open as O, Unknown as U};
+
+    #[test]
+    fn calendar() {
+        assert_eq!(civil(0), (1970, 1, 1));
+        assert_eq!(civil(20_812), (2026, 12, 25));
+        assert_eq!((easter(2026), easter(2027), easter(2038)), ((4, 5), (3, 28), (4, 25)));
+        // Karfreitag, Ostermontag, Himmelfahrt 2026.
+        for (m, d) in [(4, 3), (4, 6), (5, 14), (5, 25)] {
+            assert!(holiday(at(2026, m, d, 0, 0) / 86400, "DE"), "{m}-{d}");
+        }
+        assert!(!holiday(at(2026, 4, 2, 0, 0) / 86400, "DE") && !holiday(at(2026, 5, 14, 0, 0) / 86400, "ES"));
+    }
+
+    #[test]
+    fn common_forms() {
+        // 2026-12-21 ist ein Montag.
+        let mo = |h, m| at(2026, 12, 14, h, m);
+        let week = "Mo-Fr 09:00-18:00";
+        check(week, mo(8, 59), C, "2026-12-14T09:00");
+        check(week, mo(9, 0), O, "2026-12-14T18:00");
+        check(week, mo(18, 0), C, "2026-12-15T09:00");
+        check(week, at(2026, 12, 19, 12, 0), C, "2026-12-21T09:00");
+        let lunch = "Mo-Fr 09:00-13:00,16:00-20:00; Sa 10:00-14:00; Su off";
+        check(lunch, mo(14, 0), C, "2026-12-14T16:00");
+        check(lunch, at(2026, 12, 19, 11, 0), O, "2026-12-19T14:00");
+        check("Mo-Fr 9:00 - 18:00, Sa 10:00-14:00", at(2026, 12, 19, 11, 0), O, "2026-12-19T14:00");
+        check("Mo,We,Fr 09:00-12:00", at(2026, 12, 15, 10, 0), C, "2026-12-16T09:00");
+        check("10:00-22:00", at(2026, 12, 20, 21, 0), O, "2026-12-20T22:00");
+        check("24/7", mo(3, 0), O, "");
+        check("Mo-Su 00:00-24:00", mo(3, 0), O, "");
+        check("Mo-Su off", mo(3, 0), C, "");
+    }
+
+    #[test]
+    fn past_midnight() {
+        let bar = "Fr,Sa 18:00-02:00";
+        check(bar, at(2026, 12, 19, 1, 0), O, "2026-12-19T02:00");
+        check(bar, at(2026, 12, 20, 1, 0), O, "2026-12-20T02:00");
+        check(bar, at(2026, 12, 20, 3, 0), C, "");
+        check("Mo-Su 18:00-26:00", at(2026, 12, 15, 1, 30), O, "2026-12-15T02:00");
+        // Ruhetag danach lässt die Nacht von gestern stehen.
+        check("Mo-Su 20:00-03:00; Tu off", at(2026, 12, 15, 1, 0), O, "2026-12-15T03:00");
+    }
+
+    #[test]
+    fn months_and_dates() {
+        let summer = "Apr-Sep 10:00-20:00; Oct-Mar 10:00-17:00";
+        check(summer, at(2026, 7, 6, 19, 0), O, "2026-07-06T20:00");
+        check(summer, at(2026, 12, 14, 19, 0), C, "2026-12-15T10:00");
+        check("Jun 15-Sep 15: Mo-Su 10:00-19:00", at(2026, 6, 14, 12, 0), C, "2026-06-15T10:00");
+        check("Nov-Feb Sa,Su 11:00-16:00", at(2026, 1, 10, 12, 0), O, "2026-01-10T16:00");
+        check("Mo-Sa 10:00-20:00; Dec 24 10:00-14:00; Dec 25 off", at(2026, 12, 24, 15, 0), C, "");
+        check("Mo-Sa 10:00-20:00; Dec 25 off", at(2026, 12, 25, 12, 0), C, "");
+        // Der 26.12. ist ein Samstag: die Werktagsregel zum Datum gilt da nicht.
+        check("Mo-Sa 10:00-20:00; Dec 24-31 Mo-Fr 10:00-14:00", at(2026, 12, 26, 12, 0), U, "");
+    }
+
+    #[test]
+    fn holidays() {
+        let xmas = at(2026, 12, 25, 12, 0);
+        check("Mo-Sa 09:00-20:00", xmas, U, "");
+        check("Mo-Sa 09:00-20:00; PH off", xmas, C, "2026-12-28T09:00");
+        check("Mo-Sa 09:00-20:00; Su,PH 10:00-13:00", xmas, O, "2026-12-25T13:00");
+        check("24/7", xmas, O, "");
+        check("24/7; PH off", xmas, C, "2026-12-27T00:00");
+        // Am Vortag: der Wechsel hinter dem unbekannten Tag wird nicht behauptet.
+        check("Mo-Sa 09:00-20:00", at(2026, 12, 24, 21, 0), C, "");
+        // In einem Land ohne Kalender ist jede Feiertagsregel unbekannt.
+        assert_eq!(status("Mo-Fr 09:00-17:00; PH off", at(2026, 7, 6, 12, 0), 0, "US").0, U);
+    }
+
+    #[test]
+    fn offset_is_applied() {
+        let utc = at(2026, 12, 14, 8, 30);
+        assert_eq!(status("Mo 09:00-10:00", utc, 0, "DE").0, C);
+        assert_eq!(status("Mo 09:00-10:00", utc, 3600, "DE"), (O, Some("2026-12-14T10:00".into())));
+    }
+
+    #[test]
+    fn anything_else_is_unknown() {
+        for s in [
+            "", "Mo-Fr", "09:00+", "Mo-Fr 09:00-18:00+", "sunrise-sunset", "Mo-Fr 09:00-sunset", "\"nach Vereinbarung\"",
+            "Mo-Fr 09:00-18:00 \"Küche bis 17 Uhr\"", "Su[1] 10:00-12:00", "week 1-10 Mo 10:00-12:00", "2026 Mo 10:00-12:00",
+            "Mo-Fr 09:00-18:00 || Sa 10:00-12:00", "SH off", "by appointment", "Mo-Fr 25:99-26:00", "24/8", "Mo-Fr 09-18",
+            "Mo-Fr 09:00", "Mo- 09:00-18:00", "Apr- 09:00-18:00", ";;;", ",", "Mo-Fr 09:00-18:00,", "💥", "Mo 99999:00-1:00",
+        ] {
+            let got = status(s, at(2026, 12, 14, 12, 0), 0, "DE");
+            if s == "Mo-Fr 09:00-18:00," {
+                assert_eq!(got.0, O, "Komma am Ende");
+            } else {
+                assert_eq!(got, (U, None), "{s}");
+            }
+        }
+        let long = "Mo 10:00-12:00;".repeat(5000);
+        status(&long, i64::MAX, i32::MIN, "DE");
+    }
+}

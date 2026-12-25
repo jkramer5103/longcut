@@ -210,6 +210,8 @@ pub struct SearchReq {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Hit {
+    /// Kennung für `place`; nur bei Einträgen mit Einzelheiten.
+    pub id: Option<String>,
     pub name: String,
     /// Ort oder Stadtteil, sonst leer.
     pub area: String,
@@ -217,6 +219,67 @@ pub struct Hit {
     pub kind: String,
     pub at: LatLon,
     pub dist_m: Option<f64>,
+}
+
+// ---- Orte ----
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct PlacesReq {
+    /// Die nächsten zuerst.
+    pub at: LatLon,
+    /// Süd, West, Nord, Ost.
+    pub bbox: Option<[f64; 4]>,
+    /// Kategorie (`cafe`, `fuel`, `shop`) oder OSM-Wert (`books`, `shop=books`), leer = alle.
+    pub cat: String,
+    /// Nur, was zu dieser Unix-Zeit sicher offen ist.
+    pub open_at: Option<i64>,
+    /// Zeit, für die `open` berechnet wird; ohne sie gilt `open_at`.
+    pub time: Option<i64>,
+    /// Versatz der Ortszeit zu UTC in Sekunden.
+    pub tz_s: i32,
+    pub limit: u32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct PlaceReq {
+    pub id: String,
+    pub time: Option<i64>,
+    pub tz_s: i32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Open {
+    Open,
+    Closed,
+    Unknown,
+}
+
+/// Leere Texte: in OSM nicht angegeben.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct Place {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    /// OSM-Art, etwa `shop=books`.
+    pub sub: String,
+    pub area: String,
+    pub at: LatLon,
+    pub dist_m: Option<f64>,
+    pub addr: String,
+    pub brand: String,
+    pub opening_hours: String,
+    pub phone: String,
+    /// Beginnt immer mit `http://` oder `https://`.
+    pub website: String,
+    /// `yes`, `limited`, `no` oder leer.
+    pub wheelchair: String,
+    /// Nur, wenn die Anfrage eine Zeit nennt.
+    pub open: Option<Open>,
+    /// Nächster Wechsel offen/zu in Ortszeit, `JJJJ-MM-TTThh:mm`.
+    pub next: Option<String>,
 }
 
 // ---- Führung ----
