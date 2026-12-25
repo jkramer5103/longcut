@@ -244,7 +244,7 @@ class GuideService : Service() {
     private fun notification(s: GuideState?): Notification {
         val open = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         val b = Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_route)
+            .setSmallIcon(R.drawable.ic_mark)
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
