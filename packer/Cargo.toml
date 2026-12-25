@@ -7,3 +7,8 @@ publish.workspace = true
 
 [dependencies]
 umweg-core.workspace = true
+osmpbf = "0.3"
+rayon = "1"
+tiff = "0.11"
+serde.workspace = true
+serde_json.workspace = true

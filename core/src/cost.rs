@@ -1,0 +1,175 @@
+//! Zeit und „Unlust“ je Wegstück. Die Unlust enthält Schönheit, Sicherheit und Tageszeit.
+
+use crate::api::{Profile, Taste};
+use crate::format::{Class, Edge, Surface, access, feat, flag};
+use crate::sun;
+
+/// Alles, was für eine Anfrage feststeht.
+#[derive(Clone, Debug)]
+pub struct Ctx {
+    pub profile: Profile,
+    pub taste: Taste,
+    pub night: bool,
+    /// 0 = Schatten egal, 1 = volle Hitze (Sonne hoch am Himmel).
+    pub heat: f32,
+    /// 0..=1 rund um den Sonnenuntergang.
+    pub golden: f32,
+    pub sun_az: f32,
+    pub sun_alt: f32,
+}
+
+/// Kosten in einer Richtung.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Cost {
+    /// Echte Dauer in Sekunden.
+    pub t: f32,
+    /// Dauer mit Sicherheitsaufschlag; danach sucht „Direkt“.
+    pub safe: f32,
+    /// Unlust in Sekunden: `t · (1 − Schönheit)` plus Aufschläge.
+    pub pain: f32,
+}
+
+impl Ctx {
+    pub fn new(profile: Profile, taste: Taste, unix: i64, at: [f64; 2]) -> Ctx {
+        let (az, alt) = sun::position(unix, at[0], at[1]);
+        let (_, later) = sun::position(unix + 600, at[0], at[1]);
+        Ctx {
+            profile,
+            taste,
+            night: alt < -4.0,
+            // Die Sonnenhöhe ersetzt das Wetter: über 35° steht sie hier nur im Sommerhalbjahr.
+            heat: ((alt as f32 - 35.0) / 20.0).clamp(0.0, 1.0),
+            golden: if later < alt { (1.0 - (alt as f32 - 3.0).abs() / 8.0).max(0.0) } else { 0.0 },
+            sun_az: az as f32,
+            sun_alt: alt as f32,
+        }
+    }
+
+    /// Nur schiebend möglich?
+    pub fn pushes(&self, e: &Edge, rev: bool) -> bool {
+        let a = e.access(rev);
+        match self.profile {
+            Profile::Foot => false,
+            Profile::Bike => a & access::BIKE == 0,
+            Profile::Scooter => a & access::SCOOTER == 0,
+        }
+    }
+
+    pub fn allowed(&self, e: &Edge, rev: bool) -> bool {
+        let a = e.access(rev);
+        // Ab `demanding_mountain_hiking` braucht es Trittsicherheit: nie vorschlagen.
+        e.sac <= 2
+            && match self.profile {
+                Profile::Foot => a & access::FOOT != 0,
+                Profile::Bike => a & (access::BIKE | access::PUSH) != 0,
+                Profile::Scooter => a & (access::SCOOTER | access::PUSH) != 0,
+            }
+    }
+
+    /// Schatten 0..=1 bei aktuellem Sonnenstand; `bearing` ist die Wegrichtung in Grad.
+    pub fn shade(&self, e: &Edge, bearing: f32) -> f32 {
+        let tree = e.f[feat::TREE_SHADE] as f32 / 255.0;
+        if self.sun_alt <= 0.0 {
+            return 1.0;
+        }
+        // Schattenlänge quer zur Straße, gemessen in Straßenbreiten.
+        let ratio = e.f[feat::CANYON] as f32 / 128.0;
+        let across = (self.sun_az - bearing).to_radians().sin().abs();
+        let house = (ratio * across / self.sun_alt.to_radians().tan()).min(1.0);
+        tree.max(house)
+    }
+
+    /// Persönliche Schönheit 0..=1.
+    pub fn beauty(&self, e: &Edge, bearing: f32) -> f32 {
+        let f = |i: usize| e.f[i] as f32 / 255.0;
+        let mut s = e.beauty as f32 / 255.0;
+        for (i, w) in self.taste.0.iter().enumerate() {
+            if *w != 0.0 {
+                s += 0.35 * w * f(i);
+            }
+        }
+        if self.heat > 0.0 {
+            s += 0.3 * self.heat * (self.shade(e, bearing) - 0.5);
+        }
+        s += self.golden * 0.25 * f(feat::VIEW).max(f(feat::SEA));
+        if self.night {
+            // Landschaft ist kaum zu sehen; Licht und Leben zählen.
+            s = 0.35 * s + 0.2 * f(feat::LIVELY) + 0.15 * f(feat::HISTORIC) + if e.has(flag::LIT) { 0.2 } else { 0.0 };
+        }
+        s.clamp(0.0, 1.0)
+    }
+
+    pub fn cost(&self, e: &Edge, rev: bool, bearing: f32) -> Option<Cost> {
+        if !self.allowed(e, rev) {
+            return None;
+        }
+        let push = self.pushes(e, rev);
+        let t = self.seconds(e, rev, push);
+        let mut extra = 0.0; // Aufschlag, gilt für alle Routenarten
+        if e.has(if self.profile == Profile::Foot { flag::DANGER_FOOT } else { flag::DANGER_BIKE }) && !push {
+            extra += 6.0;
+        }
+        if e.has(flag::DESTINATION) {
+            extra += 1.0;
+        }
+        if push {
+            extra += 0.3;
+        }
+        if e.has(flag::STEPS) && self.profile != Profile::Foot {
+            extra += 3.0;
+        }
+        if self.night && !e.has(flag::LIT) {
+            let remote = e.f[feat::REMOTE];
+            let wild = matches!(Class::from_u8(e.class), Class::Path | Class::Track | Class::Bridleway | Class::Steps);
+            extra += if wild && remote > 50 || e.sac > 0 { 12.0 } else if remote > 50 { 2.0 } else { 0.6 };
+        }
+        let mut pain = 1.0 - self.beauty(e, bearing);
+        if e.has(flag::STEPS) && self.profile == Profile::Foot {
+            pain += 0.1;
+        }
+        Some(Cost { t, safe: t * (1.0 + extra), pain: t * (pain + extra) })
+    }
+
+    fn seconds(&self, e: &Edge, rev: bool, push: bool) -> f32 {
+        let m = e.len_dm as f32 / 10.0;
+        let (up, down) = if rev { (e.down_dm, e.up_dm) } else { (e.up_dm, e.down_dm) };
+        let (up, down) = (up as f32 / 10.0, down as f32 / 10.0);
+        let class = Class::from_u8(e.class);
+        let s = |v: Surface| e.surface == v as u8;
+        let wait = if e.has(if rev { flag::SIGNAL_A } else { flag::SIGNAL_B }) { 10.0 } else { 0.0 };
+        if class == Class::Ferry {
+            return m / 4.0 + 600.0;
+        }
+        if self.profile == Profile::Foot || push {
+            let v = if e.has(flag::STEPS) { 0.75 } else if s(Surface::Sand) { 0.95 } else if s(Surface::Ground) || s(Surface::Gravel) { 1.25 } else { 1.35 };
+            let v = if push { v * if e.has(flag::STEPS) { 0.5 } else { 0.85 } } else { v };
+            // Naismith/Langmuir: 6 s je Höhenmeter hinauf, steil hinab ebenfalls langsamer.
+            let steep = if down > 0.12 * m { 3.0 * (down - 0.12 * m) } else { 0.0 };
+            return m / v + 6.0 * up + steep + wait;
+        }
+        let v = match class {
+            Class::Cycleway | Class::Tertiary | Class::Secondary | Class::Primary => 5.0,
+            Class::Path | Class::Footway | Class::Bridleway | Class::Track => 3.9,
+            Class::Pedestrian | Class::LivingStreet | Class::Corridor => 2.8,
+            Class::Service => 4.0,
+            _ => 4.6,
+        };
+        let (rough, climb) = if self.profile == Profile::Bike { (1.0, 7.0) } else { (1.6, 3.0) };
+        let slow = if s(Surface::Sand) { 1.0 + 1.2 * rough } else if s(Surface::Ground) || s(Surface::Gravel) { 1.0 + 0.3 * rough } else if s(Surface::Cobble) { 1.0 + 0.3 * rough } else if s(Surface::Compacted) { 1.08 } else { 1.0 };
+        m / v * slow + climb * up + wait
+    }
+}
+
+/// Richtung von a nach b in Grad.
+pub fn bearing(a: crate::format::Node, b: crate::format::Node) -> f32 {
+    let k = (a.lat as f64 * 1e-7).to_radians().cos();
+    let (dy, dx) = ((b.lat - a.lat) as f64, (b.lon as f64 - a.lon as f64) * k);
+    dx.atan2(dy).to_degrees().rem_euclid(360.0) as f32
+}
+
+/// Entfernung in Metern (ebene Näherung, für Regionen genau genug).
+pub fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
+    let k = ((a[0] + b[0]) / 2.0).to_radians().cos();
+    let (dy, dx) = ((a[0] - b[0]) * 111_195.0, (a[1] - b[1]) * 111_195.0 * k);
+    dy.hypot(dx)
+}

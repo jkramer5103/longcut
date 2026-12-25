@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc c408f2e0ceb060c431e7880fe28db7b2b4da74f41ac0f323ed71c00c5f3db5fe # shrinks to g = Sub { arcs: [Arc { from: 3, to: 1, t: 48.0, safe: 48.0, pain: 0.0, id: 0 }, Arc { from: 0, to: 3, t: 37.0, safe: 37.0, pain: 0.0, id: 1 }, Arc { from: 1, to: 2, t: 50.0, safe: 50.0, pain: 0.0, id: 2 }, Arc { from: 3, to: 2, t: 1.0, safe: 1.0, pain: 28.0, id: 3 }, Arc { from: 2, to: 4, t: 34.0, safe: 34.0, pain: 0.0, id: 4 }, Arc { from: 3, to: 1, t: 1.0, safe: 1.0, pain: 14.0, id: 5 }], fwd: Csr { first: [0, 1, 2, 3, 6, 6], arc: [1, 2, 4, 0, 3, 5] }, bwd: Csr { first: [0, 0, 2, 4, 5, 6], arc: [0, 5, 2, 3, 1, 4] }, n: 5 }, budget = 168.5602387992483, labels = 1
