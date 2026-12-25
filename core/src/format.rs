@@ -88,6 +88,10 @@ pub mod flag {
     pub const SIGNAL_A: u16 = 1 << 13;
     /// Strandpromenade, Uferweg, `highway=pedestrian` am Wasser.
     pub const PROMENADE: u16 = 1 << 14;
+    /// Ab `SCOOTER_CUTOFF` darf der E-Scooter hier überall fahren, wo `BIKE` gesetzt ist (Deutschland).
+    pub const SCOOTER_LATER: u16 = 1 << 15;
+    /// 2027-03-01 00:00 MEZ: neue StVO-Regeln für Elektrokleinstfahrzeuge (docs/research/regeln.md).
+    pub const SCOOTER_CUTOFF: i64 = 1_803_855_600;
 }
 
 #[repr(u8)]

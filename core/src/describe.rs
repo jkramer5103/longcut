@@ -1,0 +1,346 @@
+//! Macht aus Kantenstücken eine Route: Linie, Abschnitte, Gründe, Sehenswertes, Anweisungen.
+//! Behauptet wird nur, was in den Kanten steht.
+
+use crate::api::{Kind, LatLon, Profile, Route, RoutePoi, Seg, Step, Turn, Warn, Why};
+use crate::cost::{Ctx, bearing, dist};
+use crate::format::{Edge, PoiKind, REV, feat, flag};
+use crate::route::{Piece, Region, bearing_deg, deg, project};
+
+/// Ein Kantenstück mit allem, was die folgenden Schritte brauchen.
+struct Part<'a> {
+    e: &'a Edge,
+    edge: u32,
+    rev: bool,
+    /// Erster Punkt in der Linie.
+    i0: usize,
+    m: f64,
+    t: f64,
+    share: f64,
+    beauty: f64,
+    push: bool,
+    shade: f64,
+}
+
+pub fn route(r: &Region, ctx: &Ctx, kind: Kind, pieces: &[Piece]) -> Route {
+    let mut line: Vec<LatLon> = vec![];
+    let mut parts: Vec<Part> = vec![];
+    for p in pieces {
+        let e = &r.g.edges()[p.edge as usize];
+        let pts = cut(&r.g.line(p.edge, false).into_iter().map(deg).collect::<Vec<_>>(), p.from as f64, p.to as f64);
+        let share = (p.from - p.to).abs() as f64;
+        if share == 0.0 {
+            continue;
+        }
+        // Der letzte Punkt des Vorgängers ist derselbe wie der erste hier.
+        let i0 = line.len().saturating_sub(1);
+        line.extend(pts.into_iter().skip(usize::from(!line.is_empty())));
+        let dir = bearing(r.g.nodes()[e.a as usize], r.g.nodes()[e.b as usize]);
+        let Some(c) = ctx.cost(e, p.rev, dir) else { continue };
+        parts.push(Part {
+            e,
+            edge: p.edge,
+            rev: p.rev,
+            i0,
+            m: e.len_dm as f64 / 10.0 * share,
+            t: c.t as f64 * share,
+            share,
+            beauty: ctx.beauty(e, dir) as f64,
+            push: ctx.pushes(e, p.rev),
+            shade: ctx.shade(e, dir) as f64,
+        });
+    }
+    let at = running(&line);
+    let len_m: f64 = parts.iter().map(|p| p.m).sum();
+    let dur_s: f64 = parts.iter().map(|p| p.t).sum();
+    let climb = |up: bool| parts.iter().map(|p| if up != p.rev { p.e.up_dm } else { p.e.down_dm } as f64 / 10.0 * p.share).sum();
+    Route {
+        kind,
+        dur_s,
+        len_m,
+        up_m: climb(true),
+        down_m: climb(false),
+        beauty: 100.0 * parts.iter().map(|p| p.beauty * p.t).sum::<f64>() / dur_s.max(1e-9),
+        segs: segments(&parts),
+        why: why(ctx, &parts, len_m),
+        pois: pois(r, &line, &at),
+        steps: steps(r, ctx, &parts, &line, &at),
+        warn: warnings(ctx, &parts),
+        line,
+    }
+}
+
+/// Laufende Meter je Linienpunkt.
+pub fn running(line: &[LatLon]) -> Vec<f64> {
+    let mut m = 0.0;
+    let mut out = Vec::with_capacity(line.len());
+    for (i, p) in line.iter().enumerate() {
+        if i > 0 {
+            m += dist(line[i - 1], *p);
+        }
+        out.push(m);
+    }
+    out
+}
+
+/// Teil einer Linie zwischen zwei Längenanteilen; `from > to` dreht die Richtung um.
+fn cut(line: &[LatLon], from: f64, to: f64) -> Vec<LatLon> {
+    if from > to {
+        let mut v = cut(line, to, from);
+        v.reverse();
+        return v;
+    }
+    let at = running(line);
+    let total = *at.last().unwrap_or(&0.0);
+    let (a, b) = (from * total, to * total);
+    let mut v = vec![point_at(line, &at, a)];
+    v.extend(line.iter().zip(&at).filter(|(_, m)| **m > a + 0.01 && **m < b - 0.01).map(|(p, _)| *p));
+    v.push(point_at(line, &at, b));
+    v
+}
+
+/// Punkt bei `m` Metern.
+pub fn point_at(line: &[LatLon], at: &[f64], m: f64) -> LatLon {
+    let i = at.partition_point(|x| *x < m).clamp(1, line.len().max(2) - 1);
+    let (Some(a), Some(b)) = (line.get(i - 1), line.get(i)) else { return line.first().copied().unwrap_or_default() };
+    let l = at[i] - at[i - 1];
+    let t = if l > 0.0 { ((m - at[i - 1]) / l).clamp(0.0, 1.0) } else { 0.0 };
+    [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]
+}
+
+fn segments(parts: &[Part]) -> Vec<Seg> {
+    struct Acc {
+        i: usize,
+        m: f64,
+        t: f64,
+        b: f64,
+        f: [f64; feat::COUNT],
+        push: bool,
+        steps: bool,
+    }
+    let mut v: Vec<Acc> = vec![];
+    for p in parts {
+        let steps = p.e.has(flag::STEPS);
+        let b = p.beauty * 100.0;
+        // Zusammenfassen, solange sich der Eindruck kaum ändert; kurze Stücke gehen im Nachbarn auf.
+        let join = v.last().is_some_and(|l| l.push == p.push && l.steps == steps && ((l.b / l.m.max(1e-9) - b).abs() < 6.0 || p.m < 15.0 || l.m < 15.0));
+        if !join {
+            v.push(Acc { i: p.i0, m: 0.0, t: 0.0, b: 0.0, f: [0.0; feat::COUNT], push: p.push, steps });
+        }
+        let l = v.last_mut().expect("eben angelegt");
+        l.m += p.m;
+        l.t += p.t;
+        l.b += b * p.m;
+        for (sum, f) in l.f.iter_mut().zip(p.e.f) {
+            *sum += f as f64 * p.m;
+        }
+    }
+    v.into_iter()
+        .map(|a| Seg {
+            i: a.i as u32,
+            beauty: (a.b / a.m.max(1e-9)).round() as u8,
+            len_m: a.m as f32,
+            dur_s: a.t as f32,
+            push: a.push,
+            steps: a.steps,
+            f: a.f.map(|s| (s / a.m.max(1e-9)).round() as u8),
+        })
+        .collect()
+}
+
+fn why(ctx: &Ctx, parts: &[Part], len: f64) -> Vec<Why> {
+    let sum = |f: &dyn Fn(&Part) -> bool| -> f64 { parts.iter().filter(|p| f(p)).map(|p| p.m).sum() };
+    let over = |i: usize, min: u8| move |p: &Part| p.e.f[i] >= min;
+    let promenade = sum(&|p| p.e.has(flag::PROMENADE));
+    let sea = sum(&over(feat::SEA, 100));
+    // (Schlüssel, Meter, Gewicht: Seltenes und Eindrückliches zuerst)
+    let mut v = vec![
+        ("sea", sea, 3.0),
+        ("promenade", promenade, 2.0),
+        ("water", sum(&over(feat::WATER, 130)), 2.2),
+        ("historic", sum(&over(feat::HISTORIC, 130)), 2.0),
+        ("view", sum(&over(feat::VIEW, 160)), 1.8),
+        ("forest", sum(&over(feat::FOREST, 140)), 1.6),
+        ("green", sum(&|p| p.e.f[feat::GREEN] >= 140 && p.e.f[feat::FOREST] < 140), 1.2),
+        ("quiet", sum(&over(feat::QUIET, 200)), 0.6),
+    ];
+    if ctx.heat > 0.3 {
+        v.push(("shade", sum(&|p| p.shade > 0.55), 1.4));
+    }
+    if ctx.night {
+        v.push(("lit", sum(&|p| p.e.has(flag::LIT)), 2.5));
+    }
+    v.retain(|w| w.1 >= 100.0 && w.1 >= 0.06 * len);
+    v.sort_by(|a, b| (b.1 * b.2).total_cmp(&(a.1 * a.2)));
+    v.into_iter().map(|(k, m, _)| Why { k: k.into(), m }).collect()
+}
+
+fn warnings(ctx: &Ctx, parts: &[Part]) -> Vec<Warn> {
+    let sum = |f: &dyn Fn(&Part) -> bool| -> f64 { parts.iter().filter(|p| f(p)).map(|p| p.m).sum() };
+    let danger = if ctx.profile == Profile::Foot { flag::DANGER_FOOT } else { flag::DANGER_BIKE };
+    let mut v = vec![];
+    let mut add = |yes: bool, w| if yes { v.push(w) };
+    add(sum(&|p| p.e.has(danger) && !p.push) > 20.0, Warn::Danger);
+    add(ctx.night && sum(&|p| !p.e.has(flag::LIT)) > 150.0, Warn::Dark);
+    add(sum(&|p| p.e.has(flag::STEPS)) > 0.0, Warn::Stairs);
+    add(sum(&|p| p.push) > 30.0, Warn::Push);
+    add(sum(&|p| p.e.has(flag::FERRY)) > 0.0, Warn::Ferry);
+    add(sum(&|p| p.e.sac >= 2) > 0.0, Warn::Mountain);
+    v
+}
+
+fn pois(r: &Region, line: &[LatLon], at: &[f64]) -> Vec<RoutePoi> {
+    use PoiKind::*;
+    const REACH: f64 = 70.0;
+    let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
+    for p in line {
+        for k in 0..2 {
+            lo[k] = lo[k].min(p[k] - 0.0015);
+            hi[k] = hi[k].max(p[k] + 0.0015);
+        }
+    }
+    let all = r.g.pois();
+    let start = all.partition_point(|p| (p.lat as f64) < lo[0] * 1e7);
+    let mut v: Vec<RoutePoi> = vec![];
+    for p in &all[start..] {
+        let here = [p.lat as f64 * 1e-7, p.lon as f64 * 1e-7];
+        if here[0] > hi[0] {
+            break;
+        }
+        let Some(&kind) = PoiKind::ALL.get(p.kind as usize) else { continue };
+        let name = r.g.string(p.name);
+        let show = matches!(kind, Viewpoint | Beach | Lighthouse | Peak | DrinkingWater) || !name.is_empty() && !matches!(kind, Cafe | Toilets | Bench);
+        if !show || here[1] < lo[1] || here[1] > hi[1] {
+            continue;
+        }
+        let mut best = (f64::MAX, 0.0);
+        for i in 1..line.len() {
+            if (line[i][0] - here[0]).abs().min((line[i - 1][0] - here[0]).abs()) > 0.01 {
+                continue;
+            }
+            let (t, off) = project(here, line[i - 1], line[i]);
+            if off < best.0 {
+                best = (off, at[i - 1] + t * (at[i] - at[i - 1]));
+            }
+        }
+        if best.0 <= REACH {
+            let kind = serde_name(kind);
+            v.push(RoutePoi { at: here, m: best.1, off_m: best.0, kind, name: name.into(), rank: p.rank });
+        }
+    }
+    // Die wichtigsten behalten, dann in Laufrichtung ordnen; Gleichnamiges nur einmal.
+    v.sort_by(|a, b| b.rank.cmp(&a.rank).then(a.off_m.total_cmp(&b.off_m)));
+    let mut seen = std::collections::HashSet::new();
+    v.retain(|p| p.name.is_empty() || seen.insert(p.name.clone()));
+    v.truncate(24);
+    v.sort_by(|a, b| a.m.total_cmp(&b.m));
+    v
+}
+
+fn serde_name(k: PoiKind) -> String {
+    let mut s = String::new();
+    for c in format!("{k:?}").chars() {
+        if c.is_uppercase() && !s.is_empty() {
+            s.push('_');
+        }
+        s.push(c.to_ascii_lowercase());
+    }
+    s
+}
+
+/// Differenz zweier Richtungen, −180..180, positiv = rechts.
+fn turn_angle(from: f64, to: f64) -> f64 {
+    (to - from + 540.0).rem_euclid(360.0) - 180.0
+}
+
+fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> Vec<Step> {
+    let total = at.last().copied().unwrap_or(0.0);
+    let look = if ctx.profile == Profile::Foot { 15.0 } else { 22.0 };
+    let before = |m: f64| bearing_deg(point_at(line, at, (m - look).max(0.0)), point_at(line, at, m));
+    let after = |m: f64| bearing_deg(point_at(line, at, m), point_at(line, at, (m + look).min(total)));
+    let named = |p: &Part| r.g.string(p.e.name).to_string();
+    let step = |i: usize, turn: Turn, p: &Part, exit: u8| Step { i: i as u32, m: at[i], turn, name: named(p), class: p.e.class, exit };
+    let Some(first) = parts.first() else { return vec![] };
+    let mut v = vec![step(0, Turn::Depart, first, 0)];
+
+    let mut k = 1;
+    while k < parts.len() {
+        let (a, b) = (&parts[k - 1], &parts[k]);
+        let m = at[b.i0];
+        let special = special(a, b, ctx);
+        if ctx.profile != Profile::Foot && !b.push && b.e.has(flag::ROUNDABOUT) && !a.e.has(flag::ROUNDABOUT) {
+            let mut exit = 0u8;
+            let mut j = k;
+            while j < parts.len() && parts[j].e.has(flag::ROUNDABOUT) {
+                let n = if parts[j].rev { parts[j].e.a } else { parts[j].e.b };
+                if r.g.out(n).iter().any(|h| {
+                    let e = &r.g.edges()[(h.edge & !REV) as usize];
+                    !e.has(flag::ROUNDABOUT) && ctx.allowed(e, h.edge & REV != 0)
+                }) {
+                    exit = exit.saturating_add(1);
+                }
+                j += 1;
+            }
+            if j < parts.len() {
+                v.push(step(b.i0, Turn::Roundabout, &parts[j], exit));
+            }
+            k = j + 1;
+            continue;
+        }
+        if let Some(turn) = special {
+            v.push(step(b.i0, turn, b, 0));
+            k += 1;
+            continue;
+        }
+        if !decision(r, ctx, a, b) {
+            k += 1;
+            continue;
+        }
+        // Dicht aufeinanderfolgende Knicke (Straße versetzt queren) zu einer Anweisung zusammenziehen.
+        let mut j = k;
+        while j + 1 < parts.len() && at[parts[j + 1].i0] - at[parts[k].i0] < look && self::special(&parts[j], &parts[j + 1], ctx).is_none() {
+            j += 1;
+        }
+        let end = at[parts[j].i0];
+        let angle = turn_angle(before(m), after(end));
+        let same = !named(a).is_empty() && a.e.name == parts[j].e.name;
+        let turn = match angle.abs() {
+            x if x < 30.0 => None,
+            x if x < 50.0 && same => None,
+            x if x < 50.0 => Some(if angle < 0.0 { Turn::SlightLeft } else { Turn::SlightRight }),
+            x if x < 120.0 => Some(if angle < 0.0 { Turn::Left } else { Turn::Right }),
+            x if x < 165.0 => Some(if angle < 0.0 { Turn::SharpLeft } else { Turn::SharpRight }),
+            _ => Some(Turn::UTurn),
+        };
+        if let Some(t) = turn {
+            v.push(step(b.i0, t, &parts[j], 0));
+        }
+        k = j + 1;
+    }
+    let last = line.len() - 1;
+    v.push(Step { i: last as u32, m: total, turn: Turn::Arrive, name: String::new(), class: 0, exit: 0 });
+    v
+}
+
+/// Wechsel, die unabhängig vom Winkel angesagt werden.
+fn special(a: &Part, b: &Part, ctx: &Ctx) -> Option<Turn> {
+    if b.e.has(flag::FERRY) && !a.e.has(flag::FERRY) {
+        return Some(Turn::Ferry);
+    }
+    if b.e.has(flag::STEPS) && !a.e.has(flag::STEPS) {
+        let up = b.e.up_dm >= b.e.down_dm;
+        return Some(if up != b.rev { Turn::StepsUp } else { Turn::StepsDown });
+    }
+    if ctx.profile != Profile::Foot && a.push != b.push && b.m > 15.0 {
+        return Some(if b.push { Turn::Push } else { Turn::Ride });
+    }
+    None
+}
+
+/// Gibt es an der Kreuzung zwischen `a` und `b` überhaupt etwas zu entscheiden?
+fn decision(r: &Region, ctx: &Ctx, a: &Part, b: &Part) -> bool {
+    let node = if b.rev { b.e.b } else { b.e.a };
+    r.g.out(node).iter().any(|h| {
+        let i = h.edge & !REV;
+        i != a.edge && i != b.edge && ctx.allowed(&r.g.edges()[i as usize], h.edge & REV != 0)
+    })
+}

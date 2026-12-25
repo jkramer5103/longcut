@@ -10,6 +10,8 @@ pub struct Ctx {
     pub profile: Profile,
     pub taste: Taste,
     pub night: bool,
+    /// Neue deutsche E-Scooter-Regeln gelten schon.
+    pub scooter_later: bool,
     /// 0 = Schatten egal, 1 = volle Hitze (Sonne hoch am Himmel).
     pub heat: f32,
     /// 0..=1 rund um den Sonnenuntergang.
@@ -37,6 +39,7 @@ impl Ctx {
             profile,
             taste,
             night: alt < -4.0,
+            scooter_later: unix >= flag::SCOOTER_CUTOFF,
             // Die Sonnenhöhe ersetzt das Wetter: über 35° steht sie hier nur im Sommerhalbjahr.
             heat: ((alt as f32 - 35.0) / 20.0).clamp(0.0, 1.0),
             golden: if later < alt { (1.0 - (alt as f32 - 3.0).abs() / 8.0).max(0.0) } else { 0.0 },
@@ -45,13 +48,17 @@ impl Ctx {
         }
     }
 
+    fn scooter(&self, e: &Edge, a: u8) -> bool {
+        a & access::SCOOTER != 0 || self.scooter_later && e.has(flag::SCOOTER_LATER) && a & access::BIKE != 0
+    }
+
     /// Nur schiebend möglich?
     pub fn pushes(&self, e: &Edge, rev: bool) -> bool {
         let a = e.access(rev);
         match self.profile {
             Profile::Foot => false,
             Profile::Bike => a & access::BIKE == 0,
-            Profile::Scooter => a & access::SCOOTER == 0,
+            Profile::Scooter => !self.scooter(e, a),
         }
     }
 
@@ -62,7 +69,7 @@ impl Ctx {
             && match self.profile {
                 Profile::Foot => a & access::FOOT != 0,
                 Profile::Bike => a & (access::BIKE | access::PUSH) != 0,
-                Profile::Scooter => a & (access::SCOOTER | access::PUSH) != 0,
+                Profile::Scooter => a & access::PUSH != 0 || self.scooter(e, a),
             }
     }
 
@@ -128,6 +135,11 @@ impl Ctx {
             pain += 0.1;
         }
         Some(Cost { t, safe: t * (1.0 + extra), pain: t * (pain + extra) })
+    }
+
+    /// Nur die Dauer; schneller als `cost`, wenn die Schönheit egal ist.
+    pub fn time(&self, e: &Edge, rev: bool) -> Option<f32> {
+        self.allowed(e, rev).then(|| self.seconds(e, rev, self.pushes(e, rev)))
     }
 
     fn seconds(&self, e: &Edge, rev: bool, push: bool) -> f32 {
