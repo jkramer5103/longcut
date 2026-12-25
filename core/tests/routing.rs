@@ -130,7 +130,26 @@ fn car_rules(g: &Graph, line: &[[f64; 2]]) -> Result<(), String> {
     let head = path.iter().position(|h| !only(h)).unwrap_or(path.len());
     let tail = path.iter().rposition(|h| !only(h)).map_or(path.len(), |i| i + 1);
     // Zwischen dem ersten und letzten freien Stück höchstens noch Anliegerwege, die zu einem Ende gehören.
-    let ends: Vec<u32> = path[..head].iter().chain(&path[tail.max(head)..]).map(|h| h & !REV).collect();
+    let ends: Vec<u32> = path[..head].iter().chain(&path[tail.max(head)..]).chain(path.first()).chain(path.last()).map(|h| h & !REV).collect();
+    // Freie Straßen außerhalb des größten Netzes gehören zum Anliegerbereich dahinter.
+    let free = |j: u32| (edge(j).access(false) | edge(j).access(true)) & access::CAR != 0;
+    let beside = |j: u32| g.out(edge(j).a).iter().chain(g.out(edge(j).b)).map(|x| x.edge & !REV);
+    let mut main: Vec<u32> = vec![];
+    for i in 0..g.edges().len() as u32 {
+        let mut net = vec![i];
+        let mut k = 0;
+        while free(i) && k < net.len() {
+            for j in beside(net[k]) {
+                if free(j) && !net.contains(&j) {
+                    net.push(j);
+                }
+            }
+            k += 1;
+        }
+        if free(i) && net.len() > main.len() {
+            main = net;
+        }
+    }
     let near = |h: u32| {
         let mut seen = vec![h & !REV];
         let mut i = 0;
@@ -139,7 +158,7 @@ fn car_rules(g: &Graph, line: &[[f64; 2]]) -> Result<(), String> {
             for x in g.out(e.a).iter().chain(g.out(e.b)) {
                 let j = x.edge & !REV;
                 let f = &g.edges()[j as usize];
-                if (f.access(false) | f.access(true)) & access::CAR_DEST != 0 && !seen.contains(&j) {
+                if (f.access(false) | f.access(true)) & access::CARS != 0 && !main.contains(&j) && !seen.contains(&j) {
                     seen.push(j);
                 }
             }

@@ -7,6 +7,7 @@ use crate::format::{Class, Edge, Graph, Node, REV, access, camera};
 use crate::solve::{Arc, Item, NONE, Path, Sub};
 use crate::sun;
 use std::collections::{BinaryHeap, HashMap, HashSet};
+use std::sync::OnceLock;
 
 /// Gewicht der reinen Zeit gegenüber der Unlust: klein = Umwege lohnen sich eher.
 const LAMBDA_SCENIC: f64 = 0.25;
@@ -21,6 +22,8 @@ pub struct Region {
     grid: Grid,
     /// Mehr besuchte Knoten gelten als zu weit (Handy); der Server setzt mehr.
     pub max_nodes: usize,
+    /// Knoten im größten Netz freier Autostraßen, erst beim ersten Autoweg berechnet.
+    main: OnceLock<Vec<bool>>,
 }
 
 /// Kanten je Rasterzelle, zum Einrasten.
@@ -170,7 +173,7 @@ struct Local {
 
 impl Region {
     pub fn new(g: Graph, max_nodes: usize) -> Region {
-        Region { grid: Grid::new(&g), g, max_nodes }
+        Region { grid: Grid::new(&g), g, max_nodes, main: OnceLock::new() }
     }
 
     pub fn contains(&self, p: LatLon) -> bool {
@@ -329,24 +332,58 @@ impl Region {
         if q.car() { self.head(half(at)) } else { at }
     }
 
-    /// Anliegerwege, die zu Start oder Ziel gehören.
+    fn car_bits(&self, i: u32) -> u16 {
+        let e = &self.g.edges()[i as usize];
+        (e.access(false) | e.access(true)) & access::CARS
+    }
+
+    fn main_net(&self) -> &[bool] {
+        self.main.get_or_init(|| {
+            fn root(up: &mut [u32], mut n: u32) -> u32 {
+                while up[n as usize] != n {
+                    up[n as usize] = up[up[n as usize] as usize];
+                    n = up[n as usize];
+                }
+                n
+            }
+            let mut up: Vec<u32> = (0..self.g.nodes().len() as u32).collect();
+            let free = |i: &u32| self.car_bits(*i) & access::CAR != 0;
+            let all = 0..self.g.edges().len() as u32;
+            for i in all.clone().filter(free) {
+                let e = &self.g.edges()[i as usize];
+                let (a, b) = (root(&mut up, e.a), root(&mut up, e.b));
+                up[a as usize] = b;
+            }
+            let mut size = vec![0u32; up.len()];
+            for i in all.filter(free) {
+                size[root(&mut up, self.g.edges()[i as usize].a) as usize] += 1;
+            }
+            let big = (0..size.len()).max_by_key(|&n| size[n]).unwrap_or(0) as u32;
+            (0..up.len() as u32).map(|n| size.get(big as usize).is_some_and(|&s| s > 0) && root(&mut up, n) == big).collect()
+        })
+    }
+
+    /// Anliegerwege, die zu Start oder Ziel gehören: die dort beginnenden und die, die ein abgetrenntes
+    /// freies Straßenstück mit dem übrigen Netz verbinden.
     fn local_ways(&self, seeds: &[u32]) -> HashSet<u32> {
-        let only = |i: u32| {
-            let e = &self.g.edges()[i as usize];
-            (e.access(false) | e.access(true)) & access::CAR_DEST != 0
-        };
-        let mut found: HashSet<u32> = seeds.iter().copied().filter(|&i| only(i)).collect();
-        let mut todo: Vec<u32> = found.iter().copied().collect();
+        let main = self.main_net();
+        let mut seen: HashSet<u32> = seeds.iter().copied().collect();
+        let mut todo: Vec<u32> = seen.iter().copied().collect();
         while let Some(i) = todo.pop() {
             let e = &self.g.edges()[i as usize];
+            // Im Hauptnetz endet der Anliegerbereich.
+            if self.car_bits(i) & access::CAR != 0 && main[e.a as usize] {
+                continue;
+            }
             for x in self.g.out(e.a).iter().chain(self.g.out(e.b)) {
                 let j = x.edge & !REV;
-                if only(j) && found.insert(j) {
+                if self.car_bits(j) != 0 && seen.insert(j) {
                     todo.push(j);
                 }
             }
         }
-        found
+        seen.retain(|&i| self.car_bits(i) & access::CAR_DEST != 0);
+        seen
     }
 
     /// Dauer von (oder mit `back` zu) den Startpunkten je Zustand. `limit` darf sich beim Suchen verkleinern.
@@ -993,6 +1030,25 @@ mod tests {
         // Misst ostwärts, auf halbem Weg von A nach B.
         raw.cameras.push(Camera { lat: 535_500_000, lon: 99_915_000, dir: 90, speed: 50, kind: camera::FIXED });
         Region::new(Graph::from_raw(&raw), 1_000)
+    }
+
+    /// Eine freie Straße, die nur über einen Anliegerweg erreichbar ist, bleibt erreichbar.
+    #[test]
+    fn leaving_a_fenced_street() {
+        let mut raw = Raw { meta: Meta { id: "test".into(), bbox: [53.54, 9.98, 53.56, 10.01], ..Meta::default() }, ..Raw::default() };
+        for k in 0..6 {
+            raw.nodes.push(Node { lat: 535_500_000, lon: 99_900_000 + k * 20_000 });
+        }
+        // 0–1 eingesperrt, 1–2 nur für Anlieger, ab 2 das freie Netz.
+        for (a, bits) in [access::CAR, access::CAR_DEST, access::CAR, access::CAR, access::CAR].into_iter().enumerate() {
+            let len_dm = (dist(deg(raw.nodes[a]), deg(raw.nodes[a + 1])) * 10.0) as u32;
+            raw.edges.push(Edge { a: a as u32, b: a as u32 + 1, len_dm, class: Class::Tertiary as u8, access: bits | bits << access::BACK, speed: [50; 2], ..Edge::default() });
+        }
+        raw.link();
+        let r = Region::new(Graph::from_raw(&raw), 1_000);
+        let req = RouteReq { from: [53.55, 9.9905], to: [53.55, 9.999], profile: Profile::Car, time: 1_782_040_000, ..RouteReq::default() };
+        assert!(r.route(&req).is_ok());
+        assert!(r.route(&RouteReq { from: req.to, to: req.from, ..req }).is_ok());
     }
 
     #[test]
