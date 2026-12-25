@@ -40,6 +40,8 @@ fn kind(t: &Tags) -> Option<(PoiKind, u8)> {
     let found = found.or(match v("historic") {
         "castle" | "fort" | "archaeological_site" | "city_gate" | "citywalls" | "aqueduct" | "tower" | "monastery" | "ruins" => by(Historic, 70),
         "monument" | "ship" | "manor" | "windmill" | "watermill" | "church" => by(Historic, 60),
+        // Stolpersteine gibt es zu Tausenden, sie würden alles andere verdrängen.
+        "memorial" if v("memorial").contains("stolperstein") => None,
         "memorial" | "building" | "wayside_cross" | "wayside_shrine" | "boundary_stone" | "milestone" if named => by(Historic, 15),
         _ => None,
     });

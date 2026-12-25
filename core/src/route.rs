@@ -358,13 +358,10 @@ impl Region {
             return Err(Err::TooClose);
         }
         let limit = |t: f64| (t * 1.6 + 300.0).min(t + 2700.0);
+        // Für jede Art derselbe Ausschnitt: sonst liefert „nur Direct“ eine andere Route als die Auswahl.
         let widest = |t: f64| match r.max_s {
             Some(m) => m.min(4.0 * t + 1800.0).max(t),
             None => limit(t),
-        };
-        let widest: &dyn Fn(f64) -> f64 = match r.only {
-            Some(Kind::Direct) => &|t| t * 1.3 + 120.0,
-            _ => &widest,
         };
         let l = self.local(&ctx, from, to, widest, r.heading)?;
         let direct = {

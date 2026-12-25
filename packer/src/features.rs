@@ -11,14 +11,14 @@ type Res<T> = Result<T, Box<dyn Error>>;
 
 /// Modelleingänge; Reihenfolge = Spalten der Trainingsdaten und von `ml/model.json`.
 pub const X_NAMES: [&str; X] = [
-    "water_150", "water_600", "green_150", "green_600", "open_150", "open_600", "crop_150", "crop_600",
+    "water_150", "water_600", "green_150", "green_600", "open_150", "open_600", "wild_150", "wild_600", "crop_150", "crop_600",
     "tree_50", "tree_150", "tree_600", "beach_150", "beach_600", "ugly_150", "ugly_600", "built_50",
     "built_150", "built_600", "ped_150", "historic_150", "historic_600", "lively_150", "lively_600",
     "cliff_600", "viewpoint_300", "power_300", "noise_db", "building_dist", "sea_view", "sea_dist",
     "sea_600", "openness", "far", "relief", "drop", "range_300", "range_1000", "range_3000", "above",
     "slope",
 ];
-pub const X: usize = 40;
+pub const X: usize = 42;
 
 /// Kantenlänge der feinen Zellen in Metern und Verhältnis der gröberen/feineren Gitter dazu.
 const CELL: f32 = 10.0;
@@ -35,7 +35,10 @@ const RAYS: usize = 32;
 enum L {
     Water,
     Green,
+    /// Wiese, Weide.
     Open,
+    /// Heide, Gebüsch, Moor, Fels.
+    Wild,
     Crop,
     Tree,
     Beach,
@@ -50,7 +53,7 @@ enum L {
     Noise,
     Sea,
 }
-const LAYERS: usize = 16;
+const LAYERS: usize = 17;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum How {
@@ -110,7 +113,8 @@ fn classify(t: &Tags) -> Vec<(How, u16)> {
         "wood" => o.push((Area(L::Tree), 100)),
         "tree_row" => o.push((Line(L::Tree), 100)),
         "tree" => o.push((Mass(L::Tree), 60)),
-        "grassland" | "heath" | "scrub" | "wetland" | "fell" | "bare_rock" | "scree" => o.push((Area(L::Open), 100)),
+        "grassland" => o.push((Area(L::Open), 100)),
+        "heath" | "scrub" | "wetland" | "fell" | "bare_rock" | "scree" => o.push((Area(L::Wild), 100)),
         "beach" | "sand" | "dune" | "shingle" => o.push((Area(L::Beach), 100)),
         "cliff" => o.push((Line(L::Cliff), 100)),
         "peak" => o.push((Mass(L::Viewpoint), 100)),
@@ -440,12 +444,13 @@ impl Env {
                     // WorldCover füllt, was OSM nicht kennt.
                     let class = |c: f32| match l {
                         L::Tree => c == 10.0,
-                        L::Open => matches!(c as u8, 20 | 30 | 90 | 95 | 100),
+                        L::Open => c == 30.0,
+                        L::Wild => matches!(c as u8, 20 | 90 | 95 | 100),
                         L::Crop => c == 40.0,
                         L::Water => c == 80.0,
                         _ => false,
                     };
-                    if matches!(l, L::Tree | L::Open | L::Crop | L::Water) {
+                    if matches!(l, L::Tree | L::Open | L::Wild | L::Crop | L::Water) {
                         v.par_iter_mut().zip(&cover).for_each(|(v, &c)| if class(c) { *v = 100 });
                     }
                     if l == L::Tree {
@@ -462,7 +467,7 @@ impl Env {
             (v, tree)
         };
         use L::*;
-        let order = [Water, Green, Open, Crop, Tree, Beach, Ugly, Built, Ped, Historic, Lively, Cliff, Viewpoint, Power, Noise, Sea];
+        let order = [Water, Green, Open, Wild, Crop, Tree, Beach, Ugly, Built, Ped, Historic, Lively, Cliff, Viewpoint, Power, Noise, Sea];
         let made: Vec<(Sums, Vec<bool>)> = order.par_iter().map(|&l| { let (v, t) = layer(l); (Sums::new(&g, &v), t) }).collect();
         let mut tree = vec![];
         let mut sums = vec![];
@@ -534,7 +539,7 @@ impl Env {
 
         let x = [
             mean(L::Water, r150), mean(L::Water, r600), mean(L::Green, r150), mean(L::Green, r600),
-            mean(L::Open, r150), mean(L::Open, r600), mean(L::Crop, r150), mean(L::Crop, r600),
+            mean(L::Open, r150), mean(L::Open, r600), mean(L::Wild, r150), mean(L::Wild, r600), mean(L::Crop, r150), mean(L::Crop, r600),
             mean(L::Tree, r50), mean(L::Tree, r150), mean(L::Tree, r600), mean(L::Beach, r150),
             mean(L::Beach, r600), mean(L::Ugly, r150), mean(L::Ugly, r600), mean(L::Built, r50),
             mean(L::Built, r150), mean(L::Built, r600), mean(L::Ped, r150), hist(r150),
@@ -550,10 +555,11 @@ impl Env {
         let mut set = |i: usize, v: f32| f[i] = (v.clamp(0.0, 1.0) * 255.0).round() as u8;
         set(feat::SEA, view.sea);
         set(feat::WATER, 2.0 * mean(L::Water, 3) + 2.5 * mean(L::Water, 10));
-        set(feat::GREEN, 1.2 * mean(L::Green, 3) + 0.6 * mean(L::Open, 3) + 0.8 * tree50 + 0.3 * mean(L::Crop, 3));
+        set(feat::GREEN, 1.2 * mean(L::Green, 3) + 0.6 * (mean(L::Open, 3) + mean(L::Wild, 3)) + 0.8 * tree50 + 0.3 * mean(L::Crop, 3));
         set(feat::FOREST, (0.5 * tree50 + 0.5 * mean(L::Tree, 10) - 0.35) * 2.0);
         set(feat::HISTORIC, mass(L::Historic, 5, 800.0) * 0.8 + ped * 1.2 * hist(r300));
-        set(feat::VIEW, 0.4 * view.open + 0.3 * view.far + 0.3 * (view.relief / 5.0 + view.drop / 60.0).min(1.0));
+        // Freie Sicht zu einer Seite (Ufer, Hangweg) soll schon den größten Teil ausmachen.
+        set(feat::VIEW, 0.7 * view.open + 0.5 * view.far + 0.5 * (view.relief / 5.0 + view.drop / 60.0).min(1.0));
         set(feat::QUIET, 1.0 - (noise + 8.0) / 24.0);
         set(feat::TREE_SHADE, self.shade[cy * self.g.w + cx] as f32 / 255.0);
         set(feat::CANYON, self.canyon(p) * 128.0 / 255.0);
@@ -743,15 +749,88 @@ fn bare_ground(c: &Grid, surface: &[f32], sea: &[bool], trees: &[f32], cover: &[
     z
 }
 
-pub struct Model {}
+/// Bewertung aus `ml/model.json`: Regel plus Bäume, danach die Kennlinie auf 0..=255.
+#[derive(serde::Deserialize)]
+pub struct Model {
+    names: Vec<String>,
+    /// Gewicht je Merkmal (Reihenfolge `feat`) und Grundwert.
+    rule: [f32; feat::COUNT],
+    rule_base: f32,
+    /// Vorhersage der Bäume → Beitrag: `(Summe − mitte) · gewicht`.
+    tree_mid: f32,
+    tree_weight: f32,
+    /// Wurzel je Baum; danach je Knoten Merkmal (−1 = Blatt), Schwelle bzw. Blattwert und Kinder.
+    roots: Vec<u32>,
+    feature: Vec<i16>,
+    value: Vec<f32>,
+    left: Vec<u32>,
+    right: Vec<u32>,
+    /// Stützstellen (Rohwert, Ausgabe), aufsteigend.
+    curve: Vec<(f32, f32)>,
+}
 
 impl Model {
-    pub fn load(_path: &Path) -> Res<Model> {
-        Ok(Model {})
+    pub fn load(path: &Path) -> Res<Model> {
+        let m: Model = serde_json::from_slice(&std::fs::read(path)?)?;
+        if m.names != X_NAMES || m.curve.len() < 2 {
+            return Err(format!("{} passt nicht zu den Merkmalen, neu trainieren", path.display()).into());
+        }
+        Ok(m)
     }
 
     /// Fertige Schönheit.
-    pub fn beauty(&self, _s: &Sample) -> u8 {
-        128
+    pub fn beauty(&self, s: &Sample) -> u8 {
+        let raw = self.raw(s);
+        let i = self.curve.partition_point(|c| c.0 <= raw).clamp(1, self.curve.len() - 1);
+        let ((x0, y0), (x1, y1)) = (self.curve[i - 1], self.curve[i]);
+        (y0 + (raw - x0) / (x1 - x0) * (y1 - y0)).clamp(0.0, 255.0).round() as u8
+    }
+
+    /// Rohwert vor der Kennlinie.
+    pub fn raw(&self, s: &Sample) -> f32 {
+        let rule: f32 = s.feat.iter().zip(&self.rule).map(|(&f, w)| f as f32 / 255.0 * w).sum();
+        let trees: f32 = self.roots.iter().map(|&r| {
+            let mut i = r as usize;
+            while self.feature[i] >= 0 {
+                i = if s.x[self.feature[i] as usize] <= self.value[i] { self.left[i] } else { self.right[i] } as usize;
+            }
+            self.value[i]
+        }).sum();
+        self.rule_base + rule + (trees - self.tree_mid) * self.tree_weight
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tags(t: &[(&str, &str)]) -> Tags {
+        t.iter().map(|&(k, v)| (k.into(), v.into())).collect()
+    }
+
+    #[test]
+    fn tags_paint_the_right_layers() {
+        let of = |t: &[(&str, &str)]| classify(&tags(t));
+        assert_eq!(of(&[("natural", "water")]), [(How::Area(L::Water), 100)]);
+        assert_eq!(of(&[("building", "yes"), ("building:levels", "4")]), [(How::Building, 13)]);
+        assert_eq!(of(&[("highway", "primary"), ("maxspeed", "50")]), [(How::Noise, 1000)]);
+        assert_eq!(of(&[("highway", "primary"), ("maxspeed", "30 mph")]), [(How::Noise, 921)]);
+        assert!(of(&[("highway", "primary"), ("tunnel", "yes")]).is_empty());
+        assert!(of(&[("historic", "memorial"), ("memorial", "stolperstein")]).is_empty());
+    }
+
+    /// Dieselben Punkte wie in Python ausgewertet (`ml/train.py --final` schreibt beide Dateien).
+    #[test]
+    fn matches_python() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ml");
+        let m = Model::load(&dir.join("model.json")).unwrap();
+        type Row = (Vec<f32>, Vec<u8>, f32, u8);
+        let rows: Vec<Row> = serde_json::from_slice(&std::fs::read(dir.join("points.json")).unwrap()).unwrap();
+        assert!(rows.len() >= 20);
+        for (x, f, raw, out) in rows {
+            let s = Sample { x: x.try_into().unwrap(), feat: f.try_into().unwrap() };
+            assert!((m.raw(&s) - raw).abs() < 2e-4, "{} {raw}", m.raw(&s));
+            assert!(m.beauty(&s).abs_diff(out) <= 1);
+        }
     }
 }

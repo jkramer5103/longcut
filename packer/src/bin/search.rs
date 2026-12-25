@@ -129,6 +129,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 "denia" => ([38.8408, 0.1057], DENIA),
                 _ => return Err("unbekannte Region".into()),
             };
+            let streets: Vec<bool> = s.entries().windows(2).filter(|e| e[0].kind == 1).map(|e| e[1].houses > e[0].houses).collect();
+            println!("{} von {} Straßen haben Hausnummern", streets.iter().filter(|h| **h).count(), streets.len());
             check_list(&s, near, list);
             check_random(&s, near);
         }
@@ -260,6 +262,17 @@ const HAMBURG: &str = "
     Wilhelmsburg inselpark | park | Inselpark |
     Jugendherberge | hostel | Jugendherberge |
     ayuntamiento | townhall | |
+    colonnaden 5 | address | Colonnaden 5 |
+    museum der arbeit | museum | Museum der Arbeit |
+    eisdiele eimsbüttel | ice_cream | | Eimsbüttel
+    haltestelle gänsemarkt | station,stop | Gänsemarkt |
+    osterstr | station,street | Osterstraße |
+    niendorfer gehege | | Niendorfer Gehege |
+    boberger dünen | | Boberger Düne |
+    u bahn baumwall | station | Baumwall |
+    botanischer garten | park | Botanischer Garten |
+    park fiction | | Park Fiction |
+    bus stop | stop | |
 ";
 
 /// Bezugspunkt ist die Altstadt von Dénia.
@@ -399,4 +412,15 @@ const DENIA: &str = "
     fuentes del algar | | Algar |
     castell de guadalest | place,castle | Guadalest |
     parc de torrecremada | park | Torrecremada |
+    calle diana 3 | address,street | Diana | Dénia
+    avda valencia | street | València | Dénia
+    plaza jaume I | square,street | Jaume I | Dénia
+    faro cabo san antonio | lighthouse | Sant Antoni |
+    cala sardinera | beach,bay | Sardinera |
+    parque chabas | park | Chabàs | Dénia
+    hotel los angeles | hotel | Los Ángeles | Dénia
+    bus station denia | station | Autobusos | Dénia
+    bus station | station | Autobusos | Dénia
+    comisaria | police | |
+    tourist info | tourist_info | | Dénia
 ";

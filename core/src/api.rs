@@ -257,6 +257,8 @@ pub struct NavState {
     pub peak_m: f64,
     /// `WeakGps` wurde gemeldet.
     pub weak: bool,
+    /// Geglättetes GPS-Tempo in m/s, falls das Gerät eines liefert.
+    pub speed: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]

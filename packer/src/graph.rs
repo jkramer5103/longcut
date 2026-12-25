@@ -314,7 +314,7 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
     }
     // Wie viele Linienenden hängen an jedem Knoten? Zwei = einfach durchlaufend.
     let mut uses: Vec<i64> = vec![];
-    for s in src {
+    for s in src.iter().filter(|s| !s.ferry) {
         for r in &s.runs {
             let closed = r[0] == r[r.len() - 1];
             uses.extend(&r[usize::from(closed)..]);
@@ -329,7 +329,12 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
     let none = Rules { access: 0, class: Class::Path, surface: umweg_core::format::Surface::Paved, sac: 0, flags: 0 };
     let new = |a, b, pts, sig, src, block| Draft { a, b, pts, sig, src, block, r: none, name: String::new(), up: 0.0, down: 0.0 };
     let pos = |id: i64| o.coord(id).expect("Läufe enthalten nur bekannte Knoten");
-    for (k, s) in src.iter().enumerate() {
+    for (k, run) in crossings(src, &|id| count(id) > 0) {
+        let pts: Vec<Node> = run.iter().map(|&i| pos(i)).collect();
+        let (a, b) = (at(run[0], &mut nodes, &mut index, pts[0]), at(run[run.len() - 1], &mut nodes, &mut index, pts[pts.len() - 1]));
+        d.push(new(a, b, pts, vec![0; run.len()], k, 0));
+    }
+    for (k, s) in src.iter().enumerate().filter(|s| !s.1.ferry) {
         let k = k as u32;
         for r in &s.runs {
             let mut start = 0;
@@ -409,6 +414,46 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, Vec<Draft>) {
         }
     }
     (nodes, d)
+}
+
+/// Fähren als eine Kante je Überfahrt von Anleger zu Anleger: Jede Fährkante kostet eine Wartezeit,
+/// Verzweigungen der Linien mitten auf dem Wasser dürfen deshalb keine eigenen Kanten ergeben.
+fn crossings(src: &[Src], pier: &dyn Fn(i64) -> bool) -> Vec<(u32, Vec<i64>)> {
+    let mut near: HashMap<i64, Vec<(i64, u32)>> = HashMap::new();
+    for (k, s) in src.iter().enumerate().filter(|s| s.1.ferry) {
+        for w in s.runs.iter().flat_map(|r| r.windows(2)) {
+            near.entry(w[0]).or_default().push((w[1], k as u32));
+            near.entry(w[1]).or_default().push((w[0], k as u32));
+        }
+    }
+    let mut starts: Vec<i64> = near.keys().copied().filter(|&n| pier(n)).collect();
+    starts.sort_unstable();
+    let mut out = vec![];
+    for a in starts {
+        // Breitensuche: die Linien sind gleichmäßig grob gezeichnet, wenige Punkte = kurzer Weg.
+        let mut via: HashMap<i64, (i64, u32)> = HashMap::from([(a, (a, 0))]);
+        let mut queue = std::collections::VecDeque::from([a]);
+        while let Some(n) = queue.pop_front() {
+            if n != a && pier(n) {
+                if n > a {
+                    let (mut run, mut at) = (vec![n], n);
+                    while at != a {
+                        at = via[&at].0;
+                        run.push(at);
+                    }
+                    out.push((via[&n].1, run));
+                }
+                continue;
+            }
+            for &(m, k) in &near[&n] {
+                via.entry(m).or_insert_with(|| {
+                    queue.push_back(m);
+                    (n, k)
+                });
+            }
+        }
+    }
+    out
 }
 
 fn at(id: i64, nodes: &mut Vec<Node>, index: &mut HashMap<i64, u32>, p: Node) -> u32 {

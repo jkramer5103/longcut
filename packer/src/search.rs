@@ -36,8 +36,9 @@ fn classify(t: &Tags) -> Option<(&'static str, u8, bool)> {
             let main = tag(t, "name").is_some_and(|n| n.contains("Hbf") || n.contains("Hauptbahnhof"));
             ("station", if main { 210 } else { 130 }, false)
         }
+        _ if is("amenity", "bus_station") => ("station", 110, false),
         _ if is("public_transport", "station") && !is("amenity", "ferry_terminal") => ("station", 100, false),
-        _ if is("railway", "tram_stop") || is("highway", "bus_stop") || is("amenity", "bus_station") => ("stop", 40, false),
+        _ if is("railway", "tram_stop") || is("highway", "bus_stop") => ("stop", 40, false),
         _ if is("amenity", "ferry_terminal") => ("ferry", 80, true),
         _ if is("aeroway", "aerodrome") => ("airport", 110, false),
         _ if is("leisure", "bathing_place") || any("natural", &["beach"]) || is("leisure", "beach_resort") => ("beach", 100, true),
@@ -538,6 +539,9 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         if tag(t, "railway") == Some("station") && v.iter().any(|n| n.contains("Hbf") || n.contains("Hauptbahnhof")) {
             v.extend(["Central Station", "Main Station", "Estación Central"]);
         }
+        if tag(t, "amenity") == Some("bus_station") && !v.is_empty() {
+            v.extend(["Bus Station", "Busbahnhof", "Estación de Autobuses", "Estació d'Autobusos"]);
+        }
         v
     }
     let extent = |line: &[Node]| line.iter().map(|p| metres(line[0], *p)).fold(0.0, f64::max);
@@ -560,7 +564,8 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     let mut seen: HashMap<(u8, String), Vec<Node>> = HashMap::new();
     let total = found.len();
     for f in &found {
-        if let Some(name) = f.names.first() {
+        {
+            let name = f.names.first().unwrap_or(&"");
             let near = match umweg_core::search::KINDS[f.kind as usize].0 {
                 "station" | "stop" | "beach" | "park" | "water" | "harbour" => 400.0,
                 _ => 100.0,
@@ -645,5 +650,42 @@ fn sample(line: &[Node], out: &mut Vec<Node>) {
     }
     if rest > 10.0 {
         out.push(line[line.len() - 1]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn n(lat: i32, lon: i32) -> Node {
+        Node { lat, lon }
+    }
+
+    #[test]
+    fn numbers_and_keys() {
+        assert_eq!(house_numbers("12 A"), [(12, b'a')]);
+        assert_eq!(house_numbers("12-14; 16b"), [(12, 0), (14, 0), (16, b'b')]);
+        assert!(house_numbers("s/n").is_empty());
+        assert_eq!(key("Calle del Mar"), key("Carrer de la Mar"));
+        assert_eq!(key("Avenida"), "avenida");
+    }
+
+    #[test]
+    fn same_name_far_apart_stays_two_streets() {
+        // Kette aus drei Stücken, dann eines 5 km weiter.
+        let lines = [vec![n(0, 0), n(0, 9000)], vec![n(0, 40_000), n(0, 50_000)], vec![n(0, 9000), n(0, 40_000)], vec![n(500_000, 0)]];
+        let parts: Vec<&[Node]> = lines.iter().map(|l| &l[..]).collect();
+        let c = cluster(&parts);
+        assert!(c[0] == c[1] && c[1] == c[2] && c[2] != c[3], "{c:?}");
+    }
+
+    #[test]
+    fn areas_and_points() {
+        let square = [n(0, 0), n(0, 100), n(100, 100), n(100, 0), n(0, 0)];
+        let a = Area { level: 8, entry: 0, bbox: [0, 0, 100, 100], edges: square.windows(2).map(|w| (w[0], w[1])).collect() };
+        assert!(a.contains(n(50, 50)) && !a.contains(n(50, 150)) && !a.contains(n(-1, 50)));
+        let mut out = vec![];
+        sample(&[n(0, 0), n(9000, 0), n(18_000, 0)], &mut out);
+        assert!(out.windows(2).all(|w| metres(w[0], w[1]) <= 30.5) && out.len() >= 7, "{out:?}");
     }
 }

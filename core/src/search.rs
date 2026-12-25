@@ -566,6 +566,7 @@ impl Search {
     /// Beste Einträge, bei denen mindestens `need` Pflichtwörter passen.
     fn collect(&self, req: &SearchReq, scores: &[Scores], need: usize) -> Vec<(f32, usize)> {
         let entries = self.entries();
+        let specific = scores.iter().any(|s| s.weight == 1.0);
         let total: f32 = scores.iter().map(|s| s.weight).sum();
         let mut out = vec![];
         for (i, e) in entries.iter().enumerate() {
@@ -583,17 +584,18 @@ impl Search {
                 if s.name[i] > 0.0 && s.weight == 1.0 {
                     own += 1.0;
                 }
+                // Stadtteil vor gleichnamigem Bezirk.
                 let mut p = e.place;
-                for _ in 0..4 {
+                for share in [0.85, 0.65, 0.6, 0.55] {
                     let Some(up) = entries.get(p as usize) else { break };
-                    v = v.max(s.name[p as usize] * 0.8);
+                    v = v.max(s.name[p as usize] * share);
                     p = up.place;
                 }
                 text += v * s.weight;
                 found += (v > 0.0 && !s.optional) as usize;
             }
-            // Nur über den Ort gefunden genügt nicht, sonst träfe „Hamburg“ jede Straße.
-            if found < need || (own == 0.0 && !by_kind && !scores.iter().any(|s| s.name[i] > 0.0)) {
+            // Nur Ort und Gattung genügen nicht, sonst träfe „Calle Diana“ jede Straße im Viertel Diana.
+            if found < need || (own == 0.0 && !by_kind && specific) {
                 continue;
             }
             text /= total;
@@ -721,5 +723,121 @@ impl Automaton for Typo<'_> {
         }
         let best = s.best.min(row[self.q.len().min(LEN - 1)]);
         Row { row, before: s.row, last: byte, best }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Kleine Stadt: Ort, Straße mit Hausnummern, Strand und Café.
+    fn raw() -> Raw {
+        let mut f = crate::format::Raw::default();
+        let mut raw = Raw::default();
+        let mut push = |name: &str, area: &str, k: &str, lat: i32, place: u32, houses: &[(u16, u8)]| {
+            let id = raw.entries.len() as u32;
+            raw.entries.push(Entry {
+                lat, name: f.add_string(name), area: f.add_string(area), place, kind: kind(k), rank: 100,
+                words: words(name).iter().filter(|w| is_core(w)).count() as u8,
+                points: raw.points.len() as u32, houses: raw.houses.len() as u32, ..Entry::default()
+            });
+            for w in index_words(name) {
+                raw.words.entry(w).or_default().push(id);
+            }
+            if k == "street" {
+                raw.points.extend([Node { lat, lon: 0 }, Node { lat, lon: 3000 }]);
+            }
+            raw.houses.extend(houses.iter().map(|(n, s)| House { lat: lat + *n as i32 * 100, lon: 0, num: *n, sfx: *s, _pad: 0 }));
+        };
+        push("Dénia", "", "place", 388_400_000, NONE, &[]);
+        push("Carrer del Marqués de Campo", "Dénia", "street", 388_410_000, 0, &[(7, 0), (7, b'a'), (12, 0)]);
+        push("Mönckebergstraße", "Dénia", "street", 388_500_000, 0, &[]);
+        push("Platja de les Marines", "Dénia", "beach", 388_600_000, 0, &[]);
+        push("Café Müller", "Dénia", "cafe", 388_410_000, 0, &[]);
+        raw.strings = f.strings;
+        raw
+    }
+
+    fn open(bytes: &[u8], tag: &str) -> io::Result<Search> {
+        let path = std::env::temp_dir().join(format!("umweg-search-{}-{tag}", std::process::id()));
+        std::fs::write(&path, bytes)?;
+        let s = Search::open(&path);
+        std::fs::remove_file(&path)?;
+        s
+    }
+
+    fn first(s: &Search, q: &str) -> (String, String) {
+        let h = s.find(&SearchReq { q: q.into(), near: Some([38.84, 0.0]), limit: 5 });
+        h.first().map(|h| (h.name.clone(), h.kind.clone())).unwrap_or_default()
+    }
+
+    #[test]
+    fn normal_forms() {
+        assert_eq!(words("Mönckeberg-Straße"), ["monckeberg", "str"]);
+        for q in ["moenckebergstr.", "MÖNCKEBERGSTRASSE", "monckebergstra", "Mo\u{308}nckebergstrase"] {
+            assert_eq!(words(q), ["monckebergstr"], "{q}");
+        }
+        assert_eq!(words("C/ d'en Col·legi"), ["c", "d", "en", "collegi"]);
+        // Beim Tippen bleibt jeder Anfang ein Anfang.
+        let full = "Übergroße Schlüsselstraße Puerto";
+        for (i, _) in full.char_indices() {
+            let (a, b) = (words(&full[..i]), words(full));
+            assert!(a.iter().zip(&b).all(|(a, b)| b.starts_with(a.as_str())), "{:?}", a);
+        }
+        assert_eq!(house_number("7a"), Some((7, b'a')));
+        assert_eq!((house_number("a7"), house_number("03700"), house_number("7ab")), (None, None, None));
+    }
+
+    #[test]
+    fn finds() {
+        let s = open(&raw().to_bytes(), "finds").unwrap();
+        let ok = [
+            ("calle marques de campo", "Carrer del Marqués de Campo", "street"),
+            ("marqes campo", "Carrer del Marqués de Campo", "street"),
+            ("C/ Marqués de Campo 12", "Carrer del Marqués de Campo 12", "address"),
+            ("marques campo 7 A", "Carrer del Marqués de Campo 7a", "address"),
+            ("marques campo 99", "Carrer del Marqués de Campo", "street"),
+            ("monkeberg", "Mönckebergstraße", "street"),
+            ("Mönckeberg Straße Denia", "Mönckebergstraße", "street"),
+            ("strand", "Platja de les Marines", "beach"),
+            ("playa denia", "Platja de les Marines", "beach"),
+            ("kaffee", "Café Müller", "cafe"),
+            ("cafe mueller", "Café Müller", "cafe"),
+            ("Dneia", "Dénia", "place"),
+        ];
+        for (q, name, kind) in ok {
+            assert_eq!(first(&s, q), (name.into(), kind.into()), "{q}");
+        }
+        for q in ["", " ", "/", "xyzzy", "💥", &"ä".repeat(5000), &"a ".repeat(5000)] {
+            s.find(&SearchReq { q: q.into(), near: Some([f64::NAN, 1e300]), limit: u32::MAX });
+        }
+    }
+
+    #[test]
+    fn reverse_prefers_address() {
+        let s = open(&raw().to_bytes(), "reverse").unwrap();
+        assert_eq!(s.reverse([38.84112, 0.0]).unwrap().name, "Carrer del Marqués de Campo 12");
+        assert_eq!(s.reverse([38.8501, 0.0]).unwrap().name, "Mönckebergstraße");
+        assert_eq!(s.reverse([40.0, 0.0]), None);
+        assert_eq!(s.reverse([f64::NAN, 0.0]), None);
+    }
+
+    #[test]
+    fn damaged_files_never_panic() {
+        let good = raw().to_bytes();
+        let near = Some([38.84, 0.0]);
+        for cut in (0..good.len()).step_by(7) {
+            assert!(open(&good[..cut], "cut").is_err());
+        }
+        for i in (0..good.len()).step_by(3) {
+            let mut b = good.clone();
+            b[i] ^= 0xff;
+            if let Ok(s) = open(&b, "flip") {
+                for q in ["calle marques campo 12", "strand denia", "mo"] {
+                    s.find(&SearchReq { q: q.into(), near, limit: 5 });
+                }
+                s.reverse([38.841, 0.0]);
+            }
+        }
     }
 }

@@ -367,7 +367,9 @@ impl<'a> Way<'a> {
             _ => false,
         };
         let own_track = !self.urban && road(self.class) && ["cycleway", "cycleway:both", "cycleway:left", "cycleway:right"].iter().any(|k| self.is(k, &["track"]));
-        if ok || own_track { bike } else { Go::No }
+        // Auf dem Gehsteig neben einer zu schnellen Straße bleibt Schieben erlaubt; ohne das zerfällt jeder Ort in Inseln.
+        let walk = self.urban && road(self.class) && self.sidewalk() == Side::Own;
+        if ok || own_track { bike } else if walk { push } else { Go::No }
     }
 
     /// Schnelle oder große Straße ohne eigenen Platz für das Profil.
@@ -615,7 +617,9 @@ pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
 pub fn ferry(tags: &Tags) -> Option<Rules> {
     let v = |k| tag(tags, k);
     let public = v("foot").or(v("access")) == Some("yes");
-    if !public || ["abandoned", "disused"].iter().any(|k| v(k) == Some("yes")) {
+    let name = v("name").unwrap_or("").to_lowercase();
+    let tour = ["rundfahrt", "kreuzfahrt", "shuttle", "circle"].iter().any(|n| name.contains(n));
+    if tour || !public || ["abandoned", "disused"].iter().any(|k| v(k) == Some("yes")) {
         return None;
     }
     let bike = v("bicycle") == Some("yes");
@@ -702,7 +706,7 @@ mod tests {
             ("highway=primary motorroad=yes foot=yes", De, 0, "-"),
             ("highway=trunk", De, 0, "-"),
             ("highway=trunk sidewalk=right cycleway:right=track", De, 0, "FBS"),
-            ("highway=trunk sidewalk=both cycleway=lane", Es, URBAN, "FB"),
+            ("highway=trunk sidewalk=both cycleway=lane", Es, 0, "FB"),
             ("highway=primary", De, URBAN, "FBS"),
             ("highway=secondary", De, 0, "FBS"),
             ("highway=primary", Es, URBAN, "FB"),
@@ -710,6 +714,7 @@ mod tests {
             ("highway=tertiary", De, 0, "FBS"),
             ("highway=tertiary maxspeed=30", Es, URBAN, "FBS"),
             ("highway=tertiary", Es, URBAN, "FB"),
+            ("highway=tertiary sidewalk=both", Es, URBAN, "FBP"),
             ("highway=tertiary maxspeed=30 ref=CV-1", Es, URBAN, "FB"),
             ("highway=tertiary maxspeed=30", Es, 0, "FB"),
             ("highway=unclassified", De, 0, "FBS"),
@@ -896,6 +901,7 @@ mod tests {
         assert!(r("highway=residential lit=no").flags & (flag::LIT | flag::LIT_KNOWN) == flag::LIT_KNOWN);
         assert_eq!(rules(&tags("highway=residential"), De, URBAN).unwrap().flags, flag::LIT);
         assert_eq!(ferry(&tags("route=ferry foot=yes bicycle=yes")).unwrap().access, 0xBB);
+        assert!(ferry(&tags("route=ferry foot=yes name=Alsterkreuzfahrt:_Jungfernstieg")).is_none());
         assert!(ferry(&tags("route=ferry foot=customers")).is_none());
         assert!(ferry(&tags("route=ferry")).is_none());
     }
