@@ -26,25 +26,30 @@ private fun keystoreKey(): SecretKey {
 }
 
 /**
- * Das Konto beim KI-Anbieter, verschlüsselt. Schlüssel und Adresse liegen in einem Stück,
- * damit nie ein Schlüssel an eine Adresse geht, für die er nicht eingegeben wurde.
+ * Ein Geheimnis je Datei, verschlüsselt: das Konto beim KI-Anbieter oder der TomTom-Schlüssel.
+ * Beim Konto liegen Schlüssel und Adresse in einem Stück, damit nie ein Schlüssel an eine
+ * Adresse geht, für die er nicht eingegeben wurde.
  */
 class KeyVault(private val file: File, private val key: () -> SecretKey = ::keystoreKey) {
-    fun save(account: AiAccount) {
+    fun save(account: AiAccount) = saveText(Json.encodeToString(AiAccount.serializer(), account))
+
+    /** null, wenn nichts gespeichert ist oder es sich nicht mehr öffnen lässt. */
+    fun load(): AiAccount? = runCatching { Json.decodeFromString(AiAccount.serializer(), loadText()!!) }.getOrNull()
+
+    fun saveText(text: String) {
         val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key()) }
-        val sealed = cipher.doFinal(Json.encodeToString(AiAccount.serializer(), account).encodeToByteArray())
+        val sealed = cipher.doFinal(text.encodeToByteArray())
         val tmp = File(file.path + ".tmp")
         tmp.writeBytes(byteArrayOf(cipher.iv.size.toByte()) + cipher.iv + sealed)
         check(tmp.renameTo(file)) { "rename" }
     }
 
-    /** null, wenn nichts gespeichert ist oder es sich nicht mehr öffnen lässt. */
-    fun load(): AiAccount? = runCatching {
+    fun loadText(): String? = runCatching {
         val bytes = file.readBytes()
         val n = bytes[0].toInt()
         val cipher = Cipher.getInstance(CIPHER)
         cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 1, n))
-        Json.decodeFromString(AiAccount.serializer(), cipher.doFinal(bytes, 1 + n, bytes.size - 1 - n).decodeToString())
+        cipher.doFinal(bytes, 1 + n, bytes.size - 1 - n).decodeToString()
     }.getOrNull()
 
     fun delete() {

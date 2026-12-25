@@ -80,6 +80,11 @@ import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Err
 import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.data.describe
+import androidx.compose.ui.platform.LocalConfiguration
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import io.github.norobb.longcut.map.MapState
 import io.github.norobb.longcut.map.running
 import io.github.norobb.longcut.ui.AppModel
@@ -99,6 +104,8 @@ class PlanActions(
     val start: () -> Unit = {},
     val round: (Int) -> Unit = {},
     val otherRounds: () -> Unit = {},
+    /** Null = kein KI-Konto, dann gibt es den Knopf nicht. */
+    val describe: (suspend (Route) -> String)? = null,
 )
 
 @Composable
@@ -111,13 +118,17 @@ fun PlanOverlay(m: AppModel, map: MapState) {
             try { m.core.sun(it, System.currentTimeMillis() / 1000).sunset } catch (_: CoreError) { null }
         }
     }
-    val actions = remember(m) {
+    val profile = m.settings.profile
+    val account = m.ai?.takeIf { it.model.isNotBlank() }
+    val language = LocalConfiguration.current.locales[0].language
+    val actions = remember(m, account, profile, language) {
         PlanActions(
             close = m::closePlan, search = { m.open(Page.Search(it)) }, retry = m::retry, pick = m::pick,
             arriveBy = { m.arriveBy(it) }, start = m::start, round = { m.roundTrip(it) }, otherRounds = m::otherRounds,
+            describe = account?.let { a -> { r: Route -> withContext(Dispatchers.IO) { describe(a, r, profile, language) } } },
         )
     }
-    PlanContent(plan, map, actions, m.settings.profile, sunset)
+    PlanContent(plan, map, actions, profile, sunset)
 }
 
 /** Bis zu welchem Meter die gewählte Route gezeichnet wird; `Double.MAX_VALUE` = ganz. */

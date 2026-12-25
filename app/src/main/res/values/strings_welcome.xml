@@ -22,4 +22,24 @@
     <string name="welcome_notify_allow">Allow notifications</string>
     <string name="welcome_notify_denied">Not allowed. You will only see turns with the app open. You can change this in the Android settings.</string>
     <string name="welcome_granted">Allowed</string>
+
+    <string name="welcome_skip_all">Skip</string>
+    <string name="welcome_skip_keys">Continue without a key</string>
+    <string name="welcome_replay">Show the introduction again</string>
+    <string name="welcome_taste_title">Your routes now lean towards</string>
+    <string name="welcome_taste_none">Nothing chosen. Routes are judged by their overall beauty.</string>
+    <string name="welcome_taste_spoken">%1$s, weight %2$d percent</string>
+    <string name="welcome_practice_title">Pick a way</string>
+    <string name="welcome_practice_body">For every destination you get up to three, hung like signs on a post. Try it here.</string>
+    <string name="welcome_practice_invented">An example. The numbers are made up.</string>
+    <string name="welcome_practice_denia">An example route in Dénia.</string>
+    <string name="welcome_practice_tap">Tap one of the signs.</string>
+    <string name="welcome_practice_scenic">The diamond marks the most beautiful way. It usually takes longer.</string>
+    <string name="welcome_practice_balanced">Two bars: some beauty for a small detour.</string>
+    <string name="welcome_practice_direct">One bar: the short way, for when you are in a hurry.</string>
+    <string name="welcome_keys_title">Wishes in your own words</string>
+    <string name="welcome_keys_body">With a key from an AI service you can type what you feel like, and have a route described. There is a free way to get one.</string>
+    <string name="welcome_keys_without">Map, search, routes and guidance work without any key.</string>
+    <string name="welcome_keys_open">Set up a key</string>
+    <string name="welcome_keys_change">Your keys</string>
 </resources>

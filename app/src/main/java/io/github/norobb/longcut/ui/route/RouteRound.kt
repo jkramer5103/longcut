@@ -45,6 +45,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.ui.welcome.DescribeWay
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.ui.Plan
 import io.github.norobb.longcut.ui.clock
@@ -120,6 +121,7 @@ internal fun RoundBody(plan: Plan, actions: PlanActions, sunset: Long?) {
     }
     Warnings(route.warn)
     Details(route, round = true)
+    actions.describe?.let { DescribeWay(route, it) }
 }
 
 /** Ein Vorschlag: Form des Rundwegs neben Dauer und Strecke. */

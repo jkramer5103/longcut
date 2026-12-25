@@ -31,6 +31,9 @@ enum class AiProvider(val base: String) {
     COMPATIBLE(""),
 }
 
+/** Kein eigener Anbieter: spricht die kompatible Schnittstelle und hat Gratis-Modelle. */
+const val OPENROUTER = "https://openrouter.ai/api/v1"
+
 /** Das Modell wählt der Nutzer aus der Liste des Anbieters; die App kennt keine Namen. */
 @Serializable
 data class AiAccount(val provider: AiProvider, val key: String, val model: String = "", val base: String = provider.base) {
@@ -129,6 +132,42 @@ private fun java.io.InputStream.readNBytesCompat(max: Int): ByteArray {
 private val JsonElement?.obj get() = this as? JsonObject
 private val JsonElement?.list get() = (this as? JsonArray).orEmpty()
 private val JsonElement?.str get() = (this as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+/**
+ * Prüft den Schlüssel und liefert die wählbaren Modelle. OpenRouter gibt seine Modellliste auch
+ * ohne Schlüssel heraus, deshalb fragt es vorher nach dem Schlüssel selbst.
+ */
+fun check(a: AiAccount): List<String> {
+    if (a.base != OPENROUTER) return models(a)
+    request(a, "/key")
+    return models(a).filter { it == "openrouter/free" || it.endsWith(":free") }
+}
+
+/** Ein Verkehrsabruf an einem öffentlichen Punkt. TomTom will den Schlüssel in der Adresse, sie wird deshalb nie protokolliert. */
+fun checkTomtom(key: String, base: String = "https://api.tomtom.com") {
+    if (key.isEmpty() || !key.all { it.isLetterOrDigit() && it.code < 128 || it == '-' || it == '_' }) fail(AiError.KEY)
+    try {
+        val c = URI("$base/traffic/services/4/flowSegmentData/absolute/10/json?point=38.8446,0.1063&key=$key").toURL().openConnection() as HttpURLConnection
+        try {
+            c.connectTimeout = 10_000
+            c.readTimeout = 20_000
+            c.instanceFollowRedirects = false
+            when (c.responseCode) {
+                200 -> {}
+                401, 403 -> fail(AiError.KEY)
+                429 -> fail(AiError.LIMIT)
+                in 500..599 -> fail(AiError.NET)
+                else -> fail(AiError.ANSWER)
+            }
+        } finally {
+            c.disconnect()
+        }
+    } catch (e: AiException) {
+        throw e
+    } catch (e: IOException) {
+        fail(AiError.NET)
+    }
+}
 
 /** Die Modelle, aus denen der Nutzer wählen kann, wie der Anbieter sie nennt. */
 fun models(a: AiAccount): List<String> {
