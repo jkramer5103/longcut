@@ -1,0 +1,712 @@
+//! Offline-Suche: `search.bin` per mmap. Ein FST bildet normalisierte Wörter auf Trefferlisten ab;
+//! je Suchwort entsteht eine dichte Punktetabelle über alle Einträge (rund 100 000, unter 1 ms).
+
+use crate::api::{Hit, LatLon, SearchReq};
+use crate::format::Node;
+use bytemuck::{Pod, Zeroable};
+use fst::{Automaton, IntoStreamer, Map, MapBuilder, Streamer};
+use std::collections::{BTreeMap, HashMap};
+use std::{fs::File, io, path::Path, sync::LazyLock};
+
+pub const MAGIC: [u8; 8] = *b"UMWEGS\0\x01";
+/// `Entry::place` ohne übergeordneten Ort.
+pub const NONE: u32 = u32::MAX;
+/// Kennzeichnet in Trefferlisten eine Kategorie statt eines Eintrags.
+pub const KIND: u32 = 1 << 31;
+
+/// Kategorie und die Wörter (de/en/es/ca), unter denen sie gesucht wird. Index = `Entry::kind`.
+pub const KINDS: &[(&str, &str)] = &[
+    ("place", ""),
+    ("street", ""),
+    ("square", ""),
+    ("beach", "strand badestrand badestelle playa platja beach"),
+    ("bay", "bucht cala bay bahia badia"),
+    ("viewpoint", "aussichtspunkt aussicht ausblick aussichtsplattform mirador vistas viewpoint lookout"),
+    ("peak", "berggipfel gipfel berg pico cima cim pic montana muntanya peak summit mountain"),
+    ("park", "park parkanlage grunanlage parque parc garten jardin jardines jardi garden stadtpark"),
+    ("nature_reserve", "naturschutzgebiet naturpark reserva natural nature reserve parque parc"),
+    ("water", "see teich lago estany lake pond"),
+    ("cafe", "cafe kaffee cafeteria coffee kaffeehaus"),
+    ("restaurant", "restaurant restaurante gaststatte essen comida menjar food comer lokal"),
+    ("fast_food", "imbiss schnellimbiss fastfood fast food comida rapida pizza doner kebab burger"),
+    ("bar", "bar kneipe pub cerveceria biergarten taverna"),
+    ("ice_cream", "eis eisdiele eiscafe heladeria gelateria helado gelat ice cream"),
+    ("bakery", "backerei backer panaderia forn forner bakery horno konditorei pasteleria"),
+    ("supermarket", "supermarkt supermercado supermercat supermarket lebensmittel groceries"),
+    ("market", "markt wochenmarkt markthalle mercado mercat market"),
+    ("shop", "laden geschaft tienda botiga shop store"),
+    ("mall", "einkaufszentrum centro centre comercial shopping mall center"),
+    ("bike_shop", "fahrradladen fahrrad fahrradwerkstatt radladen bicicletas bicicletes bike bicycle shop"),
+    ("bike_rental", "fahrradverleih leihrad stadtrad alquiler bicicletas lloguer bicicletes bike rental"),
+    ("station", "bahnhof haltestelle bhf station bahn sbahn ubahn estacion estacio tren metro train railway"),
+    ("stop", "haltestelle bushaltestelle busbahnhof zob bus parada autobus stop tram"),
+    ("ferry", "fahre fahranleger anleger ferry terminal embarcadero transbordador landungsbrucke"),
+    ("harbour", "hafen jachthafen yachthafen bootshafen puerto port deportivo marina harbour harbor nautico"),
+    ("airport", "flughafen aeropuerto aeroport airport flugplatz"),
+    ("pharmacy", "apotheke farmacia pharmacy chemist"),
+    ("hospital", "krankenhaus klinik klinikum notaufnahme hospital clinica clinic urgencias"),
+    ("doctor", "arzt arztin praxis zahnarzt medico metge dentista doctor dentist centro salud"),
+    ("toilets", "toilette toiletten wc klo aseo aseos servicios lavabo banos toilet toilets restroom"),
+    ("drinking_water", "trinkwasser trinkbrunnen wasser agua potable aigua drinking water fuente font"),
+    ("fountain", "brunnen springbrunnen fuente font fountain"),
+    ("museum", "museum museo museu ausstellung"),
+    ("gallery", "galerie kunstgalerie galeria arte gallery kunst"),
+    ("theatre", "theater teatro teatre theatre oper opera musical konzerthaus auditorio auditori"),
+    ("cinema", "kino cine cinema"),
+    ("church", "kirche kapelle dom iglesia esglesia ermita parroquia church chapel cathedral catedral kathedrale"),
+    ("mosque", "moschee mezquita mesquita mosque"),
+    ("synagogue", "synagoge sinagoga synagogue"),
+    ("castle", "burg schloss festung castillo castell castle fortress fort palacio palau palace"),
+    ("lighthouse", "leuchtturm faro far lighthouse"),
+    ("tower", "turm torre tower"),
+    ("ruins", "ruine ruinen ruinas ruines ruins ausgrabung yacimiento"),
+    ("monument", "denkmal mahnmal monumento monument memorial"),
+    ("art", "kunstwerk skulptur statue escultura estatua sculpture artwork mural"),
+    ("attraction", "sehenswurdigkeit sehenswurdigkeiten atraccion turistica attraction sights ausflugsziel"),
+    ("zoo", "zoo tierpark wildpark zoologico aquarium acuario"),
+    ("theme_park", "freizeitpark parque atracciones theme amusement park"),
+    ("cave", "hohle cueva cova cave"),
+    ("cape", "kap cabo cap cape landzunge"),
+    ("island", "insel isla illa island"),
+    ("spring", "quelle manantial font spring"),
+    ("waterfall", "wasserfall cascada salt waterfall"),
+    ("bridge", "brucke puente pont bridge"),
+    ("playground", "spielplatz parque infantil juegos playground"),
+    ("picnic", "picknick picknickplatz grillplatz merendero picnic area"),
+    ("swimming", "schwimmbad freibad hallenbad piscina swimming pool"),
+    ("sports", "sportplatz sporthalle stadion estadio polideportivo poliesportiu stadium sports gym fitness"),
+    ("golf", "golfplatz golf campo"),
+    ("cemetery", "friedhof cementerio cementeri cemetery"),
+    ("hotel", "hotel hostel pension hostal unterkunft alojamiento albergue jugendherberge guest house"),
+    ("campsite", "campingplatz camping campsite zeltplatz"),
+    ("tourist_info", "touristeninformation touristinfo information oficina turismo turisme tourist info"),
+    ("townhall", "rathaus ayuntamiento ajuntament town hall city bezirksamt burgeramt"),
+    ("police", "polizei policia police wache"),
+    ("post", "post postamt correos correus office paketshop"),
+    ("bank", "bank sparkasse banco banc geldautomat atm cajero caixer"),
+    ("library", "bibliothek bucherhalle biblioteca library bucherei"),
+    ("school", "schule gymnasium colegio escuela escola instituto institut school college"),
+    ("university", "universitat hochschule uni universidad university campus"),
+    ("kindergarten", "kindergarten kita guarderia nursery"),
+    ("embassy", "konsulat botschaft consulado embajada consulate embassy"),
+    ("bench", "bank sitzbank banco bench"),
+    ("poi", ""),
+];
+
+pub fn kind(name: &str) -> u8 {
+    KINDS.iter().position(|k| k.0 == name).unwrap_or_else(|| panic!("Kategorie {name} fehlt")) as u8
+}
+
+/// Gleichwertige Wörter in Namen. Der Packer legt jeden Namen unter allen Formen ab.
+/// Die ersten `TYPES` Gruppen sind Gattungswörter und zählen beim Vergleich wenig.
+pub const SAME: &[&str] = &[
+    "carrer calle c cl street",
+    "avinguda avenida avda av avd avenue",
+    "platz plaza placa pl plz pza",
+    "passeig paseo pso pg promenade",
+    "cami camino cno",
+    "carretera ctra crta",
+    "str",
+    "urbanitzacio urbanizacion urb",
+    "partida pda ptda",
+    "passatge pasaje ptge pje",
+    "travessera travessia travesia trv",
+    // ab hier normale Wörter
+    "sant san santo sankt st saint",
+    "santa sta",
+    "hbf hauptbahnhof",
+    "bhf bahnhof",
+    "zob busbahnhof",
+    "alacant alicante",
+    "xabia javea",
+    "calp calpe",
+    "port puerto",
+    "platja playa",
+    "major mayor",
+    "nou nuevo nueva nova",
+    "vell viejo vella vieja",
+    "castell castillo",
+    "esglesia iglesia",
+    "font fuente",
+    "riu rio",
+    "torre torres",
+    "barranc barranco",
+    "cap cabo",
+    "cova cueva",
+    "far faro",
+    "mercat mercado",
+    "museu museo",
+    "estacio estacion",
+    "parc parque",
+    "jardi jardin",
+    "platges playas",
+    "doctor dr",
+    "professor prof",
+    "general gral gen",
+];
+const TYPES: usize = 11;
+
+/// Füllwörter: müssen nicht vorkommen.
+const STOP: &str = "de del della la el els l d les los las lo dels en i y e a al s u der die das den dem des am an im in \
+    zu zum zur und the of at to und auf bei vom von nahe nah nahes near nearby me cerca mi prop nr no n num numero \
+    hausnummer nachste nachster nachstes nearest";
+
+fn is_stop(w: &str) -> bool {
+    STOP.split_ascii_whitespace().any(|s| s == w)
+}
+/// Normalform → Nummer der Gruppe in `SAME`.
+static GROUP: LazyLock<HashMap<String, usize>> =
+    LazyLock::new(|| SAME.iter().enumerate().flat_map(|(i, g)| words(g).into_iter().map(move |w| (w, i))).collect());
+fn is_type(w: &str) -> bool {
+    GROUP.get(w).is_some_and(|g| *g < TYPES)
+}
+/// Zählt beim Vergleich voll.
+pub fn is_core(w: &str) -> bool {
+    !is_stop(w) && !is_type(w)
+}
+
+/// Zerlegt in vergleichbare Wörter: klein, ohne Akzente, `ß`=`ss`, `ü`=`ue`=`u`, `…straße`=`…str`.
+/// Der Anfang eines Worts ergibt immer den Anfang seiner Normalform (nötig beim Tippen).
+pub fn words(s: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    for c in s.chars().flat_map(char::to_lowercase) {
+        let w = out.last_mut().expect("nie leer");
+        let base = match c {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
+            'ç' | 'ć' | 'č' => 'c',
+            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ę' | 'ě' => 'e',
+            'ì' | 'í' | 'î' | 'ï' | 'ı' => 'i',
+            'ñ' | 'ń' | 'ň' => 'n',
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ő' => 'o',
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' | 'ű' => 'u',
+            'ş' | 'š' | 'ś' | 'ș' => 's',
+            'ł' => 'l',
+            'ž' | 'ź' | 'ż' => 'z',
+            'ğ' => 'g',
+            'ý' => 'y',
+            'ß' => {
+                w.push_str("ss");
+                continue;
+            }
+            '·' | '\u{300}'..='\u{36f}' => continue,
+            c => c,
+        };
+        if !base.is_alphanumeric() {
+            if !w.is_empty() {
+                out.push(String::new());
+            }
+        } else if !(base == 'e' && w.ends_with(['a', 'o', 'u'])) {
+            w.push(base);
+        }
+    }
+    out.retain(|w| !w.is_empty());
+    for w in &mut out {
+        for end in ["strasse", "strass", "stras", "stra"] {
+            if w.ends_with(end) {
+                w.truncate(w.len() - end.len() + 3);
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// Alle Wörter, unter denen ein Name gefunden wird.
+pub fn index_words(name: &str) -> Vec<String> {
+    let mut out = words(name);
+    for w in out.clone() {
+        if w.ends_with("str") && w.len() > 3 {
+            out.push("str".into());
+        }
+        if let Some(g) = GROUP.get(&w) {
+            out.extend(words(SAME[*g]));
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// Hausnummer mit Buchstabe (0 = keiner): `7`, `7a`.
+pub fn house_number(w: &str) -> Option<(u16, u8)> {
+    let digits = w.trim_end_matches(|c: char| c.is_ascii_lowercase());
+    let sfx = &w.as_bytes()[digits.len()..];
+    if digits.is_empty() || digits.len() > 4 || sfx.len() > 1 || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    Some((digits.parse().ok()?, sfx.first().copied().unwrap_or(0)))
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
+pub struct Entry {
+    pub lat: i32,
+    pub lon: i32,
+    /// Offsets in `strings`, 0 = leer.
+    pub name: u32,
+    pub area: u32,
+    /// Eintrag des umgebenden Orts, `NONE` = keiner.
+    pub place: u32,
+    /// Beginn in `points` und `houses`; das Ende ist der Beginn beim nächsten Eintrag.
+    pub points: u32,
+    pub houses: u32,
+    pub kind: u8,
+    /// Bedeutung 0..=255.
+    pub rank: u8,
+    /// Zahl der Wörter, die für einen vollständigen Treffer nötig sind.
+    pub words: u8,
+    pub _pad: u8,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
+pub struct House {
+    pub lat: i32,
+    pub lon: i32,
+    pub num: u16,
+    /// ASCII-Buchstabe oder 0.
+    pub sfx: u8,
+    pub _pad: u8,
+}
+
+const SECS: usize = 6;
+const HEAD: usize = 8 + SECS * 16;
+
+/// Inhalt im Speicher, so wie der Packer ihn schreibt.
+#[derive(Default)]
+pub struct Raw {
+    /// Ohne Abschluss-Eintrag; `points`/`houses` aufsteigend.
+    pub entries: Vec<Entry>,
+    /// Punkte entlang der Straßen, höchstens rund 30 m auseinander.
+    pub points: Vec<Node>,
+    /// Je Straße nach Nummer sortiert.
+    pub houses: Vec<House>,
+    /// u16-Länge + UTF-8, Offset 0 reserviert (wie `format::Raw::strings`).
+    pub strings: Vec<u8>,
+    pub words: BTreeMap<String, Vec<u32>>,
+}
+
+impl Raw {
+    pub fn to_bytes(&self) -> Vec<u8> {
+        let mut entries = self.entries.clone();
+        entries.push(Entry { points: self.points.len() as u32, houses: self.houses.len() as u32, ..Entry::default() });
+        let mut words = self.words.clone();
+        for (k, (_, names)) in KINDS.iter().enumerate() {
+            for w in self::words(names) {
+                words.entry(w).or_default().push(k as u32 | KIND);
+            }
+        }
+        let mut posts: Vec<u32> = vec![];
+        let mut map = MapBuilder::memory();
+        for (w, list) in &mut words {
+            list.sort_unstable();
+            list.dedup();
+            map.insert(w, (posts.len() as u64) << 32 | list.len() as u64).expect("BTreeMap ist sortiert");
+            posts.extend(&*list);
+        }
+        let map = map.into_inner().expect("Schreiben in den Speicher");
+        let secs: [&[u8]; SECS] = [
+            &map,
+            bytemuck::cast_slice(&posts),
+            bytemuck::cast_slice(&entries),
+            bytemuck::cast_slice(&self.points),
+            bytemuck::cast_slice(&self.houses),
+            &self.strings,
+        ];
+        let mut out = MAGIC.to_vec();
+        let mut at = HEAD;
+        for s in secs {
+            at = at.next_multiple_of(8);
+            out.extend((at as u64).to_le_bytes());
+            out.extend((s.len() as u64).to_le_bytes());
+            at += s.len();
+        }
+        for s in secs {
+            out.resize(out.len().next_multiple_of(8), 0);
+            out.extend(s);
+        }
+        out
+    }
+}
+
+pub struct Search {
+    data: memmap2::Mmap,
+    secs: [(usize, usize); SECS],
+}
+
+/// Punkte je Suchwort.
+struct Scores {
+    name: Vec<f32>,
+    kind: [f32; KINDS.len()],
+    weight: f32,
+    /// Muss nicht vorkommen (Füllwort, Zahl).
+    optional: bool,
+}
+
+impl Search {
+    pub fn open(path: &Path) -> io::Result<Search> {
+        let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, format!("Suchdatei: {m}"));
+        // SAFETY: Regionsdateien werden nur als Ganzes ersetzt (umbenannt), nie im Betrieb verändert.
+        let data = unsafe { memmap2::Mmap::map(&File::open(path)?)? };
+        if data.len() < HEAD || data[..8] != MAGIC {
+            return Err(bad("falscher Kopf oder andere Version"));
+        }
+        let mut secs = [(0, 0); SECS];
+        let sizes = [1, 4, size_of::<Entry>(), 8, size_of::<House>(), 1];
+        for (i, s) in secs.iter_mut().enumerate() {
+            let num = |at: usize| u64::from_le_bytes(data[at..at + 8].try_into().expect("8 Byte")) as usize;
+            let (off, len) = (num(8 + i * 16), num(16 + i * 16));
+            let end = off.checked_add(len).ok_or_else(|| bad("Abschnitt zu groß"))?;
+            if off % 8 != 0 || end > data.len() || len % sizes[i] != 0 {
+                return Err(bad("Abschnitt außerhalb der Datei"));
+            }
+            *s = (off, end);
+        }
+        let s = Search { data, secs };
+        // Die Prüfsumme schützt vor Abstürzen beim Durchlaufen eines beschädigten FST.
+        s.map().and_then(|m| m.as_fst().verify()).map_err(|_| bad("Wortliste"))?;
+        let e = s.entries_raw();
+        if e.is_empty()
+            || !e.is_sorted_by_key(|e| e.points)
+            || !e.is_sorted_by_key(|e| e.houses)
+            || e[e.len() - 1].points as usize != s.points().len()
+            || e[e.len() - 1].houses as usize != s.houses().len()
+            || e.iter().any(|e| e.kind as usize >= KINDS.len())
+        {
+            return Err(bad("Einträge"));
+        }
+        Ok(s)
+    }
+
+    fn sec<T: Pod>(&self, i: usize) -> &[T] {
+        let (a, b) = self.secs[i];
+        bytemuck::cast_slice(&self.data[a..b])
+    }
+    fn map(&self) -> Result<Map<&[u8]>, fst::Error> {
+        Map::new(self.sec::<u8>(0))
+    }
+    fn posts(&self) -> &[u32] {
+        self.sec(1)
+    }
+    fn entries_raw(&self) -> &[Entry] {
+        self.sec(2)
+    }
+    fn points(&self) -> &[Node] {
+        self.sec(3)
+    }
+    fn houses(&self) -> &[House] {
+        self.sec(4)
+    }
+    pub fn entries(&self) -> &[Entry] {
+        let e = self.entries_raw();
+        &e[..e.len() - 1]
+    }
+    fn string(&self, at: u32) -> &str {
+        let (s, at) = (self.sec::<u8>(5), at as usize);
+        let Some(len) = s.get(at..at + 2) else { return "" };
+        let len = u16::from_le_bytes([len[0], len[1]]) as usize;
+        s.get(at + 2..at + 2 + len).and_then(|b| std::str::from_utf8(b).ok()).unwrap_or("")
+    }
+
+    /// Alle Wörter der Datei, die zu `q` passen, mit Güte 0..=1.
+    fn lookup(&self, q: &str, last: bool, fuzzy: bool, mut each: impl FnMut(&[u32], f32)) {
+        let Ok(map) = self.map() else { return };
+        let mut hit = |v: u64, score: f32| {
+            let (at, n) = ((v >> 32) as usize, v as u32 as usize);
+            if let Some(p) = self.posts().get(at..at + n) {
+                each(p, score);
+            }
+        };
+        let exact = map.get(q);
+        if let Some(v) = exact {
+            hit(v, 1.0);
+        }
+        let mut s = map.search(fst::automaton::Str::new(q).starts_with()).into_stream();
+        while let Some((k, v)) = s.next() {
+            if k.len() > q.len() {
+                let full = q.len() as f32 / k.len() as f32;
+                hit(v, if last { 0.72 + 0.2 * full } else { 0.55 + 0.3 * full });
+            }
+        }
+        let max = match q.chars().count() {
+            0..4 => 0,
+            4..8 => 1,
+            _ => 2,
+        };
+        if !fuzzy || max == 0 || exact.is_some() || q.bytes().any(|b| b.is_ascii_digit()) {
+            return;
+        }
+        let mut s = map.search_with_state(Typo { q: q.as_bytes(), max, prefix: last }).into_stream();
+        while let Some((k, v, state)) = s.next() {
+            let d = state.dist(last, q.len().min(LEN - 1));
+            if d > 0 && d <= max {
+                let full = q.len().min(k.len()) as f32 / k.len().max(q.len()) as f32;
+                hit(v, 0.55 + 0.2 * full - 0.12 * d as f32);
+            }
+        }
+    }
+
+    pub fn find(&self, req: &SearchReq) -> Vec<Hit> {
+        let mut q = words(&req.q);
+        q.truncate(10);
+        let numbers = q.iter().filter(|w| house_number(w).is_some()).count();
+        let only_numbers = numbers == q.len();
+        // Die Hausnummer steht hinter der Straße oder (englisch) davor; „7 a“ gehört zusammen.
+        let mut house = None;
+        if !only_numbers
+            && let Some(i) = q.iter().rposition(|w| house_number(w).is_some()).filter(|_| numbers == 1)
+                .or_else(|| q.iter().position(|w| house_number(w).is_some()))
+        {
+            house = house_number(&q[i]);
+            if let (Some((n, 0)), Some(next)) = (house, q.get(i + 1))
+                && next.len() == 1
+                && next.bytes().all(|b| b.is_ascii_lowercase())
+            {
+                house = Some((n, next.as_bytes()[0]));
+                q.remove(i + 1);
+            }
+        }
+        let postcode = |w: &str| w.len() == 5 && w.bytes().all(|b| b.is_ascii_digit());
+        if q.len() > 1 {
+            q.retain(|w| !postcode(w));
+        }
+        if q.is_empty() {
+            return vec![];
+        }
+
+        let entries = self.entries();
+        let all_stop = q.iter().all(|w| is_stop(w));
+        let mut scores: Vec<Scores> = vec![];
+        for (i, w) in q.iter().enumerate() {
+            let last = i + 1 == q.len();
+            let number = house_number(w).is_some() && !only_numbers;
+            let mut s = Scores {
+                name: vec![0.0; entries.len()],
+                kind: [0.0; KINDS.len()],
+                weight: if number || (is_stop(w) && !all_stop) { 0.15 } else if is_type(w) { 0.35 } else { 1.0 },
+                optional: number || (is_stop(w) && !all_stop),
+            };
+            let mut add = |list: &[u32], v: f32| {
+                for &p in list {
+                    let slot = if p & KIND != 0 { s.kind.get_mut((p ^ KIND) as usize) } else { s.name.get_mut(p as usize) };
+                    if let Some(slot) = slot {
+                        *slot = slot.max(v);
+                    }
+                }
+            };
+            self.lookup(w, last && !number, !s.optional, &mut add);
+            // „Rathaus Markt“ findet auch „Rathausmarkt“.
+            for (j, last) in [(i.wrapping_sub(1), last), (i, i + 2 == q.len())] {
+                if let Some([a, b]) = q.get(j..j.wrapping_add(2)) {
+                    self.lookup(&format!("{a}{b}"), last, false, |list, v| add(list, v * 0.95));
+                }
+            }
+            scores.push(s);
+        }
+
+        let need = scores.iter().filter(|s| !s.optional).count();
+        let mut best = self.collect(req, &scores, need);
+        if best.is_empty() && need > 1 {
+            best = self.collect(req, &scores, need - 1);
+        }
+
+        let mut hits: Vec<(f32, Hit)> = best
+            .iter()
+            .map(|&(mut score, i)| {
+                let e = &entries[i];
+                let mut hit = self.hit(e, req.near);
+                if let Some((num, sfx)) = house {
+                    let list = self.houses_of(i);
+                    let near = list.iter().min_by_key(|h| {
+                        let parity = if h.num % 2 == num % 2 { 0 } else { 5 };
+                        (h.num.abs_diff(num) as u32 * 2 + if h.num == num { 0 } else { parity }, h.sfx.abs_diff(sfx))
+                    });
+                    if let Some(h) = near {
+                        hit.at = deg(h.lat, h.lon);
+                        hit.dist_m = req.near.map(|n| dist(n, hit.at));
+                        if h.num == num {
+                            hit.kind = "address".into();
+                            hit.name = format!("{} {}", hit.name, label(h));
+                            score += 0.3;
+                        }
+                    }
+                }
+                (score, hit)
+            })
+            .collect();
+        hits.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let limit = if req.limit == 0 { 10 } else { req.limit.min(50) as usize };
+        let mut out: Vec<Hit> = vec![];
+        for (_, h) in hits {
+            let same = |o: &Hit| o.name == h.name && !h.name.is_empty() && dist(o.at, h.at) < 400.0
+                && (o.kind == h.kind || ["street", "square", "place", "address"].contains(&h.kind.as_str()));
+            if !out.iter().any(same) {
+                out.push(h);
+                if out.len() == limit {
+                    break;
+                }
+            }
+        }
+        out
+    }
+
+    /// Beste Einträge, bei denen mindestens `need` Pflichtwörter passen.
+    fn collect(&self, req: &SearchReq, scores: &[Scores], need: usize) -> Vec<(f32, usize)> {
+        let entries = self.entries();
+        let total: f32 = scores.iter().map(|s| s.weight).sum();
+        let mut out = vec![];
+        for (i, e) in entries.iter().enumerate() {
+            let k = e.kind as usize;
+            if !scores.iter().any(|s| s.name[i] > 0.0 || s.kind[k] > 0.0) {
+                continue;
+            }
+            let (mut text, mut found, mut own, mut by_kind) = (0.0, 0, 0.0f32, false);
+            for s in scores {
+                let mut v = s.name[i];
+                if s.kind[k] * 0.95 > v {
+                    v = s.kind[k] * 0.95;
+                }
+                by_kind |= s.kind[k] > 0.0 && s.weight == 1.0;
+                if s.name[i] > 0.0 && s.weight == 1.0 {
+                    own += 1.0;
+                }
+                let mut p = e.place;
+                for _ in 0..4 {
+                    let Some(up) = entries.get(p as usize) else { break };
+                    v = v.max(s.name[p as usize] * 0.8);
+                    p = up.place;
+                }
+                text += v * s.weight;
+                found += (v > 0.0 && !s.optional) as usize;
+            }
+            // Nur über den Ort gefunden genügt nicht, sonst träfe „Hamburg“ jede Straße.
+            if found < need || (own == 0.0 && !by_kind && !scores.iter().any(|s| s.name[i] > 0.0)) {
+                continue;
+            }
+            text /= total;
+            let cover = (own / e.words.max(1) as f32).min(1.0);
+            let near = req.near.map_or(0.0, |n| 1.0 / (1.0 + dist(n, deg(e.lat, e.lon)) as f32 / 3000.0));
+            let score = if by_kind {
+                text * (0.95 + 0.05 * cover) + 0.12 * e.rank as f32 / 255.0 + 0.45 * near
+            } else {
+                text * (0.8 + 0.2 * cover) + 0.3 * e.rank as f32 / 255.0 + 0.2 * near
+            };
+            out.push((score, i));
+        }
+        let keep = 200.min(out.len());
+        if keep > 0 {
+            out.select_nth_unstable_by(keep - 1, |a, b| b.0.total_cmp(&a.0));
+            out.truncate(keep);
+        }
+        out
+    }
+
+    fn hit(&self, e: &Entry, near: Option<LatLon>) -> Hit {
+        let at = deg(e.lat, e.lon);
+        Hit {
+            name: self.string(e.name).into(),
+            area: self.string(e.area).into(),
+            kind: KINDS[e.kind as usize].0.into(),
+            at,
+            dist_m: near.map(|n| dist(n, at)),
+        }
+    }
+
+    fn houses_of(&self, i: usize) -> &[House] {
+        let e = self.entries_raw();
+        &self.houses()[e[i].houses as usize..e[i + 1].houses as usize]
+    }
+
+    /// Nächste Adresse (bis 50 m), sonst nächste Straße (bis 300 m). `at` ist der Punkt des
+    /// Treffers, `dist_m` sein Abstand zu `at`.
+    pub fn reverse(&self, at: LatLon) -> Option<Hit> {
+        // Linear über alle Punkte: wenige Millisekunden, kommt nur beim langen Drücken vor.
+        let (lat, lon, k) = (at[0] * 1e7, at[1] * 1e7, at[0].to_radians().cos());
+        let d2 = |a: i32, o: i32| {
+            let (y, x) = (a as f64 - lat, (o as f64 - lon) * k);
+            y * y + x * x
+        };
+        let nearest = |n: usize, d: &dyn Fn(usize) -> f64| (0..n).map(|i| (d(i), i)).min_by(|a, b| a.0.total_cmp(&b.0));
+        let (h, p) = (self.houses(), self.points());
+        let e = self.entries();
+        if let Some((_, i)) = nearest(h.len(), &|i| d2(h[i].lat, h[i].lon)) {
+            let pos = deg(h[i].lat, h[i].lon);
+            if dist(at, pos) <= 50.0 {
+                let owner = e.partition_point(|e| e.houses as usize <= i).checked_sub(1)?;
+                let mut hit = self.hit(&e[owner], None);
+                hit.name = format!("{} {}", hit.name, label(&h[i]));
+                hit.kind = "address".into();
+                hit.at = pos;
+                hit.dist_m = Some(dist(at, pos));
+                return Some(hit);
+            }
+        }
+        let (_, i) = nearest(p.len(), &|i| d2(p[i].lat, p[i].lon))?;
+        let pos = deg(p[i].lat, p[i].lon);
+        let owner = e.partition_point(|e| e.points as usize <= i).checked_sub(1)?;
+        (dist(at, pos) <= 300.0)
+            .then(|| Hit { at: pos, dist_m: Some(dist(at, pos)), ..self.hit(&e[owner], None) })
+    }
+}
+
+fn label(h: &House) -> String {
+    let sfx = if h.sfx.is_ascii_lowercase() { (h.sfx as char).to_string() } else { String::new() };
+    format!("{}{sfx}", h.num)
+}
+fn deg(lat: i32, lon: i32) -> LatLon {
+    [lat as f64 / 1e7, lon as f64 / 1e7]
+}
+/// Meter, ebene Näherung; genau genug innerhalb einer Region.
+fn dist(a: LatLon, b: LatLon) -> f64 {
+    let k = 111_195.0;
+    let x = (a[1] - b[1]) * k * ((a[0] + b[0]) / 2.0).to_radians().cos();
+    x.hypot((a[0] - b[0]) * k)
+}
+
+/// Tippfehler-Automat mit Zeilen der Distanzmatrix als Zustand. Anders als `fst::Levenshtein`
+/// zählen vertauschte Nachbarn als ein Fehler, und der teure Aufbau eines DFA je Tastendruck entfällt.
+struct Typo<'a> {
+    q: &'a [u8],
+    max: u8,
+    /// Auch Wörter, die nur mit etwas Ähnlichem beginnen.
+    prefix: bool,
+}
+const LEN: usize = 32;
+#[derive(Clone, Copy)]
+struct Row {
+    row: [u8; LEN],
+    before: [u8; LEN],
+    last: u8,
+    /// Kleinster Abstand zu einem Anfang des bisherigen Worts.
+    best: u8,
+}
+impl Row {
+    fn dist(&self, prefix: bool, n: usize) -> u8 {
+        if prefix { self.best } else { self.row[n] }
+    }
+}
+impl Automaton for Typo<'_> {
+    type State = Row;
+    fn start(&self) -> Row {
+        Row { row: std::array::from_fn(|i| i as u8), before: [u8::MAX / 2; LEN], last: 0, best: u8::MAX }
+    }
+    fn is_match(&self, s: &Row) -> bool {
+        s.dist(self.prefix, self.q.len().min(LEN - 1)) <= self.max
+    }
+    fn can_match(&self, s: &Row) -> bool {
+        (self.prefix && s.best <= self.max) || s.row[..=self.q.len().min(LEN - 1)].iter().any(|d| *d <= self.max)
+    }
+    fn accept(&self, s: &Row, byte: u8) -> Row {
+        let mut row = [0u8; LEN];
+        row[0] = s.row[0].saturating_add(1);
+        for (i, &c) in self.q.iter().take(LEN - 1).enumerate() {
+            let mut d = (s.row[i] + (c != byte) as u8).min(row[i] + 1).min(s.row[i + 1] + 1);
+            if i > 0 && c == s.last && self.q[i - 1] == byte {
+                d = d.min(s.before[i - 1] + 1);
+            }
+            row[i + 1] = d.min(u8::MAX / 2);
+        }
+        let best = s.best.min(row[self.q.len().min(LEN - 1)]);
+        Row { row, before: s.row, last: byte, best }
+    }
+}
