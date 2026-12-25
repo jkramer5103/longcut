@@ -55,6 +55,7 @@ dependencies {
     implementation(libs.nav3)
     implementation(libs.serialization)
     implementation(libs.coroutines)
+    implementation(libs.graphics.shapes)
     implementation(libs.maplibre)
     debugImplementation(libs.compose.tooling)
     testImplementation(libs.junit)

@@ -1,0 +1,88 @@
+package app.umweg.ui
+
+import android.content.res.Resources
+import android.text.format.DateUtils
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import app.umweg.R
+import app.umweg.core.Err
+import app.umweg.core.Kind
+import app.umweg.core.Profile
+import app.umweg.core.Turn
+import app.umweg.data.Like
+import java.text.NumberFormat
+import kotlin.math.roundToInt
+
+/** Unter 1 km auf 10 m gerundet, darüber mit einer Nachkommastelle. */
+fun Resources.distance(m: Double): String {
+    val n = NumberFormat.getInstance(configuration.locales[0])
+    if (m < 995) return getString(R.string.unit_m, n.format((m / 10).roundToInt() * 10))
+    n.maximumFractionDigits = if (m < 99_500) 1 else 0
+    return getString(R.string.unit_km, n.format(m / 1000))
+}
+
+fun Resources.minutes(s: Double): String {
+    val min = (s / 60).roundToInt().coerceAtLeast(1)
+    return if (min < 60) getString(R.string.unit_min, min) else getString(R.string.unit_h_min, min / 60, min % 60)
+}
+
+fun clock(ctx: android.content.Context, unixMs: Long): String = DateUtils.formatDateTime(ctx, unixMs, DateUtils.FORMAT_SHOW_TIME)
+
+@get:StringRes
+val Profile.label get() = when (this) { Profile.FOOT -> R.string.profile_foot; Profile.BIKE -> R.string.profile_bike; Profile.SCOOTER -> R.string.profile_scooter }
+@get:DrawableRes
+val Profile.icon get() = when (this) { Profile.FOOT -> R.drawable.ic_foot; Profile.BIKE -> R.drawable.ic_bike; Profile.SCOOTER -> R.drawable.ic_scooter }
+
+@get:StringRes
+val Like.label get() = when (this) {
+    Like.SEA -> R.string.like_sea; Like.GREEN -> R.string.like_green; Like.HISTORIC -> R.string.like_historic
+    Like.VIEW -> R.string.like_view; Like.QUIET -> R.string.like_quiet; Like.SHADE -> R.string.like_shade
+}
+@get:DrawableRes
+val Like.icon get() = when (this) {
+    Like.SEA -> R.drawable.ic_waves; Like.GREEN -> R.drawable.ic_forest; Like.HISTORIC -> R.drawable.ic_historic
+    Like.VIEW -> R.drawable.ic_view; Like.QUIET -> R.drawable.ic_quiet; Like.SHADE -> R.drawable.ic_shade
+}
+
+@get:StringRes
+val Kind.label get() = when (this) {
+    Kind.SCENIC -> R.string.kind_scenic; Kind.BALANCED -> R.string.kind_balanced; Kind.DIRECT -> R.string.kind_direct; Kind.ROUND -> R.string.kind_round
+}
+
+@get:DrawableRes
+val Turn.icon get() = when (this) {
+    Turn.DEPART, Turn.STRAIGHT, Turn.RIDE -> R.drawable.ic_t_straight
+    Turn.SLIGHT_LEFT -> R.drawable.ic_t_slight_left; Turn.LEFT -> R.drawable.ic_t_left; Turn.SHARP_LEFT -> R.drawable.ic_t_sharp_left
+    Turn.SLIGHT_RIGHT -> R.drawable.ic_t_slight_right; Turn.RIGHT -> R.drawable.ic_t_right; Turn.SHARP_RIGHT -> R.drawable.ic_t_sharp_right
+    Turn.U_TURN -> R.drawable.ic_t_u_turn; Turn.ROUNDABOUT -> R.drawable.ic_t_roundabout
+    Turn.STEPS_UP, Turn.STEPS_DOWN -> R.drawable.ic_t_steps; Turn.PUSH -> R.drawable.ic_foot
+    Turn.FERRY -> R.drawable.ic_t_ferry; Turn.ARRIVE -> R.drawable.ic_t_arrive
+}
+
+/** Symbol für Suchtreffer und Punkte am Weg. */
+@DrawableRes
+fun placeIcon(kind: String) = when (kind) {
+    "beach" -> R.drawable.ic_beach
+    "park", "garden" -> R.drawable.ic_green
+    "historic", "castle", "square" -> R.drawable.ic_historic
+    "viewpoint", "peak" -> R.drawable.ic_view
+    "attraction" -> R.drawable.ic_attraction
+    "water", "drinking_water" -> R.drawable.ic_drinking_water
+    "church" -> R.drawable.ic_church
+    "art", "museum" -> R.drawable.ic_museum
+    "cafe" -> R.drawable.ic_cafe
+    "restaurant" -> R.drawable.ic_restaurant
+    "toilets" -> R.drawable.ic_toilets
+    "station" -> R.drawable.ic_station
+    "lighthouse" -> R.drawable.ic_lit
+    "bench" -> R.drawable.ic_bench
+    "street", "address" -> R.drawable.ic_route
+    else -> R.drawable.ic_place
+}
+
+@get:StringRes
+val Err.text get() = when (this) {
+    Err.OUTSIDE_REGION -> R.string.err_outside; Err.NO_WAY_START -> R.string.err_no_way_start; Err.NO_WAY_END -> R.string.err_no_way_end
+    Err.NO_ROUTE -> R.string.err_no_route; Err.TOO_CLOSE -> R.string.err_too_close; Err.TOO_FAR -> R.string.err_too_far
+    Err.OFFLINE -> R.string.err_offline; Err.BAD_REQUEST, Err.INTERNAL -> R.string.err_internal
+}

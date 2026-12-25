@@ -1,0 +1,35 @@
+<resources>
+    <string name="unit_m">%1$s m</string>
+    <string name="unit_km">%1$s km</string>
+    <string name="unit_min">%1$d min</string>
+    <string name="unit_h_min">%1$d h %2$d min</string>
+    <string name="profile_foot">A pie</string>
+    <string name="profile_bike">Bicicleta</string>
+    <string name="profile_scooter">Patinete</string>
+    <string name="like_sea">Mar y agua</string>
+    <string name="like_green">Bosque y parques</string>
+    <string name="like_historic">Casco antiguo</string>
+    <string name="like_view">Vistas</string>
+    <string name="like_quiet">Lejos del tráfico</string>
+    <string name="like_shade">Sombra</string>
+    <string name="kind_scenic">La más bonita</string>
+    <string name="kind_balanced">Equilibrada</string>
+    <string name="kind_direct">Directa</string>
+    <string name="kind_round">Circular</string>
+    <string name="err_outside">Este lugar está fuera de tus regiones descargadas.</string>
+    <string name="err_no_way_start">No hay ningún camino cerca de tu punto de salida.</string>
+    <string name="err_no_way_end">No hay ningún camino cerca de tu destino.</string>
+    <string name="err_no_route">No hay ninguna ruta permitida entre estos lugares.</string>
+    <string name="err_too_close">Ya estás ahí.</string>
+    <string name="err_too_far">Esta ruta es demasiado larga para calcularla en el móvil.</string>
+    <string name="err_offline">No se puede conectar con el servidor. Comprueba tu conexión.</string>
+    <string name="err_internal">El cálculo ha fallado. Inténtalo de nuevo.</string>
+    <string name="back">Atrás</string>
+    <string name="close">Cerrar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="retry">Reintentar</string>
+    <string name="delete">Eliminar</string>
+    <string name="map_desc">Mapa</string>
+    <string name="map_credit">© OpenStreetMap</string>
+    <string name="map_point">Punto en el mapa</string>
+</resources>

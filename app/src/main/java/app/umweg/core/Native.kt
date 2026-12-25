@@ -1,0 +1,12 @@
+package app.umweg.core
+
+import androidx.annotation.Keep
+
+/** Rust-Kern (`jni/`). Vertrag in docs/ARCHITECTURE.md. */
+@Keep
+object Native {
+    init { System.loadLibrary("umweg") }
+    external fun open(root: String): Long
+    external fun call(handle: Long, req: ByteArray): ByteArray?
+    external fun close(handle: Long)
+}

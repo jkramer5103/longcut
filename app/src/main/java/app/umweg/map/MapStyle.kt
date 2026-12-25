@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
+import app.umweg.ui.RouteColors
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -27,7 +28,7 @@ fun mapColors(s: ColorScheme): MapColors {
     val dark = s.surface.luminance() < 0.5f
     // Ein Hauch der Akzentfarbe hält Karte und Bedienung zusammen, ohne Wasser und Wald umzufärben.
     fun nature(light: Long, night: Long) = lerp(Color(if (dark) night else light), s.primary, 0.07f)
-    val land = if (dark) s.surfaceContainerLowest else s.surfaceContainerLow
+    val land = if (dark) lerp(s.surfaceContainerLow, s.surfaceContainer, 0.5f) else s.surfaceContainerLow
     return MapColors(
         dark = dark,
         land = land,
@@ -38,7 +39,7 @@ fun mapColors(s: ColorScheme): MapColors {
         wood = nature(0xFFB2D7A6, 0xFF19301F),
         sand = nature(0xFFF1E2B5, 0xFF3D3726),
         built = lerp(land, s.onSurface, if (dark) 0.04f else 0.03f),
-        building = lerp(land, s.onSurface, if (dark) 0.10f else 0.085f),
+        building = lerp(land, s.onSurface, if (dark) 0.07f else 0.075f),
         road = if (dark) lerp(land, s.onSurface, 0.16f) else lerp(land, Color.White, 0.9f),
         roadMajor = lerp(land, s.onSurface, if (dark) 0.2f else 0.1f),
         roadEdge = lerp(land, s.onSurface, if (dark) 0.02f else 0.16f),
@@ -75,18 +76,23 @@ private fun detail(vararg k: String) = e("in", e("coalesce", e("get", "kind_deta
 private fun all(vararg x: Any) = listOf("all") + x
 private fun not(x: Any) = e("!", x)
 
+private val alley = all(kind("minor_road", "other"), detail("service", "alley", "driveway", "parking_aisle"))
+
 private const val REGULAR = "Noto Sans Regular"
 private const val MEDIUM = "Noto Sans Medium"
 
-/** Name der ersten Beschriftungsebene: Routen gehören darunter. */
-const val FIRST_LABEL = "l-water-0"
+/** Quellen, die [UmwegMap] zur Laufzeit füllt. */
+const val SRC_ROUTES = "routes"
+const val SRC_PLACES = "places"
+const val SRC_ME = "me"
 
 /**
  * Kartenstil aus dem Farbschema. Wege, Grün, Wasser und Küste stehen vorn, Autostraßen treten zurück.
  * Je Region ein eigenes Quellenpaar; `lang` wählt Ortsnamen, fehlt die Übersetzung, gilt der Name vor Ort.
  */
-fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String): String {
+fun mapStyle(c: MapColors, r: RouteColors, regions: List<MapFiles>, lang: String): String {
     val sources = buildMap {
+        for (id in listOf(SRC_ROUTES, SRC_PLACES, SRC_ME)) put(id, mapOf("type" to "geojson", "data" to mapOf("type" to "FeatureCollection", "features" to emptyList<Any>())))
         for (r in regions) {
             put("map-${r.id}", mapOf("type" to "vector", "url" to "pmtiles://file://${r.map}"))
             // Kodierung und Kachelgröße müssen im Stil stehen, sonst liest MapLibre falsche Höhen.
@@ -99,14 +105,13 @@ fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String): String {
         ground(c).flatMap { l -> regions.map { l.at(it) } } +
         regions.filter { it.relief != null }.map { hillshade(c, it) } +
         ways(c).flatMap { l -> regions.map { l.at(it) } } +
-        labels(c, lang).flatMap { l -> regions.map { l.at(it) } }
+        routes(r) + labels(c, lang).flatMap { l -> regions.map { l.at(it) } } + marks(c, r)
     return json(
         mapOf(
             "version" to 8,
             "glyphs" to "asset://fonts/{fontstack}/{range}.pbf",
             "sources" to sources,
-            // Ebenen der ersten Region behalten den einfachen Namen mit -0.
-            "layers" to layers.map { l -> l + ("id" to regions.foldIndexed(l["id"] as String) { i, id, r -> id.replace("@${r.id}", "-$i") }) },
+            "layers" to layers,
         ),
     ).toString()
 }
@@ -152,20 +157,21 @@ private fun hillshade(c: MapColors, r: MapFiles): Map<String, Any> = mapOf(
 
 private fun ways(c: MapColors): List<Map<String, Any>> {
     val round = mapOf("line-cap" to "round", "line-join" to "round")
-    val small = kind("minor_road")
+    // Alt- und Spielstraßen führt Protomaps als „other“.
+    val small = all(kind("minor_road", "other"), not(alley))
     val major = kind("major_road", "medium_road")
     val stairs = detail("steps")
     // Fußwege, Radwege, Pfade: das, wofür die App da ist.
-    val paths = all(kind("path"), not(stairs), not(detail("sidewalk", "crossing")))
+    val paths = all(kind("path"), not(stairs), not(detail("sidewalk", "crossing", "pier")))
     fun line(id: String, f: Any, color: Color, width: Any, min: Number, more: Map<String, Any> = emptyMap(), layout: Map<String, Any> = round) =
         layer(id, "line", "roads", f, mapOf("line-color" to color, "line-width" to width) + more, layout, min)
     return listOf(
         fill("building", "buildings", c.building, null, 13.5, linear(13.5, 0.0, 14.5, 1.0)),
         line("rail", kind("rail"), c.rail, zoom(10, 0.5, 18, 2.5), 11, mapOf("line-opacity" to 0.7)),
         line("ferry", kind("ferry"), c.shore, 1.2, 9, mapOf("line-dasharray" to e(3, 3)), emptyMap()),
-        line("service", all(small, detail("service")), c.road, zoom(14, 0.6, 18, 7), 14),
-        line("minor-edge", all(small, not(detail("service"))), c.roadEdge, zoom(12, 0.6, 14, 3, 18, 15), 13),
-        line("minor", all(small, not(detail("service"))), c.road, zoom(12, 0.4, 14, 2, 18, 13), 12),
+        line("service", alley, c.road, zoom(14, 0.6, 18, 7), 14),
+        line("minor-edge", small, c.roadEdge, zoom(12, 0.6, 14, 3, 18, 15), 13),
+        line("minor", small, c.road, zoom(12, 0.4, 14, 2, 18, 13), 12),
         line("major-edge", major, c.roadEdge, zoom(9, 0.8, 14, 5, 18, 21), 11),
         line("major", major, c.roadMajor, zoom(8, 0.5, 14, 4, 18, 19), 8),
         line("highway", kind("highway"), c.roadMajor, zoom(6, 0.6, 14, 5, 18, 22), 6),
@@ -188,7 +194,7 @@ private fun labels(c: MapColors, lang: String): List<Map<String, Any>> {
         text("l-water", "water", e("==", e("geometry-type"), "Point"), linear(8, 11, 16, 15), c.textWater, 8, layout = mapOf("text-letter-spacing" to 0.08)),
         text("l-river", "water", e("==", e("geometry-type"), "LineString"), 12, c.textWater, 13, layout = along),
         text("l-way", "roads", kind("path"), linear(15, 11, 18, 14), c.path, 15, layout = along),
-        text("l-street", "roads", kind("minor_road", "major_road", "medium_road"), linear(14, 10.5, 18, 14), c.textSoft, 14.5, layout = along),
+        text("l-street", "roads", kind("minor_road", "other", "major_road", "medium_road"), linear(14, 10.5, 18, 14), c.textSoft, 14.5, layout = along),
         text("l-park", "pois", kind("park", "garden", "nature_reserve", "beach", "forest", "wood", "zoo"), linear(12, 11, 17, 14), c.textPark, 13, MEDIUM),
         text("l-sight", "pois", kind("peak", "viewpoint", "attraction", "castle", "monument", "memorial", "museum", "lighthouse", "artwork"), linear(14, 11, 18, 13), c.textSoft, 15),
         text("l-quarter", "places", kind("neighbourhood", "macrohood"), linear(12, 11, 15, 14), c.textSoft, 12, layout = mapOf("text-letter-spacing" to 0.05)),
@@ -199,3 +205,50 @@ private fun labels(c: MapColors, lang: String): List<Map<String, Any>> {
             c.text, 6, MEDIUM, mapOf("symbol-sort-key" to e("-", 0, e("coalesce", e("get", "population_rank"), 0)))),
     )
 }
+
+/** Schönheit steckt doppelt in der Linie: Farbe und Breite. So bleibt sie ohne Farbsehen lesbar. */
+private fun routes(c: RouteColors): List<Map<String, Any>> {
+    fun width(plus: Number) = e("interpolate", e("exponential", 1.4), e("zoom")) +
+        listOf(11 to 0.7, 15 to 1.0, 18 to 1.9).flatMap { (z, k) ->
+            listOf(z, e("+", plus, e("*", k, e("interpolate", e("linear"), e("get", "b"), 25, 4.0, 50, 6.5, 80, 11.0))))
+        }
+    fun line(id: String, role: String, color: Any, width: Any, opacity: Number = 1) = mapOf(
+        "id" to id, "type" to "line", "source" to SRC_ROUTES, "filter" to e("==", e("get", "role"), role),
+        "layout" to mapOf("line-cap" to "round", "line-join" to "round"),
+        "paint" to mapOf("line-color" to color, "line-width" to width, "line-opacity" to opacity),
+    )
+    val beauty = e("interpolate", e("linear"), e("get", "b"), 25, c.low, 50, c.mid, 80, c.high)
+    return listOf(
+        line("r-other-edge", "other", c.edge, zoom(11, 5, 15, 8, 18, 13), 0.9),
+        line("r-other", "other", c.other, zoom(11, 2.5, 15, 4.5, 18, 8)),
+        line("r-done", "done", c.other, zoom(11, 2.5, 15, 4.5, 18, 8), 0.6),
+        line("r-edge", "main", c.edge, width(4)),
+        line("r-main", "main", beauty, width(0)),
+    )
+}
+
+private fun marks(c: MapColors, r: RouteColors): List<Map<String, Any>> = listOf(
+    mapOf(
+        "id" to "m-acc", "type" to "fill", "source" to SRC_ME, "filter" to e("==", e("geometry-type"), "Polygon"),
+        "paint" to mapOf("fill-color" to c.shore, "fill-opacity" to 0.16),
+    ),
+    mapOf(
+        "id" to "m-poi", "type" to "symbol", "source" to SRC_PLACES, "filter" to e("==", e("get", "role"), "poi"),
+        "layout" to mapOf(
+            "icon-image" to e("get", "icon"), "icon-allow-overlap" to true, "text-field" to e("get", "name"), "text-font" to e(MEDIUM),
+            "text-size" to 12, "text-anchor" to "top", "text-offset" to e(0, 1.3), "text-optional" to true, "text-max-width" to 8,
+        ),
+        "paint" to mapOf("text-color" to c.text, "text-halo-color" to c.halo, "text-halo-width" to 1.6),
+    ),
+    mapOf(
+        "id" to "m-me", "type" to "symbol", "source" to SRC_ME, "filter" to e("==", e("geometry-type"), "Point"),
+        "layout" to mapOf(
+            "icon-image" to e("get", "icon"), "icon-rotate" to e("get", "bearing"), "icon-rotation-alignment" to "map",
+            "icon-allow-overlap" to true, "icon-ignore-placement" to true,
+        ),
+    ),
+    mapOf(
+        "id" to "m-pin", "type" to "symbol", "source" to SRC_PLACES, "filter" to e("==", e("get", "role"), "pin"),
+        "layout" to mapOf("icon-image" to e("get", "icon"), "icon-anchor" to "bottom", "icon-allow-overlap" to true, "icon-ignore-placement" to true),
+    ),
+)
