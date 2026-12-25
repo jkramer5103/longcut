@@ -1,0 +1,161 @@
+// Karte im Fingerpost-Stil, abgeleitet aus app/.../map/MapStyle.kt.
+// MapLibre und PMTiles liegen als klassische Skripte in vendor/.
+const maplibre = window.maplibregl;
+const protocol = new window.pmtiles.Protocol();
+maplibre.addProtocol('pmtiles', protocol.tile);
+maplibre.addProtocol('local', async () => ({ data: new ArrayBuffer(0) }));
+
+const url = (p) => new URL(p, document.baseURI).href;
+export const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+function mix(a, b, t) {
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const x = rgb(a), y = rgb(b);
+  return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
+}
+
+function style(lang, extrude) {
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const [land, ink, water, moss, post, blaze] = ['--ground', '--ink', '--water', '--moss', '--post', '--blaze'].map(token);
+  const on = (t) => mix(land, ink, t);
+  const park = mix(land, mix(moss, '#6DB33F', 0.35), dark ? 0.2 : 0.28);
+  const road = dark ? on(0.16) : '#FFFFFF';
+  const edge = on(dark ? 0.04 : 0.17);
+  const path = mix(land, ink, 0.55);
+  const zoom = (...s) => ['interpolate', ['exponential', 1.5], ['zoom'], ...s];
+  const kind = (...k) => ['in', ['get', 'kind'], ['literal', k]];
+  const line = (id, src, filter, color, width, minzoom = 0, paint = {}) => ({
+    id, type: 'line', source: 'map', 'source-layer': src, filter, minzoom,
+    layout: { 'line-cap': 'round', 'line-join': 'round' },
+    paint: { 'line-color': color, 'line-width': width, ...paint },
+  });
+  const fill = (id, src, filter, color, extra = {}) => ({ id, type: 'fill', source: 'map', 'source-layer': src, filter, paint: { 'fill-color': color }, ...extra });
+  const name = ['coalesce', ['get', `name:${lang}`], ['get', 'name']];
+  const label = (id, src, filter, size, color, minzoom, font = 'National Park Regular', layout = {}) => ({
+    id, type: 'symbol', source: 'map', 'source-layer': src, filter, minzoom,
+    layout: { 'text-field': name, 'text-font': [font], 'text-size': size, 'text-max-width': 8, 'text-padding': 8, ...layout },
+    paint: { 'text-color': color, 'text-halo-color': land, 'text-halo-width': 1.4 },
+  });
+  const route = (id, role, color, width) => ({
+    id, type: 'line', source: 'routes', filter: ['==', ['get', 'role'], role],
+    layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width },
+  });
+  // Der gelbe Kern wächst mit der Schönheit, wie in der App.
+  const beauty = (plus) => ['interpolate', ['linear'], ['zoom'],
+    ...[[11, 0.6], [15, 1], [18, 1.8]].flatMap(([z, k]) => [z, ['*', k, ['+', plus, ['interpolate', ['linear'], ['get', 'b'], 20, 0, 45, 2.5, 80, 7]]]])];
+  const small = ['all', kind('minor_road', 'other'), ['!', ['in', ['coalesce', ['get', 'kind_detail'], ''], ['literal', ['service', 'alley', 'driveway', 'parking_aisle']]]]];
+
+  return {
+    version: 8,
+    // Keine Glyphendateien: die leere Antwort lässt MapLibre die Zeichen selbst rendern.
+    glyphs: 'local://{fontstack}/{range}',
+    sources: {
+      map: { type: 'vector', url: 'pmtiles://' + url('data/new-york/map.pmtiles'), attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps' },
+      routes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+    },
+    layers: [
+      { id: 'bg', type: 'background', paint: { 'background-color': land } },
+      fill('green', 'landuse', kind('park', 'garden', 'grass', 'meadow', 'cemetery', 'recreation_ground', 'golf_course', 'nature_reserve', 'national_park', 'forest', 'wood', 'scrub', 'village_green', 'allotments'), park),
+      fill('sand', 'landuse', kind('beach', 'sand', 'pedestrian'), mix(land, '#E2B94A', dark ? 0.16 : 0.3)),
+      fill('sea', 'water', ['==', ['geometry-type'], 'Polygon'], mix(land, water, dark ? 0.28 : 0.32)),
+      line('river', 'water', ['==', ['geometry-type'], 'LineString'], mix(land, water, 0.4), zoom(10, 0.6, 16, 4), 10),
+      extrude
+        ? { id: 'building', type: 'fill-extrusion', source: 'map', 'source-layer': 'buildings', minzoom: 14.5, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-extrusion-color': on(dark ? 0.13 : 0.11), 'fill-extrusion-height': ['coalesce', ['get', 'height'], 6], 'fill-extrusion-opacity': 0.8 } }
+        : fill('building', 'buildings', ['==', ['geometry-type'], 'Polygon'], on(dark ? 0.07 : 0.08), { minzoom: 13.5 }),
+      line('ferry', 'roads', kind('ferry'), mix(land, water, 0.7), 1.4, 9, { 'line-dasharray': [3, 3] }),
+      line('rail', 'roads', kind('rail'), on(0.22), zoom(11, 0.5, 18, 2), 11),
+      line('minor-edge', 'roads', small, edge, zoom(12, 0.6, 14, 3, 18, 15), 13),
+      line('minor', 'roads', small, road, zoom(12, 0.4, 14, 2, 18, 13), 12),
+      line('major-edge', 'roads', kind('major_road', 'medium_road', 'highway'), edge, zoom(9, 0.8, 14, 5, 18, 21), 11),
+      line('major', 'roads', kind('major_road', 'medium_road', 'highway'), road, zoom(8, 0.5, 14, 4, 18, 19), 8),
+      line('path', 'roads', kind('path'), path, zoom(13, 0.5, 16, 1.6, 18, 3.5), 13, { 'line-dasharray': [2.5, 1.8], 'line-opacity': 0.6 }),
+      route('r-other-edge', 'other', land, zoom(11, 5, 15, 8)),
+      route('r-other', 'other', post, zoom(11, 2, 15, 4)),
+      route('r-edge', 'main', dark ? '#000000' : ink, beauty(4.5)),
+      route('r-main', 'main', blaze, beauty(0.5)),
+      label('l-water', 'water', ['==', ['geometry-type'], 'Point'], 13, mix(water, ink, dark ? 0 : 0.15), 9),
+      label('l-park', 'pois', kind('park', 'garden', 'beach', 'nature_reserve'), 13, mix(moss, ink, dark ? 0 : 0.1), 13.5, 'National Park Bold'),
+      label('l-street', 'roads', kind('minor_road', 'major_road', 'medium_road', 'path'), 12, post, 15, 'National Park Regular', { 'symbol-placement': 'line' }),
+      label('l-quarter', 'places', kind('neighbourhood', 'macrohood'), 13, post, 12),
+      label('l-town', 'places', kind('locality'), 16, ink, 8, 'National Park Bold'),
+    ],
+  };
+}
+
+const line = (coords, props) => ({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: coords.map(([a, b]) => [b, a]) } });
+
+export function routeData(routes, selected) {
+  const features = [];
+  for (const r of routes) {
+    if (r.kind !== selected) features.push(line(r.line, { role: 'other', kind: r.kind }));
+  }
+  const main = routes.find((r) => r.kind === selected);
+  main?.segs.forEach((s, n) => {
+    const part = main.line.slice(s.i, (main.segs[n + 1]?.i ?? main.line.length - 1) + 1);
+    if (part.length > 1) features.push(line(part, { role: 'main', b: s.beauty, kind: main.kind }));
+  });
+  return { type: 'FeatureCollection', features };
+}
+
+export function bounds(points) {
+  const b = new maplibre.LngLatBounds();
+  points.forEach(([lat, lon]) => b.extend([lon, lat]));
+  return b;
+}
+
+/** Karte, die sofort steht und bei Farbschema- oder Sprachwechsel ihren Stil neu lädt. */
+export function createMap(el, { view, box, lang, interactive = true, locale, onSelect, extrude = false }) {
+  const [s, w, n, e] = box;
+  const map = new maplibre.Map({
+    container: el, style: style(lang, extrude), bounds: view, fitBoundsOptions: { padding: 64 },
+    maxBounds: [[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]], interactive, cooperativeGestures: interactive,
+    attributionControl: { compact: true }, locale, dragRotate: false, pitchWithRotate: false, touchPitch: false,
+  });
+  let data = null, currentLang = lang;
+  const put = () => data && map.getSource('routes')?.setData(data);
+  map.on('style.load', put);
+  const restyle = (l = currentLang) => { currentLang = l; map.setStyle(style(l, extrude), { diff: false }); };
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => restyle());
+  if (interactive) {
+    map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
+    map.touchZoomRotate.disableRotation();
+  }
+  if (onSelect) {
+    map.on('click', 'r-other', (ev) => { ev.preventDefault(); onSelect(ev.features[0].properties.kind); });
+  }
+  return { map, show(routes, selected) { data = routeData(routes, selected); put(); }, restyle };
+}
+
+/** Laufender Punkt ohne Bedienung. */
+export function dot(map, cls, at) {
+  const el = document.createElement('div');
+  el.className = cls;
+  return new maplibre.Marker({ element: el }).setLngLat([at[1], at[0]]).addTo(map);
+}
+
+/** Ziehbare Marke; per Tastatur mit den Pfeiltasten verschiebbar (WCAG 2.5.7). */
+export function marker(map, kind, at, onMove, onDrag) {
+  const el = document.createElement('button');
+  el.type = 'button';
+  el.className = `mark mark-${kind}`;
+  if (kind === 'to') {
+    el.innerHTML = '<svg viewBox="14 0 50 54" width="42" height="46" aria-hidden="true"><rect x="29.5" y="4" width="5" height="50" rx="1.5"/><path class="p" d="M16 10H48L57 21L48 32H16Z"/><path d="M31 14l7 7-7 7-7-7z"/></svg>';
+  }
+  const m = new maplibre.Marker({ element: el, draggable: true, anchor: kind === 'to' ? 'bottom-left' : 'center', offset: kind === 'to' ? [-21, 0] : [0, 0] })
+    .setLngLat([at[1], at[0]]).addTo(map);
+  const report = () => { const p = m.getLngLat(); onMove([p.lat, p.lng]); };
+  m.on('dragend', report);
+  m.on('drag', () => { const p = m.getLngLat(); onDrag([p.lat, p.lng]); });
+  let wait;
+  el.addEventListener('keydown', (ev) => {
+    const d = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[ev.key];
+    if (!d) return;
+    ev.preventDefault(); ev.stopPropagation();
+    const p = m.getLngLat(), step = (ev.shiftKey ? 250 : 50) / 111195;
+    m.setLngLat([p.lng + d[0] * step / Math.cos(p.lat * Math.PI / 180), p.lat + d[1] * step]);
+    clearTimeout(wait);
+    wait = setTimeout(report, 350);
+  });
+  el.addEventListener('click', (ev) => ev.stopPropagation());
+  return { el, set: (p) => m.setLngLat([p[1], p[0]]) };
+}

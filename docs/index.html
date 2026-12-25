@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Longcut, navigation that takes the long way</title>
+  <meta name="description" content="Longcut is an Android app that finds the prettiest way on foot, by bike, e-scooter or car and works offline. Try the routing core here on a map of New York.">
+  <meta name="theme-color" content="#EDF0EA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111412" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/national-park.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="style.css">
+  <noscript><style>.map, .controls, .sky, .hint, .walk, a[href="#walk"], #hour-in, .clock, label[for="hour-in"] { display: none !important; }</style></noscript>
+</head>
+<body>
+  <a class="skip" href="#main" data-de="Zum Inhalt springen">Skip to content</a>
+
+  <header class="mast wrap">
+    <a class="brand" href="#main">
+      <picture><source srcset="brand/mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/mark.svg" alt="" width="40" height="40"></picture>
+      Longcut
+    </a>
+    <nav aria-label="Sections" data-de-aria-label="Abschnitte">
+      <a href="#walk" data-de="Mitgehen">Walk it</a>
+      <a href="#hour" data-de="Tageszeit">Time of day</a>
+      <a href="#app" data-de="Die App">The app</a>
+      <a href="#get" data-de="Laden">Download</a>
+    </nav>
+    <fieldset class="seg lang">
+      <legend class="sr">Language / Sprache</legend>
+      <label><input type="radio" name="lang" value="en" checked><span lang="en">EN</span></label>
+      <label><input type="radio" name="lang" value="de"><span lang="de">DE</span></label>
+    </fieldset>
+  </header>
+
+  <main id="main" tabindex="-1">
+    <section class="hero wrap" aria-labelledby="h">
+      <div class="hero-head">
+        <h1 id="h" data-de="Nimm den Umweg.">Take the long way.</h1>
+        <p class="lead" data-de="Longcut sucht den schönsten Weg durch die Stadt und führt dich offline.">Longcut finds the prettiest way through town and guides you offline.</p>
+      </div>
+
+      <div class="stage">
+        <div class="post" id="post">
+          <canvas aria-hidden="true"></canvas>
+          <svg class="pole" aria-hidden="true" viewBox="0 0 24 300" preserveAspectRatio="none"><rect x="5" y="6" width="14" height="294" rx="2"/><path d="M3 10 12 0l9 10z"/></svg>
+          <fieldset>
+            <legend class="sr" data-de="Welcher Weg">Which way</legend>
+            <label class="plate" data-kind="scenic"><input type="radio" name="kind" value="scenic" checked><span class="face"><b><i class="blaze diamond"></i><span data-de="Schönste">Scenic</span></b><strong></strong><small></small></span></label>
+            <label class="plate" data-kind="balanced"><input type="radio" name="kind" value="balanced"><span class="face"><b><i class="blaze bars"></i><span data-de="Ausgewogen">Balanced</span></b><strong></strong><small></small></span></label>
+            <label class="plate" data-kind="direct"><input type="radio" name="kind" value="direct"><span class="face"><b><i class="blaze bar"></i><span data-de="Direkt">Direct</span></b><strong></strong><small></small></span></label>
+          </fieldset>
+        </div>
+        <p class="hint" data-de="Schubs die Schilder an. Antippen wählt den Weg.">Give the signs a push. Tap one to take that way.</p>
+      </div>
+
+      <div class="board">
+        <div class="map" id="map" role="region" aria-label="Map of the route" data-de-aria-label="Karte mit der Route"></div>
+        <div class="controls">
+          <fieldset class="seg" id="profile">
+            <legend class="sr" data-de="Unterwegs">Travelling</legend>
+            <label><input type="radio" name="profile" value="foot" checked><span data-de="Zu Fuß">Walk</span></label>
+            <label><input type="radio" name="profile" value="bike"><span data-de="Rad">Bike</span></label>
+            <label><input type="radio" name="profile" value="car"><span data-de="Auto">Car</span></label>
+          </fieldset>
+          <fieldset class="taste" id="taste" disabled>
+            <legend data-de="Mehr davon">More of</legend>
+            <label><input type="checkbox" value="0 1"><span data-de="Wasser">Water</span></label>
+            <label><input type="checkbox" value="2 3"><span data-de="Grün">Green</span></label>
+            <label><input type="checkbox" value="4"><span data-de="Alte Gassen">Old streets</span></label>
+            <label><input type="checkbox" value="6"><span data-de="Wenig Verkehr">Low traffic</span></label>
+          </fieldset>
+        </div>
+        <p class="facts" id="facts" aria-live="polite"></p>
+        <div class="places" id="places" hidden>
+          <span data-de="Bring mich zu">Take me to</span>
+        </div>
+        <p class="status" id="status" role="status"></p>
+        <noscript><p>The map and the router need JavaScript. Everything below reads fine without it.</p></noscript>
+      </div>
+    </section>
+
+    <section class="walk wrap" id="walk" aria-labelledby="walk-h">
+      <div class="walk-head">
+        <h2 id="walk-h" data-de="Geh beide Wege gleichzeitig.">Walk both ways at once.</h2>
+        <p data-de="Zieh durch die Zeit. Die Punkte gehen los, die Fläche zeigt, wie schön es gerade ist, und das Schild biegt sich zur nächsten Abzweigung.">Drag through time. Both dots set off, the chart shows how pretty it is right now, and the sign bends towards your next turn.</p>
+      </div>
+      <div class="map" id="map-walk" role="region" aria-label="Walk along the route" data-de-aria-label="Die Route abgehen"></div>
+      <div class="walk-tool">
+        <div class="turn-sign">
+          <svg viewBox="0 0 360 180" aria-hidden="true"><path id="turn-shape"/></svg>
+          <p id="turn-text"><strong></strong><span></span></p>
+        </div>
+        <div class="walk-buttons">
+          <button type="button" class="btn" data-step="-1" data-de="Zurück">Back</button>
+          <button type="button" class="btn solid" id="walk-play">Walk</button>
+          <button type="button" class="btn" data-step="1" data-de="Nächste Abzweigung">Next turn</button>
+        </div>
+        <label class="check"><input type="checkbox" id="walk-follow" checked><span data-de="In 3D folgen">Follow in 3D</span></label>
+      </div>
+      <div class="walk-line walk-tool">
+        <p class="walk-read"><output id="walk-clock"></output> <span data-de="Schönheit von 0 bis 100:">Scenery from 0 to 100:</span> <b id="walk-here"></b> <span id="walk-there"></span></p>
+        <svg id="profile-chart" viewBox="0 0 1000 200" preserveAspectRatio="none" aria-hidden="true"><path id="area"/><path id="other"/><line id="cursor" y1="0" y2="200"/></svg>
+        <label class="sr" for="walk-in" data-de="Zeit entlang der Route">Time along the route</label>
+        <input type="range" id="walk-in" min="0" max="1000" step="10" value="0">
+        <p id="walk-key"></p>
+      </div>
+    </section>
+
+    <section class="hour wrap" id="hour" aria-labelledby="hour-h">
+      <div class="hour-text">
+        <h2 id="hour-h" data-de="Um elf Uhr nachts ist schön etwas anderes.">Pretty at noon is not pretty at midnight.</h2>
+        <p data-de="Der Kern kennt den Sonnenstand. Nach Einbruch der Dunkelheit meidet er unbeleuchtete Wege.">The router knows where the sun is. After dark it steers away from unlit paths.</p>
+        <label for="hour-in" data-de="Losgehen um">Set off at</label>
+        <output class="clock" id="clock">12:00</output>
+        <input type="range" id="hour-in" min="0" max="23" step="1" value="12">
+        <p id="sun" aria-live="polite"></p>
+      </div>
+      <div class="sky">
+        <svg class="sunpath" viewBox="0 0 400 120" aria-hidden="true"><path class="horizon" d="M0 90H400"/><circle id="sun-dot" cx="200" cy="30" r="20"/></svg>
+        <div class="map" id="map-hour" role="img" aria-label="The same route at the chosen hour" data-de-aria-label="Dieselbe Route zur gewählten Uhrzeit"></div>
+      </div>
+    </section>
+
+    <section class="rows wrap" id="app" aria-labelledby="app-h">
+      <h2 id="app-h" data-de="Was die App dazu kann.">What the app adds.</h2>
+      <dl>
+        <div><dt data-de="Läden finden">Find shops</dt><dd data-de="Cafés, Supermärkte und mehr, mit Öffnungszeiten, soweit OpenStreetMap sie kennt. Die Suche läuft auf dem Gerät.">Cafés, supermarkets and more, with opening hours where OpenStreetMap has them. Search runs on the phone.</dd></div>
+        <div><dt data-de="Mit Ansage führen">Talk you through it</dt><dd data-de="Mit der Stimme des Systems oder einer natürlichen, weiblich oder männlich. Die lädst du einmal, etwa 129 MB, und sie spricht offline. Katalanisch kann sie nicht.">With the system voice or a natural one, female or male. You download that once, about 129 MB, and it speaks offline. It does not do Catalan.</dd></div>
+        <div><dt data-de="In 3D abbiegen">Turn in 3D</dt><dd data-de="Beim Führen kippt die Karte und die Häuser stehen auf.">While guiding, the map tilts and the buildings stand up.</dd></div>
+        <div><dt data-de="Im Auto mitfahren">Ride in the car</dt><dd data-de="Android Auto mit Suche, Routenwahl und Führung. Weil Longcut nicht aus dem Play Store kommt, erscheint es dort nur, wenn du in Android Auto die Entwickleroptionen freischaltest und unbekannte Quellen erlaubst.">Android Auto with start, route choice and guidance. Longcut does not come from the Play Store, so it only shows up there once you unlock Android Auto’s developer settings and allow unknown sources.</dd></div>
+        <div><dt data-de="Baustellen und Staus zeigen">Show jams and roadworks</dt><dd data-de="Nur beim Autofahren und erst, wenn du es einschaltest. Meldungen für deutsche Autobahnen, Spanien und die Niederlande, Tempodaten für New York, mehr mit eigenem TomTom-Schlüssel.">Car only, and off until you switch it on. Reports for German motorways, Spain and the Netherlands, speed data for New York, more with your own TomTom key.</dd></div>
+        <div><dt data-de="Vor festen Blitzern warnen">Warn about fixed cameras</dt><dd data-de="Die Standorte stecken im Regionspaket. In Deutschland, Frankreich, der Schweiz und Italien ist die Warnung ab Werk aus, weil sie dort verboten ist. Was du einschaltest, verantwortest du.">Positions come with the region. In Germany, France, Switzerland and Italy the warning is off out of the box, because it is banned there. What you switch on is your responsibility.</dd></div>
+        <div><dt data-de="13 Regionen">13 regions</dt><dd id="regions">Amsterdam, Barcelona, Cinque Terre, Dénia &amp; Costa Blanca, Edinburgh, Hamburg, Istanbul, Kraków, Lisbon, New York, Paris, Prague, San Francisco</dd></div>
+      </dl>
+    </section>
+
+    <section class="rows wrap" id="limits" aria-labelledby="limits-h">
+      <h2 id="limits-h" data-de="Was es nicht kann.">What it cannot do.</h2>
+      <dl>
+        <div><dt data-de="Gesperrte Parktore sehen">See a locked park gate</dt><dd data-de="Die Karte ist ein Stand von OpenStreetMap, keine Kamera.">The map is a snapshot of OpenStreetMap, not a camera.</dd></div>
+        <div><dt data-de="Geschmack haben">Have taste</dt><dd data-de="Schönheit kommt aus Daten und einem Modell. Manchmal findet es eine Mauer hübsch.">Scenery scores come from data and a model. Now and then it likes a wall.</dd></div>
+        <div><dt data-de="Auf dem iPhone laufen">Run on an iPhone</dt><dd data-de="Nur Android.">Android only.</dd></div>
+        <div><dt data-de="Hier führen">Guide you from this page</dt><dd data-de="Die Seite rechnet Wege und kennt nur New York unterhalb der 90. Straße. Ansagen und GPS macht erst die App.">This page plans routes and only knows New York up to about 90th Street. Voice and GPS are the app’s job.</dd></div>
+      </dl>
+    </section>
+
+    <section class="get wrap" id="get" aria-labelledby="get-h">
+      <div>
+        <h2 id="get-h" data-de="Nimm sie mit.">Take it with you.</h2>
+        <p data-de="Ein APK für Android 10 und neuer, ohne Play Store. Regionen lädst du in der App.">An APK for Android 10 and newer, no Play Store. You download regions inside the app.</p>
+        <p><a class="btn solid" href="https://github.com/norobb/longcut/releases/latest" data-de="Zum neuesten Release">Go to the latest release</a></p>
+      </div>
+      <div>
+        <h2 data-de="Was diese Seite über dich weiß.">What this page knows about you.</h2>
+        <p data-de="Alles kommt von hier: keine Tracker, keine Cookies, keine Fremdabrufe. Die Routen rechnet dein Browser. Wie jeder Webserver sieht GitHub deine IP-Adresse.">Everything is served from here: no trackers, no cookies, no outside requests. Your browser does the routing. Like any web host, GitHub sees your IP address.</p>
+        <p data-de="Die App hat kein Konto und keinen eigenen Server. Ins Netz geht sie nur, wenn du es verlangst.">The app has no account and no server of its own. It only goes online when you ask it to.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap">
+    <h2 data-de="Woher alles kommt">Where it all comes from</h2>
+    <ul id="attribution">
+      <li>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="licenses/ODbL-1.0.txt">ODbL 1.0</a>. Map tiles: Protomaps basemap.</li>
+    </ul>
+    <ul>
+      <li><a href="licenses/maplibre-gl.txt">MapLibre GL JS</a>, <a href="licenses/three.txt">three.js</a>, <a href="licenses/pmtiles.txt">PMTiles</a></li>
+      <li><a href="fonts/OFL-NationalPark.txt">National Park, SIL Open Font License</a></li>
+      <li data-de-html="Kern und Seite: &lt;a href=&quot;licenses/MITNC-1.0.txt&quot;&gt;MITNC 1.0&lt;/a&gt;. Terme der Daten: &lt;a href=&quot;licenses/CC-BY-4.0.txt&quot;&gt;CC BY 4.0&lt;/a&gt;, &lt;a href=&quot;licenses/MIT-fst.txt&quot;&gt;fst (MIT)&lt;/a&gt;.">Core and site: <a href="licenses/MITNC-1.0.txt">MITNC 1.0</a>. Also used: <a href="licenses/CC-BY-4.0.txt">CC BY 4.0</a> data, <a href="licenses/MIT-fst.txt">fst (MIT)</a>.</li>
+    </ul>
+  </footer>
+
+  <script src="vendor/maplibre-gl.js" defer></script>
+  <script src="vendor/pmtiles.js" defer></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
