@@ -27,6 +27,8 @@ pub struct Rel {
     pub tags: Tags,
     /// Weg-ID und Rolle.
     pub ways: Vec<(i64, Box<str>)>,
+    /// Knoten-ID und Rolle.
+    pub nodes: Vec<(i64, Box<str>)>,
 }
 
 #[derive(Default)]
@@ -41,6 +43,15 @@ pub struct Osm {
 }
 
 impl Osm {
+    /// Fügt einen Knoten an; IDs müssen aufsteigend kommen.
+    #[cfg(test)]
+    pub(crate) fn push_node(&mut self, id: i64, at: Node, tags: &[(&str, &str)]) {
+        self.ids.push(id);
+        self.pos.push(at);
+        if !tags.is_empty() {
+            self.nodes.push((id, at, tags.iter().map(|t| (t.0.into(), t.1.into())).collect()));
+        }
+    }
     pub fn coord(&self, id: i64) -> Option<Node> {
         self.ids.binary_search(&id).ok().map(|i| self.pos[i])
     }
@@ -62,12 +73,8 @@ impl Osm {
             if let Element::Relation(r) = e {
                 let tags = own(r.tags());
                 if rel(&tags) {
-                    let ways = r
-                        .members()
-                        .filter(|m| m.member_type == RelMemberType::Way)
-                        .map(|m| (m.member_id, m.role().unwrap_or("").into()))
-                        .collect();
-                    out.push(Rel { id: r.id(), tags, ways });
+                    let of = |kind| r.members().filter(|m| m.member_type == kind).map(|m| (m.member_id, m.role().unwrap_or("").into())).collect();
+                    out.push(Rel { id: r.id(), tags, ways: of(RelMemberType::Way), nodes: of(RelMemberType::Node) });
                 }
             }
         })?;

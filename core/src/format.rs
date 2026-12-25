@@ -6,7 +6,7 @@ use std::{io, path::Path};
 #[cfg(not(target_arch = "wasm32"))]
 use std::{fs::File, io::Write};
 
-pub const MAGIC: [u8; 8] = *b"LONGCUT\x01";
+pub const MAGIC: [u8; 8] = *b"LONGCUT\x02";
 
 /// Kreuzung oder Endpunkt. Koordinaten in 1e-7 Grad.
 #[repr(C)]
@@ -57,44 +57,59 @@ pub mod feat {
     ];
 }
 
-/// Zugangs-Bits. Untere 4 Bit = Richtung a→b, obere 4 Bit = b→a.
+/// Zugangs-Bits einer Richtung. In `Edge::access` liegt b→a jeweils `BACK` Bit höher als a→b.
 pub mod access {
-    pub const FOOT: u8 = 1;
+    pub const FOOT: u16 = 1;
     /// Fahren erlaubt.
-    pub const BIKE: u8 = 2;
+    pub const BIKE: u16 = 2;
     /// Fahren mit E-Scooter erlaubt (Regeln des Landes der Region schon eingerechnet).
-    pub const SCOOTER: u8 = 4;
+    pub const SCOOTER: u16 = 4;
     /// Nur schiebend erlaubt (Rad und E-Scooter), z. B. Fußgängerzone, Gehweg, Gegenrichtung.
-    pub const PUSH: u8 = 8;
+    pub const PUSH: u16 = 8;
+    /// Auto darf durchfahren.
+    pub const CAR: u16 = 1 << 8;
+    /// Auto nur, wenn Start oder Ziel dort liegen (privat, Anlieger, Zufahrt).
+    pub const CAR_DEST: u16 = 1 << 9;
+    pub const CARS: u16 = CAR | CAR_DEST;
+    pub const BACK: u32 = 4;
+    pub const DIR: u16 = 0x0F0F;
 }
 
 pub mod flag {
-    pub const LIT: u16 = 1;
+    pub const LIT: u32 = 1;
     /// `lit` war in OSM ausdrücklich gesetzt (ja oder nein).
-    pub const LIT_KNOWN: u16 = 1 << 1;
-    pub const STEPS: u16 = 1 << 2;
-    pub const TUNNEL: u16 = 1 << 3;
-    pub const BRIDGE: u16 = 1 << 4;
+    pub const LIT_KNOWN: u32 = 1 << 1;
+    pub const STEPS: u32 = 1 << 2;
+    pub const TUNNEL: u32 = 1 << 3;
+    pub const BRIDGE: u32 = 1 << 4;
     /// Schnelle oder große Straße ohne Geh-/Radweg.
-    pub const DANGER_FOOT: u16 = 1 << 5;
-    pub const DANGER_BIKE: u16 = 1 << 6;
+    pub const DANGER_FOOT: u32 = 1 << 5;
+    pub const DANGER_BIKE: u32 = 1 << 6;
     /// Nur für Anlieger: höchstens am Anfang oder Ende benutzen.
-    pub const DESTINATION: u16 = 1 << 7;
-    pub const ROUNDABOUT: u16 = 1 << 8;
-    pub const CROSSING: u16 = 1 << 9;
+    pub const DESTINATION: u32 = 1 << 7;
+    pub const ROUNDABOUT: u32 = 1 << 8;
+    pub const CROSSING: u32 = 1 << 9;
     /// Gehsteig/Radweg als eigene Linie neben einer Straße.
-    pub const SIDEPATH: u16 = 1 << 10;
-    pub const FERRY: u16 = 1 << 11;
+    pub const SIDEPATH: u32 = 1 << 10;
+    pub const FERRY: u32 = 1 << 11;
     /// Am Ende b bzw. a dieser Kante steht eine Ampel.
-    pub const SIGNAL_B: u16 = 1 << 12;
-    pub const SIGNAL_A: u16 = 1 << 13;
+    pub const SIGNAL_B: u32 = 1 << 12;
+    pub const SIGNAL_A: u32 = 1 << 13;
     /// Strandpromenade, Uferweg, `highway=pedestrian` am Wasser.
-    pub const PROMENADE: u16 = 1 << 14;
+    pub const PROMENADE: u32 = 1 << 14;
     /// Ab `SCOOTER_CUTOFF` darf der E-Scooter hier überall fahren, wo `BIKE` gesetzt ist (Deutschland).
-    pub const SCOOTER_LATER: u16 = 1 << 15;
+    pub const SCOOTER_LATER: u32 = 1 << 15;
+    pub const TOLL: u32 = 1 << 16;
+    /// Auffahrt, Ausfahrt oder Verbindung einer Autobahn.
+    pub const MOTORWAY_LINK: u32 = 1 << 17;
+    /// `Edge::speed` ist eine Landesvorgabe, kein eingetragenes Limit.
+    pub const SPEED_ASSUMED: u32 = 1 << 18;
     /// 2027-03-01 00:00 MEZ: neue StVO-Regeln für Elektrokleinstfahrzeuge (docs/research/regeln.md).
     pub const SCOOTER_CUTOFF: i64 = 1_803_855_600;
 }
+
+/// `Edge::speed`: keine Begrenzung (deutsche Autobahn).
+pub const NO_LIMIT: u8 = 255;
 
 #[repr(u8)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -116,11 +131,12 @@ pub enum Class {
     Ferry = 14,
     Bridleway = 15,
     Corridor = 16,
+    Motorway = 17,
 }
 impl Class {
     pub fn from_u8(v: u8) -> Class {
-        assert!(v <= 16, "unbekannte Wegklasse {v}");
-        // SAFETY: repr(u8), lückenlos 0..=16, oben geprüft.
+        assert!(v <= 17, "unbekannte Wegklasse {v}");
+        // SAFETY: repr(u8), lückenlos 0..=17, oben geprüft.
         unsafe { std::mem::transmute(v) }
     }
 }
@@ -136,7 +152,7 @@ pub enum Surface {
     Sand = 5,
 }
 
-/// Wegstück zwischen zwei Kreuzungen. 44 Byte.
+/// Wegstück zwischen zwei Kreuzungen. 48 Byte.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Edge {
@@ -147,28 +163,70 @@ pub struct Edge {
     pub geom: u32,
     /// Byte-Offset in `strings`, 0 = kein Name.
     pub name: u32,
+    pub flags: u32,
     pub up_dm: u16,
     pub down_dm: u16,
+    pub access: u16,
     pub class: u8,
     pub surface: u8,
-    pub access: u8,
     /// `sac_scale` 0 = keine Angabe, 1 = hiking … 6 = difficult_alpine_hiking.
     pub sac: u8,
-    pub flags: u16,
     /// Schönheit aus dem Modell, 0..=255, schon auf die Region übertragen.
     pub beauty: u8,
-    pub _pad: u8,
+    /// Tempolimit fürs Auto in km/h, a→b und b→a; 0 = kein Autoweg (oder Fähre), `NO_LIMIT` = frei.
+    pub speed: [u8; 2],
     pub f: [u8; feat::COUNT],
 }
 
 impl Edge {
-    pub fn has(&self, flag: u16) -> bool {
+    pub fn has(&self, flag: u32) -> bool {
         self.flags & flag != 0
     }
     /// Zugangs-Bits in Fahrtrichtung.
-    pub fn access(&self, rev: bool) -> u8 {
-        if rev { self.access >> 4 } else { self.access & 15 }
+    pub fn access(&self, rev: bool) -> u16 {
+        self.access >> (if rev { access::BACK } else { 0 }) & access::DIR
     }
+}
+
+/// Abbiegeverbot: Wer über Halbkante `from` am Knoten `via` ankommt, darf nicht in `to` weiter.
+/// Halbkanten wie `Half::edge` (Kante, mit `REV` für b→a). Nach (`from`, `to`) sortiert.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
+pub struct Ban {
+    pub from: u32,
+    pub via: u32,
+    pub to: u32,
+}
+
+/// Art eines Blitzers, `Camera::kind`.
+pub mod camera {
+    pub const FIXED: u8 = 0;
+    pub const RED_LIGHT: u8 = 1;
+    /// Beginn einer Abschnittskontrolle.
+    pub const SECTION: u8 = 2;
+    pub const ANY_DIR: u16 = u16::MAX;
+}
+
+/// Fester Blitzer, nach `lat` sortiert.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
+pub struct Camera {
+    pub lat: i32,
+    pub lon: i32,
+    /// Fahrtrichtung des überwachten Verkehrs in Grad, `camera::ANY_DIR` = unbekannt.
+    pub dir: u16,
+    /// km/h, 0 = unbekannt.
+    pub speed: u8,
+    pub kind: u8,
+}
+
+/// Wegweiser an einer Halbkante (Ausfahrtnummer, Ziele), nach `half` sortiert.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
+pub struct Sign {
+    pub half: u32,
+    pub exit: u32,
+    pub dest: u32,
 }
 
 #[repr(u8)]
@@ -239,8 +297,11 @@ enum Sec {
     Geom,
     Strings,
     Pois,
+    Bans,
+    Cameras,
+    Signs,
 }
-const SECS: usize = 8;
+const SECS: usize = 11;
 const HEAD: usize = 8 + SECS * 16;
 
 /// Daten im Speicher, so wie der Packer sie schreibt und Tests sie bauen.
@@ -257,6 +318,9 @@ pub struct Raw {
     /// Texte: u16-Länge (LE) + UTF-8. Offset 0 ist reserviert (leer).
     pub strings: Vec<u8>,
     pub pois: Vec<Poi>,
+    pub bans: Vec<Ban>,
+    pub cameras: Vec<Camera>,
+    pub signs: Vec<Sign>,
 }
 
 impl Raw {
@@ -313,6 +377,9 @@ impl Raw {
             bytemuck::cast_slice(&self.geom),
             &self.strings,
             bytemuck::cast_slice(&self.pois),
+            bytemuck::cast_slice(&self.bans),
+            bytemuck::cast_slice(&self.cameras),
+            bytemuck::cast_slice(&self.signs),
         ];
         let mut out = MAGIC.to_vec();
         let mut at = HEAD;
@@ -399,7 +466,7 @@ impl Graph {
             return Err(bad("falscher Kopf oder andere Version"));
         }
         let mut secs = [(0, 0); SECS];
-        let sizes = [1, 8, 4, 8, size_of::<Edge>(), 8, 1, size_of::<Poi>()];
+        let sizes = [1, 8, 4, 8, size_of::<Edge>(), 8, 1, size_of::<Poi>(), size_of::<Ban>(), size_of::<Camera>(), size_of::<Sign>()];
         for (i, s) in secs.iter_mut().enumerate() {
             let num = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap()) as usize;
             let (off, len) = (num(8 + i * 16), num(16 + i * 16));
@@ -420,11 +487,18 @@ impl Graph {
             return Err(bad("Halbkanten"));
         }
         let e = g.edges_raw();
-        if e[..m - 1].iter().any(|e| e.a as usize >= n || e.b as usize >= n || e.class > 16)
+        if e[..m - 1].iter().any(|e| e.a as usize >= n || e.b as usize >= n || e.class > 17)
             || !e.is_sorted_by_key(|e| e.geom)
             || e[m - 1].geom as usize != g.geom_all().len()
         {
             return Err(bad("Kanten"));
+        }
+        let half = |h: u32| ((h & !REV) as usize) < m - 1;
+        if g.bans().iter().any(|b| !half(b.from) || !half(b.to) || b.via as usize >= n) || !g.bans().is_sorted_by_key(|b| (b.from, b.to)) {
+            return Err(bad("Abbiegeverbote"));
+        }
+        if !g.cameras().is_sorted_by_key(|c| c.lat) || g.signs().iter().any(|s| !half(s.half)) || !g.signs().is_sorted_by_key(|s| s.half) {
+            return Err(bad("Schilder"));
         }
         Ok(g)
     }
@@ -451,6 +525,22 @@ impl Graph {
     }
     pub fn pois(&self) -> &[Poi] {
         self.sec(Sec::Pois)
+    }
+    pub fn bans(&self) -> &[Ban] {
+        self.sec(Sec::Bans)
+    }
+    pub fn cameras(&self) -> &[Camera] {
+        self.sec(Sec::Cameras)
+    }
+    pub fn signs(&self) -> &[Sign] {
+        self.sec(Sec::Signs)
+    }
+    pub fn banned(&self, from: u32, to: u32) -> bool {
+        self.bans().binary_search_by_key(&(from, to), |b| (b.from, b.to)).is_ok()
+    }
+    pub fn sign(&self, half: u32) -> Option<&Sign> {
+        let s = self.signs();
+        s.binary_search_by_key(&half, |s| s.half).ok().map(|i| &s[i])
     }
     pub fn out(&self, n: u32) -> &[Half] {
         let first = self.sec::<u32>(Sec::First);
@@ -491,7 +581,17 @@ mod tests {
         r.geom.push(Node { lat: 2, lon: 3 });
         r.edges.push(Edge { a: 0, b: 1, len_dm: 50, name, ..Edge::default() });
         r.link();
+        r.bans.push(Ban { from: 0, via: 1, to: REV });
+        r.cameras.push(Camera { lat: 2, lon: 3, dir: 90, speed: 50, kind: camera::RED_LIGHT });
+        r.signs.push(Sign { half: 0, exit: name, dest: 0 });
         r
+    }
+
+    #[test]
+    fn layout() {
+        assert_eq!((size_of::<Edge>(), size_of::<Ban>(), size_of::<Camera>(), size_of::<Sign>()), (48, 12, 12, 12));
+        let e = Edge { access: access::FOOT | access::CAR | (access::BIKE | access::CAR_DEST) << access::BACK, ..Edge::default() };
+        assert_eq!((e.access(false), e.access(true)), (access::FOOT | access::CAR, access::BIKE | access::CAR_DEST));
     }
 
     #[test]
@@ -505,6 +605,8 @@ mod tests {
         assert_eq!(g.line(0, true).iter().map(|n| n.lat).collect::<Vec<_>>(), [3, 2, 1]);
         assert_eq!(g.out(1), [Half { to: 0, edge: REV }]);
         assert_eq!(g.string(9999), "");
+        assert!(g.banned(0, REV) && !g.banned(REV, 0));
+        assert_eq!((g.cameras()[0].speed, g.string(g.sign(0).unwrap().exit)), (50, "Straße"));
     }
 
     #[test]
