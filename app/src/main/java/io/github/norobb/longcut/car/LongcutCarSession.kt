@@ -1,0 +1,99 @@
+package io.github.norobb.longcut.car
+
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import androidx.car.app.AppManager
+import androidx.car.app.CarToast
+import androidx.car.app.Screen
+import androidx.car.app.ScreenManager
+import androidx.car.app.Session
+import androidx.car.app.navigation.NavigationManager
+import androidx.car.app.navigation.NavigationManagerCallback
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import io.github.norobb.longcut.R
+import io.github.norobb.longcut.geo.parseGeo
+import io.github.norobb.longcut.nav.Guide
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+/** Eine Verbindung zum Auto. Liest die Führung aus [Guide.state], rechnet selbst nichts. */
+class LongcutCarSession(
+    trips: CarTrips? = null,
+    private val pane: (Context) -> MapPane = ::MapLibrePane,
+) : Session(), DefaultLifecycleObserver {
+    private val trips by lazy { trips ?: AppTrips(carContext) }
+    private var map: CarMapSurface? = null
+    private var navigating = false
+
+    private val screens get() = carContext.getCarService(ScreenManager::class.java)
+    private val navigation get() = carContext.getCarService(NavigationManager::class.java)
+
+    init { lifecycle.addObserver(this) }
+
+    override fun onCreateScreen(intent: Intent): Screen {
+        val surface = CarMapSurface(carContext, pane) { carContext.isDarkMode }
+        map = surface
+        carContext.getCarService(AppManager::class.java).setSurfaceCallback(surface)
+        // Muss vor navigationStarted stehen.
+        navigation.setNavigationManagerCallback(object : NavigationManagerCallback {
+            override fun onStopNavigation() = Guide.stop(carContext)
+        })
+        Guide.resume(carContext)
+        // Nicht „immediate“: erst wenn der erste Bildschirm liegt.
+        lifecycleScope.launch(Dispatchers.Main) { Guide.state.collect(::follow) }
+        val home = CarHomeScreen(carContext, trips)
+        val target = target(intent) ?: return home
+        screens.push(home)
+        return target
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        target(intent)?.let { screens.popToRoot(); screens.push(it) }
+    }
+
+    /** Ziel aus `geo:`, auch von der Sprachsteuerung des Autos. */
+    private fun target(intent: Intent): Screen? {
+        val t = intent.dataString?.let(::parseGeo) ?: return null
+        val at = t.at ?: return CarSearchScreen(carContext, trips, t.text.orEmpty())
+        return CarRouteScreen(carContext, trips, point(carContext, t.text, at))
+    }
+
+    private fun follow(state: io.github.norobb.longcut.nav.GuideState?) {
+        if (state != null) {
+            if (!navigating) {
+                navigating = true
+                navigation.navigationStarted()
+                if (screens.top !is CarGuideScreen) { screens.popToRoot(); screens.push(CarGuideScreen(carContext)) }
+            }
+            (screens.top as? CarGuideScreen)?.invalidate()
+            trip(carContext, state)?.let(navigation::updateTrip)
+        } else if (navigating) {
+            navigating = false
+            navigation.navigationEnded()
+            screens.popToRoot()
+            if (Guide.finished.value?.arrived == true) CarToast.makeText(carContext, R.string.guide_say_arrived, CarToast.LENGTH_LONG).show()
+        }
+    }
+
+    override fun onCarConfigurationChanged(newConfiguration: Configuration) {
+        map?.restyle()
+        screens.top.invalidate()
+    }
+
+    /** Trennen: Die Führung läuft auf dem Handy weiter, nur das Auto wird losgelassen. */
+    override fun onDestroy(owner: LifecycleOwner) {
+        val surface = map ?: return
+        map = null
+        surface.close()
+        // Der Host kann schon weg sein.
+        runCatching {
+            if (navigating) navigation.navigationEnded()
+            navigation.clearNavigationManagerCallback()
+            carContext.getCarService(AppManager::class.java).setSurfaceCallback(null)
+        }
+        navigating = false
+    }
+}

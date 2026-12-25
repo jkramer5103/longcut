@@ -144,7 +144,7 @@ fun LongcutMap(
 private val POI_KINDS = listOf("viewpoint", "beach", "park", "historic", "attraction", "water", "church", "art", "peak", "square", "cafe", "drinking_water", "toilets", "lighthouse", "bench")
 
 /** Bilder für die Karte: Standort, Ziel als Wegweiser und eine Wegmarke je Art von Ort. */
-private fun icons(ctx: Context, c: SignColors): Map<String, Bitmap> {
+internal fun icons(ctx: Context, c: SignColors): Map<String, Bitmap> {
     val dp = ctx.resources.displayMetrics.density
     fun paint(c: Color, shadow: Boolean = false) = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.toArgb(); if (shadow) setShadowLayer(0.01f, 0f, 1.5f, 0x4015181A) }
     fun stroke(c: Color, w: Float) = paint(c).apply { style = Paint.Style.STROKE; strokeWidth = w; strokeJoin = Paint.Join.ROUND; strokeCap = Paint.Cap.ROUND }
