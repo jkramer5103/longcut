@@ -3,7 +3,6 @@ package io.github.norobb.longcut.ui.search
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -29,7 +28,6 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -64,6 +62,11 @@ import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Err
 import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.core.Place
+import io.github.norobb.longcut.ui.place.Categories
+import io.github.norobb.longcut.ui.place.Category
+import io.github.norobb.longcut.ui.place.Nearby
+import io.github.norobb.longcut.ui.place.nearbyList
 import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.placeIcon
 import io.github.norobb.longcut.ui.text
@@ -79,17 +82,18 @@ class SearchActions(
     val retry: () -> Unit = {},
     val clearRecents: () -> Unit = {},
     val regions: () -> Unit = {},
+    val category: (Category) -> Unit = {},
+    val openNow: (Boolean) -> Unit = {},
+    val place: (Place) -> Unit = {},
+    val onMap: (List<Place>) -> Unit = {},
 )
 
-/** Beschriftung und zugleich Suchwort; jedes steht in `KINDS` in core/src/search.rs. */
-private val CATEGORIES = listOf(
+/** Ziele in der Landschaft: Sie haben keine Einzelheiten und laufen über die Textsuche. */
+private val SIGHTS = listOf(
     R.string.search_cat_beach to "beach",
     R.string.search_cat_viewpoint to "viewpoint",
     R.string.search_cat_park to "park",
-    R.string.search_cat_cafe to "cafe",
     R.string.search_cat_station to "station",
-    R.string.search_cat_water to "drinking_water",
-    R.string.search_cat_toilets to "toilets",
 )
 
 @Composable
@@ -100,6 +104,7 @@ fun SearchContent(
     start: Boolean,
     noRegion: Boolean,
     on: SearchActions,
+    nearby: Nearby? = null,
 ) {
     val q = field.text.toString()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -119,6 +124,7 @@ fun SearchContent(
             ) {
                 when {
                     noRegion -> message(R.string.search_no_region, R.string.search_load_region, on.regions)
+                    q.isBlank() && nearby != null -> nearbyList(nearby, on.openNow, on.place, on.onMap, on.retry)
                     q.isBlank() -> idle(field, recents, start, on)
                     found == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { LoadingIndicator(Modifier.size(72.dp)) } }
                     found.err != null -> message(found.err.text, R.string.retry, on.retry)
@@ -166,17 +172,7 @@ private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start:
             colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         ) { Text(stringResource(R.string.search_my_location), style = MaterialTheme.typography.titleMediumEmphasized) }
     }
-    item {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            CATEGORIES.forEach { (label, kind) ->
-                val word = stringResource(label)
-                FilledTonalButton({ field.setTextAndPlaceCursorAtEnd(word) }, ButtonDefaults.shapes(), Modifier.heightIn(min = 48.dp)) {
-                    Icon(painterResource(placeIcon(kind)), null, Modifier.size(ButtonDefaults.IconSize))
-                    Text(word, Modifier.padding(start = ButtonDefaults.IconSpacing))
-                }
-            }
-        }
-    }
+    item { Categories(on.category, SIGHTS.map { (label, _) -> stringResource(label) }) { field.setTextAndPlaceCursorAtEnd(it) } }
     if (recents.isEmpty()) return
     item {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {

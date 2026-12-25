@@ -24,6 +24,8 @@ class Core(root: File) {
     suspend fun regions() = call("regions", NONE, ListSerializer(Meta.serializer()))
     suspend fun reload() = call("reload", NONE, ListSerializer(Meta.serializer()))
     suspend fun search(r: SearchReq) = call("search", enc(SearchReq.serializer(), r), ListSerializer(Hit.serializer()))
+    suspend fun places(r: PlacesReq) = call("places", enc(PlacesReq.serializer(), r), ListSerializer(Place.serializer()))
+    suspend fun place(r: PlaceReq) = call("place", enc(PlaceReq.serializer(), r), Place.serializer().nullable)
     suspend fun reverse(at: LatLon) = call("reverse", place(at), Hit.serializer().nullable)
     suspend fun sun(at: LatLon, time: Long) = call("sun", JsonObject(place(at) + ("time" to JsonPrimitive(time))), Sun.serializer())
     suspend fun navStart(route: Route, profile: Profile, state: NavState?) = call(

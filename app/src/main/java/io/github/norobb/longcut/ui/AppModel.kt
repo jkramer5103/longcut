@@ -26,6 +26,9 @@ import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.data.mapFiles
 import io.github.norobb.longcut.map.MapFiles
 import io.github.norobb.longcut.nav.Guide
+import io.github.norobb.longcut.ui.place.Category
+import io.github.norobb.longcut.ui.place.zoneFor
+import java.time.ZoneId
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -41,6 +44,7 @@ sealed interface Page {
     data object Regions : Page
     data object Settings : Page
     data object Sources : Page
+    data class Place(val id: String) : Page
 }
 
 enum class PlanStatus { LOCATING, LOADING, READY, FAILED }
@@ -91,6 +95,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         regions = r
     }
 
+    /** Gewählte Art in der Suche; bleibt über Ortsansicht und Karte hinweg. */
+    var category by mutableStateOf<Category?>(null)
+    var openNow by mutableStateOf(false)
+    /** Treffer, die als Marken auf der Karte liegen. */
+    var mapPlaces by mutableStateOf<List<io.github.norobb.longcut.core.Place>>(emptyList())
+    /** Zeitzone am Punkt `at`; ohne passende Region gilt die Zone des Geräts. */
+    fun zone(at: LatLon): ZoneId {
+        val r = regions?.firstOrNull { at[0] in it.bbox[0]..it.bbox[2] && at[1] in it.bbox[1]..it.bbox[3] }
+        return zoneFor(r?.country.orEmpty(), at[1], ZoneId.systemDefault())
+    }
+
     var here by mutableStateOf<Fix?>(null)
         private set
     private var locating: Job? = null
@@ -104,8 +119,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
     private var planning: Job? = null
 
+    /** Kennungen gelten nur bis zum nächsten Kartenpaket, deshalb merkt sich der Verlauf keine. */
+    private fun remember(hit: Hit) { store.remember(hit.copy(id = null)) }
     fun goTo(hit: Hit) {
-        store.remember(hit)
+        remember(hit)
+        mapPlaces = emptyList()
+        category = null
         pages.retainAll { it == Page.Home }
         compute(Plan(to = hit))
     }

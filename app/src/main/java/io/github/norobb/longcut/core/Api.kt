@@ -175,6 +175,50 @@ data class Hit(
     val kind: String = "",
     val at: LatLon,
     @SerialName("dist_m") val distM: Double? = null,
+    /** Kennung für `place`, nur bei Einträgen mit Einzelheiten; gilt nur für die geladene Region. */
+    val id: String? = null,
+)
+
+@Serializable
+data class PlacesReq(
+    val at: LatLon,
+    /** Kategorie (`bakery`) oder OSM-Wert (`shop=convenience`), leer = alle. */
+    val cat: String = "",
+    @SerialName("open_at") val openAt: Long? = null,
+    val time: Long? = null,
+    @SerialName("tz_s") val tzS: Int = 0,
+    val limit: Int = 50,
+)
+
+@Serializable
+data class PlaceReq(val id: String, val time: Long? = null, @SerialName("tz_s") val tzS: Int = 0)
+
+@Serializable
+enum class Open {
+    @SerialName("open") OPEN,
+    @SerialName("closed") CLOSED,
+    @SerialName("unknown") UNKNOWN,
+}
+
+/** Leere Texte: in OSM nicht angegeben. */
+@Serializable
+data class Place(
+    val id: String,
+    val name: String = "",
+    val kind: String = "",
+    val sub: String = "",
+    val area: String = "",
+    val at: LatLon,
+    @SerialName("dist_m") val distM: Double? = null,
+    val addr: String = "",
+    val brand: String = "",
+    @SerialName("opening_hours") val openingHours: String = "",
+    val phone: String = "",
+    val website: String = "",
+    val wheelchair: String = "",
+    val open: Open? = null,
+    /** Nächster Wechsel in Ortszeit, `JJJJ-MM-TTThh:mm`. */
+    val next: String? = null,
 )
 
 /** Angaben einer geladenen Region (`format::Meta`). */
