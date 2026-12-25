@@ -204,6 +204,8 @@ struct Draft {
     a: u32,
     b: u32,
     pts: Vec<Node>,
+    /// Stück, nach dem die Ortslage bestimmt wird; leer = `pts`.
+    zone: Vec<Node>,
     sig: Vec<u8>,
     /// Index in `Build::src`.
     src: u32,
@@ -229,11 +231,11 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
     let areas = Areas::new(o, bbox, land);
     let src = sources(o, land);
     eprintln!("{} Wege", src.len());
-    let (nodes, index, mut d) = drafts(o, &src);
+    let (nodes, index, mut d) = drafts(o, &src, land);
     eprintln!("{} Knoten, {} Kanten roh", nodes.len(), d.len());
     d.par_iter_mut().for_each(|e| {
         let s = &src[e.src as usize];
-        let r = if s.ferry { access::ferry(s.tags) } else { rules(s.tags, land, areas.along(&e.pts)) };
+        let r = if s.ferry { access::ferry(s.tags) } else { rules(s.tags, land, areas.along(if e.zone.is_empty() { &e.pts } else { &e.zone })) };
         let Some(mut r) = r else { return };
         r.access = gate(r.access, e.block) & e.keep;
         if e.block == 0 && metres(&e.pts) >= 30.0 || e.sig[0] == 0 || e.sig[e.sig.len() - 1] == 0 {
@@ -409,7 +411,7 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
 }
 
 /// Knoten, Zuordnung OSM-Knoten → Knoten und rohe Kanten.
-fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
+fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
     let mut marks: HashMap<i64, (u16, u8)> = HashMap::new();
     for (id, _, t) in &o.nodes {
         let m = (barrier(t), signal(t));
@@ -427,12 +429,20 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
     }
     uses.par_sort_unstable();
     let count = |id: i64| uses.partition_point(|&x| x <= id) - uses.partition_point(|&x| x < id);
+    // Dasselbe ohne reine Autowege: Sie dürfen die Ortslage an den übrigen Wegen nicht ändern.
+    let mut others: Vec<i64> = src
+        .iter()
+        .filter(|s| !s.ferry && rules(s.tags, land, 0).is_some_and(|r| r.access & !(bit::CARS | bit::CARS << bit::BACK) != 0))
+        .flat_map(|s| s.runs.iter().flat_map(|r| &r[usize::from(r[0] == r[r.len() - 1])..]).copied())
+        .collect();
+    others.par_sort_unstable();
+    let junction = |id: i64| others.partition_point(|&x| x <= id) - others.partition_point(|&x| x < id) >= 2;
 
     let mut nodes: Vec<Node> = vec![];
     let mut index: HashMap<i64, u32> = HashMap::new();
     let mut d: Vec<Draft> = vec![];
     let none = Rules { access: 0, class: Class::Path, surface: longcut_core::format::Surface::Paved, sac: 0, flags: 0, speed: [0; 2] };
-    let new = |a, b, pts, sig, src, block| Draft { a, b, pts, sig, src, block, keep: u16::MAX, r: none, name: String::new(), up: 0.0, down: 0.0 };
+    let new = |a, b, pts, sig, src, block| Draft { a, b, pts, zone: vec![], sig, src, block, keep: u16::MAX, r: none, name: String::new(), up: 0.0, down: 0.0 };
     let pos = |id: i64| o.coord(id).expect("Läufe enthalten nur bekannte Knoten");
     let allowed: Vec<u16> = src.iter().map(|s| if s.ferry { access::ferry(s.tags).map_or(0, |r| r.access) } else { 0 }).collect();
     for (k, keep, run) in crossings(src, &allowed, &|id| count(id) > 0) {
@@ -444,6 +454,8 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
         let k = k as u32;
         for r in &s.runs {
             let mut start = 0;
+            // Stück, wie es ohne Autowege und Auto-Poller geteilt würde: (Anfang in `r`, erste Kante).
+            let mut zone = (0, d.len());
             for i in 1..r.len() {
                 let last = i == r.len() - 1;
                 let shut = |id: i64| marks.get(&id).map_or(0, |m| m.0);
@@ -462,7 +474,7 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
                 }
                 let sig: Vec<u8> = part.iter().map(|i| marks.get(i).map_or(0, |m| m.1)).collect();
                 // Vor einem Tor endet die Kante an einer eigenen Kopie des Knotens.
-                let mut end = |id: i64, p: Node| {
+                let mut end = |id: i64, p: Node, first: bool| {
                     let block = shut(id);
                     let lonely = count(id) == 1 && (id == r[0] || id == r[r.len() - 1]);
                     if block == 0 || lonely {
@@ -472,10 +484,12 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
                     let copy = nodes.len() as u32 - 1;
                     // Sperrt das Tor alles, fällt das Stück später weg.
                     let mid = at(id, &mut nodes, &mut index, p);
-                    d.push(new(copy, mid, vec![p, p], vec![0, 0], k, block));
+                    // In Laufrichtung des Wegs, sonst sperrt das Stück auf Einbahnen die Durchfahrt.
+                    let (from, to) = if first { (mid, copy) } else { (copy, mid) };
+                    d.push(new(from, to, vec![p, p], vec![0, 0], k, block));
                     copy
                 };
-                let (a, b) = (end(part[0], pts[0]), end(part[part.len() - 1], pts[pts.len() - 1]));
+                let (a, b) = (end(part[0], pts[0], true), end(part[part.len() - 1], pts[pts.len() - 1], false));
                 // Geschlossene Schleifen brauchen einen zweiten Knoten, sonst sind sie kein Weg.
                 let pieces = split(&pts, &sig, if a == b { 2 } else { 1 });
                 let n = pieces.len();
@@ -489,6 +503,16 @@ fn drafts(o: &Osm, src: &[Src]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
                     };
                     d.push(new(from, to, p, s, k, 0));
                     from = to;
+                }
+                if last || junction(r[i]) || shut(r[i]) & !bit::CARS != 0 {
+                    let cars_only = |&id: &i64| shut(id) != 0 && shut(id) & !bit::CARS == 0;
+                    if r[zone.0..=i].iter().any(cars_only) || r[zone.0 + 1..i].iter().any(|&id| count(id) >= 2) {
+                        let whole: Vec<Node> = r[zone.0..=i].iter().map(|&i| pos(i)).collect();
+                        for e in d[zone.1..].iter_mut().filter(|e| e.block & !bit::CARS == 0) {
+                            e.zone.clone_from(&whole);
+                        }
+                    }
+                    zone = (i, d.len());
                 }
             }
         }
@@ -1056,6 +1080,27 @@ mod tests {
         let got = crossings(&src, &[11, 11, 1], &|id| id < 8);
         // Je Paar eine Kante; über die reine Fußlinie bleibt nur der Fußgänger.
         assert_eq!(got.iter().map(|c| (c.2[c.2.len() - 1], c.2[0], c.1)).collect::<Vec<_>>(), [(1, 2, 11), (1, 3, 1), (2, 3, 1)]);
+    }
+
+    /// Ein Poller auf der Einbahn darf sie für Räder nicht unterbrechen.
+    #[test]
+    fn gates_keep_the_direction() {
+        let mut o = Osm::default();
+        for (id, t) in [(1, &[][..]), (2, &[("barrier", "bollard")]), (3, &[])] {
+            o.push_node(id, Node { lat: id as i32 * 1000, lon: 0 }, t);
+        }
+        let way = tags(&[("highway", "residential"), ("oneway", "yes")]);
+        let src: Vec<Src> = [vec![1, 2], vec![2, 3]].into_iter().map(|run| Src { id: 0, tags: &way, ferry: false, runs: vec![run] }).collect();
+        let (_, index, d) = drafts(&o, &src, Land::De);
+        // Jedem Stück in Speicherrichtung folgen: von 1 muss man bei 3 ankommen.
+        let mut seen = vec![index[&1]];
+        let mut k = 0;
+        while k < seen.len() {
+            let here = seen[k];
+            seen.extend(d.iter().filter(|e| e.a == here).map(|e| e.b));
+            k += 1;
+        }
+        assert!(seen.contains(&index[&3]));
     }
 
     #[test]
