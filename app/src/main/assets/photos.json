@@ -1,0 +1,260 @@
+{
+  "pairs": [
+    {
+      "left": {
+        "image": "taste_coast",
+        "features": [
+          "sea"
+        ],
+        "title": "Cornwall Coast Path, Mawnan (17050749880).jpg",
+        "author": "Tim Green from Bradford",
+        "license": "CC BY 2.0",
+        "license_url": "https://creativecommons.org/licenses/by/2.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Cornwall_Coast_Path,_Mawnan_(17050749880).jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Cliff path through yellow gorse above a blue sea",
+          "de": "Klippenpfad durch gelben Ginster über blauem Meer",
+          "es": "Sendero de acantilado entre tojos amarillos sobre un mar azul"
+        }
+      },
+      "right": {
+        "image": "taste_woods",
+        "features": [
+          "forest",
+          "tree_shade"
+        ],
+        "title": "Path through Mauldslie Woods.jpg",
+        "author": "SaiTeardown",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Path_through_Mauldslie_Woods.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Dappled woodland path between tall trunks",
+          "de": "Waldweg mit Sonnenflecken zwischen hohen Stämmen",
+          "es": "Sendero de bosque con manchas de sol entre troncos altos"
+        }
+      }
+    },
+    {
+      "left": {
+        "image": "taste_old_town",
+        "features": [
+          "historic"
+        ],
+        "title": "Alley in Gamla Stan, Stockholm.jpg",
+        "author": "OleNeitzel",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Alley_in_Gamla_Stan,_Stockholm.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Cobbled lane between tall ochre houses",
+          "de": "Kopfsteingasse zwischen hohen ockerfarbenen Häusern",
+          "es": "Callejón empedrado entre casas altas de color ocre"
+        }
+      },
+      "right": {
+        "image": "taste_park",
+        "features": [
+          "green"
+        ],
+        "title": "Niepołomickie Błonia Park, walking path, Niepołomice, Poland.jpg",
+        "author": "Igor123121",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Niepo%C5%82omickie_B%C5%82onia_Park,_walking_path,_Niepo%C5%82omice,_Poland.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Park walk between young trees and low shrubs",
+          "de": "Parkweg zwischen jungen Bäumen und niedrigem Grün",
+          "es": "Paseo de parque entre árboles jóvenes y arbustos bajos"
+        }
+      }
+    },
+    {
+      "left": {
+        "image": "taste_market",
+        "features": [
+          "lively"
+        ],
+        "title": "Luxor Souq R01.jpg",
+        "author": "Marc Ryckaert (MJJR)",
+        "license": "CC BY 3.0",
+        "license_url": "https://creativecommons.org/licenses/by/3.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Luxor_Souq_R01.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Busy market street under striped awnings",
+          "de": "Belebte Marktgasse unter gestreiften Stoffdächern",
+          "es": "Calle de mercado animada bajo toldos de rayas"
+        }
+      },
+      "right": {
+        "image": "taste_field_track",
+        "features": [
+          "quiet",
+          "remote"
+        ],
+        "title": "Track in Nauen 2020-05-15 08.jpg",
+        "author": "Leonhard Lenz",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Track_in_Nauen_2020-05-15_08.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Empty farm track through tall grass",
+          "de": "Leerer Feldweg durch hohes Gras",
+          "es": "Camino de campo vacío entre hierba alta"
+        }
+      }
+    },
+    {
+      "left": {
+        "image": "taste_towpath",
+        "features": [
+          "water"
+        ],
+        "title": "Valerian by the towpath (27595153732).jpg",
+        "author": "Tim Green from Bradford",
+        "license": "CC BY 2.0",
+        "license_url": "https://creativecommons.org/licenses/by/2.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Valerian_by_the_towpath_(27595153732).jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Riverside towpath beside a bank of pink flowers",
+          "de": "Uferweg am Fluss neben einem Hang rosa Blüten",
+          "es": "Camino de sirga junto al río y un talud de flores rosas"
+        }
+      },
+      "right": {
+        "image": "taste_ridge",
+        "features": [
+          "view",
+          "remote"
+        ],
+        "title": "Sunrise Meadows (14585088049).jpg",
+        "author": "Mount Rainier National Park from Ashford, WA, United States",
+        "license": "Public domain",
+        "license_url": "https://commons.wikimedia.org/wiki/Template:PD-USGov-NPS",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Sunrise_Meadows_(14585088049).jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Narrow mountain trail facing distant peaks",
+          "de": "Schmaler Bergpfad mit Blick auf ferne Gipfel",
+          "es": "Senda de montaña estrecha frente a cumbres lejanas"
+        }
+      }
+    },
+    {
+      "left": {
+        "image": "taste_headland",
+        "features": [
+          "sea"
+        ],
+        "title": "Approaching St Ives from the Coast Path, December 2024.jpg",
+        "author": "Mutney",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Approaching_St_Ives_from_the_Coast_Path,_December_2024.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Path across a grassy headland towards a bay",
+          "de": "Weg über eine grasige Landzunge zur Bucht",
+          "es": "Camino por un cabo cubierto de hierba hacia una bahía"
+        }
+      },
+      "right": {
+        "image": "taste_brick_lane",
+        "features": [
+          "historic"
+        ],
+        "title": "Vicolo in pietra del centro storico di Urbino.jpg",
+        "author": "BeppeViews",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Vicolo_in_pietra_del_centro_storico_di_Urbino.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Narrow brick walkway among old stone houses",
+          "de": "Schmaler Ziegelweg zwischen alten Steinhäusern",
+          "es": "Pasaje estrecho de ladrillo entre casas antiguas de piedra"
+        }
+      }
+    },
+    {
+      "left": {
+        "image": "taste_mountain",
+        "features": [
+          "view"
+        ],
+        "title": "Yr Aran and Watkin Path 2019 01.jpg",
+        "author": "Julian Herzog",
+        "license": "CC BY 4.0",
+        "license_url": "https://creativecommons.org/licenses/by/4.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Yr_Aran_and_Watkin_Path_2019_01.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Stone path leading towards a green summit",
+          "de": "Steinpfad auf einen grünen Gipfel zu",
+          "es": "Sendero de piedra hacia una cumbre verde"
+        }
+      },
+      "right": {
+        "image": "taste_canopy",
+        "features": [
+          "tree_shade",
+          "green"
+        ],
+        "title": "Peaceful Forest Path.jpg",
+        "author": "Baap8969",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Peaceful_Forest_Path.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Sandy path under a tunnel of branches",
+          "de": "Sandweg unter einem Dach aus Zweigen",
+          "es": "Camino de arena bajo un túnel de ramas"
+        }
+      }
+    },
+    {
+      "left": {
+        "image": "taste_autumn_woods",
+        "features": [
+          "forest"
+        ],
+        "title": "Path through the woods in autumn, Quebec City.jpg",
+        "author": "Wilfredo Rodríguez (Wilfredor)",
+        "license": "CC0",
+        "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Path_through_the_woods_in_autumn,_Quebec_City.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Leaf-covered path into an autumn forest",
+          "de": "Laubbedeckter Weg in den Herbstwald",
+          "es": "Camino cubierto de hojas hacia un bosque otoñal"
+        }
+      },
+      "right": {
+        "image": "taste_canal",
+        "features": [
+          "water"
+        ],
+        "title": "Bath ... towpath. - Flickr - BazzaDaRambler.jpg",
+        "author": "BazzaDaRambler",
+        "license": "CC BY 2.0",
+        "license_url": "https://creativecommons.org/licenses/by/2.0",
+        "source_url": "https://commons.wikimedia.org/wiki/File:Bath_..._towpath._-_Flickr_-_BazzaDaRambler.jpg",
+        "changes": "cropped, resized",
+        "description": {
+          "en": "Towpath along still water towards a stone bridge",
+          "de": "Treidelpfad am stillen Wasser auf eine Steinbrücke zu",
+          "es": "Camino de sirga junto al agua en calma hacia un puente de piedra"
+        }
+      }
+    }
+  ]
+}
