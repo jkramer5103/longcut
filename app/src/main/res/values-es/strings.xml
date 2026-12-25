@@ -22,7 +22,6 @@
     <string name="err_no_route">No hay ninguna ruta permitida entre estos lugares.</string>
     <string name="err_too_close">Ya estás ahí.</string>
     <string name="err_too_far">Esta ruta es demasiado larga para calcularla en el móvil.</string>
-    <string name="err_offline">No se puede conectar con el servidor. Comprueba tu conexión.</string>
     <string name="err_internal">El cálculo ha fallado. Inténtalo de nuevo.</string>
     <string name="back">Atrás</string>
     <string name="close">Cerrar</string>

@@ -53,8 +53,8 @@ val walkShots: Shots = mapOf(
     "walk-empty" to { WalksContent(emptyList(), {}, {}) },
     "walk-loading" to { WalksContent(null, {}, {}) },
     "walk-detail" to { Detail(beach.copy(liked = true)) },
-    "walk-share" to { Surface { Box(Modifier.safeDrawingPadding()) { ShareContent(Fake.ROUTES.getValue("scenic").line, true, true, true, { _, _ -> }, {}, {}) } } },
-    "walk-share-loop" to { Surface { Box(Modifier.safeDrawingPadding()) { ShareContent(Fake.ROUTES.getValue("round").line, false, false, false, { _, _ -> }, {}, {}) } } },
-    "walk-share-short" to { Surface { Box(Modifier.safeDrawingPadding()) { ShareContent(Fake.ROUTES.getValue("direct").line.take(8), true, true, false, { _, _ -> }, {}, {}) } } },
+    "walk-share" to { Surface { Box(Modifier.safeDrawingPadding()) { ShareContent(Fake.ROUTES.getValue("scenic").line, true, true, { _, _ -> }, {}) } } },
+    "walk-share-loop" to { Surface { Box(Modifier.safeDrawingPadding()) { ShareContent(Fake.ROUTES.getValue("round").line, false, false, { _, _ -> }, {}) } } },
+    "walk-share-short" to { Surface { Box(Modifier.safeDrawingPadding()) { ShareContent(Fake.ROUTES.getValue("direct").line.take(8), true, true, { _, _ -> }, {}) } } },
     "walk-share-sheet" to { MapBackdrop { ShareSheet(Fake.ROUTES.getValue("scenic"), "Castell de Dénia", {}, hide = true) } },
 )

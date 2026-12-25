@@ -11,7 +11,7 @@ class App : Application() {
     /** Einmal je Prozess: Oberfläche und Führungsdienst teilen sich den Kern. */
     val core by lazy { Core(regionRoot(this)) }
 
-    val regionLoader by lazy { io.github.norobb.longcut.data.RegionLoader(regionRoot(this), BuildConfig.SERVER) { core.reload() } }
+    val regionLoader by lazy { io.github.norobb.longcut.data.RegionLoader(regionRoot(this), "") { core.reload() } }
 
     override fun onCreate() {
         super.onCreate()

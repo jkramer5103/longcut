@@ -31,7 +31,7 @@ private val loop = Plan(roundMin = 60, status = PlanStatus.READY, routes = listO
 
 /** Wie Root: Karte, Zeichnen bis zum Reveal, darüber der Plan. */
 @Composable
-private fun PlanShot(start: Plan, hasServer: Boolean = false, sunset: Long? = null, expanded: Boolean = false, timeOpen: Boolean = false) {
+private fun PlanShot(start: Plan, sunset: Long? = null, expanded: Boolean = false, timeOpen: Boolean = false) {
     val ctx = LocalContext.current
     val files = remember { mapFiles(ctx, Fake.METAS) }
     val map = remember { MapState(listOf(38.8405, 0.1085), 13.6) }
@@ -43,7 +43,7 @@ private fun PlanShot(start: Plan, hasServer: Boolean = false, sunset: Long? = nu
             routes = plan.routes.mapIndexed { i, r -> MapRoute(r, i == plan.picked, to = if (i == plan.picked) reveal else Double.MAX_VALUE) },
             marks = plan.route?.let { r -> r.pois.map { Mark(it.at, "poi-${it.kind}", it.name) } + Mark(r.line.last(), "pin", pin = true) }.orEmpty(),
         )
-        PlanContent(plan, map, PlanActions(pick = { plan = plan.copy(picked = it) }), Profile.FOOT, hasServer, sunset, expanded, timeOpen)
+        PlanContent(plan, map, PlanActions(pick = { plan = plan.copy(picked = it) }), Profile.FOOT, sunset, expanded, timeOpen)
     }
 }
 
@@ -55,8 +55,7 @@ val routeShots: Shots = mapOf(
     },
     "route-time" to { PlanShot(ready, timeOpen = true) },
     "route-loading" to { PlanShot(Plan(to = Fake.HITS[0], status = PlanStatus.LOADING)) },
-    "route-server" to { PlanShot(Plan(to = Fake.HITS[0], status = PlanStatus.LOADING, server = true), hasServer = true) },
-    "route-toofar" to { PlanShot(Plan(to = Fake.HITS[6], status = PlanStatus.FAILED, err = Err.TOO_FAR), hasServer = true) },
+    "route-toofar" to { PlanShot(Plan(to = Fake.HITS[6], status = PlanStatus.FAILED, err = Err.TOO_FAR)) },
     "route-noloc" to { PlanShot(Plan(to = Fake.HITS[0], status = PlanStatus.FAILED)) },
     "route-round" to { PlanShot(loop, sunset = System.currentTimeMillis() / 1000 + 1800) },
     "route-round-details" to { PlanShot(loop, sunset = System.currentTimeMillis() / 1000 + 1800, expanded = true) },

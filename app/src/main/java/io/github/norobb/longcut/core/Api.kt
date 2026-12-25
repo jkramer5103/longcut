@@ -152,8 +152,6 @@ enum class Err {
     @SerialName("too_far") TOO_FAR,
     @SerialName("bad_request") BAD_REQUEST,
     @SerialName("internal") INTERNAL,
-    /** Nur App: Server nicht erreichbar oder überlastet. */
-    OFFLINE,
 }
 
 @Serializable

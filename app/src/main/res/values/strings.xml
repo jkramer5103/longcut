@@ -23,7 +23,6 @@
     <string name="err_no_route">No permitted route connects these two places.</string>
     <string name="err_too_close">You are already there.</string>
     <string name="err_too_far">This route is too long to calculate on your phone.</string>
-    <string name="err_offline">The server cannot be reached. Check your connection.</string>
     <string name="err_internal">The calculation failed. Try again.</string>
     <string name="back">Back</string>
     <string name="close">Close</string>

@@ -170,7 +170,7 @@ fun RegionList(state: RegionsState, actions: RegionActions, modifier: Modifier =
         val note = MaterialTheme.typography.bodyLarge
         val quiet = MaterialTheme.colorScheme.onSurfaceVariant
         when (state.catalog) {
-            Catalog.NO_SERVER -> Text(stringResource(R.string.region_no_server), style = note, color = quiet)
+            Catalog.NO_SERVER -> Unit
             Catalog.LOADING -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 LoadingIndicator(Modifier.size(48.dp))
                 Text(stringResource(R.string.region_asking), Modifier.weight(1f), style = note, color = quiet)

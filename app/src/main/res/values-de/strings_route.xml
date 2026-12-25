@@ -8,11 +8,6 @@
     <string name="route_locating">Suche deinen Standort</string>
     <string name="route_loading">Suche schöne Wege</string>
     <string name="route_loading_round">Suche Rundwege</string>
-    <string name="route_server_title">Wird an den Server gesendet</string>
-    <string name="route_server_text">Start, Ziel und deine Vorlieben werden gerade an deinen Server gesendet.</string>
-    <string name="route_server_offer">Dein Server kann das berechnen. Dafür werden Start, Ziel und deine Vorlieben an ihn gesendet.</string>
-    <string name="route_server_button">Auf dem Server berechnen</string>
-    <string name="route_server_again">Noch einmal an den Server senden</string>
     <string name="route_choose_start">Start wählen</string>
     <string name="route_other_dest">Anderes Ziel wählen</string>
     <string name="route_no_location">Dein Standort ist nicht verfügbar. Versuch es noch einmal oder wähle selbst einen Start.</string>

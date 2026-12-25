@@ -1,14 +1,12 @@
 package io.github.norobb.longcut.data
 
 import io.github.norobb.longcut.core.LatLon
-import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RoutePoi
 import io.github.norobb.longcut.map.cut
 import io.github.norobb.longcut.map.meters
 import io.github.norobb.longcut.map.running
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** So viel wird an Start bzw. Ziel abgeschnitten. */
 const val TRIM_M = 200.0
@@ -62,49 +60,3 @@ fun gpx(name: String, line: List<LatLon>, pois: List<RoutePoi>): String = buildS
     line.forEach { append("    <trkpt ${at(it)}/>\n") }
     append("  </trkseg></trk>\n</gpx>\n")
 }
-
-private const val URL64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
-
-/** Polyline-Verfahren mit 5 Nachkommastellen, je 5 Bit plus Folgebit als URL-sicheres Zeichen. */
-fun encodeLine(line: List<LatLon>): String = buildString {
-    val last = intArrayOf(0, 0)
-    for (p in line) for (k in 0..1) {
-        val v = (p[k] * 1e5).roundToInt()
-        val d = v - last[k]
-        last[k] = v
-        var z = (d shl 1) xor (d shr 31)
-        while (z >= 32) {
-            append(URL64[32 or (z and 31)])
-            z = z ushr 5
-        }
-        append(URL64[z])
-    }
-}
-
-/** Null bei fremden Zeichen oder abgeschnittener Eingabe. */
-fun decodeLine(s: String): List<LatLon>? {
-    val out = mutableListOf<LatLon>()
-    val last = intArrayOf(0, 0)
-    var k = 0
-    var z = 0
-    var shift = 0
-    for (c in s) {
-        val v = URL64.indexOf(c)
-        if (v < 0 || shift > 25) return null
-        z = z or ((v and 31) shl shift)
-        if (v >= 32) {
-            shift += 5
-            continue
-        }
-        last[k] += (z ushr 1) xor -(z and 1)
-        if (k == 1) out += listOf(last[0] / 1e5, last[1] / 1e5)
-        k = 1 - k
-        z = 0
-        shift = 0
-    }
-    return out.takeIf { k == 0 && shift == 0 }
-}
-
-/** Die Strecke steht im Fragment und erreicht den Server deshalb nie. */
-fun shareLink(server: String, profile: Profile, line: List<LatLon>) =
-    "${server.trimEnd('/')}/r#1.${profile.name.lowercase(Locale.ROOT)}.${encodeLine(line)}"

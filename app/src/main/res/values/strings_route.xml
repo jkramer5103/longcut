@@ -8,11 +8,6 @@
     <string name="route_locating">Finding your location</string>
     <string name="route_loading">Looking for scenic ways</string>
     <string name="route_loading_round">Looking for loops</string>
-    <string name="route_server_title">Sending to the server</string>
-    <string name="route_server_text">Your start, destination and preferences are being sent to your server.</string>
-    <string name="route_server_offer">Your server can calculate it. Your start, destination and preferences will be sent to it.</string>
-    <string name="route_server_button">Calculate on the server</string>
-    <string name="route_server_again">Send to the server again</string>
     <string name="route_choose_start">Choose a start</string>
     <string name="route_other_dest">Choose another destination</string>
     <string name="route_no_location">Your location is not available. Try again or choose a start yourself.</string>
