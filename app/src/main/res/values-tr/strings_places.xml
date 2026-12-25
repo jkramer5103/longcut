@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="places_food">Market</string>
+    <string name="places_bakery">Fırın</string>
+    <string name="places_cafe">Kafe</string>
+    <string name="places_restaurant">Restoran</string>
+    <string name="places_pharmacy">Eczane</string>
+    <string name="places_atm">Banka veya ATM</string>
+    <string name="places_toilets">Tuvalet</string>
+    <string name="places_water">İçme suyu</string>
+    <string name="places_bike">Bisikletçi</string>
+    <string name="places_fuel">Benzinlik</string>
+    <string name="places_shops">Tüm dükkânlar</string>
+    <string name="places_kind_supermarket">Süpermarket</string>
+    <string name="places_kind_shop">Dükkân</string>
+    <string name="places_kind_mall">Alışveriş merkezi</string>
+    <string name="places_kind_other">Yer</string>
+    <string name="places_shop_of">Dükkân (%s)</string>
+    <string name="places_open">Açık</string>
+    <string name="places_closed">Kapalı</string>
+    <string name="places_unknown">Saatler bilinmiyor</string>
+    <string name="places_open_now">Şu an açık</string>
+    <string name="places_open_now_detail">Saatleri okunamayan yerler listelenmez.</string>
+    <string name="places_on_map">Haritada göster</string>
+    <string name="places_none">Yüklü haritalarda bu türden bir şey yok.</string>
+    <string name="places_none_open">Burada şu an açık olduğu bilinen yer yok. Hepsini görmek için “Şu an açık”ı kapat.</string>
+    <string name="places_no_location">Konumun bekleniyor.</string>
+    <string name="places_open_sentence">Şu an açık.</string>
+    <string name="places_open_always">Gece gündüz açık.</string>
+    <string name="places_open_until">Kapanış %s.</string>
+    <string name="places_opens">Kapalı. Açılış %s.</string>
+    <string name="places_closed_sentence">Şu an kapalı.</string>
+    <string name="places_hours_missing">Açılış saatleri haritada yok.</string>
+    <string name="places_hours_unread">Açılış saatlerinden açık olup olmadığı anlaşılmıyor.</string>
+    <string name="places_tomorrow">yarın %s</string>
+    <string name="places_on_day">%1$s %2$s</string>
+    <string name="places_closed_arrival">Sen varana kadar kapanmış olacak.</string>
+    <string name="places_closed_arrival_opens">Sen varana kadar kapalı. Açılış %s.</string>
+    <string name="places_route">Oraya git</string>
+    <string name="places_away">%s uzakta</string>
+    <string name="places_call">Ara: %s</string>
+    <string name="places_website">Aç: %s</string>
+    <string name="places_no_app">Bu telefonda bunu açacak uygulama yok.</string>
+    <string name="places_wheelchair_yes">Tekerlekli sandalyeye uygun.</string>
+    <string name="places_wheelchair_limited">Tekerlekli sandalyeye kısmen uygun.</string>
+    <string name="places_wheelchair_no">Tekerlekli sandalyeye uygun değil.</string>
+    <string name="places_hours">Açılış saatleri</string>
+    <string name="places_hours_raw">OpenStreetMap’te yazıldığı gibi:</string>
+    <string name="places_today">Bugün</string>
+    <string name="places_day_unknown">Bilinmiyor</string>
+    <string name="places_all_day">Tüm gün</string>
+    <string name="places_gone">Bu yer artık haritada yok.</string>
+    <plurals name="places_list">
+        <item quantity="one">Liste (%d yer)</item>
+        <item quantity="other">Liste (%d yer)</item>
+    </plurals>
+</resources>

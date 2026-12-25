@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Instellingen</string>
+    <string name="settings_profile">Hoe je gaat</string>
+    <string name="settings_likes">Jij houdt van</string>
+    <string name="settings_guidance">Routebeschrijving</string>
+    <string name="settings_voice">Gesproken aanwijzingen</string>
+    <string name="settings_voice_hint">Meldt afslagen en mooie plekken</string>
+    <string name="settings_learned">Geleerd</string>
+    <string name="settings_learned_more">Meer van: %1$s</string>
+    <string name="settings_learned_less">Minder van: %1$s</string>
+    <string name="settings_learned_how">Uit je beoordelingen en de wegen die je neemt. Dit blijft op je toestel.</string>
+    <string name="settings_learned_nothing">Nog niets geleerd</string>
+    <string name="settings_learned_nothing_hint">Beoordeel een tocht en Longcut past zich aan je smaak aan.</string>
+    <string name="settings_reset">Geleerde wissen</string>
+    <string name="settings_reset_title">Geleerde wissen?</string>
+    <string name="settings_reset_text">Longcut vergeet wat je beoordelingen en routes het hebben geleerd. Voorkeuren en bewaarde tochten blijven.</string>
+    <string name="settings_reset_confirm">Wissen</string>
+    <string name="settings_feat_sea">zee</string>
+    <string name="settings_feat_water">water</string>
+    <string name="settings_feat_green">groen</string>
+    <string name="settings_feat_forest">bos</string>
+    <string name="settings_feat_historic">historische plekken</string>
+    <string name="settings_feat_view">uitzichten</string>
+    <string name="settings_feat_quiet">rustige wegen</string>
+    <string name="settings_feat_tree_shade">schaduw van bomen</string>
+    <string name="settings_feat_canyon">schaduw tussen gebouwen</string>
+    <string name="settings_feat_lively">drukke straten</string>
+    <string name="settings_feat_remote">afgelegen gebieden</string>
+    <string name="settings_feat_ugly">lelijke stukken</string>
+    <string name="settings_app">Kaarten en taal</string>
+    <string name="settings_regions">Regio’s</string>
+    <string name="settings_regions_none">Nog niets gedownload</string>
+    <string name="settings_language">App-taal</string>
+    <string name="settings_privacy">Privacy</string>
+    <string name="settings_privacy_text">Alles blijft op je toestel. Longcut gaat alleen online als jij erom vraagt, bijvoorbeeld om een regio te downloaden.</string>
+    <string name="settings_about">Over</string>
+    <string name="settings_sources">Bronnen en licenties</string>
+    <string name="settings_version">Versie</string>
+</resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="home_search">Nereye?</string>
+    <string name="home_locate">Konumumu göster</string>
+    <string name="home_round">Öylesine çık</string>
+    <string name="home_minutes">%1$d dakika</string>
+    <string name="home_menu_open">Süre seçenekleri açık</string>
+    <string name="home_menu_closed">Süre seçenekleri kapalı</string>
+    <string name="home_walks">Geçmiş gezintiler</string>
+    <string name="home_regions">Bölgeler</string>
+    <string name="home_settings">Ayarlar</string>
+    <string name="home_credit_desc">© OpenStreetMap, veri kaynaklarını göster</string>
+    <string name="home_no_region">Önce bir bölge indir. Sonra harita, arama ve rota çevrimdışı çalışır.</string>
+    <string name="home_load_region">Bölge indir</string>
+    <string name="home_ask">Longcut konumunu bulunduğun yerden planlamak ve seni yönlendirmek için kullanır.</string>
+    <string name="home_allow">Konuma izin ver</string>
+    <string name="home_blocked">Konum erişimi reddedildi. Uygulama ayarlarından izin verebilirsin.</string>
+    <string name="home_app_settings">Uygulama ayarları</string>
+    <string name="home_approximate">Yalnızca yaklaşık konuma izin var. Buradan rota ve yönlendirme kesin konum ister.</string>
+    <string name="home_allow_precise">Kesin konuma izin ver</string>
+    <string name="home_off">Konum kapalı.</string>
+    <string name="home_turn_on">Konumu aç</string>
+    <string name="home_searching">Konumun bulunuyor</string>
+    <string name="home_outside">İndirdiğin bölgelerin dışındasın.</string>
+    <string name="home_regions_show">Bölgeleri göster</string>
+    <string name="home_inaccurate">Konumunun doğruluğu yalnızca %1$s.</string>
+    <string name="home_long_press">Hedef seçmek için haritaya basılı tut.</string>
+</resources>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Fonts</string>
+    <string name="sources_regions">Les teves regions</string>
+    <string name="sources_date">Dades del mapa a %1$s</string>
+    <string name="sources_map">Mapa i rutes</string>
+    <string name="sources_relief">Relleu</string>
+    <string name="sources_software">Lletres i programari</string>
+    <string name="sources_own">Aquesta app</string>
+    <string name="sources_osm">Camins, llocs i cerca</string>
+    <string name="sources_protomaps">Tessel·les del mapa</string>
+    <string name="sources_openfreemap">Tessel·les d’internet, si les actives</string>
+    <string name="sources_worldcover">Cobertes del sòl</string>
+    <string name="sources_canopy">Alçada dels arbres per a l’ombra</string>
+    <string name="sources_scenic">Valoracions que han entrenat la nota de bellesa</string>
+    <string name="sources_mapterhorn">Relleu del mapa, fet amb les fonts de sota</string>
+    <string name="sources_copernicus">Altitud a tot el món</string>
+    <string name="sources_dem_hh">Altitud a Hamburg</string>
+    <string name="sources_dem_sh">Altitud a Slesvig-Holstein</string>
+    <string name="sources_dem_ni">Altitud a la Baixa Saxònia</string>
+    <string name="sources_dem_es">Altitud a Espanya</string>
+    <string name="sources_font_ui">Lletra de l’app</string>
+    <string name="sources_font_map">Lletra del mapa</string>
+    <string name="sources_symbols">Icones</string>
+    <string name="sources_maplibre">Dibuixa el mapa</string>
+    <string name="sources_android">Components de l’app</string>
+    <string name="sources_rust">Components del càlcul de rutes</string>
+    <string name="sources_fst">Índex de la cerca</string>
+    <string name="sources_longcut">Codi font de Longcut</string>
+    <string name="sources_web">Obre el web</string>
+</resources>

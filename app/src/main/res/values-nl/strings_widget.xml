@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Gewoon eropuit</string>
+    <string name="widget_description">Start een rondje van 30, 60 of 90 minuten.</string>
+    <string name="widget_round">Rondje van %1$d minuten</string>
+</resources>

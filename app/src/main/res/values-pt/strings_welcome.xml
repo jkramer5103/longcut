@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_step">Passo %1$d de %2$d</string>
+    <string name="welcome_next">Seguinte</string>
+    <string name="welcome_skip_likes">Continuar sem preferências</string>
+    <string name="welcome_skip_region">Continuar sem região</string>
+    <string name="welcome_done">Abrir o mapa</string>
+    <string name="welcome_profile_title">Como te deslocas?</string>
+    <string name="welcome_profile_body">O Longcut encontra o caminho mais bonito, não o mais rápido.</string>
+    <string name="welcome_likes_title">Por onde gostas de passar?</string>
+    <string name="welcome_likes_body">Toca no que gostas. Os percursos vão por aí.</string>
+    <string name="welcome_region_title">Descarrega a tua região</string>
+    <string name="welcome_region_body">Mapa, pesquisa e percursos ficam no telemóvel e funcionam sem rede.</string>
+    <string name="welcome_region_without">Sem região não há mapa nem percurso. Podes juntar uma depois.</string>
+    <string name="welcome_permission_title">O Longcut pode ir contigo?</string>
+    <string name="welcome_permission_body">Podes dizer que não aos dois e planear percursos à mesma.</string>
+    <string name="welcome_location">Localização</string>
+    <string name="welcome_location_why">Para partir de onde estás e te guiar. A localização fica no telemóvel.</string>
+    <string name="welcome_location_allow">Permitir localização</string>
+    <string name="welcome_location_denied">Não permitida. Escolhe a partida, ou permite depois nas definições do Android. A navegação precisa da localização exata.</string>
+    <string name="welcome_notify">Notificações</string>
+    <string name="welcome_notify_why">Mostra a próxima curva durante a navegação, com o ecrã desligado.</string>
+    <string name="welcome_notify_allow">Permitir notificações</string>
+    <string name="welcome_notify_denied">Não permitidas. Só verás as curvas com a app aberta. Podes mudar isto nas definições do Android.</string>
+    <string name="welcome_granted">Permitido</string>
+    <string name="welcome_skip_all">Saltar</string>
+    <string name="welcome_skip_keys">Continuar sem chave</string>
+    <string name="welcome_replay">Ver a introdução de novo</string>
+    <string name="welcome_taste_title">Os teus percursos agora puxam para</string>
+    <string name="welcome_taste_none">Nada escolhido. Os percursos são avaliados pela beleza em geral.</string>
+    <string name="welcome_taste_spoken">%1$s, peso %2$d por cento</string>
+    <string name="welcome_practice_title">Escolhe um caminho</string>
+    <string name="welcome_practice_body">Para cada destino recebes até três, pendurados como placas num poste. Experimenta aqui.</string>
+    <string name="welcome_practice_invented">Um exemplo. Os números são inventados.</string>
+    <string name="welcome_practice_denia">Um percurso de exemplo em Dénia.</string>
+    <string name="welcome_practice_tap">Toca numa das placas.</string>
+    <string name="welcome_practice_scenic">O losango marca o caminho mais bonito. Costuma demorar mais.</string>
+    <string name="welcome_practice_balanced">Duas barras: alguma beleza por um pequeno desvio.</string>
+    <string name="welcome_practice_direct">Uma barra: o caminho curto, para quando há pressa.</string>
+    <string name="welcome_keys_title">Pedidos pelas tuas palavras</string>
+    <string name="welcome_keys_body">Com uma chave de um serviço de IA escreves o que te apetece e pedes a descrição de um percurso. Há forma gratuita de a obter.</string>
+    <string name="welcome_keys_without">Mapa, pesquisa, percursos e navegação funcionam sem chave.</string>
+    <string name="welcome_keys_open">Configurar chave</string>
+    <string name="welcome_keys_change">As tuas chaves</string>
+</resources>

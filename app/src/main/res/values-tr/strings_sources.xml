@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Kaynaklar</string>
+    <string name="sources_regions">Bölgelerin</string>
+    <string name="sources_date">Harita verisi tarihi: %1$s</string>
+    <string name="sources_map">Harita ve rotalar</string>
+    <string name="sources_relief">Arazi</string>
+    <string name="sources_software">Yazı tipleri ve yazılım</string>
+    <string name="sources_own">Bu uygulama</string>
+    <string name="sources_osm">Yollar, yerler ve arama</string>
+    <string name="sources_protomaps">Harita karoları</string>
+    <string name="sources_openfreemap">Açarsan internetten gelen harita karoları</string>
+    <string name="sources_worldcover">Arazi örtüsü</string>
+    <string name="sources_canopy">Gölge için ağaç yükseklikleri</string>
+    <string name="sources_scenic">Güzellik puanını eğiten değerlendirmeler</string>
+    <string name="sources_mapterhorn">Haritadaki kabartma, aşağıdaki kaynaklardan</string>
+    <string name="sources_copernicus">Dünya geneli yükseklik</string>
+    <string name="sources_dem_hh">Hamburg yükseklik verisi</string>
+    <string name="sources_dem_sh">Schleswig-Holstein yükseklik verisi</string>
+    <string name="sources_dem_ni">Aşağı Saksonya yükseklik verisi</string>
+    <string name="sources_dem_es">İspanya yükseklik verisi</string>
+    <string name="sources_font_ui">Uygulamanın yazı tipi</string>
+    <string name="sources_font_map">Haritanın yazı tipi</string>
+    <string name="sources_symbols">Simgeler</string>
+    <string name="sources_maplibre">Haritayı çizer</string>
+    <string name="sources_android">Uygulamanın yapı taşları</string>
+    <string name="sources_rust">Rota hesabının yapı taşları</string>
+    <string name="sources_fst">Arama dizini</string>
+    <string name="sources_longcut">Longcut kaynak kodu</string>
+    <string name="sources_web">Web sitesini aç</string>
+</resources>

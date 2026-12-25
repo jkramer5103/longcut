@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_step">Étape %1$d sur %2$d</string>
+    <string name="welcome_next">Suivant</string>
+    <string name="welcome_skip_likes">Continuer sans préférences</string>
+    <string name="welcome_skip_region">Continuer sans région</string>
+    <string name="welcome_done">Ouvrir la carte</string>
+    <string name="welcome_profile_title">Comment tu te déplaces ?</string>
+    <string name="welcome_profile_body">Longcut te trouve le plus beau chemin, pas le plus rapide.</string>
+    <string name="welcome_likes_title">Qu’aimes-tu croiser ?</string>
+    <string name="welcome_likes_body">Touche ce qui te plaît. Tes trajets iront dans ce sens.</string>
+    <string name="welcome_region_title">Télécharge ta région</string>
+    <string name="welcome_region_body">Carte, recherche et trajets restent sur ton téléphone et marchent hors ligne.</string>
+    <string name="welcome_region_without">Sans région, ni carte ni trajet. Tu peux en ajouter une plus tard.</string>
+    <string name="welcome_permission_title">Longcut peut venir ?</string>
+    <string name="welcome_permission_body">Tu peux dire non aux deux et préparer des trajets quand même.</string>
+    <string name="welcome_location">Position</string>
+    <string name="welcome_location_why">Pour partir d’où tu es et te guider. Ta position reste sur ton téléphone.</string>
+    <string name="welcome_location_allow">Autoriser la position</string>
+    <string name="welcome_location_denied">Refusé. Choisis ton départ toi-même, ou autorise plus tard dans les réglages Android. Le guidage exige la position précise.</string>
+    <string name="welcome_notify">Notifications</string>
+    <string name="welcome_notify_why">Montre le prochain virage pendant le guidage, écran éteint.</string>
+    <string name="welcome_notify_allow">Autoriser les notifications</string>
+    <string name="welcome_notify_denied">Refusé. Les virages ne s’afficheront qu’avec l’appli ouverte. Tu peux changer ça dans les réglages Android.</string>
+    <string name="welcome_granted">Autorisé</string>
+    <string name="welcome_skip_all">Passer</string>
+    <string name="welcome_skip_keys">Continuer sans clé</string>
+    <string name="welcome_replay">Revoir la présentation</string>
+    <string name="welcome_taste_title">Tes trajets penchent maintenant vers</string>
+    <string name="welcome_taste_none">Rien de choisi. Les trajets sont jugés sur leur beauté d’ensemble.</string>
+    <string name="welcome_taste_spoken">%1$s, poids %2$d pour cent</string>
+    <string name="welcome_practice_title">Choisis un chemin</string>
+    <string name="welcome_practice_body">Pour chaque destination, jusqu’à trois, accrochés comme des panneaux sur un poteau. Essaie ici.</string>
+    <string name="welcome_practice_invented">Un exemple. Les chiffres sont inventés.</string>
+    <string name="welcome_practice_denia">Un trajet d’exemple à Dénia.</string>
+    <string name="welcome_practice_tap">Touche un des panneaux.</string>
+    <string name="welcome_practice_scenic">Le losange marque le plus beau chemin. Il prend souvent plus de temps.</string>
+    <string name="welcome_practice_balanced">Deux barres : de la beauté pour un petit détour.</string>
+    <string name="welcome_practice_direct">Une barre : le chemin court, quand tu es pressé.</string>
+    <string name="welcome_keys_title">Tes envies avec tes mots</string>
+    <string name="welcome_keys_body">Avec une clé d’un service d’IA, tu écris ce qui te tente et tu fais décrire un trajet. Il existe une façon gratuite d’en avoir une.</string>
+    <string name="welcome_keys_without">Carte, recherche, trajets et guidage marchent sans clé.</string>
+    <string name="welcome_keys_open">Ajouter une clé</string>
+    <string name="welcome_keys_change">Tes clés</string>
+</resources>

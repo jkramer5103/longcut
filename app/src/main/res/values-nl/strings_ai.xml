@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">AI en sleutels</string>
+    <string name="ai_intro">Alles is optioneel. Kaart, zoeken, routes en begeleiding werken zonder. Longcut stuurt niets naar deze diensten tot je tikt. Sleutels blijven versleuteld op deze telefoon.</string>
+    <string name="ai_saved">Sleutel bewaard</string>
+    <string name="ai_openrouter">OpenRouter</string>
+    <string name="ai_openrouter_cost">Gratis modellen zonder creditcard: 20 aanvragen per minuut, 50 per dag. Vanaf 18 jaar. Stand december 2026.</string>
+    <string name="ai_gemini">Google Gemini</string>
+    <string name="ai_gemini_cost">Google heeft een gratis niveau, maar de voorwaarden staan apps voor mensen in de EER, Zwitserland en het VK alleen met betaalde diensten toe. Woon je daar, stel dan eerst betalen in bij Google of gebruik OpenRouter. Vanaf 18 jaar. Stand december 2026.</string>
+    <string name="ai_openai">OpenAI</string>
+    <string name="ai_openai_cost">Vooraf betalen, minstens 5 Amerikaanse dollar. Een ChatGPT-abonnement staat los. Stand december 2026.</string>
+    <string name="ai_anthropic">Anthropic (Claude)</string>
+    <string name="ai_anthropic_cost">Bekijk eerst de prijzen van Anthropic. We vonden geen gratis niveau.</string>
+    <string name="ai_own">Je eigen server</string>
+    <string name="ai_own_cost">Elke server met een OpenAI-compatibele interface. Kosten zijn wat je server kost.</string>
+    <string name="ai_tomtom">TomTom-verkeer</string>
+    <string name="ai_tomtom_cost">Gratis aanvragen per maand zonder creditcard, 20.000 voor verkeersdata. Met de sleutel toont Longcut verkeer waar TomTom het heeft. Zet live verkeer aan onder Autorijden. Stand december 2026.</string>
+    <string name="ai_open_page">Officiële pagina openen</string>
+    <string name="ai_address">Serveradres</string>
+    <string name="ai_address_hint">Met https, of http://127.0.0.1 op deze telefoon. Eindigt meestal op /v1.</string>
+    <string name="ai_key">Sleutel</string>
+    <string name="ai_key_saved">Sleutel bewaard, voer een nieuwe in om te vervangen</string>
+    <string name="ai_paste">Plakken en klembord wissen</string>
+    <string name="ai_check">Testen</string>
+    <string name="ai_checking">Testen …</string>
+    <string name="ai_ok">De sleutel werkt.</string>
+    <string name="ai_ok_pick">De sleutel werkt. Kies een model en bewaar.</string>
+    <string name="ai_no_models">De dienst biedt geen modellen voor deze sleutel.</string>
+    <string name="ai_model">Model: %1$s</string>
+    <string name="ai_save">Bewaren</string>
+    <string name="ai_delete">Sleutel wissen</string>
+    <string name="ai_replaces">Longcut gebruikt één AI-dienst tegelijk. Hier bewaren vervangt de andere.</string>
+    <string name="ai_openrouter_sends">Verstuurd: je wens zoals je hem typte, of voor een beschrijving de lengte, tijd, klim, schoonheidsscore, wat langs de weg ligt en namen van plekken. Geen coördinaten, straten, start of bestemming. OpenRouter zegt standaard geen vragen te loggen; wat de host van een gratis model ermee doet, bepaalt die host.</string>
+    <string name="ai_tomtom_sends">De test stuurt de sleutel en een vast punt in Dénia naar TomTom, niet je locatie. Met live verkeer krijgt TomTom het gebied rond je route als je rijdt.</string>
+    <string name="ai_err_address">Dit adres werkt niet. Gebruik https.</string>
+    <string name="ai_err_net">De dienst antwoordde niet. Controleer je verbinding en probeer het opnieuw.</string>
+    <string name="ai_err_key">De dienst weigert de sleutel. Kopieer hem opnieuw of maak een nieuwe.</string>
+    <string name="ai_err_limit">Je tegoed is op of er is niets betaald. Probeer later of kijk in je account bij de dienst.</string>
+    <string name="ai_err_model">Dit model is niet beschikbaar. Kies een ander onder AI en sleutels.</string>
+    <string name="ai_err_refused">De dienst wilde hier niet op antwoorden.</string>
+    <string name="ai_err_cut">Het antwoord brak af. Probeer opnieuw of kies een ander model.</string>
+    <string name="ai_err_answer">Het antwoord was onbruikbaar. Probeer opnieuw of kies een ander model.</string>
+    <string name="ai_wish_title">Zeg waar je zin in hebt</string>
+    <string name="ai_wish_no_key">Hiervoor heb je een sleutel van een AI-dienst nodig. De rest werkt zonder.</string>
+    <string name="ai_setup">Sleutel instellen</string>
+    <string name="ai_wish_label">Je wens</string>
+    <string name="ai_wish_example">Een uur lopen langs zee</string>
+    <string name="ai_wish_sends">Alleen deze tekst gaat naar %1$s. Je locatie niet.</string>
+    <string name="ai_wish_send">Versturen</string>
+    <string name="ai_waiting">Wachten op antwoord …</string>
+    <string name="ai_wish_understood">Begrepen als</string>
+    <string name="ai_wish_mode">Hoe</string>
+    <string name="ai_wish_time">Tijd</string>
+    <string name="ai_wish_to">Bestemming</string>
+    <string name="ai_wish_likes">Onderweg</string>
+    <string name="ai_wish_unsaid">niet gezegd</string>
+    <string name="ai_wish_minutes">%1$d minuten</string>
+    <string name="ai_wish_found">Op je kaart gevonden</string>
+    <string name="ai_wish_nothing">Zeg waar je heen wilt of hoelang je buiten wilt zijn.</string>
+    <string name="ai_wish_not_found">Je kaart kent geen plek met die naam.</string>
+    <string name="ai_wish_search">Zelf zoeken</string>
+    <string name="ai_wish_go">Zo plannen</string>
+    <string name="ai_wish_round">Rondje plannen</string>
+    <string name="ai_describe">Beschrijf deze weg</string>
+    <string name="ai_describe_sends">Stuurt cijfers en namen onderweg naar je AI-dienst, geen coördinaten.</string>
+    <string name="ai_describe_from">Geschreven door je AI-dienst. Kan fout zijn.</string>
+    <string name="ai_sends">Verstuurd: je wens zoals je hem typte, of voor een beschrijving de lengte, tijd, klim, schoonheidsscore, wat langs de weg ligt en namen van plekken. Geen coördinaten, straten, start of bestemming. Wat de dienst ermee doet staat in zijn voorwaarden.</string>
+    <string-array name="ai_openrouter_steps">
+        <item>Open de pagina hieronder en log in of maak een account.</item>
+        <item>Maak een nieuwe sleutel en geef hem een naam.</item>
+        <item>Kopieer de sleutel, kom terug en tik op Plakken.</item>
+        <item>Tik op Testen, kies een model en bewaar. openrouter/free kiest een gratis model voor je.</item>
+    </string-array>
+    <string-array name="ai_gemini_steps">
+        <item>Open de pagina hieronder en log in met je Google-account.</item>
+        <item>Tik op ‘Create API key’.</item>
+        <item>Kopieer de sleutel, kom terug en tik op Plakken.</item>
+        <item>Tik op Testen, kies een model en bewaar.</item>
+    </string-array>
+    <string-array name="ai_openai_steps">
+        <item>Open de pagina hieronder en log in. Bij je eerste sleutel vraagt OpenAI misschien om een telefoonnummer te bevestigen.</item>
+        <item>Zet tegoed op je account en maak dan een API-sleutel.</item>
+        <item>Kopieer de sleutel, kom terug en tik op Plakken.</item>
+        <item>Tik op Testen, kies een model en bewaar.</item>
+    </string-array>
+    <string-array name="ai_anthropic_steps">
+        <item>Open de pagina hieronder en log in bij de Claude Console.</item>
+        <item>Tik op ‘Create key’.</item>
+        <item>Kopieer de sleutel, kom terug en tik op Plakken.</item>
+        <item>Tik op Testen, kies een model en bewaar.</item>
+    </string-array>
+    <string-array name="ai_own_steps">
+        <item>Voer het adres van je server in.</item>
+        <item>Wil die een sleutel, plak hem dan. Anders laat je het veld leeg.</item>
+        <item>Tik op Testen, kies een model en bewaar.</item>
+    </string-array>
+    <string-array name="ai_tomtom_steps">
+        <item>Open de pagina hieronder en maak een TomTom-account.</item>
+        <item>Onder ‘API &amp; SDK Keys’ staat al een ‘My first API key’. Kopieer die.</item>
+        <item>Kom terug, tik op Plakken, dan Testen en Bewaren. Testen kost één aanvraag van je tegoed.</item>
+    </string-array>
+</resources>

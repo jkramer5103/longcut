@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0min</string>
+    <string name="unit_h">%1$d\u00A0u</string>
+    <string name="unit_h_min">%1$d\u00A0u %2$d\u00A0min</string>
+    <string name="profile_foot">Lopen</string>
+    <string name="profile_bike">Fietsen</string>
+    <string name="profile_scooter">E-step</string>
+    <string name="profile_car">Auto</string>
+    <string name="like_sea">Zee en water</string>
+    <string name="like_green">Bos en parken</string>
+    <string name="like_historic">Oude steden</string>
+    <string name="like_view">Uitzichten</string>
+    <string name="like_quiet">Weg van verkeer</string>
+    <string name="like_shade">Schaduw</string>
+    <string name="kind_scenic">Mooiste</string>
+    <string name="kind_balanced">Gemengd</string>
+    <string name="kind_direct">Direct</string>
+    <string name="kind_round">Rondje</string>
+    <string name="err_outside">Deze plek ligt buiten je gedownloade regio’s.</string>
+    <string name="err_no_way_start">Er is geen pad bij je startpunt.</string>
+    <string name="err_no_way_end">Er is geen pad bij je bestemming.</string>
+    <string name="err_no_route">Geen toegestane route verbindt deze twee plekken.</string>
+    <string name="err_too_close">Je bent er al.</string>
+    <string name="err_too_far">Deze route is te lang om op je telefoon te berekenen.</string>
+    <string name="err_internal">Berekenen mislukt. Probeer het opnieuw.</string>
+    <string name="back">Terug</string>
+    <string name="close">Sluiten</string>
+    <string name="cancel">Annuleren</string>
+    <string name="retry">Opnieuw</string>
+    <string name="delete">Verwijderen</string>
+    <string name="map_desc">Kaart</string>
+    <string name="map_credit">© OpenStreetMap</string>
+    <string name="map_point">Punt op de kaart</string>
+</resources>

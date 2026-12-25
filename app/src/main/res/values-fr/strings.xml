@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0min</string>
+    <string name="unit_h">%1$d\u00A0h</string>
+    <string name="unit_h_min">%1$d\u00A0h %2$d\u00A0min</string>
+    <string name="profile_foot">À pied</string>
+    <string name="profile_bike">Vélo</string>
+    <string name="profile_scooter">Trottinette</string>
+    <string name="profile_car">Voiture</string>
+    <string name="like_sea">Mer et eau</string>
+    <string name="like_green">Bois et parcs</string>
+    <string name="like_historic">Vieilles villes</string>
+    <string name="like_view">Panoramas</string>
+    <string name="like_quiet">Loin du trafic</string>
+    <string name="like_shade">Ombre</string>
+    <string name="kind_scenic">Le plus beau</string>
+    <string name="kind_balanced">Équilibré</string>
+    <string name="kind_direct">Direct</string>
+    <string name="kind_round">Boucle</string>
+    <string name="err_outside">Ce lieu est hors des régions téléchargées.</string>
+    <string name="err_no_way_start">Aucun chemin près de ton point de départ.</string>
+    <string name="err_no_way_end">Aucun chemin près de ta destination.</string>
+    <string name="err_no_route">Aucun itinéraire autorisé ne relie ces deux lieux.</string>
+    <string name="err_too_close">Tu y es déjà.</string>
+    <string name="err_too_far">Ce trajet est trop long à calculer sur ton téléphone.</string>
+    <string name="err_internal">Le calcul a échoué. Réessaie.</string>
+    <string name="back">Retour</string>
+    <string name="close">Fermer</string>
+    <string name="cancel">Annuler</string>
+    <string name="retry">Réessayer</string>
+    <string name="delete">Supprimer</string>
+    <string name="map_desc">Carte</string>
+    <string name="map_credit">© OpenStreetMap</string>
+    <string name="map_point">Point sur la carte</string>
+</resources>

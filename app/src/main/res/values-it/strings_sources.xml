@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Fonti</string>
+    <string name="sources_regions">Le tue regioni</string>
+    <string name="sources_date">Dati mappa aggiornati al %1$s</string>
+    <string name="sources_map">Mappa e percorsi</string>
+    <string name="sources_relief">Rilievo</string>
+    <string name="sources_software">Caratteri e software</string>
+    <string name="sources_own">Questa app</string>
+    <string name="sources_osm">Vie, luoghi e ricerca</string>
+    <string name="sources_protomaps">Tasselli della mappa</string>
+    <string name="sources_openfreemap">Tasselli da internet, se li attivi</string>
+    <string name="sources_worldcover">Copertura del suolo</string>
+    <string name="sources_canopy">Altezza degli alberi per l’ombra</string>
+    <string name="sources_scenic">Voti usati per addestrare il voto di bellezza</string>
+    <string name="sources_mapterhorn">Rilievo sulla mappa, ricavato dalle fonti qui sotto</string>
+    <string name="sources_copernicus">Altitudine nel mondo</string>
+    <string name="sources_dem_hh">Altitudine ad Amburgo</string>
+    <string name="sources_dem_sh">Altitudine in Schleswig-Holstein</string>
+    <string name="sources_dem_ni">Altitudine in Bassa Sassonia</string>
+    <string name="sources_dem_es">Altitudine in Spagna</string>
+    <string name="sources_font_ui">Carattere dell’app</string>
+    <string name="sources_font_map">Carattere sulla mappa</string>
+    <string name="sources_symbols">Icone</string>
+    <string name="sources_maplibre">Disegna la mappa</string>
+    <string name="sources_android">Componenti dell’app</string>
+    <string name="sources_rust">Componenti del calcolo percorsi</string>
+    <string name="sources_fst">Indice per la ricerca</string>
+    <string name="sources_longcut">Codice sorgente di Longcut</string>
+    <string name="sources_web">Apri il sito</string>
+</resources>

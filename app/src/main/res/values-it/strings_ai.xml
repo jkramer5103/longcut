@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">IA e chiavi</string>
+    <string name="ai_intro">Tutto facoltativo. Mappa, ricerca, percorsi e guida funzionano senza. Longcut non manda nulla a questi servizi finché non tocchi. Le chiavi restano su questo telefono, cifrate.</string>
+    <string name="ai_saved">Chiave salvata</string>
+    <string name="ai_openrouter">OpenRouter</string>
+    <string name="ai_openrouter_cost">Modelli gratis senza carta di credito: 20 richieste al minuto, 50 al giorno. Dai 18 anni. A dicembre 2026.</string>
+    <string name="ai_gemini">Google Gemini</string>
+    <string name="ai_gemini_cost">Google ha un livello gratuito, ma le sue condizioni permettono app per persone nel SEE, in Svizzera e nel Regno Unito solo con i servizi a pagamento. Se vivi lì, attiva prima la fatturazione da Google o usa OpenRouter. Dai 18 anni. A dicembre 2026.</string>
+    <string name="ai_openai">OpenAI</string>
+    <string name="ai_openai_cost">Pagamento anticipato, almeno 5 dollari USA. L’abbonamento ChatGPT è a parte. A dicembre 2026.</string>
+    <string name="ai_anthropic">Anthropic (Claude)</string>
+    <string name="ai_anthropic_cost">Controlla prima i prezzi di Anthropic. Non abbiamo trovato un livello gratuito.</string>
+    <string name="ai_own">Il tuo server</string>
+    <string name="ai_own_cost">Qualsiasi server con interfaccia compatibile con OpenAI. Paghi quanto costa il tuo server.</string>
+    <string name="ai_tomtom">Traffico TomTom</string>
+    <string name="ai_tomtom_cost">Richieste gratis ogni mese senza carta di credito, 20.000 per il traffico. Con la chiave, Longcut mostra il traffico dove TomTom ce l’ha. Attiva il traffico in diretta in Guida in auto. A dicembre 2026.</string>
+    <string name="ai_open_page">Apri la pagina ufficiale</string>
+    <string name="ai_address">Indirizzo del server</string>
+    <string name="ai_address_hint">Con https, o http://127.0.0.1 su questo telefono. Di solito finisce in /v1.</string>
+    <string name="ai_key">Chiave</string>
+    <string name="ai_key_saved">Chiave salvata, scrivine una nuova per sostituirla</string>
+    <string name="ai_paste">Incolla e svuota gli appunti</string>
+    <string name="ai_check">Verifica</string>
+    <string name="ai_checking">Verifica in corso …</string>
+    <string name="ai_ok">La chiave funziona.</string>
+    <string name="ai_ok_pick">La chiave funziona. Scegli un modello e salva.</string>
+    <string name="ai_no_models">Il servizio non offre modelli per questa chiave.</string>
+    <string name="ai_model">Modello: %1$s</string>
+    <string name="ai_save">Salva</string>
+    <string name="ai_delete">Elimina chiave</string>
+    <string name="ai_replaces">Longcut usa un servizio di IA alla volta. Salvando qui sostituisci l’altro.</string>
+    <string name="ai_openrouter_sends">Inviato: la richiesta come l’hai scritta, oppure per una descrizione lunghezza, durata, dislivello, voto di bellezza, cosa c’è lungo la via e i nomi dei posti. Niente coordinate, strade, partenza o destinazione. OpenRouter dice di non registrare le richieste di norma; cosa ne fa chi ospita un modello gratuito dipende da lui.</string>
+    <string name="ai_tomtom_sends">La verifica manda a TomTom la chiave e un punto fisso a Dénia, non la tua posizione. Col traffico in diretta, mentre guidi TomTom riceve la zona attorno al percorso.</string>
+    <string name="ai_err_address">Questo indirizzo non funziona. Usa https.</string>
+    <string name="ai_err_net">Il servizio non ha risposto. Controlla la connessione e riprova.</string>
+    <string name="ai_err_key">Il servizio rifiuta la chiave. Copiala di nuovo o creane una.</string>
+    <string name="ai_err_limit">Hai finito la quota o non hai versato nulla. Riprova più tardi o controlla il tuo account.</string>
+    <string name="ai_err_model">Questo modello non è disponibile. Scegline un altro in IA e chiavi.</string>
+    <string name="ai_err_refused">Il servizio ha rifiutato di rispondere.</string>
+    <string name="ai_err_cut">La risposta si è interrotta prima della fine. Riprova o cambia modello.</string>
+    <string name="ai_err_answer">La risposta era inutilizzabile. Riprova o cambia modello.</string>
+    <string name="ai_wish_title">Di’ cosa ti va</string>
+    <string name="ai_wish_no_key">Serve una chiave di un servizio di IA. Tutto il resto funziona senza.</string>
+    <string name="ai_setup">Aggiungi una chiave</string>
+    <string name="ai_wish_label">La tua richiesta</string>
+    <string name="ai_wish_example">Un’ora a piedi vicino al mare</string>
+    <string name="ai_wish_sends">Solo questo testo va a %1$s. La tua posizione no.</string>
+    <string name="ai_wish_send">Invia</string>
+    <string name="ai_waiting">Aspetto la risposta …</string>
+    <string name="ai_wish_understood">Capito così</string>
+    <string name="ai_wish_mode">Come</string>
+    <string name="ai_wish_time">Tempo</string>
+    <string name="ai_wish_to">Destinazione</string>
+    <string name="ai_wish_likes">Lungo la via</string>
+    <string name="ai_wish_unsaid">non detto</string>
+    <string name="ai_wish_minutes">%1$d minuti</string>
+    <string name="ai_wish_found">Trovato sulla tua mappa</string>
+    <string name="ai_wish_nothing">Di’ dove vuoi andare o quanto vuoi stare fuori.</string>
+    <string name="ai_wish_not_found">La tua mappa non ha posti con quel nome.</string>
+    <string name="ai_wish_search">Cercalo tu</string>
+    <string name="ai_wish_go">Prepara il percorso</string>
+    <string name="ai_wish_round">Prepara un anello</string>
+    <string name="ai_describe">Descrivi questa via</string>
+    <string name="ai_describe_sends">Manda al tuo servizio di IA numeri e nomi lungo la via, niente coordinate.</string>
+    <string name="ai_describe_from">Scritto dal tuo servizio di IA. Può sbagliare.</string>
+    <string name="ai_sends">Inviato: la richiesta come l’hai scritta, oppure per una descrizione lunghezza, durata, dislivello, voto di bellezza, cosa c’è lungo la via e i nomi dei posti. Niente coordinate, strade, partenza o destinazione. Cosa ne fa il servizio lo dicono le sue condizioni.</string>
+    <string-array name="ai_openrouter_steps">
+        <item>Apri la pagina qui sotto e accedi o crea un account.</item>
+        <item>Crea una nuova chiave e dalle un nome.</item>
+        <item>Copia la chiave, torna qui e tocca Incolla.</item>
+        <item>Tocca Verifica, scegli un modello e salva. openrouter/free ne sceglie uno gratis per te.</item>
+    </string-array>
+    <string-array name="ai_gemini_steps">
+        <item>Apri la pagina qui sotto e accedi col tuo account Google.</item>
+        <item>Tocca “Create API key”.</item>
+        <item>Copia la chiave, torna qui e tocca Incolla.</item>
+        <item>Tocca Verifica, scegli un modello e salva.</item>
+    </string-array>
+    <string-array name="ai_openai_steps">
+        <item>Apri la pagina qui sotto e accedi. Per la prima chiave OpenAI può chiederti di verificare un numero di telefono.</item>
+        <item>Ricarica credito sul tuo account, poi crea una chiave API.</item>
+        <item>Copia la chiave, torna qui e tocca Incolla.</item>
+        <item>Tocca Verifica, scegli un modello e salva.</item>
+    </string-array>
+    <string-array name="ai_anthropic_steps">
+        <item>Apri la pagina qui sotto e accedi alla Claude Console.</item>
+        <item>Tocca “Create key”.</item>
+        <item>Copia la chiave, torna qui e tocca Incolla.</item>
+        <item>Tocca Verifica, scegli un modello e salva.</item>
+    </string-array>
+    <string-array name="ai_own_steps">
+        <item>Scrivi l’indirizzo del tuo server.</item>
+        <item>Se vuole una chiave, incollala. Altrimenti lascia vuoto.</item>
+        <item>Tocca Verifica, scegli un modello e salva.</item>
+    </string-array>
+    <string-array name="ai_tomtom_steps">
+        <item>Apri la pagina qui sotto e crea un account TomTom.</item>
+        <item>In “API &amp; SDK Keys” c’è già una “My first API key”. Copiala.</item>
+        <item>Torna qui, tocca Incolla, poi Verifica e Salva. La verifica usa una richiesta della tua quota.</item>
+    </string-array>
+</resources>

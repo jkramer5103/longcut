@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="drive_say_camera_now">Radar maintenant.</string>
+    <string name="drive_say_camera">Radar dans %1$d mètres.</string>
+    <string name="drive_say_camera_limit">Radar dans %1$d mètres, limite %2$d.</string>
+    <string name="drive_say_slow">Tu vas trop vite.</string>
+    <string name="drive_offer_closed">Route fermée plus loin. Il y a un autre chemin.</string>
+    <string name="drive_take">Prendre l’autre</string>
+    <string name="drive_keep">Garder ce chemin</string>
+    <string name="drive_camera">Radar</string>
+    <string name="drive_too_fast">Trop vite</string>
+    <string name="drive_limit">limite</string>
+    <string name="drive_limit_assumed">limite habituelle</string>
+    <string name="drive_no_limit">sans limite</string>
+    <string name="drive_speed">km/h</string>
+    <plurals name="drive_offer_jam">
+        <item quantity="one">Bouchon plus loin. Un autre chemin fait gagner %d minute.</item>
+        <item quantity="many">Bouchon plus loin. Un autre chemin fait gagner %d minutes.</item>
+        <item quantity="other">Bouchon plus loin. Un autre chemin fait gagner %d minutes.</item>
+    </plurals>
+    <string name="drive_exit">Sortie %1$s</string>
+    <string name="drive_title">Conduite</string>
+    <string name="drive_what">Voix, trafic, radars, carte en ligne</string>
+    <string name="drive_voice">Voix</string>
+    <string name="drive_female">Femme</string>
+    <string name="drive_male">Homme</string>
+    <string name="drive_model_about">Une voix naturelle qui parle sur ton appareil, une fois chargée.</string>
+    <string name="drive_model_on">La voix naturelle est installée</string>
+    <string name="drive_model_off">Voix du système utilisée</string>
+    <string name="drive_model_load">Télécharger la voix, %1$s</string>
+    <string name="drive_model_delete">Supprimer la voix</string>
+    <string name="drive_notice_title">Conditions de la voix</string>
+    <string name="drive_notice_who">%1$s se télécharge depuis GitHub, qui voit ton adresse IP et que tu récupères cette voix.</string>
+    <string name="drive_error_net">Échec du téléchargement. Vérifie ta connexion et réessaie.</string>
+    <string name="drive_error_space">Pas assez d’espace libre.</string>
+    <string name="drive_error_corrupt">Le fichier était abîmé. Réessaie.</string>
+    <string name="drive_online">En ligne</string>
+    <string name="drive_map">Carte en ligne</string>
+    <string name="drive_map_who">Complète la carte hors de tes régions. OpenFreeMap voit ton adresse IP et la partie de la carte que tu regardes.</string>
+    <string name="drive_traffic">Trafic en direct en conduisant</string>
+    <string name="drive_traffic_who">Quand tu prépares un trajet et toutes les trois minutes en route. Autobahn GmbH (Allemagne) apprend les numéros d’autoroute de ton trajet. L’Espagne, les Pays-Bas et New York envoient des listes complètes et n’apprennent rien sur ton trajet. Avec ta propre clé TomTom, TomTom apprend la zone autour de ton trajet. Tous voient ton adresse IP.</string>
+    <string name="drive_cameras">Radars</string>
+    <string name="drive_cameras_about">La position des radars vient avec la région et se vérifie sur ton appareil. Rien n’est envoyé. La loi varie selon le pays, et tu es responsable de ce que tu actives.</string>
+    <string name="drive_cameras_none">Télécharge une région pour régler cela pour son pays.</string>
+    <string name="drive_law_fixed">Les radars fixes peuvent être annoncés (%1$s).</string>
+    <string name="drive_law_forbidden">Les alertes au volant sont interdites (%1$s).</string>
+    <string name="drive_law_unknown">Nous n’avons pas vérifié la loi ici.</string>
+</resources>

@@ -42,6 +42,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.LocalTextStyle
 import androidx.core.net.toUri
 import io.github.norobb.longcut.BuildConfig
 import io.github.norobb.longcut.R
@@ -283,12 +286,13 @@ private fun ProfileButton(p: Profile, checked: Boolean, onPick: (Profile) -> Uni
             else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
         },
         colors = ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 12.dp),
+        contentPadding = PaddingValues(horizontal = 2.dp, vertical = 12.dp),
     ) {
         if (vertical) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(painterResource(p.icon), null)
-                Text(stringResource(p.label), textAlign = TextAlign.Center)
+                // „Monopattino“ passt nicht in ein Viertel der Breite und soll nicht mitten im Wort brechen.
+                Text(stringResource(p.label), maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, LocalTextStyle.current.fontSize))
             }
         } else {
             Icon(painterResource(p.icon), null)

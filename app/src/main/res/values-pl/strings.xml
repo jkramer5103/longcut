@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0min</string>
+    <string name="unit_h">%1$d\u00A0godz.</string>
+    <string name="unit_h_min">%1$d\u00A0godz. %2$d\u00A0min</string>
+    <string name="profile_foot">Pieszo</string>
+    <string name="profile_bike">Rower</string>
+    <string name="profile_scooter">Hulajnoga</string>
+    <string name="profile_car">Auto</string>
+    <string name="like_sea">Morze i woda</string>
+    <string name="like_green">Lasy i parki</string>
+    <string name="like_historic">Starówki</string>
+    <string name="like_view">Widoki</string>
+    <string name="like_quiet">Z dala od ruchu</string>
+    <string name="like_shade">Cień</string>
+    <string name="kind_scenic">Najładniejsza</string>
+    <string name="kind_balanced">Wyważona</string>
+    <string name="kind_direct">Prosta</string>
+    <string name="kind_round">Pętla</string>
+    <string name="err_outside">To miejsce jest poza pobranymi regionami.</string>
+    <string name="err_no_way_start">W pobliżu startu nie ma żadnej drogi.</string>
+    <string name="err_no_way_end">W pobliżu celu nie ma żadnej drogi.</string>
+    <string name="err_no_route">Żadna dozwolona trasa nie łączy tych miejsc.</string>
+    <string name="err_too_close">Już tam jesteś.</string>
+    <string name="err_too_far">Trasa jest za długa, by policzyć ją na telefonie.</string>
+    <string name="err_internal">Obliczenie nie wyszło. Spróbuj ponownie.</string>
+    <string name="back">Wstecz</string>
+    <string name="close">Zamknij</string>
+    <string name="cancel">Anuluj</string>
+    <string name="retry">Ponów</string>
+    <string name="delete">Usuń</string>
+    <string name="map_desc">Mapa</string>
+    <string name="map_credit">© OpenStreetMap</string>
+    <string name="map_point">Punkt na mapie</string>
+</resources>

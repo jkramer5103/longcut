@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0min</string>
+    <string name="unit_h">%1$d\u00A0h</string>
+    <string name="unit_h_min">%1$d\u00A0h %2$d\u00A0min</string>
+    <string name="profile_foot">A pé</string>
+    <string name="profile_bike">Bicicleta</string>
+    <string name="profile_scooter">Trotinete</string>
+    <string name="profile_car">Carro</string>
+    <string name="like_sea">Mar e água</string>
+    <string name="like_green">Matas e parques</string>
+    <string name="like_historic">Centros históricos</string>
+    <string name="like_view">Vistas</string>
+    <string name="like_quiet">Longe do trânsito</string>
+    <string name="like_shade">Sombra</string>
+    <string name="kind_scenic">O mais bonito</string>
+    <string name="kind_balanced">Equilibrado</string>
+    <string name="kind_direct">Direto</string>
+    <string name="kind_round">Circuito</string>
+    <string name="err_outside">Este sítio está fora das regiões descarregadas.</string>
+    <string name="err_no_way_start">Não há caminho perto do ponto de partida.</string>
+    <string name="err_no_way_end">Não há caminho perto do destino.</string>
+    <string name="err_no_route">Nenhum percurso permitido liga estes dois sítios.</string>
+    <string name="err_too_close">Já lá estás.</string>
+    <string name="err_too_far">O percurso é longo demais para calcular no telemóvel.</string>
+    <string name="err_internal">O cálculo falhou. Tenta outra vez.</string>
+    <string name="back">Voltar</string>
+    <string name="close">Fechar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="retry">Tentar de novo</string>
+    <string name="delete">Apagar</string>
+    <string name="map_desc">Mapa</string>
+    <string name="map_credit">© OpenStreetMap</string>
+    <string name="map_point">Ponto no mapa</string>
+</resources>

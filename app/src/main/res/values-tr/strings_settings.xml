@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Ayarlar</string>
+    <string name="settings_profile">Nasıl gidiyorsun</string>
+    <string name="settings_likes">Sevdiklerin</string>
+    <string name="settings_guidance">Yol tarifi</string>
+    <string name="settings_voice">Sesli tarif</string>
+    <string name="settings_voice_hint">Dönüşleri ve güzel yerleri söyler</string>
+    <string name="settings_learned">Öğrenilenler</string>
+    <string name="settings_learned_more">Daha çok sevilen: %1$s</string>
+    <string name="settings_learned_less">Daha az sevilen: %1$s</string>
+    <string name="settings_learned_how">Puanlarından ve gittiğin yollardan. Cihazında kalır.</string>
+    <string name="settings_learned_nothing">Henüz bir şey öğrenilmedi</string>
+    <string name="settings_learned_nothing_hint">Bir gezintiyi puanla, Longcut zevkine uysun.</string>
+    <string name="settings_reset">Öğrenilenleri sıfırla</string>
+    <string name="settings_reset_title">Öğrenilenler sıfırlansın mı?</string>
+    <string name="settings_reset_text">Longcut puan ve rotalardan öğrendiklerini unutur. Tercihlerin ve kayıtlı gezintiler kalır.</string>
+    <string name="settings_reset_confirm">Sıfırla</string>
+    <string name="settings_feat_sea">deniz</string>
+    <string name="settings_feat_water">su</string>
+    <string name="settings_feat_green">yeşillik</string>
+    <string name="settings_feat_forest">orman</string>
+    <string name="settings_feat_historic">tarihi yerler</string>
+    <string name="settings_feat_view">manzara</string>
+    <string name="settings_feat_quiet">sakin yollar</string>
+    <string name="settings_feat_tree_shade">ağaç gölgesi</string>
+    <string name="settings_feat_canyon">binalar arası gölge</string>
+    <string name="settings_feat_lively">işlek sokaklar</string>
+    <string name="settings_feat_remote">ıssız yerler</string>
+    <string name="settings_feat_ugly">çirkin kısımlar</string>
+    <string name="settings_app">Harita ve dil</string>
+    <string name="settings_regions">Bölgeler</string>
+    <string name="settings_regions_none">Henüz indirilen yok</string>
+    <string name="settings_language">Uygulama dili</string>
+    <string name="settings_privacy">Gizlilik</string>
+    <string name="settings_privacy_text">Her şey cihazında kalır. Longcut yalnızca sen istediğinde çevrimiçi olur, örneğin bölge indirmek için.</string>
+    <string name="settings_about">Hakkında</string>
+    <string name="settings_sources">Veri kaynakları ve lisanslar</string>
+    <string name="settings_version">Sürüm</string>
+</resources>

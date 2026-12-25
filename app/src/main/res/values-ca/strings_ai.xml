@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">IA i claus</string>
+    <string name="ai_intro">Tot és opcional. Mapa, cerca, rutes i guiatge funcionen sense res d’això. Longcut no envia res a aquests serveis fins que no toques. Les claus es queden al mòbil, xifrades.</string>
+    <string name="ai_saved">Clau desada</string>
+    <string name="ai_openrouter">OpenRouter</string>
+    <string name="ai_openrouter_cost">Models gratuïts sense targeta: 20 peticions per minut, 50 al dia. A partir de 18 anys. A desembre de 2026.</string>
+    <string name="ai_gemini">Google Gemini</string>
+    <string name="ai_gemini_cost">Google té un nivell gratuït, però les condicions només permeten apps per a gent de l’EEE, Suïssa i el Regne Unit amb serveis de pagament. Si hi vius, activa primer la facturació a Google o fes servir OpenRouter. A partir de 18 anys. A desembre de 2026.</string>
+    <string name="ai_openai">OpenAI</string>
+    <string name="ai_openai_cost">Es paga per avançat, mínim 5 dòlars americans. La subscripció de ChatGPT va a part. A desembre de 2026.</string>
+    <string name="ai_anthropic">Anthropic (Claude)</string>
+    <string name="ai_anthropic_cost">Mira primer els preus d’Anthropic. No hem trobat cap nivell gratuït.</string>
+    <string name="ai_own">El teu servidor</string>
+    <string name="ai_own_cost">Qualsevol servidor amb interfície compatible amb OpenAI. Pagues el que costi el servidor.</string>
+    <string name="ai_tomtom">Trànsit TomTom</string>
+    <string name="ai_tomtom_cost">Peticions mensuals gratuïtes sense targeta, 20.000 per a dades de trànsit. Amb la clau, Longcut mostra el trànsit on TomTom en té. Activa el trànsit en directe a Conducció. A desembre de 2026.</string>
+    <string name="ai_open_page">Obre la pàgina oficial</string>
+    <string name="ai_address">Adreça del servidor</string>
+    <string name="ai_address_hint">Amb https, o http://127.0.0.1 en aquest mòbil. Sol acabar en /v1.</string>
+    <string name="ai_key">Clau</string>
+    <string name="ai_key_saved">Clau desada, escriu-ne una de nova per canviar-la</string>
+    <string name="ai_paste">Enganxa i buida el porta-retalls</string>
+    <string name="ai_check">Prova</string>
+    <string name="ai_checking">S’està provant …</string>
+    <string name="ai_ok">La clau funciona.</string>
+    <string name="ai_ok_pick">La clau funciona. Tria un model i desa.</string>
+    <string name="ai_no_models">El servei no ofereix cap model per a aquesta clau.</string>
+    <string name="ai_model">Model: %1$s</string>
+    <string name="ai_save">Desa</string>
+    <string name="ai_delete">Esborra la clau</string>
+    <string name="ai_replaces">Longcut fa servir un sol servei d’IA alhora. Si deses aquí, substitueixes l’altre.</string>
+    <string name="ai_openrouter_sends">S’envia: el teu desig tal com l’has escrit, o per a una descripció la llargada, el temps, el desnivell, la nota de bellesa, què hi ha al llarg del camí i noms de llocs. Cap coordenada, carrer, sortida ni destinació. OpenRouter diu que per defecte no registra les peticions; què en fa qui allotja un model gratuït depèn d’ell.</string>
+    <string name="ai_tomtom_sends">La prova envia a TomTom la clau i un punt fix de Dénia, no la teva ubicació. Amb el trànsit en directe, TomTom rep la zona de la ruta quan condueixes.</string>
+    <string name="ai_err_address">Aquesta adreça no funciona. Fes servir https.</string>
+    <string name="ai_err_net">El servei no ha respost. Comprova la connexió i torna-ho a provar.</string>
+    <string name="ai_err_key">El servei rebutja la clau. Torna-la a copiar o crea’n una de nova.</string>
+    <string name="ai_err_limit">S’ha acabat la quota o no hi ha saldo. Prova més tard o mira el teu compte al servei.</string>
+    <string name="ai_err_model">Aquest model no està disponible. Tria’n un altre a IA i claus.</string>
+    <string name="ai_err_refused">El servei no ha volgut respondre.</string>
+    <string name="ai_err_cut">La resposta s’ha tallat. Torna-ho a provar o tria un altre model.</string>
+    <string name="ai_err_answer">La resposta no servia. Torna-ho a provar o tria un altre model.</string>
+    <string name="ai_wish_title">Digues què et ve de gust</string>
+    <string name="ai_wish_no_key">Cal una clau d’un servei d’IA. La resta funciona sense.</string>
+    <string name="ai_setup">Configura una clau</string>
+    <string name="ai_wish_label">El teu desig</string>
+    <string name="ai_wish_example">Una hora a peu vora el mar</string>
+    <string name="ai_wish_sends">Només aquest text va a %1$s. La teva ubicació no.</string>
+    <string name="ai_wish_send">Envia</string>
+    <string name="ai_waiting">Esperant la resposta …</string>
+    <string name="ai_wish_understood">Entès així</string>
+    <string name="ai_wish_mode">Com</string>
+    <string name="ai_wish_time">Temps</string>
+    <string name="ai_wish_to">Destinació</string>
+    <string name="ai_wish_likes">Pel camí</string>
+    <string name="ai_wish_unsaid">no dit</string>
+    <string name="ai_wish_minutes">%1$d minuts</string>
+    <string name="ai_wish_found">Trobat al teu mapa</string>
+    <string name="ai_wish_nothing">Digues on vols anar o quanta estona vols ser fora.</string>
+    <string name="ai_wish_not_found">El teu mapa no té cap lloc amb aquest nom.</string>
+    <string name="ai_wish_search">Cerca’l tu</string>
+    <string name="ai_wish_go">Planifica així</string>
+    <string name="ai_wish_round">Planifica un circuit</string>
+    <string name="ai_describe">Descriu aquest camí</string>
+    <string name="ai_describe_sends">Envia xifres i noms del camí al teu servei d’IA, sense coordenades.</string>
+    <string name="ai_describe_from">Escrit pel teu servei d’IA. Pot equivocar-se.</string>
+    <string name="ai_sends">S’envia: el teu desig tal com l’has escrit, o per a una descripció la llargada, el temps, el desnivell, la nota de bellesa, què hi ha al llarg del camí i noms de llocs. Cap coordenada, carrer, sortida ni destinació. Què en fa el servei ho diuen les seves condicions.</string>
+    <string-array name="ai_openrouter_steps">
+        <item>Obre la pàgina de sota i inicia la sessió o crea un compte.</item>
+        <item>Crea una clau nova i posa-li nom.</item>
+        <item>Copia la clau, torna aquí i toca Enganxa.</item>
+        <item>Toca Prova, tria un model i desa. openrouter/free en tria un de gratuït per tu.</item>
+    </string-array>
+    <string-array name="ai_gemini_steps">
+        <item>Obre la pàgina de sota i inicia la sessió amb el compte de Google.</item>
+        <item>Toca “Create API key”.</item>
+        <item>Copia la clau, torna aquí i toca Enganxa.</item>
+        <item>Toca Prova, tria un model i desa.</item>
+    </string-array>
+    <string-array name="ai_openai_steps">
+        <item>Obre la pàgina de sota i inicia la sessió. Per a la primera clau, OpenAI pot demanar que verifiquis un telèfon.</item>
+        <item>Posa saldo al compte i crea una clau API.</item>
+        <item>Copia la clau, torna aquí i toca Enganxa.</item>
+        <item>Toca Prova, tria un model i desa.</item>
+    </string-array>
+    <string-array name="ai_anthropic_steps">
+        <item>Obre la pàgina de sota i inicia la sessió a la Claude Console.</item>
+        <item>Toca “Create key”.</item>
+        <item>Copia la clau, torna aquí i toca Enganxa.</item>
+        <item>Toca Prova, tria un model i desa.</item>
+    </string-array>
+    <string-array name="ai_own_steps">
+        <item>Escriu l’adreça del teu servidor.</item>
+        <item>Si vol una clau, enganxa-la. Si no, deixa el camp buit.</item>
+        <item>Toca Prova, tria un model i desa.</item>
+    </string-array>
+    <string-array name="ai_tomtom_steps">
+        <item>Obre la pàgina de sota i crea un compte de TomTom.</item>
+        <item>A “API &amp; SDK Keys” ja hi ha una “My first API key”. Copia-la.</item>
+        <item>Torna aquí, toca Enganxa, després Prova i Desa. La prova gasta una petició de la quota.</item>
+    </string-array>
+</resources>

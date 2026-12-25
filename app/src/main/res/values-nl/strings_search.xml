@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Zoek bestemming</string>
+    <string name="search_hint_start">Zoek startpunt</string>
+    <string name="search_clear">Invoer wissen</string>
+    <string name="search_my_location">Mijn locatie</string>
+    <string name="search_recents">Recente plekken</string>
+    <string name="search_recents_clear">Geschiedenis wissen</string>
+    <string name="search_cat_beach">Strand</string>
+    <string name="search_cat_viewpoint">Uitzichtpunt</string>
+    <string name="search_cat_park">Park</string>
+    <string name="search_cat_station">Station</string>
+    <string name="search_none">Niets gevonden. Controleer de spelling of probeer een ander woord.</string>
+    <string name="search_no_region">Zoeken werkt zodra je een regio hebt gedownload.</string>
+    <string name="search_load_region">Regio downloaden</string>
+</resources>

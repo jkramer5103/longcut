@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="region_title">Regions</string>
+    <string name="region_date">Dades del mapa del %1$s</string>
+    <string name="region_installed">En aquest mòbil</string>
+    <string name="region_installed_size">En aquest mòbil, %1$s</string>
+    <string name="region_load">Baixa</string>
+    <string name="region_update">Actualitza</string>
+    <string name="region_pause">Pausa</string>
+    <string name="region_resume">Reprèn</string>
+    <string name="region_discard">Descarta la baixada</string>
+    <string name="region_progress">%1$s de %2$s</string>
+    <string name="region_paused">En pausa a %1$s de %2$s</string>
+    <string name="region_checking">Comprovant els fitxers</string>
+    <string name="region_progress_desc">Baixada de %1$s</string>
+    <string name="region_err_net">Sense connexió. El que ja has baixat es conserva.</string>
+    <string name="region_err_space">No hi ha prou espai. Allibera’n i torna-ho a provar.</string>
+    <string name="region_err_corrupt">Un fitxer ha arribat malmès. Reprèn per tornar-lo a baixar.</string>
+    <string name="region_err_import">El fitxer està malmès o no és una regió de Longcut.</string>
+    <string name="region_asking">Buscant regions</string>
+    <string name="region_unreachable">Sense connexió, no s’ha pogut obtenir la llista de regions.</string>
+    <string name="region_none_offered">Encara no s’ha publicat cap regió.</string>
+    <string name="region_import">Importa d’un fitxer</string>
+    <string name="region_importing">Llegint el fitxer</string>
+    <string name="region_delete_title">Vols esborrar %1$s?</string>
+    <string name="region_delete_text">Allibera %1$s. Sense ella no hi ha mapa ni ruta en aquesta zona.</string>
+    <string name="region_ask">Mira què pots baixar</string>
+    <string name="region_ask_why">Baixa la llista de GitHub. Res no surt a internet abans que toquis.</string>
+    <string name="region_list_broken">La llista de regions ha arribat malmesa.</string>
+    <string name="region_list_newer">Aquesta llista necessita un Longcut més nou.</string>
+    <string name="region_needs_app">Aquesta regió necessita un Longcut més nou.</string>
+    <string name="region_err_gone">Aquesta regió ja no s’ofereix. Pots descartar la baixada.</string>
+</resources>

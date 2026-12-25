@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Juste sortir</string>
+    <string name="widget_description">Lancer une boucle de 30, 60 ou 90 minutes.</string>
+    <string name="widget_round">Boucle de %1$d minutes</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Definições</string>
+    <string name="settings_profile">Como te deslocas</string>
+    <string name="settings_likes">Gostas de</string>
+    <string name="settings_guidance">Indicações</string>
+    <string name="settings_voice">Indicações por voz</string>
+    <string name="settings_voice_hint">Anuncia curvas e sítios bonitos</string>
+    <string name="settings_learned">Aprendido</string>
+    <string name="settings_learned_more">Gostas mais: %1$s</string>
+    <string name="settings_learned_less">Gostas menos: %1$s</string>
+    <string name="settings_learned_how">Das tuas avaliações e dos caminhos que fazes. Fica no teu aparelho.</string>
+    <string name="settings_learned_nothing">Ainda nada aprendido</string>
+    <string name="settings_learned_nothing_hint">Avalia um passeio e o Longcut ajusta-se ao teu gosto.</string>
+    <string name="settings_reset">Repor o aprendido</string>
+    <string name="settings_reset_title">Repor o aprendido?</string>
+    <string name="settings_reset_text">O Longcut esquece o que as tuas avaliações e percursos lhe ensinaram. Preferências e passeios guardados ficam.</string>
+    <string name="settings_reset_confirm">Repor</string>
+    <string name="settings_feat_sea">mar</string>
+    <string name="settings_feat_water">água</string>
+    <string name="settings_feat_green">verde</string>
+    <string name="settings_feat_forest">mata</string>
+    <string name="settings_feat_historic">sítios históricos</string>
+    <string name="settings_feat_view">vistas</string>
+    <string name="settings_feat_quiet">caminhos calmos</string>
+    <string name="settings_feat_tree_shade">sombra das árvores</string>
+    <string name="settings_feat_canyon">sombra entre prédios</string>
+    <string name="settings_feat_lively">ruas movimentadas</string>
+    <string name="settings_feat_remote">zonas remotas</string>
+    <string name="settings_feat_ugly">troços feios</string>
+    <string name="settings_app">Mapas e idioma</string>
+    <string name="settings_regions">Regiões</string>
+    <string name="settings_regions_none">Ainda nenhuma</string>
+    <string name="settings_language">Idioma da app</string>
+    <string name="settings_privacy">Privacidade</string>
+    <string name="settings_privacy_text">Tudo fica no teu aparelho. O Longcut só vai online quando pedes, por exemplo para descarregar uma região.</string>
+    <string name="settings_about">Sobre</string>
+    <string name="settings_sources">Fontes e licenças</string>
+    <string name="settings_version">Versão</string>
+</resources>

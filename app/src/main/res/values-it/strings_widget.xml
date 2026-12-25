@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Esci e basta</string>
+    <string name="widget_description">Avvia un anello di 30, 60 o 90 minuti.</string>
+    <string name="widget_round">Anello di %1$d minuti</string>
+</resources>

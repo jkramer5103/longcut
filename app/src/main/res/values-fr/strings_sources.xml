@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sources_title">Sources</string>
+    <string name="sources_regions">Tes régions</string>
+    <string name="sources_date">Données cartographiques du %1$s</string>
+    <string name="sources_map">Carte et trajets</string>
+    <string name="sources_relief">Relief</string>
+    <string name="sources_software">Polices et logiciels</string>
+    <string name="sources_own">Cette appli</string>
+    <string name="sources_osm">Chemins, lieux et recherche</string>
+    <string name="sources_protomaps">Tuiles de carte</string>
+    <string name="sources_openfreemap">Tuiles d’Internet, si tu les actives</string>
+    <string name="sources_worldcover">Occupation du sol</string>
+    <string name="sources_canopy">Hauteur des arbres pour l’ombre</string>
+    <string name="sources_scenic">Notes ayant entraîné le score de beauté</string>
+    <string name="sources_mapterhorn">Relief de la carte, issu des sources ci-dessous</string>
+    <string name="sources_copernicus">Altitude dans le monde</string>
+    <string name="sources_dem_hh">Altitude à Hambourg</string>
+    <string name="sources_dem_sh">Altitude au Schleswig-Holstein</string>
+    <string name="sources_dem_ni">Altitude en Basse-Saxe</string>
+    <string name="sources_dem_es">Altitude en Espagne</string>
+    <string name="sources_font_ui">Police de l’appli</string>
+    <string name="sources_font_map">Police de la carte</string>
+    <string name="sources_symbols">Icônes</string>
+    <string name="sources_maplibre">Dessine la carte</string>
+    <string name="sources_android">Briques de l’appli</string>
+    <string name="sources_rust">Briques du calcul d’itinéraire</string>
+    <string name="sources_fst">Index de la recherche</string>
+    <string name="sources_longcut">Code source de Longcut</string>
+    <string name="sources_web">Ouvrir le site</string>
+</resources>

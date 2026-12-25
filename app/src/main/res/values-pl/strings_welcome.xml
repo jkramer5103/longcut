@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="welcome_step">Krok %1$d z %2$d</string>
+    <string name="welcome_next">Dalej</string>
+    <string name="welcome_skip_likes">Dalej bez preferencji</string>
+    <string name="welcome_skip_region">Dalej bez regionu</string>
+    <string name="welcome_done">Otwórz mapę</string>
+    <string name="welcome_profile_title">Czym się poruszasz?</string>
+    <string name="welcome_profile_body">Longcut znajduje najładniejszą drogę, nie najszybszą.</string>
+    <string name="welcome_likes_title">Co lubisz mijać?</string>
+    <string name="welcome_likes_body">Stuknij, co lubisz. Trasy pójdą w tę stronę.</string>
+    <string name="welcome_region_title">Pobierz swój region</string>
+    <string name="welcome_region_body">Mapa, wyszukiwanie i trasy zostają na telefonie i działają offline.</string>
+    <string name="welcome_region_without">Bez regionu nie ma mapy ani tras. Dodasz go później.</string>
+    <string name="welcome_permission_title">Longcut może iść z tobą?</string>
+    <string name="welcome_permission_body">Możesz odmówić obu i nadal planować trasy.</string>
+    <string name="welcome_location">Lokalizacja</string>
+    <string name="welcome_location_why">By planować od miejsca, gdzie jesteś, i cię prowadzić. Lokalizacja zostaje na telefonie.</string>
+    <string name="welcome_location_allow">Zezwól na lokalizację</string>
+    <string name="welcome_location_denied">Bez zgody. Wybierz start samodzielnie albo zezwól później w ustawieniach Androida. Prowadzenie wymaga dokładnej lokalizacji.</string>
+    <string name="welcome_notify">Powiadomienia</string>
+    <string name="welcome_notify_why">Pokazują następny skręt podczas prowadzenia przy wygaszonym ekranie.</string>
+    <string name="welcome_notify_allow">Zezwól na powiadomienia</string>
+    <string name="welcome_notify_denied">Bez zgody. Skręty zobaczysz tylko przy otwartej aplikacji. Zmienisz to w ustawieniach Androida.</string>
+    <string name="welcome_granted">Dozwolone</string>
+    <string name="welcome_skip_all">Pomiń</string>
+    <string name="welcome_skip_keys">Dalej bez klucza</string>
+    <string name="welcome_replay">Pokaż wprowadzenie ponownie</string>
+    <string name="welcome_taste_title">Twoje trasy skłaniają się teraz ku</string>
+    <string name="welcome_taste_none">Nic nie wybrano. Trasy ocenia się po ogólnej urodzie.</string>
+    <string name="welcome_taste_spoken">%1$s, waga %2$d procent</string>
+    <string name="welcome_practice_title">Wybierz drogę</string>
+    <string name="welcome_practice_body">Do każdego celu dostajesz do trzech, zawieszonych jak drogowskazy na słupie. Spróbuj tutaj.</string>
+    <string name="welcome_practice_invented">Przykład. Liczby są zmyślone.</string>
+    <string name="welcome_practice_denia">Przykładowa trasa w Dénii.</string>
+    <string name="welcome_practice_tap">Stuknij jeden z drogowskazów.</string>
+    <string name="welcome_practice_scenic">Romb oznacza najładniejszą drogę. Zwykle trwa dłużej.</string>
+    <string name="welcome_practice_balanced">Dwie kreski: trochę urody za małe nadłożenie.</string>
+    <string name="welcome_practice_direct">Jedna kreska: krótka droga, gdy się spieszysz.</string>
+    <string name="welcome_keys_title">Życzenia własnymi słowami</string>
+    <string name="welcome_keys_body">Z kluczem z usługi AI wpisujesz, na co masz ochotę, i możesz dostać opis trasy. Klucz da się zdobyć za darmo.</string>
+    <string name="welcome_keys_without">Mapa, wyszukiwanie, trasy i prowadzenie działają bez klucza.</string>
+    <string name="welcome_keys_open">Dodaj klucz</string>
+    <string name="welcome_keys_change">Twoje klucze</string>
+</resources>

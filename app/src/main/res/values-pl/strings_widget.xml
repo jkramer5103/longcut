@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Po prostu wyjdź</string>
+    <string name="widget_description">Zacznij pętlę na 30, 60 lub 90 minut.</string>
+    <string name="widget_round">Pętla na %1$d minut</string>
+</resources>

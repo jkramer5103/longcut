@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Öylesine çık</string>
+    <string name="widget_description">30, 60 veya 90 dakikalık bir tur başlat.</string>
+    <string name="widget_round">%1$d dakikalık tur</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Configuració</string>
+    <string name="settings_profile">Com et mous</string>
+    <string name="settings_likes">T’agrada</string>
+    <string name="settings_guidance">Indicacions</string>
+    <string name="settings_voice">Indicacions de veu</string>
+    <string name="settings_voice_hint">Anuncia girs i llocs bonics</string>
+    <string name="settings_learned">Après</string>
+    <string name="settings_learned_more">T’agrada més: %1$s</string>
+    <string name="settings_learned_less">T’agrada menys: %1$s</string>
+    <string name="settings_learned_how">De les teves valoracions i els camins que fas. Es queda al teu aparell.</string>
+    <string name="settings_learned_nothing">Encara no ha après res</string>
+    <string name="settings_learned_nothing_hint">Valora una sortida i Longcut s’ajustarà al teu gust.</string>
+    <string name="settings_reset">Reinicia l’après</string>
+    <string name="settings_reset_title">Vols reiniciar l’après?</string>
+    <string name="settings_reset_text">Longcut oblida el que li han ensenyat les valoracions i les rutes. Preferències i sortides desades es queden.</string>
+    <string name="settings_reset_confirm">Reinicia</string>
+    <string name="settings_feat_sea">el mar</string>
+    <string name="settings_feat_water">l’aigua</string>
+    <string name="settings_feat_green">el verd</string>
+    <string name="settings_feat_forest">el bosc</string>
+    <string name="settings_feat_historic">llocs històrics</string>
+    <string name="settings_feat_view">vistes</string>
+    <string name="settings_feat_quiet">camins tranquils</string>
+    <string name="settings_feat_tree_shade">ombra d’arbres</string>
+    <string name="settings_feat_canyon">ombra entre edificis</string>
+    <string name="settings_feat_lively">carrers animats</string>
+    <string name="settings_feat_remote">zones remotes</string>
+    <string name="settings_feat_ugly">trams lletjos</string>
+    <string name="settings_app">Mapes i idioma</string>
+    <string name="settings_regions">Regions</string>
+    <string name="settings_regions_none">Encara cap</string>
+    <string name="settings_language">Idioma de l’app</string>
+    <string name="settings_privacy">Privadesa</string>
+    <string name="settings_privacy_text">Tot es queda al teu aparell. Longcut només es connecta quan li ho demanes, per exemple per baixar una regió.</string>
+    <string name="settings_about">Quant a</string>
+    <string name="settings_sources">Fonts i llicències</string>
+    <string name="settings_version">Versió</string>
+</resources>

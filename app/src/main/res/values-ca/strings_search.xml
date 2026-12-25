@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Cerca destinació</string>
+    <string name="search_hint_start">Cerca sortida</string>
+    <string name="search_clear">Esborra el text</string>
+    <string name="search_my_location">La meva ubicació</string>
+    <string name="search_recents">Llocs recents</string>
+    <string name="search_recents_clear">Esborra l’historial</string>
+    <string name="search_cat_beach">Platja</string>
+    <string name="search_cat_viewpoint">Mirador</string>
+    <string name="search_cat_park">Parc</string>
+    <string name="search_cat_station">Estació</string>
+    <string name="search_none">No s’ha trobat res. Revisa l’ortografia o prova una altra paraula.</string>
+    <string name="search_no_region">La cerca funciona quan has baixat una regió.</string>
+    <string name="search_load_region">Baixa una regió</string>
+</resources>

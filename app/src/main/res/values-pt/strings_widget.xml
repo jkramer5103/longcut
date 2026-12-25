@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_name">Sair por aí</string>
+    <string name="widget_description">Começar um circuito de 30, 60 ou 90 minutos.</string>
+    <string name="widget_round">Circuito de %1$d minutos</string>
+</resources>

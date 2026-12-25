@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="unit_m">%1$s\u00A0m</string>
+    <string name="unit_km">%1$s\u00A0km</string>
+    <string name="unit_min">%1$d\u00A0min</string>
+    <string name="unit_h">%1$d\u00A0h</string>
+    <string name="unit_h_min">%1$d\u00A0h %2$d\u00A0min</string>
+    <string name="profile_foot">A peu</string>
+    <string name="profile_bike">Bici</string>
+    <string name="profile_scooter">Patinet</string>
+    <string name="profile_car">Cotxe</string>
+    <string name="like_sea">Mar i aigua</string>
+    <string name="like_green">Boscos i parcs</string>
+    <string name="like_historic">Nuclis antics</string>
+    <string name="like_view">Vistes</string>
+    <string name="like_quiet">Lluny del trànsit</string>
+    <string name="like_shade">Ombra</string>
+    <string name="kind_scenic">El més bonic</string>
+    <string name="kind_balanced">Equilibrat</string>
+    <string name="kind_direct">Directe</string>
+    <string name="kind_round">Circuit</string>
+    <string name="err_outside">Aquest lloc és fora de les regions baixades.</string>
+    <string name="err_no_way_start">No hi ha cap camí a prop del punt de sortida.</string>
+    <string name="err_no_way_end">No hi ha cap camí a prop de la destinació.</string>
+    <string name="err_no_route">Cap ruta permesa no uneix aquests dos llocs.</string>
+    <string name="err_too_close">Ja hi ets.</string>
+    <string name="err_too_far">La ruta és massa llarga per calcular-la al mòbil.</string>
+    <string name="err_internal">El càlcul ha fallat. Torna-ho a provar.</string>
+    <string name="back">Enrere</string>
+    <string name="close">Tanca</string>
+    <string name="cancel">Cancel·la</string>
+    <string name="retry">Torna-hi</string>
+    <string name="delete">Esborra</string>
+    <string name="map_desc">Mapa</string>
+    <string name="map_credit">© OpenStreetMap</string>
+    <string name="map_point">Punt al mapa</string>
+</resources>

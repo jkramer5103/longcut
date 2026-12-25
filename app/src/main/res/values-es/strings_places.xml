@@ -51,6 +51,7 @@
     <string name="places_gone">Este lugar ya no está en el mapa.</string>
     <plurals name="places_list">
         <item quantity="one">Lista (%d lugar)</item>
+        <item quantity="many">Lista (%d lugares)</item>
         <item quantity="other">Lista (%d lugares)</item>
     </plurals>
 </resources>

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="region_title">Regio’s</string>
+    <string name="region_date">Kaartgegevens van %1$s</string>
+    <string name="region_installed">Op deze telefoon</string>
+    <string name="region_installed_size">Op deze telefoon, %1$s</string>
+    <string name="region_load">Downloaden</string>
+    <string name="region_update">Bijwerken</string>
+    <string name="region_pause">Pauze</string>
+    <string name="region_resume">Hervatten</string>
+    <string name="region_discard">Download wissen</string>
+    <string name="region_progress">%1$s van %2$s</string>
+    <string name="region_paused">Gepauzeerd op %1$s van %2$s</string>
+    <string name="region_checking">Bestanden controleren</string>
+    <string name="region_progress_desc">Download van %1$s</string>
+    <string name="region_err_net">Geen verbinding. Wat je al hebt, blijft bewaard.</string>
+    <string name="region_err_space">Niet genoeg opslag. Maak ruimte vrij en probeer opnieuw.</string>
+    <string name="region_err_corrupt">Een bestand kwam beschadigd aan. Hervat om het opnieuw te halen.</string>
+    <string name="region_err_import">Dit bestand is beschadigd of geen Longcut-regio.</string>
+    <string name="region_asking">Regio’s zoeken</string>
+    <string name="region_unreachable">Geen verbinding, dus de lijst met regio’s is niet opgehaald.</string>
+    <string name="region_none_offered">Er zijn nog geen regio’s gepubliceerd.</string>
+    <string name="region_import">Uit bestand importeren</string>
+    <string name="region_importing">Bestand lezen</string>
+    <string name="region_delete_title">%1$s verwijderen?</string>
+    <string name="region_delete_text">Maakt %1$s vrij. Zonder is er in dit gebied geen kaart en geen route.</string>
+    <string name="region_ask">Kijk wat je kunt downloaden</string>
+    <string name="region_ask_why">Haalt de lijst van GitHub. Niets gaat online voor je tikt.</string>
+    <string name="region_list_broken">De lijst met regio’s kwam beschadigd aan.</string>
+    <string name="region_list_newer">Deze lijst vraagt een nieuwere Longcut.</string>
+    <string name="region_needs_app">Deze regio vraagt een nieuwere Longcut.</string>
+    <string name="region_err_gone">Deze regio wordt niet meer aangeboden. Je kunt de download wissen.</string>
+</resources>

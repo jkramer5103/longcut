@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ai_title">Yapay zekâ ve anahtar</string>
+    <string name="ai_intro">Hepsi isteğe bağlı. Harita, arama, rota ve yönlendirme bunlarsız da çalışır. Sen dokunmadan Longcut bu hizmetlere hiçbir şey göndermez. Anahtarlar bu telefonda şifreli kalır.</string>
+    <string name="ai_saved">Anahtar kayıtlı</string>
+    <string name="ai_openrouter">OpenRouter</string>
+    <string name="ai_openrouter_cost">Kredi kartsız ücretsiz modeller: dakikada 20, günde 50 istek. 18 yaşından itibaren. Aralık 2026 itibarıyla.</string>
+    <string name="ai_gemini">Google Gemini</string>
+    <string name="ai_gemini_cost">Google’ın ücretsiz bir seviyesi var, ama koşulları AEA, İsviçre ve Birleşik Krallık’taki kişilere yönelik uygulamalara yalnızca ücretli hizmetle izin veriyor. Orada yaşıyorsan önce Google’da faturalandırmayı aç ya da OpenRouter kullan. 18 yaşından itibaren. Aralık 2026 itibarıyla.</string>
+    <string name="ai_openai">OpenAI</string>
+    <string name="ai_openai_cost">Peşin ödenir, en az 5 ABD doları. ChatGPT aboneliği ayrıdır. Aralık 2026 itibarıyla.</string>
+    <string name="ai_anthropic">Anthropic (Claude)</string>
+    <string name="ai_anthropic_cost">Önce Anthropic fiyatlarına bak. Ücretsiz bir seviye bulamadık.</string>
+    <string name="ai_own">Kendi sunucun</string>
+    <string name="ai_own_cost">OpenAI uyumlu arayüzü olan herhangi bir sunucu. Maliyeti sunucunun maliyetidir.</string>
+    <string name="ai_tomtom">TomTom trafik</string>
+    <string name="ai_tomtom_cost">Kredi kartsız aylık ücretsiz istek, trafik verisi için 20.000. Anahtarla Longcut, TomTom’da trafik olan her yerde gösterir. Canlı trafiği Sürüş altında aç. Aralık 2026 itibarıyla.</string>
+    <string name="ai_open_page">Resmi sayfayı aç</string>
+    <string name="ai_address">Sunucu adresi</string>
+    <string name="ai_address_hint">https ile ya da bu telefonda http://127.0.0.1. Genelde /v1 ile biter.</string>
+    <string name="ai_key">Anahtar</string>
+    <string name="ai_key_saved">Anahtar kayıtlı, değiştirmek için yenisini gir</string>
+    <string name="ai_paste">Yapıştır ve panoyu temizle</string>
+    <string name="ai_check">Sına</string>
+    <string name="ai_checking">Sınanıyor …</string>
+    <string name="ai_ok">Anahtar çalışıyor.</string>
+    <string name="ai_ok_pick">Anahtar çalışıyor. Model seç ve kaydet.</string>
+    <string name="ai_no_models">Hizmet bu anahtar için model sunmuyor.</string>
+    <string name="ai_model">Model: %1$s</string>
+    <string name="ai_save">Kaydet</string>
+    <string name="ai_delete">Anahtarı sil</string>
+    <string name="ai_replaces">Longcut aynı anda tek bir yapay zekâ hizmeti kullanır. Burada kaydedersen diğerinin yerine geçer.</string>
+    <string name="ai_openrouter_sends">Gönderilen: isteğin yazdığın gibi, ya da açıklama için uzunluk, süre, tırmanış, güzellik puanı, yol kenarında ne olduğu ve yer adları. Koordinat, sokak, başlangıç veya hedef yok. OpenRouter varsayılan olarak istekleri kaydetmediğini söylüyor; ücretsiz modeli barındıranın ne yaptığı ona kalmış.</string>
+    <string name="ai_tomtom_sends">Sınama TomTom’a anahtarı ve Dénia’daki sabit bir test noktasını gönderir, konumunu değil. Canlı trafik açıkken sürerken TomTom rotanın çevresini alır.</string>
+    <string name="ai_err_address">Bu adres çalışmıyor. https kullan.</string>
+    <string name="ai_err_net">Hizmet yanıt vermedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="ai_err_key">Hizmet anahtarı reddediyor. Tekrar kopyala ya da yenisini oluştur.</string>
+    <string name="ai_err_limit">Kotan bitti ya da hiç ödeme yapılmadı. Sonra dene ya da hesabına bak.</string>
+    <string name="ai_err_model">Bu model kullanılamıyor. Yapay zekâ ve anahtar altında başka bir tane seç.</string>
+    <string name="ai_err_refused">Hizmet buna yanıt vermek istemedi.</string>
+    <string name="ai_err_cut">Yanıt yarıda kesildi. Tekrar dene ya da başka model seç.</string>
+    <string name="ai_err_answer">Yanıt işe yaramadı. Tekrar dene ya da başka model seç.</string>
+    <string name="ai_wish_title">Canın ne istiyor, söyle</string>
+    <string name="ai_wish_no_key">Bunun için bir yapay zekâ hizmetinden anahtar gerekir. Geri kalan her şey onsuz çalışır.</string>
+    <string name="ai_setup">Anahtar ekle</string>
+    <string name="ai_wish_label">İsteğin</string>
+    <string name="ai_wish_example">Deniz kenarında bir saat yürüyüş</string>
+    <string name="ai_wish_sends">%1$s yalnızca bu metni alır. Konumunu değil.</string>
+    <string name="ai_wish_send">Gönder</string>
+    <string name="ai_waiting">Yanıt bekleniyor …</string>
+    <string name="ai_wish_understood">Anlaşılan</string>
+    <string name="ai_wish_mode">Nasıl</string>
+    <string name="ai_wish_time">Süre</string>
+    <string name="ai_wish_to">Hedef</string>
+    <string name="ai_wish_likes">Yol boyunca</string>
+    <string name="ai_wish_unsaid">belirtilmedi</string>
+    <string name="ai_wish_minutes">%1$d dakika</string>
+    <string name="ai_wish_found">Haritanda bulunan</string>
+    <string name="ai_wish_nothing">Nereye gitmek ya da ne kadar dışarıda kalmak istediğini yaz.</string>
+    <string name="ai_wish_not_found">Haritanda bu adda bir yer yok.</string>
+    <string name="ai_wish_search">Kendin ara</string>
+    <string name="ai_wish_go">Böyle planla</string>
+    <string name="ai_wish_round">Tur planla</string>
+    <string name="ai_describe">Bu yolu anlat</string>
+    <string name="ai_describe_sends">Yapay zekâ hizmetine yol boyu sayı ve adları gönderir, koordinat yok.</string>
+    <string name="ai_describe_from">Yapay zekâ hizmetin yazdı. Yanılabilir.</string>
+    <string name="ai_sends">Gönderilen: isteğin yazdığın gibi, ya da açıklama için uzunluk, süre, tırmanış, güzellik puanı, yol kenarında ne olduğu ve yer adları. Koordinat, sokak, başlangıç veya hedef yok. Hizmetin bunlarla ne yaptığı kendi koşullarında yazar.</string>
+    <string-array name="ai_openrouter_steps">
+        <item>Aşağıdaki sayfayı aç, giriş yap ya da hesap oluştur.</item>
+        <item>Yeni bir anahtar oluştur ve ad ver.</item>
+        <item>Anahtarı kopyala, buraya dön ve Yapıştır’a dokun.</item>
+        <item>Sına’ya dokun, model seç ve kaydet. openrouter/free senin için ücretsiz bir tane seçer.</item>
+    </string-array>
+    <string-array name="ai_gemini_steps">
+        <item>Aşağıdaki sayfayı aç ve Google hesabınla giriş yap.</item>
+        <item>“Create API key” düğmesine dokun.</item>
+        <item>Anahtarı kopyala, buraya dön ve Yapıştır’a dokun.</item>
+        <item>Sına’ya dokun, model seç ve kaydet.</item>
+    </string-array>
+    <string-array name="ai_openai_steps">
+        <item>Aşağıdaki sayfayı aç ve giriş yap. İlk anahtarda OpenAI telefon numarası doğrulaması isteyebilir.</item>
+        <item>Hesabına bakiye yükle, sonra bir API anahtarı oluştur.</item>
+        <item>Anahtarı kopyala, buraya dön ve Yapıştır’a dokun.</item>
+        <item>Sına’ya dokun, model seç ve kaydet.</item>
+    </string-array>
+    <string-array name="ai_anthropic_steps">
+        <item>Aşağıdaki sayfayı aç ve Claude Console’a giriş yap.</item>
+        <item>“Create key” düğmesine dokun.</item>
+        <item>Anahtarı kopyala, buraya dön ve Yapıştır’a dokun.</item>
+        <item>Sına’ya dokun, model seç ve kaydet.</item>
+    </string-array>
+    <string-array name="ai_own_steps">
+        <item>Sunucunun adresini gir.</item>
+        <item>Anahtar istiyorsa yapıştır. İstemiyorsa alanı boş bırak.</item>
+        <item>Sına’ya dokun, model seç ve kaydet.</item>
+    </string-array>
+    <string-array name="ai_tomtom_steps">
+        <item>Aşağıdaki sayfayı aç ve TomTom hesabı oluştur.</item>
+        <item>“API &amp; SDK Keys” altında zaten bir “My first API key” var. Onu kopyala.</item>
+        <item>Buraya dön, Yapıştır’a, sonra Sına ve Kaydet’e dokun. Sınama kotandan bir istek harcar.</item>
+    </string-array>
+</resources>

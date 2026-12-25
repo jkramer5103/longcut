@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="region_title">Regiões</string>
+    <string name="region_date">Dados do mapa de %1$s</string>
+    <string name="region_installed">Neste telemóvel</string>
+    <string name="region_installed_size">Neste telemóvel, %1$s</string>
+    <string name="region_load">Descarregar</string>
+    <string name="region_update">Atualizar</string>
+    <string name="region_pause">Pausa</string>
+    <string name="region_resume">Retomar</string>
+    <string name="region_discard">Descartar</string>
+    <string name="region_progress">%1$s de %2$s</string>
+    <string name="region_paused">Em pausa em %1$s de %2$s</string>
+    <string name="region_checking">A verificar os ficheiros</string>
+    <string name="region_progress_desc">Transferência de %1$s</string>
+    <string name="region_err_net">Sem ligação. O que já descarregaste fica guardado.</string>
+    <string name="region_err_space">Espaço insuficiente. Liberta espaço e tenta de novo.</string>
+    <string name="region_err_corrupt">Um ficheiro chegou danificado. Retoma para o descarregar de novo.</string>
+    <string name="region_err_import">O ficheiro está danificado ou não é uma região Longcut.</string>
+    <string name="region_asking">A procurar regiões</string>
+    <string name="region_unreachable">Sem ligação, não foi possível obter a lista de regiões.</string>
+    <string name="region_none_offered">Ainda não há regiões publicadas.</string>
+    <string name="region_import">Importar de ficheiro</string>
+    <string name="region_importing">A ler o ficheiro</string>
+    <string name="region_delete_title">Apagar %1$s?</string>
+    <string name="region_delete_text">Liberta %1$s. Sem ela não há mapa nem percurso nesta zona.</string>
+    <string name="region_ask">Ver o que há para descarregar</string>
+    <string name="region_ask_why">Vai buscar a lista ao GitHub. Nada vai online antes de tocares.</string>
+    <string name="region_list_broken">A lista de regiões chegou danificada.</string>
+    <string name="region_list_newer">Esta lista precisa de uma versão mais recente do Longcut.</string>
+    <string name="region_needs_app">Esta região precisa de uma versão mais recente do Longcut.</string>
+    <string name="region_err_gone">Esta região já não é oferecida. Podes descartar a transferência.</string>
+</resources>
