@@ -22,6 +22,9 @@ interface MapPane {
     /** [area] ist der von der Bedienung des Autos freie Ausschnitt. */
     fun show(state: GuideState?, area: Rect)
     fun style(dark: Boolean)
+    /** Von Hand verschoben, Strecke wie bei `GestureDetector.onScroll`. */
+    fun scroll(dx: Float, dy: Float)
+    fun zoom(factor: Float)
     fun close()
 }
 
@@ -63,6 +66,10 @@ class CarMapSurface(private val car: Context, private val pane: (Context) -> Map
         area = Rect(visibleArea)
         shown?.show(Guide.state.value, area)
     }
+
+    override fun onScroll(distanceX: Float, distanceY: Float) { shown?.scroll(distanceX, distanceY) }
+
+    override fun onScale(focusX: Float, focusY: Float, scaleFactor: Float) { shown?.zoom(scaleFactor) }
 
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
         // Ein verspätetes Abmelden der alten Fläche darf die neue nicht treffen.

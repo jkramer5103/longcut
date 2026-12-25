@@ -1,9 +1,13 @@
 package io.github.norobb.longcut.car
 
+import androidx.car.app.AppManager
 import androidx.car.app.CarContext
+import androidx.car.app.CarToast
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.Alert
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.CarText
 import androidx.car.app.model.DateTimeWithZone
 import androidx.car.app.model.Distance
 import androidx.car.app.navigation.model.Destination
@@ -17,9 +21,12 @@ import androidx.car.app.navigation.model.Trip
 import androidx.core.graphics.drawable.IconCompat
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Turn
+import io.github.norobb.longcut.live.AlertStage
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.nav.GuideState
+import io.github.norobb.longcut.nav.Offer
 import io.github.norobb.longcut.nav.instruction
+import io.github.norobb.longcut.nav.offerSentence
 import io.github.norobb.longcut.ui.icon
 import java.util.TimeZone
 import io.github.norobb.longcut.core.Step as RouteStep
@@ -73,6 +80,47 @@ internal fun trip(ctx: CarContext, s: GuideState): Trip? {
         .build()
 }
 
+private const val OFFER = 1
+private const val CAMERA = 2
+
+/** Umleitung und Blitzer als Hinweis über der Karte, auf alten Autos (API unter 5) als kurze Meldung. */
+internal class CarAlerts(private val ctx: CarContext) {
+    private var offer: Offer? = null
+    private var camera: String? = null
+
+    fun follow(s: GuideState?) {
+        if (s?.offer != offer) {
+            offer = s?.offer
+            val o = offer
+            if (o == null) { if (modern) app.dismissAlert(OFFER) } else show(OFFER, ctx.resources.offerSentence(o), null, 30_000) {
+                addAction(answer(R.string.drive_take, true))
+                addAction(answer(R.string.drive_keep, false))
+            }
+        }
+        val a = s?.alert?.takeIf { it.stage != AlertStage.Passed }
+        if (a?.camera?.id != camera) {
+            camera = a?.camera?.id
+            if (a == null) { if (modern) app.dismissAlert(CAMERA) } else {
+                val limit = a.camera.limitKmh.takeIf { it > 0 }?.let { "$it ${ctx.getString(R.string.drive_speed)}" }
+                show(CAMERA, ctx.getString(R.string.drive_camera), limit, 8_000) {}
+            }
+        }
+    }
+
+    private val modern get() = ctx.carAppApiLevel >= 5
+    private val app get() = ctx.getCarService(AppManager::class.java)
+
+    private fun answer(text: Int, take: Boolean) =
+        Action.Builder().setTitle(ctx.getString(text)).setOnClickListener { Guide.answer(ctx, take) }.build()
+
+    private fun show(id: Int, title: String, more: String?, ms: Long, build: Alert.Builder.() -> Unit) {
+        if (!modern) return CarToast.makeText(ctx, listOfNotNull(title, more).joinToString(", "), CarToast.LENGTH_LONG).show()
+        val b = Alert.Builder(id, CarText.create(title), ms)
+        if (more != null) b.setSubtitle(CarText.create(more))
+        app.showAlert(b.apply(build).build())
+    }
+}
+
 internal fun guideTemplate(ctx: CarContext, s: GuideState?): NavigationTemplate {
     val view = s?.view
     val step = view?.let { s.session.route.steps.getOrNull(it.step) }
@@ -88,6 +136,8 @@ internal fun guideTemplate(ctx: CarContext, s: GuideState?): NavigationTemplate 
     }
     val end = Action.Builder().setTitle(ctx.getString(R.string.guide_end)).setOnClickListener { Guide.stop(ctx) }.build()
     val b = NavigationTemplate.Builder().setNavigationInfo(info).setActionStrip(ActionStrip.Builder().addAction(end).build())
+        // Ohne diesen Knopf reicht das Auto keine Gesten weiter.
+        .setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
     if (view != null) b.setDestinationTravelEstimate(estimate(view.leftM, view.leftS))
     return b.build()
 }

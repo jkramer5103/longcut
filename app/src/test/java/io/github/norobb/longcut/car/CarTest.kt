@@ -36,8 +36,14 @@ import io.github.norobb.longcut.core.NavView
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
+import io.github.norobb.longcut.live.AlertStage
+import io.github.norobb.longcut.live.CameraAlert
+import io.github.norobb.longcut.live.CameraDirection
+import io.github.norobb.longcut.live.CameraKind
+import io.github.norobb.longcut.live.CameraPoint
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.nav.GuideState
+import io.github.norobb.longcut.nav.Offer
 import org.junit.After
 import org.maplibre.android.MapLibre
 import org.junit.Assert.assertEquals
@@ -80,6 +86,8 @@ private class Pane(ctx: Context) : MapPane {
     var shown: GuideState? = null
     override fun show(state: GuideState?, area: Rect) { shown = state }
     override fun style(dark: Boolean) { this.dark = dark }
+    override fun scroll(dx: Float, dy: Float) {}
+    override fun zoom(factor: Float) {}
     override fun close() { closed = true }
 }
 
@@ -219,6 +227,25 @@ class CarTest {
         assertNull(Guide.state.value)
         assertTrue(top is CarHomeScreen)
         assertEquals(1, car.getCarService(TestNavigationManager::class.java).navigationEndedCount)
+    }
+
+    @Test fun `camera and detour are shown once and taken back`() {
+        connect()
+        val s = GuideState(io.github.norobb.longcut.data.Session(route(Kind.ROUND, 30), app.store.settings().profile, null, null, 1))
+        val camera = CameraPoint("a", 500.0, 50, CameraKind.Fixed, CameraDirection.Both)
+        val far = CameraAlert(camera, 300.0, AlertStage.Early, speeding = false, playTone = false)
+        val shown = car.getCarService(androidx.car.app.testing.TestAppManager::class.java)
+        // Stufe 8 nimmt den Hinweis des Autos, Stufe 4 kennt nur die kurze Meldung.
+        for (level in listOf(8, 4)) {
+            car.updateHandshakeInfo(androidx.car.app.HandshakeInfo("test", level))
+            shown.reset()
+            val alerts = CarAlerts(car)
+            alerts.follow(s.copy(alert = far))
+            alerts.follow(s.copy(alert = far.copy(distanceM = 100.0, stage = AlertStage.Near)))
+            alerts.follow(s.copy(offer = Offer(300, false)))
+            alerts.follow(s)
+            assertEquals(if (level < 5) 2 else 0, shown.toastsShown.size)
+        }
     }
 
     @Test fun `roundabouts with and without exit build`() {

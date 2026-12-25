@@ -2,6 +2,7 @@ package io.github.norobb.longcut.car
 
 import android.content.Context
 import android.graphics.Rect
+import android.os.SystemClock
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -31,11 +32,13 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import org.maplibre.android.camera.CameraPosition
+import org.maplibre.android.camera.CameraUpdateFactory
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapLibreMapOptions
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import kotlin.math.log2
 import org.maplibre.android.style.sources.GeoJsonSource
 
 /** Dieselbe Karte wie auf dem Handy: gleicher Stil, gleiche Quellen. */
@@ -48,6 +51,8 @@ class MapLibrePane(private val ctx: Context) : MapPane {
     private var dark = false
     private var state: GuideState? = null
     private var area = Rect()
+    /** So lange bleibt die Karte, wo sie von Hand hingeschoben wurde. */
+    private var heldUntil = 0L
 
     // TextureView: Eine SurfaceView bliebe auf einem virtuellen Display leer.
     private val mapView = MapView(ctx, MapLibreMapOptions.createFromAttributes(ctx).textureMode(true))
@@ -106,6 +111,16 @@ class MapLibrePane(private val ctx: Context) : MapPane {
         draw()
     }
 
+    override fun scroll(dx: Float, dy: Float) = byHand { it.scrollBy(-dx, -dy) }
+
+    override fun zoom(factor: Float) = byHand { if (factor > 0) it.moveCamera(CameraUpdateFactory.zoomBy(log2(factor.toDouble()))) }
+
+    private fun byHand(move: (MapLibreMap) -> Unit) {
+        val m = map ?: return
+        heldUntil = SystemClock.elapsedRealtime() + 10_000
+        move(m)
+    }
+
     private fun draw() {
         val m = map ?: return
         val s = style ?: return
@@ -118,6 +133,7 @@ class MapLibrePane(private val ctx: Context) : MapPane {
         // Neben der Route zählt der gemessene Punkt, nicht der auf der Linie.
         val at = v?.let { if (it.offRoute) g.fix?.at ?: it.at else it.at } ?: route.line.first()
         put(SRC_ME, meJson(v?.let { Me(at, g.fix?.acc ?: 0.0, g.heading) }))
+        if (SystemClock.elapsedRealtime() < heldUntil) return
         // Der Standort liegt im unteren Drittel des freien Ausschnitts.
         val padding = doubleArrayOf(
             area.left.toDouble(), area.top + area.height() / 3.0,

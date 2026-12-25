@@ -27,6 +27,7 @@ class LongcutCarSession(
     private val trips by lazy { trips ?: AppTrips(carContext) }
     private var map: CarMapSurface? = null
     private var navigating = false
+    private val alerts by lazy { CarAlerts(carContext) }
 
     private val screens get() = carContext.getCarService(ScreenManager::class.java)
     private val navigation get() = carContext.getCarService(NavigationManager::class.java)
@@ -62,6 +63,7 @@ class LongcutCarSession(
     }
 
     private fun follow(state: io.github.norobb.longcut.nav.GuideState?) {
+        alerts.follow(state)
         if (state != null) {
             if (!navigating) {
                 navigating = true

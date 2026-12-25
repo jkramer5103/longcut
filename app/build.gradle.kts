@@ -1,10 +1,15 @@
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android)
     alias(libs.plugins.compose)
     alias(libs.plugins.serialization)
 }
+
+// Der Schlüssel liegt außerhalb des Repos. Ohne ihn entsteht ein unsigniertes Release.
+val signing = File(System.getProperty("user.home"), ".config/longcut/signing.properties").takeIf { it.isFile }
+    ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
 android {
     namespace = "io.github.norobb.longcut"
@@ -18,9 +23,18 @@ android {
         versionName = "1.0.0"
         ndk { abiFilters += "arm64-v8a" }
     }
+    signing?.let { s ->
+        signingConfigs.create("release") {
+            storeFile = File(s.getProperty("storeFile"))
+            storePassword = s.getProperty("password")
+            keyAlias = s.getProperty("alias")
+            keyPassword = s.getProperty("password")
+        }
+    }
     buildTypes {
         debug { ndk { abiFilters += "x86_64" } }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

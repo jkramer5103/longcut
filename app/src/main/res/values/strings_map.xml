@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="map_offline">No connection. Without it the map outside your regions may be missing.</string>
+    <string name="maplibre_mapActionDescription">Map. Drag to move it, pinch to zoom.</string>
 </resources>
