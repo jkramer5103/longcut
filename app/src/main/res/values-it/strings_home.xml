@@ -9,7 +9,6 @@
     <string name="home_walks">Uscite passate</string>
     <string name="home_regions">Regioni</string>
     <string name="home_settings">Impostazioni</string>
-    <string name="home_credit_desc">© OpenStreetMap, mostra le fonti</string>
     <string name="home_no_region">Scarica prima una regione. Poi mappa, ricerca e percorsi funzionano offline.</string>
     <string name="home_load_region">Scarica regione</string>
     <string name="home_ask">Longcut usa la tua posizione per partire da dove sei e guidarti.</string>

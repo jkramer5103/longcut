@@ -21,7 +21,8 @@ fun Location.toFix() = Fix(
     acc = if (hasAccuracy()) accuracy.toDouble() else 50.0,
     t = time,
     speed = if (hasSpeed()) speed.toDouble() else null,
-    bearing = if (hasBearing()) bearing.toDouble() else null,
+    // Manche Empfänger melden ohne Kurs genau 0.
+    bearing = if (hasBearing() && bearing != 0f) bearing.toDouble() else null,
     elapsedMs = elapsedRealtimeNanos / 1_000_000,
 )
 

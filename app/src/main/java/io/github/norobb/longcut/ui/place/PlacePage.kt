@@ -142,12 +142,13 @@ fun PlaceContent(ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: 
                 val detail = p.sub.takeIf { p.kind == "shop" && it.startsWith("shop=") }?.removePrefix("shop=")?.replace('_', ' ')
                 // Ohne Namen steht die Art schon als Titel da.
                 val line = if (detail == null) kind else stringResource(R.string.places_shop_of, detail)
-                if (line != p.title(res)) Text(line, style = MaterialTheme.typography.bodyLarge, color = Sign.post)
+                if (line != p.title(res) && line != stringResource(R.string.places_kind_other)) Text(line, style = MaterialTheme.typography.bodyLarge, color = Sign.post)
                 listOf(p.addr, p.area).filter { it.isNotEmpty() }.distinct().forEach { Text(it, style = MaterialTheme.typography.bodyLarge) }
                 sentence(p, ui.now.toLocalDate())?.let {
+                    val known = p.open == Open.OPEN || p.open == Open.CLOSED
                     Text(
-                        it, Modifier.padding(top = 8.dp), style = MaterialTheme.typography.headlineSmall,
-                        color = when (p.open) { Open.OPEN -> Sign.moss; Open.CLOSED -> Sign.rowan; else -> Sign.ink },
+                        it, Modifier.padding(top = 8.dp), style = if (known) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
+                        color = when (p.open) { Open.OPEN -> Sign.moss; Open.CLOSED -> Sign.rowan; else -> Sign.post },
                     )
                 }
             }

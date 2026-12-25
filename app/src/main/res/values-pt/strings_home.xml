@@ -9,7 +9,6 @@
     <string name="home_walks">Passeios anteriores</string>
     <string name="home_regions">Regiões</string>
     <string name="home_settings">Definições</string>
-    <string name="home_credit_desc">© OpenStreetMap, ver fontes</string>
     <string name="home_no_region">Descarrega primeiro uma região. Depois mapa, pesquisa e percursos funcionam sem rede.</string>
     <string name="home_load_region">Descarregar região</string>
     <string name="home_ask">O Longcut usa a tua localização para partir de onde estás e te guiar.</string>

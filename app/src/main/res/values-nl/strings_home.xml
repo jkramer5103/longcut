@@ -9,7 +9,6 @@
     <string name="home_walks">Eerdere tochten</string>
     <string name="home_regions">Regio’s</string>
     <string name="home_settings">Instellingen</string>
-    <string name="home_credit_desc">© OpenStreetMap, bronnen tonen</string>
     <string name="home_no_region">Download eerst een regio. Kaart, zoeken en routes werken dan offline.</string>
     <string name="home_load_region">Regio downloaden</string>
     <string name="home_ask">Longcut gebruikt je locatie om vanaf waar je bent te plannen en je te leiden.</string>

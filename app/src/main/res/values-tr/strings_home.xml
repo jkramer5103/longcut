@@ -9,7 +9,6 @@
     <string name="home_walks">Geçmiş gezintiler</string>
     <string name="home_regions">Bölgeler</string>
     <string name="home_settings">Ayarlar</string>
-    <string name="home_credit_desc">© OpenStreetMap, veri kaynaklarını göster</string>
     <string name="home_no_region">Önce bir bölge indir. Sonra harita, arama ve rota çevrimdışı çalışır.</string>
     <string name="home_load_region">Bölge indir</string>
     <string name="home_ask">Longcut konumunu bulunduğun yerden planlamak ve seni yönlendirmek için kullanır.</string>

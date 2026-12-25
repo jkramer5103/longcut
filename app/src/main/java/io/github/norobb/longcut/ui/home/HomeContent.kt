@@ -153,7 +153,6 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) { top() }
                     Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Credit(on.open)
                         toolbar()
                     }
                 }
@@ -175,18 +174,7 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
                         .onGloballyPositioned { if (!open) { bottomStart = it.boundsInRoot().top.roundToInt(); report() } },
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    // Bei großer Schrift bekommt die Nennung eine eigene Zeile. Kein FlowRow: Das FAB-Menü
-                    // verträgt dessen Vorabmessung nicht und verschwindet.
-                    val credit: @Composable () -> Unit = { Box(Modifier.padding(start = 12.dp, bottom = 12.dp)) { Credit(on.open) } }
-                    if (LocalDensity.current.fontScale > 1.3f) {
-                        Box(Modifier.align(Alignment.End)) { actions() }
-                        Box(Modifier.align(Alignment.Start)) { credit() }
-                    } else {
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                            Box(Modifier.weight(1f)) { credit() }
-                            actions()
-                        }
-                    }
+                    Box(Modifier.align(Alignment.End)) { actions() }
                     toolbar()
                 }
             }
@@ -259,17 +247,6 @@ private fun NoticeBar(ui: HomeUi, on: HomeActions) {
             }
         }
     }
-}
-
-@Composable
-private fun Credit(open: (Page) -> Unit) {
-    val desc = stringResource(R.string.home_credit_desc)
-    Surface(
-        onClick = { open(Page.Sources) },
-        modifier = Modifier.semantics { role = Role.Button; contentDescription = desc },
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-    ) { Text(stringResource(R.string.map_credit), Modifier.padding(horizontal = 10.dp, vertical = 4.dp).clearAndSetSemantics {}, style = MaterialTheme.typography.labelSmall) }
 }
 
 /** „Einfach raus“: aufgeklappt hängen die Dauern als Schilder am Pfosten. */

@@ -20,6 +20,9 @@ class GuideLogicTest {
     private val route = Route(Kind.SCENIC, 140.0, 200.0, 0.0, 0.0, 0.5, emptyList(), listOf(seg, seg.copy(i = 1, push = true)))
 
     @Test fun rerouteIsThrottledAndNeverForRoundTrips() {
+        assertTrue(tooLong(39 * 60.0, 20 * 60.0))
+        assertFalse(tooLong(22 * 60.0, 20 * 60.0))
+        assertFalse(tooLong(39 * 60.0, null))
         assertTrue(mayReroute(Kind.SCENIC, true, false, 20_000, 5_000))
         assertFalse(mayReroute(Kind.SCENIC, true, false, 19_999, 5_000))
         assertFalse(mayReroute(Kind.SCENIC, true, true, 60_000, 0))

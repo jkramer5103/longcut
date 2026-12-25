@@ -85,5 +85,10 @@ fun dialable(phone: String): String? = phone.substringBefore(';').trim()
 
 fun openable(url: String): String? = url.trim().takeIf { it.startsWith("https://", true) || it.startsWith("http://", true) }
 
-/** Brunnen, Toiletten und Bänke haben selten Zeiten; „unbekannt“ wäre dort nur Lärm. */
-val Place.hoursIrrelevant get() = openingHours.isEmpty() && kind in setOf("drinking_water", "toilets", "bench")
+private val WITH_HOURS = setOf(
+    "supermarket", "bakery", "cafe", "restaurant", "fast_food", "ice_cream", "bar", "pharmacy", "bank", "bike_shop", "bike_rental", "fuel",
+    "shop", "mall", "market", "museum", "gallery", "library", "zoo", "theme_park", "swimming", "tourist_info", "post", "doctor", "cinema", "castle",
+)
+
+/** Strand, Brunnen oder Platz haben keine Zeiten; „unbekannt“ wäre dort nur Lärm. */
+val Place.hoursIrrelevant get() = openingHours.isEmpty() && kind !in WITH_HOURS

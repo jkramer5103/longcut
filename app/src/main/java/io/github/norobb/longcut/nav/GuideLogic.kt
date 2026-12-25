@@ -30,6 +30,8 @@ fun expired(s: Session, now: Long) = now - lastActive(s) > RESUME_MS
 fun mayReroute(kind: Kind, offRoute: Boolean, running: Boolean, now: Long, last: Long) =
     kind != Kind.ROUND && offRoute && !running && now - last >= REROUTE_MS
 
+fun tooLong(newS: Double, leftS: Double?) = leftS != null && newS > leftS * 1.3 + 180
+
 /** Zustand für die neue Route: Gelaufenes und Tempo bleiben, Position und Ansagen beginnen neu. */
 fun carried(old: NavState?) =
     // Ohne `markM = 0` zählte der Kern die alte Strecke ein zweites Mal als gelaufen.

@@ -9,7 +9,6 @@
     <string name="home_walks">Balades passées</string>
     <string name="home_regions">Régions</string>
     <string name="home_settings">Réglages</string>
-    <string name="home_credit_desc">© OpenStreetMap, voir les sources</string>
     <string name="home_no_region">Télécharge d’abord une région. Carte, recherche et trajets marchent ensuite hors ligne.</string>
     <string name="home_load_region">Télécharger</string>
     <string name="home_ask">Longcut utilise ta position pour partir d’où tu es et te guider.</string>

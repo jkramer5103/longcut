@@ -9,7 +9,6 @@
     <string name="home_walks">Sortides passades</string>
     <string name="home_regions">Regions</string>
     <string name="home_settings">Configuració</string>
-    <string name="home_credit_desc">© OpenStreetMap, mostra les fonts</string>
     <string name="home_no_region">Primer baixa una regió. Després mapa, cerca i rutes funcionen sense connexió.</string>
     <string name="home_load_region">Baixa una regió</string>
     <string name="home_ask">Longcut fa servir la teva ubicació per sortir des d’on ets i guiar-te.</string>

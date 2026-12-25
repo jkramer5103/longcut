@@ -408,7 +408,7 @@ private fun Extras(s: GuideState, following: Boolean, onCenter: () -> Unit) {
                 Icon(painterResource(placeIcon(poi.kind)), null, Modifier.size(32.dp), tint = Sign.ink)
                 Column {
                     Text(poi.name, color = Sign.ink, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.guide_poi_in, res.distance(poi.m - m!!)), color = Sign.ink, style = MaterialTheme.typography.bodyLarge)
+                    if (poi.m - m!! >= 15) Text(stringResource(R.string.guide_poi_in, res.distance(poi.m - m)), color = Sign.ink, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         }

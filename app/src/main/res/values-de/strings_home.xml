@@ -8,7 +8,6 @@
     <string name="home_walks">Rückblick</string>
     <string name="home_regions">Regionen</string>
     <string name="home_settings">Einstellungen</string>
-    <string name="home_credit_desc">© OpenStreetMap, Datenquellen anzeigen</string>
     <string name="home_no_region">Lade zuerst eine Region. Danach gehen Karte, Suche und Wege ohne Internet.</string>
     <string name="home_load_region">Region laden</string>
     <string name="home_ask">Longcut braucht deinen Standort, um Wege ab hier zu planen und dich zu führen.</string>

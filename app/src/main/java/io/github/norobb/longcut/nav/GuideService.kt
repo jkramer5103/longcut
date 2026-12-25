@@ -191,11 +191,11 @@ class GuideService : Service() {
         replace(fix) { it.view?.offRoute == true }
     }
 
-    private suspend fun fresh(s: GuideState, fix: Fix): Route? = try {
+    private suspend fun fresh(s: GuideState, fix: Fix, kind: Kind = s.session.route.kind): Route? = try {
         app.core.route(
             RouteReq(
                 fix.at, s.session.route.line.last(), s.session.profile, app.store.settings().taste,
-                System.currentTimeMillis() / 1000, only = s.session.route.kind, heading = fix.bearing, live = liveFor(s.traffic),
+                System.currentTimeMillis() / 1000, only = kind, heading = fix.bearing, live = liveFor(s.traffic),
             ),
         ).routes.firstOrNull()
     } catch (_: CoreError) {
@@ -208,7 +208,11 @@ class GuideService : Service() {
         Guide.state.value = s.copy(rerouting = true, offer = null)
         // Kind des laufenden Jobs: stirbt mit der Führung, hält aber die Standorte nicht auf.
         scope.launch(job!!) {
-            val route = fresh(s, fix)
+            val found = fresh(s, fix)
+            // Wer einmal falsch abbiegt, soll nicht plötzlich doppelt so lange unterwegs sein.
+            val route = if (found?.kind == Kind.SCENIC && tooLong(found.durS, s.view?.leftS)) {
+                fresh(s, fix, Kind.BALANCED)?.takeIf { it.durS < found.durS }?.copy(kind = Kind.SCENIC) ?: found
+            } else found
             nav.withLock {
                 val cur = Guide.state.value ?: return@withLock
                 if (route == null || !still(cur)) {

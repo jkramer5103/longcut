@@ -9,7 +9,6 @@
     <string name="home_walks">Dawne wyjścia</string>
     <string name="home_regions">Regiony</string>
     <string name="home_settings">Ustawienia</string>
-    <string name="home_credit_desc">© OpenStreetMap, pokaż źródła</string>
     <string name="home_no_region">Najpierw pobierz region. Potem mapa, wyszukiwanie i trasy działają offline.</string>
     <string name="home_load_region">Pobierz region</string>
     <string name="home_ask">Longcut używa lokalizacji, by planować od miejsca, gdzie jesteś, i cię prowadzić.</string>
