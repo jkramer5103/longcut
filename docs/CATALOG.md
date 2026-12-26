@@ -13,6 +13,15 @@ The app loads regions from the GitHub release `regions`. The address is in the a
 
 ## Publishing
 
+`search.bin` of the Spanish regions (`denia`, `barcelona`) also holds the register's house numbers, named in their `NOTICE`:
+
+```
+tools/addresses.py <id> <id>.tsv        # pip install duckdb; prints datasets and licences
+cargo run --release -p longcut-packer --bin search -- build <S,W,N,E> <regions>/<id>/search.bin <extract>.osm.pbf… <id>.tsv
+```
+
+Then, for every region:
+
 ```
 OSM_DATE=YYYY-MM-DD cargo run -p longcut-packer --bin release -- region <id> <regions>/<id>
 cargo run -p longcut-packer --bin release -- catalog <output> <regions>/<id> …

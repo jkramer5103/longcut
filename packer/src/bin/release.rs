@@ -73,6 +73,18 @@ fn terrain(id: &str) -> Res<&'static str> {
     })
 }
 
+/// Regions whose search.bin also holds the official house numbers (`tools/addresses.py` prints the source).
+fn addresses(id: &str) -> &'static str {
+    match id {
+        "denia" | "barcelona" => concat!(
+            "\nHouse numbers: scne.es (Instituto Geográfico Nacional), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/\n",
+            "Distributed by OpenAddresses (es/countrywide, https://openaddresses.io) and the Overture Maps Foundation ",
+            "(https://overturemaps.org). Street names rewritten and merged with OpenStreetMap.\n",
+        ),
+        _ => "",
+    }
+}
+
 fn notice(id: &str) -> Res<String> {
     Ok(format!(
         "graph.bin and search.bin are made available under the Open Database License (ODbL) 1.0.
@@ -81,7 +93,7 @@ https://opendatacommons.org/licenses/odbl/1-0/
 
 Contains information from OpenStreetMap, © OpenStreetMap contributors, ODbL 1.0.
 https://www.openstreetmap.org/copyright
-
+{}
 Contains information from ScenicOrNot, which is made available here under the Open Database License (ODbL).
 Used to train the beauty score. https://scenicornot.datasciencelab.co.uk/
 
@@ -97,6 +109,7 @@ CC BY 4.0, sampled along paths. https://creativecommons.org/licenses/by/4.0/
 Map tiles: Protomaps Basemap, © OpenStreetMap, Natural Earth, ESA WorldCover. https://protomaps.com
 Relief: Mapterhorn. https://mapterhorn.com/attribution
 {}",
+        addresses(id),
         terrain(id)?
     ))
 }
@@ -329,6 +342,7 @@ mod tests {
         ] {
             fs::write(dir.join(f), f).unwrap();
         }
+        assert!(notice("denia").unwrap().contains("scne.es (Instituto") && !notice("hamburg").unwrap().contains("House numbers"));
         region("denia", &dir, "2026-01-01").unwrap();
         catalog(&out, &[dir.to_string_lossy().into_owned()]).unwrap();
         let cat = out.join("catalog.json");

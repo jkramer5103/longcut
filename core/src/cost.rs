@@ -1,8 +1,11 @@
 //! Time and "dislike" per piece of way. Dislike covers beauty, safety and time of day.
 
-use crate::api::{Profile, Taste};
+use crate::api::{Avoid, Profile, Taste};
 use crate::format::{Class, Edge, NO_LIMIT, Surface, access, feat, flag};
 use crate::sun;
+
+/// Surcharge on a way the request wants to avoid, in multiples of its duration.
+const AVOID: f32 = 10.0;
 
 /// Everything that is fixed for one request.
 #[derive(Clone, Debug)]
@@ -18,6 +21,7 @@ pub struct Ctx {
     pub golden: f32,
     pub sun_az: f32,
     pub sun_alt: f32,
+    pub avoid: Vec<Avoid>,
 }
 
 /// Cost in one direction.
@@ -45,11 +49,22 @@ impl Ctx {
             golden: if later < alt { (1.0 - (alt as f32 - 3.0).abs() / 8.0).max(0.0) } else { 0.0 },
             sun_az: az as f32,
             sun_alt: alt as f32,
+            avoid: vec![],
         }
     }
 
     fn scooter(&self, e: &Edge, a: u16) -> bool {
         a & access::SCOOTER != 0 || self.scooter_later && e.has(flag::SCOOTER_LATER) && a & access::BIKE != 0
+    }
+
+    fn avoided(&self, e: &Edge) -> bool {
+        self.avoid.iter().any(|a| match a {
+            // OSM's toll tags here are the ones for motor vehicles.
+            Avoid::Toll => self.profile == Profile::Car && e.has(flag::TOLL),
+            Avoid::Motorway => e.class == Class::Motorway as u8,
+            Avoid::Ferry => e.class == Class::Ferry as u8,
+            Avoid::Unpaved => [Surface::Gravel, Surface::Ground, Surface::Sand].iter().any(|&s| e.surface == s as u8),
+        })
     }
 
     /// Only possible by pushing?
@@ -150,6 +165,9 @@ impl Ctx {
             let remote = e.f[feat::REMOTE];
             let wild = matches!(Class::from_u8(e.class), Class::Path | Class::Track | Class::Bridleway | Class::Steps);
             extra += if wild && remote > 50 || e.sac > 0 { 12.0 } else if remote > 50 { 2.0 } else { 0.6 };
+        }
+        if self.avoided(e) {
+            extra += AVOID;
         }
         // Residential streets and driveways are no shortcut for cars.
         if car {

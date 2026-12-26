@@ -27,10 +27,10 @@ Extents (south, west, north, east) are in `packer/regions.json`.
 2. `access.rs` derives the access bits per profile from tags (rules in `research/rules.md`).
 3. `graph.rs` splits ways at junctions, removes disconnected islands per profile, sorts spatially.
 4. `features.rs`: `Env::new(bbox, …)` loads rasters and OSM areas; `Env::at(point)` returns features for edge (u8) and model (f32); `Model` evaluates `ml/model.json`. The same function produces the training data for Great Britain.
-5. `search.rs` collects places, streets, house numbers, categories.
+5. `search.rs` collects places, streets, house numbers, categories. Where OSM lacks house numbers (Spain: Dénia, Barcelona), `tools/addresses.py` writes the official ones from Overture Maps as a TSV that `search build` takes beside the extracts; for the same street and number OSM wins. A street the register alone knows is one entry per municipality.
 
 ## Cost (`core/src/cost.rs`)
-Time, safety time (also applies to “Direct”) and displeasure. Dangerous roads, unlit remote ways at night and pushing have fixed surcharges that scenicness cannot offset. The e-scooter is pushed where riding is forbidden and walking is allowed. `sac_scale` (hiking difficulty) from grade 3 is blocked.
+Time, safety time (also applies to “Direct”) and displeasure. Dangerous roads, unlit remote ways at night and pushing have fixed surcharges that scenicness cannot offset. `avoid` (`toll`, `motorway`, `ferry`, `unpaved` = gravel, ground, sand) is a strong surcharge of the same kind, not a ban: a place only reachable that way still gets a route. The e-scooter is pushed where riding is forbidden and walking is allowed. `sac_scale` (hiking difficulty) from grade 3 is blocked.
 
 ## Rules for everyone
 - Docs, commit messages, pull request texts and new code comments are English; existing German comments stay until the code around them is touched. Identifiers are English, and as little code as necessary.
@@ -52,8 +52,8 @@ Request `{"m":"<method>","p":{…}}`, response `{"ok":…}` or `{"err":"<Err>"}`
 |---|---|---|
 | `regions` | `{}` | `[Meta]` of the loaded regions |
 | `reload` | `{}` | like `regions`, after loading/deleting a package |
-| `route` | `RouteReq`, `via`: up to 10 waypoints `[lat,lon]` in order | `Routes`; one continuous route, `skipped_via`: indices left out (>500 m from the way or unreachable) |
-| `round` | `RoundReq` | `Routes` (up to 3 suggestions, `kind` = `round`) |
+| `route` | `RouteReq`, `via`: up to 10 waypoints `[lat,lon]` in order; `avoid`: any of `toll`, `motorway`, `ferry`, `unpaved` (also when rerouting) | `Routes`; one continuous route, `skipped_via`: indices left out (>500 m from the way or unreachable) |
+| `round` | `RoundReq`, `avoid` as above | `Routes` (up to 3 suggestions, `kind` = `round`) |
 | `search` | `SearchReq`; `q` may also be coordinates (decimal or degrees/minutes/seconds, `O` = east) | `[Hit]`; `kind` = `coordinate` even without a region; `missing`: requested house number that the street lacks |
 | `reverse` | `{"at":[lat,lon]}` | `Hit` or `null` |
 | `sun` | `{"at":[lat,lon],"time":unix}` | `{"az":…,"alt":…,"sunset":unix or null}` |

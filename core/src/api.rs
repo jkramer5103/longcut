@@ -16,6 +16,17 @@ pub enum Profile {
     Car,
 }
 
+/// Road features to keep away from: a strong surcharge, not a ban.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Avoid {
+    Toll,
+    Motorway,
+    Ferry,
+    /// Gravel, ground and sand; compacted is fine.
+    Unpaved,
+}
+
 /// Personal weights, −1..=1 per feature (index as in `format::feat`), 0 = neutral.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
 #[serde(default)]
@@ -40,6 +51,8 @@ pub struct RouteReq {
     pub heading: Option<f64>,
     /// Current traffic, only affects cars.
     pub live: Vec<Live>,
+    /// Also send it when rerouting.
+    pub avoid: Vec<Avoid>,
 }
 
 /// Jam or closure: a line in the direction of travel.
@@ -64,6 +77,7 @@ pub struct RoundReq {
     /// Other number = other suggestion.
     pub seed: u32,
     pub live: Vec<Live>,
+    pub avoid: Vec<Avoid>,
 }
 
 /// Speed cameras in a viewport `[south, west, north, east]` or along a route.

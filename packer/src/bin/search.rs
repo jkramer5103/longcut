@@ -1,5 +1,5 @@
 //! Build, query and rate the search index.
-//!   search build <S,W,N,E> <out> <pbf>…
+//!   search build <S,W,N,E> <out> <pbf>… [<addresses.tsv>]
 //!   search query <search.bin> <lat,lon> <text>
 //!   search eval <hamburg|denia> <search.bin>   check list, automatic typos, response times
 //!   search call <regions dir> <json>           request to the engine the way the app makes it

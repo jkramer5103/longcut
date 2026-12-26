@@ -1,9 +1,9 @@
 //! Properties of the finished routes on random small towns.
 
 use proptest::prelude::*;
-use longcut_core::api::{Err, Kind, Profile, RoundReq, Route, RouteReq, Taste, Turn, Warn};
+use longcut_core::api::{Avoid, Err, Kind, Profile, RoundReq, Route, RouteReq, Taste, Turn, Warn};
 use longcut_core::cost::{Ctx, dist};
-use longcut_core::format::{Ban, Class, Edge, Graph, Meta, Node, REV, Raw, access, feat, flag};
+use longcut_core::format::{Ban, Class, Edge, Graph, Meta, Node, REV, Raw, Surface, access, feat, flag};
 use longcut_core::route::Region;
 
 const N: i32 = 9;
@@ -344,6 +344,48 @@ fn direct(r: &Region, profile: Profile, from: [f64; 2], to: [f64; 2], via: &[[f6
     let req = RouteReq { from, to, via: via.to_vec(), profile, time: 1_782_040_000, only: Some(Kind::Direct), ..RouteReq::default() };
     r.route(&req).map(|mut o| (o.routes.remove(0), o.skipped_via))
 }
+/// `avoid` costs, it does not forbid: taken around when there is a way, however long, and used when there is none.
+#[test]
+fn avoided_ways_only_without_an_alternative() {
+    // The last number: how far north the way around leads. On foot it is longer than the usual search area reaches.
+    let cases = [
+        (Avoid::Toll, Profile::Car, Class::Residential, Surface::Paved, flag::TOLL, 600.0),
+        (Avoid::Motorway, Profile::Car, Class::Motorway, Surface::Paved, 0, 600.0),
+        (Avoid::Ferry, Profile::Foot, Class::Ferry, Surface::Paved, flag::FERRY, 2500.0),
+        (Avoid::Unpaved, Profile::Foot, Class::Residential, Surface::Gravel, 0, 1200.0),
+    ];
+    for (avoid, profile, class, surface, flags, north) in cases {
+        for way_round in [true, false] {
+            // Straight across on the avoided way, or around it.
+            // Start and destination lie on stubs, a car never sets off on the motorway itself.
+            let points = [(0.0, 0.0), (400.0, 0.0), (0.0, north), (400.0, north), (-100.0, 0.0), (500.0, 0.0)];
+            let mut raw = Raw { meta: Meta { id: "test".into(), bbox: [53.5, 9.9, 53.7, 10.1], ..Meta::default() }, ..Raw::default() };
+            raw.nodes = points.iter().map(|&(x, y)| deg_node(at(x, y))).collect();
+            let mut way = |a: u32, b: u32, class: Class, surface: Surface, flags: u32| {
+                let len_dm = (dist(deg(raw.nodes[a as usize]), deg(raw.nodes[b as usize])) * 10.0) as u32;
+                raw.edges.push(Edge { a, b, len_dm, class: class as u8, surface: surface as u8, access: ALL | ALL << access::BACK, speed: [30; 2], flags: flags | flag::LIT, ..Edge::default() });
+            };
+            way(0, 1, class, surface, flags);
+            way(4, 0, Class::Residential, Surface::Paved, 0);
+            way(1, 5, Class::Residential, Surface::Paved, 0);
+            if way_round {
+                for (a, b) in [(0, 2), (2, 3), (3, 1)] {
+                    way(a, b, Class::Residential, Surface::Paved, 0);
+                }
+            }
+            raw.link();
+            let region = Region::new(Graph::from_raw(&raw), 10_000);
+            let req = RouteReq { from: at(-90.0, 0.0), to: at(490.0, 0.0), profile, time: 1_782_040_000, only: Some(Kind::Direct), ..RouteReq::default() };
+            let len = |avoid: Vec<Avoid>| region.route(&RouteReq { avoid, ..req.clone() }).unwrap().routes[0].len_m;
+            assert!(len(vec![]) < 700.0, "{avoid:?}");
+            let got = len(vec![avoid]);
+            assert_eq!(got > 2.0 * north, way_round, "{avoid:?}: {got} m");
+        }
+    }
+    let req: RouteReq = serde_json::from_str(r#"{"avoid":["toll","motorway","ferry","unpaved"]}"#).unwrap();
+    assert_eq!(req.avoid.len(), 4);
+}
+
 fn turns(x: &Route) -> Vec<Turn> {
     x.steps.iter().map(|s| s.turn).collect()
 }

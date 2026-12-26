@@ -1,8 +1,9 @@
 //! Builds `search.bin` from OSM: places, streets with house numbers, squares and points by category.
+//! House numbers may also come from a `.tsv` address list (`tools/addresses.py`).
 
 use crate::osm::{Bbox, Osm, Tags, tag};
 use rayon::prelude::*;
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use longcut_core::format::{self, Node};
 use longcut_core::search::{Entry, House, Info, NONE, Raw, WHEELCHAIR, house_number, index_words, is_core, kind, words};
@@ -295,6 +296,16 @@ fn house_numbers(s: &str) -> Vec<(u16, u8)> {
     s.split([';', ',', '-', '/', '+', '–']).filter_map(house_number).filter(|n| n.0 > 0).collect()
 }
 
+/// One line of an address list: `lat lon number unit street`, separated by tabs; the unit may be empty.
+fn listed(line: &str) -> Option<(Node, &str, (u16, u8))> {
+    let mut f = line.split('\t');
+    let mut coord = || f.next()?.parse::<f64>().ok().filter(|v| v.abs() <= 180.0).map(|v| (v * 1e7).round() as i32);
+    let at = Node { lat: coord()?, lon: coord()? };
+    let num = house_number(&format!("{}{}", f.next()?, f.next()?)).filter(|n| n.0 > 0)?;
+    let street = f.next().filter(|s| !s.is_empty())?;
+    Some((at, street, num))
+}
+
 struct Place {
     at: Node,
     entry: u32,
@@ -351,8 +362,9 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         tag(t, "addr:housenumber").is_some() || (tag(t, "place").is_some() && tag(t, "name").is_some()) || classify(t).is_some()
     };
     let wide = [bbox[0] - PAD, bbox[1] - PAD, bbox[2] + PAD, bbox[3] + PAD];
+    let (lists, files): (Vec<PathBuf>, Vec<PathBuf>) = files.iter().cloned().partition(|f| f.extension().is_some_and(|x| x == "tsv"));
     let osm = Osm::read(
-        files,
+        &files,
         wide,
         useful,
         |t| (tag(t, "highway").is_some() && tag(t, "name").is_some()) || tag(t, "addr:interpolation").is_some() || useful(t),
@@ -462,7 +474,8 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     for (i, p) in pieces.iter().enumerate() {
         groups.entry((p.town, key(p.names[0]))).or_default().push(i);
     }
-    struct Address { at: Node, street: String, num: (u16, u8) }
+    // Who wins for the same street and number: 0 = mapped in OSM, 1 = address list, 2 = interpolated in OSM.
+    struct Address { at: Node, street: String, num: (u16, u8), from: u8 }
     let point = |refs: &[i64]| -> Option<Node> {
         let line: Vec<Node> = refs.iter().filter_map(|r| osm.coord(*r)).collect();
         middle(&line)
@@ -471,7 +484,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     let mut address = |at: Node, t: &Tags| {
         let street = tag(t, "addr:street").or(tag(t, "addr:place")).or(tag(t, "addr:suburb"));
         if let (Some(h), Some(street), true) = (tag(t, "addr:housenumber"), street, inside(at)) {
-            addresses.extend(house_numbers(h).into_iter().map(|num| Address { at, street: street.into(), num }));
+            addresses.extend(house_numbers(h).into_iter().map(|num| Address { at, street: street.into(), num, from: 0 }));
         }
     };
     let rel_point = |r: &crate::osm::Rel| {
@@ -508,14 +521,25 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
                 let f = (n - lo) as f64 / (hi - lo) as f64;
                 let at = Node { lat: from.lat + ((to.lat - from.lat) as f64 * f) as i32, lon: from.lon + ((to.lon - from.lon) as f64 * f) as i32 };
                 if inside(at) {
-                    addresses.push(Address { at, street: street.into(), num: (n, 0) });
+                    addresses.push(Address { at, street: street.into(), num: (n, 0), from: 2 });
                     guessed += 1;
                 }
             }
         }
     }
 
-    struct Street { names: Vec<String>, points: Vec<Node>, class: usize, len: f64, houses: Vec<(Node, (u16, u8))> }
+    // After OSM, so that a street known to both is named as in OSM.
+    let mapped = addresses.len();
+    for file in &lists {
+        for (i, line) in std::fs::read_to_string(file)?.lines().enumerate() {
+            let (at, street, num) = listed(line).ok_or_else(|| format!("{}:{}: not an address: {line}", file.display(), i + 1))?;
+            if inside(at) {
+                addresses.push(Address { at, street: street.into(), num, from: 1 });
+            }
+        }
+    }
+
+    struct Street { names: Vec<String>, points: Vec<Node>, class: usize, len: f64, houses: Vec<(Node, (u16, u8), u8)> }
     let mut streets: Vec<Street> = vec![];
     for list in groups.values() {
         let lines: Vec<&[Node]> = list.iter().map(|&i| &*pieces[i].line).collect();
@@ -558,7 +582,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     let mut lost: BTreeMap<String, Vec<usize>> = BTreeMap::new();
     for (i, o) in owners.iter().enumerate() {
         match o {
-            Some(s) => streets[*s].houses.push((addresses[i].at, addresses[i].num)),
+            Some(s) => streets[*s].houses.push((addresses[i].at, addresses[i].num, addresses[i].from)),
             None => lost.entry(key(&addresses[i].street)).or_default().push(i),
         }
     }
@@ -566,18 +590,23 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     for list in lost.values() {
         let points: Vec<[Node; 1]> = list.iter().map(|&i| [addresses[i].at]).collect();
         let parts: Vec<&[Node]> = points.iter().map(|p| &p[..]).collect();
-        let mut merged: BTreeMap<usize, Street> = BTreeMap::new();
-        for (root, &i) in cluster(&parts).into_iter().zip(list) {
+        let roots = cluster(&parts);
+        let mapped: HashSet<usize> = roots.iter().zip(list).filter(|(_, i)| addresses[**i].from != 1).map(|(r, _)| *r).collect();
+        let mut merged: BTreeMap<(u32, usize), Street> = BTreeMap::new();
+        for (root, &i) in roots.into_iter().zip(list) {
             let a = &addresses[i];
-            let s = merged.entry(root).or_insert(Street { names: vec![a.street.clone()], points: vec![], class: ROADS.len(), len: 0.0, houses: vec![] });
+            // A list-only street is one per municipality: its houses lie scattered and would flood the results.
+            let town = if mapped.contains(&root) { NONE } else { municipality(a.at) };
+            let group = if town == NONE { (NONE, root) } else { (town, 0) };
+            let s = merged.entry(group).or_insert(Street { names: vec![a.street.clone()], points: vec![], class: ROADS.len(), len: 0.0, houses: vec![] });
             s.points.push(a.at);
-            s.houses.push((a.at, a.num));
+            s.houses.push((a.at, a.num, a.from));
         }
         streets.extend(merged.into_values());
     }
     eprintln!(
-        "{} streets from {} pieces, {} addresses ({guessed} interpolated, {orphans} without a matching street)",
-        streets.len(), pieces.len(), addresses.len()
+        "{} streets from {} pieces, {} addresses ({guessed} interpolated, {} listed, {orphans} without a matching street)",
+        streets.len(), pieces.len(), addresses.len(), addresses.len() - mapped
     );
 
     let spots: Vec<(Node, u32)> = streets.par_iter().map(|s| {
@@ -591,9 +620,9 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         let id = b.push(kind("street"), rank, at, &names);
         b.out.entries[id as usize].place = place;
         b.out.points.extend(&s.points);
-        s.houses.sort_by_key(|h| (h.1, h.0.lat, h.0.lon));
+        s.houses.sort_by_key(|h| (h.1, h.2, h.0.lat, h.0.lon));
         s.houses.dedup_by_key(|h| h.1);
-        b.out.houses.extend(s.houses.iter().map(|(p, (num, sfx))| House { lat: p.lat, lon: p.lon, num: *num, sfx: *sfx, _pad: 0 }));
+        b.out.houses.extend(s.houses.iter().map(|(p, (num, sfx), _)| House { lat: p.lat, lon: p.lon, num: *num, sfx: *sfx, _pad: 0 }));
     }
 
     // 4. Categories and named points.
@@ -761,6 +790,9 @@ mod tests {
         assert_eq!(house_numbers("12 A"), [(12, b'a')]);
         assert_eq!(house_numbers("12-14; 16b"), [(12, 0), (14, 0), (16, b'b')]);
         assert!(house_numbers("s/n").is_empty());
+        assert_eq!(listed("38.5\t-0.25\t10\td\tCalle Mar"), Some((n(385_000_000, -2_500_000), "Calle Mar", (10, b'd'))));
+        assert_eq!(listed("38.5\t-0.25\t7\t\tCalle Mar").map(|a| a.2), Some((7, 0)));
+        assert_eq!(listed("38.5\t-0.25\tS-N\t\tCalle Mar"), None);
         assert_eq!(key("Calle del Mar"), key("Carrer de la Mar"));
         assert_eq!(key("Avenida"), "avenida");
     }

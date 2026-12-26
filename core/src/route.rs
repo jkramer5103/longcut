@@ -751,7 +751,17 @@ impl Region {
             None => limit(r.profile, t),
         };
         let q = self.query(ctx, &[from.edge, to.edge], &r.live);
-        let l = self.local(&q, from, to, widest, heading)?;
+        let usual = || self.local(&q, from, to, widest, heading);
+        let l = if r.avoid.is_empty() {
+            usual()?
+        } else {
+            // The way around may take far longer than the quickest one: look wider, unless the area gets too big.
+            // shortcut: a way around longer than twice the usual cap is not found; search it separately if that shows.
+            match self.local(&q, from, to, |t| 2.0 * widest(t), heading) {
+                Err(Err::TooFar) => usual()?,
+                l => l?,
+            }
+        };
         let t = l.sub.tree(l.s, false, l.e, |a| a.safe as f64);
         let direct = l.sub.path(&t, l.e, false).ok_or(Err::NoRoute)?;
         let base = l.sub.sum(&direct, |a| a.t as f64);
@@ -773,7 +783,7 @@ impl Region {
             Profile::Bike | Profile::Scooter => 3.5,
             Profile::Car => 12.0,
         };
-        let ctx = Ctx::new(r.profile, r.taste, r.time + (air / speed * 0.6) as i64, r.from);
+        let ctx = Ctx { avoid: r.avoid.clone(), ..Ctx::new(r.profile, r.taste, r.time + (air / speed * 0.6) as i64, r.from) };
         let from = self.snap(r.from, &ctx, 1500.0, r.heading).ok_or(Err::NoWayStart)?;
         let to = self.snap(r.to, &ctx, 1500.0, None).ok_or(Err::NoWayEnd)?;
         let mut out = Routes { region: self.g.meta.id.clone(), ..Routes::default() };
@@ -977,7 +987,7 @@ impl Region {
         if !(300.0..=6.0 * 3600.0).contains(&r.dur_s) {
             return Err(Err::BadRequest);
         }
-        let ctx = Ctx::new(r.profile, r.taste, r.time + (r.dur_s * 0.6) as i64, r.from);
+        let ctx = Ctx { avoid: r.avoid.clone(), ..Ctx::new(r.profile, r.taste, r.time + (r.dur_s * 0.6) as i64, r.from) };
         let at = self.snap(r.from, &ctx, 1500.0, None).ok_or(Err::NoWayStart)?;
         let cap = r.dur_s as f32;
         let q = self.query(&ctx, &[at.edge], &r.live);
