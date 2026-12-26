@@ -6,7 +6,7 @@ use crate::format::Node;
 use crate::hours;
 use bytemuck::{Pod, Zeroable};
 use fst::{Automaton, IntoStreamer, Map, MapBuilder, Streamer};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::{io, path::Path, sync::LazyLock};
 #[cfg(not(target_arch = "wasm32"))]
 use std::fs::File;
@@ -119,7 +119,7 @@ pub fn kind(name: &str) -> u8 {
 /// Common trades without a category of their own, and how people ask for them (OSM value first).
 const TRADES: &[(&str, &str)] = &[
     ("shop=books", "buchhandlung buchladen bucher bookshop bookstore libreria llibreria librairie livraria boekhandel ksiegarnia kitapci"),
-    ("shop=hairdresser", "friseur frisor hairdresser barber peluqueria perruqueria coiffeur parrucchiere cabeleireiro kapper fryzjer kuafor berber"),
+    ("shop=hairdresser", "friseur friseursalon frisor hairdresser barber peluqueria perruqueria coiffeur parrucchiere cabeleireiro kapper fryzjer kuafor berber"),
     ("shop=hardware", "eisenwaren baumarkt hardware ferreteria quincaillerie ferramenta ferragens bouwmarkt hirdavatci"),
     ("shop=doityourself", "baumarkt ferreteria bricolaje bricolage doe-het-zelf"),
     ("shop=tobacco", "tabak tabakladen tobacco tobacconist estanco estanc tabac tabaccheria tabacaria tytoniowy tekel"),
@@ -127,11 +127,33 @@ const TRADES: &[(&str, &str)] = &[
     ("shop=shoes", "schuhe schuhladen shoes zapateria sabateria chaussures calzature sapataria schoenen obuwniczy ayakkabi"),
     ("shop=optician", "optiker optician optica opticien ottico oculista optyk gozlukcu"),
     ("shop=florist", "blumen blumenladen florist floristeria fleuriste fiorista florista bloemist kwiaciarnia cicekci"),
-    ("shop=butcher", "metzger metzgerei fleischer schlachter butcher carniceria carnisseria boucherie macelleria talho slager rzeznik kasap"),
+    ("shop=butcher", "metzger metzgerei fleischer fleischerei fleischhauer schlachter schlachterei butcher butchers carniceria carnicerias carnisseria charcuteria boucherie macelleria talho slager rzeznik kasap"),
     ("shop=greengrocer", "gemuseladen obsthandler greengrocer fruteria verduleria primeur fruttivendolo frutaria groenteboer warzywniak manav"),
     ("shop=chemist", "drogerie drogeriemarkt drogueria drogheria drogaria drogisterij drogeria"),
     ("shop=kiosk", "kiosk kiosco quiosco quiosc kiosque edicola quiosque bufe"),
     ("shop=laundry", "waschsalon wascherei laundry laundromat lavanderia bugaderia laverie lavandaria wasserette pralnia camasirhane"),
+    ("shop=electronics", "elektronik elektroladen elektronikladen electronics electronica electrodomesticos elettronica eletronica elektronica elektronika"),
+    ("shop=mobile_phone", "handy handyladen handyshop moviles telefonia telephonie telefoonwinkel"),
+    ("shop=furniture", "mobel mobelhaus furniture muebles mobles meubles mobili moveis meubels meble mobilya"),
+    ("shop=toys", "spielzeug spielwaren spielzeugladen toys jugueteria joguines jouets giocattoli brinquedos speelgoed zabawki oyuncakci"),
+    ("shop=pet", "tierhandlung zoohandlung tierbedarf petshop mascotas mascotes animalerie dierenwinkel zoologiczny petsop"),
+    ("shop=jewelry", "juwelier schmuck jewelry jeweller jeweler joyeria joieria bijouterie gioielleria joalharia jubiler kuyumcu"),
+    ("shop=stationery", "schreibwaren stationery papeleria papereria papeterie cartoleria papelaria papiernia kirtasiye"),
+    ("shop=seafood", "fischladen fischhandler fischgeschaft fishmonger pescaderia peixateria poissonnerie pescheria peixaria viswinkel rybny balikci"),
+    ("shop=alcohol", "getrankemarkt spirituosen liquor licoreria"),
+    ("shop=wine", "weinladen weinhandlung vinoteca bodega enoteca wijnwinkel sarapci"),
+    ("shop=gift", "geschenke geschenkeladen souvenirs gifts regalos regals cadeaux regali presentes cadeaus prezenty hediyelik"),
+    ("shop=beauty", "kosmetik kosmetikstudio nagelstudio beauty estetica cosmetica esthetique estetista schoonheidssalon kosmetyczka guzellik"),
+    ("shop=sports", "sportgeschaft sportladen deportes esports"),
+    ("shop=travel_agency", "reiseburo reisbureau"),
+    ("office=travel_agent", "reiseburo reisbureau"),
+    ("shop=car_repair", "autowerkstatt werkstatt garage mechanic taller tallers garagiste officina oficina autogarage warsztat tamirci"),
+    ("shop=tailor", "schneider schneiderei anderungsschneiderei tailor sastre modista tailleur sarto alfaiate kleermaker krawiec terzi"),
+    ("craft=tailor", "schneider schneiderei anderungsschneiderei tailor sastre modista tailleur sarto alfaiate kleermaker krawiec terzi"),
+    ("shop=locksmith", "schlusseldienst locksmith cerrajero cerrajeria manya serrurier serralheiro slotenmaker slusarz cilingir"),
+    ("craft=locksmith", "schlusseldienst locksmith cerrajero cerrajeria manya serrurier serralheiro slotenmaker slusarz cilingir"),
+    ("amenity=car_wash", "autowasche waschanlage waschstrasse lavadero rentacotxes autolavaggio autowasstraat myjnia"),
+    ("amenity=car_rental", "autovermietung mietwagen autonoleggio autoverhuur"),
     ("amenity=veterinary", "tierarzt veterinary vet veterinario veterinari veterinaire dierenarts weterynarz veteriner"),
 ];
 /// Word in normal form → OSM values.
@@ -199,6 +221,27 @@ const TYPE_WEIGHT: f32 = 0.35;
 const STOP: &str = "de del della la el els l d les los las lo dels en i y e a al s u der die das den dem des am an im in \
     zu zum zur und the of at to und auf bei vom von nahe nah nahes near nearby me cerca mi prop nr no n num numero \
     hausnummer nachste nachster nachstes nearest";
+
+/// What a whole sentence wraps around the thing itself: "Ich möchte eine Bäckerei in … suchen". Per language as in `KINDS`.
+/// Only used when the words as typed do not all fit, so that names made of them stay findable.
+static ASK: LazyLock<HashSet<String>> = LazyLock::new(|| {
+    words(
+        "ich wir mir uns mich mochte mochten will wollen wurde gern gerne suche suchen such finde finden find zeig zeige zeigen \
+        brauche brauchen wo ist sind gibt es gibts gebe kann konnen man bitte ein eine einen einem einer eines hier irgendwo der nahe umgebung \
+        gehen fahren kaufen bring bringe fuhre nach hin wohin mal eigentlich welche welcher welches gute guten gutes guter naheste \
+        i we us want would like need looking look for search show where is are there any can could please some a an with good get go take around here \
+        quiero queremos quisiera busco buscar busca encontrar encuentra necesito donde hay esta estan un una unos unas por favor para muestrame ir llevame aqui algun alguna \
+        vull busca cerco cercar trobar necessito hi ha son sisplau porta'm aqui \
+        je nous veux voudrais cherche chercher trouver trouve besoin ou est sont y a t il un une des du dans pres s'il vous plait montre moi aller ici \
+        voglio vorrei cerca cercare trovare trova bisogno dove sono c'e ci uno per favore mostrami andare qui vicino nel nella nei di \
+        quero queria procuro procurar encontre preciso onde fica ha um uma uns umas no na nos nas do da perto favor mostre \
+        ik wij wil graag zoek zoeken vind vinden waar zijn er een het van naar dichtbij alstublieft laat zien hier \
+        chce chcialbym chcialabym szukam szukac znajdz znalezc potrzebuje gdzie jest sa w we na blisko prosze pokaz jakis jakas tutaj \
+        istiyorum ariyorum ara bul bulmak nerede var mi bir icin lutfen goster bana yakin yakinda burada",
+    )
+    .into_iter()
+    .collect()
+});
 
 fn is_stop(w: &str) -> bool {
     STOP.split_ascii_whitespace().any(|s| s == w)
@@ -709,7 +752,30 @@ impl Search {
     }
 
     pub fn find(&self, req: &SearchReq) -> Vec<Hit> {
-        let mut q = words(&drop_range(&req.q));
+        let q = words(&drop_range(&req.q));
+        let typed = self.find_words(req, q.clone());
+        if typed.first().is_some_and(|h| !h.partial) {
+            return typed;
+        }
+        let mut thing: Vec<String> = q.iter().filter(|w| !ASK.contains(*w)).cloned().collect();
+        if thing.len() == q.len() {
+            return typed;
+        }
+        // The last word of the sentence may still be growing: "… suche".
+        let growing = thing.len() > 1 && thing.last() == q.last() && thing.last().is_some_and(|w| w.len() > 2 && ASK.iter().any(|a| a.starts_with(w)));
+        if thing.iter().all(|w| is_stop(w)) {
+            return typed;
+        }
+        let mut meant = self.find_words(req, thing.clone());
+        if growing && meant.first().is_none_or(|h| h.partial) {
+            thing.pop();
+            meant = self.find_words(req, thing);
+        }
+        // Not a sentence after all, just a name with such a word in it.
+        if meant.first().is_none_or(|h| h.partial) { typed } else { meant }
+    }
+
+    fn find_words(&self, req: &SearchReq, mut q: Vec<String>) -> Vec<Hit> {
         q.truncate(10);
         join_numbers(&mut q);
         let only_numbers = q.iter().all(|w| house_number(w).is_some());
@@ -1165,6 +1231,18 @@ mod tests {
     fn all(s: &Search, q: &str) -> Vec<Row> {
         let h = s.find(&SearchReq { q: q.into(), near: Some([38.84, 0.0]), limit: 5 });
         h.into_iter().map(|h| (h.name, h.kind, h.missing)).collect()
+    }
+
+    #[test]
+    fn whole_sentences_find_the_thing_asked_for() {
+        let s = Search::from_bytes(&raw().to_bytes()).unwrap();
+        let first = |q: &str| s.find(&SearchReq { q: q.into(), limit: 5, ..SearchReq::default() }).into_iter().next().map(|h| (h.name, h.partial));
+        let cafe = Some(("Café Müller".to_string(), false));
+        for q in ["Ich möchte ein Café in Denia suchen", "ich möchte ein Café in Denia suche", "where can I find a coffee shop in Dénia", "quiero buscar una cafetería en Dénia"] {
+            assert_eq!(first(q), cafe, "{q}");
+        }
+        assert_eq!(first("Bring mich nach Dénia").map(|h| h.0).as_deref(), Some("Dénia"));
+        assert!(first("ich suche").is_none_or(|h| h.0 != "Café Müller"));
     }
 
     #[test]
