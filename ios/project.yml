@@ -55,6 +55,9 @@ targets:
           Guidance: Guidance needs your precise location to say the next turn in time.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        # An AI server on the phone itself, over http; the code allows only loopback, as on Android.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
         # Trip links and destinations. The web page of a trip link needs a paid account to open the app.
         CFBundleURLTypes:
           - CFBundleURLName: io.github.norobb.longcut

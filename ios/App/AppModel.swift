@@ -8,6 +8,30 @@ struct Picked: Equatable {
     var ring: [LatLon] = []
 }
 
+/// The saved account; the UI tests may bring one that is only held in memory.
+private func firstAccount() -> AiAccount? {
+    if ProcessInfo.processInfo.environment["LONGCUT_AI"] != nil { return AiAccount(provider: .gemini, key: "test", model: "test") }
+    return KeyVault.ai.load()
+}
+
+/// The AI search's sources on this phone; a missing region or a silent web just means fewer hits.
+private func aiSources(_ core: Core, _ lang: String, _ online: Bool) -> AiSources {
+    var photon: (@Sendable (String, LatLon?, String?) async throws -> [Hit])? = nil
+    if online {
+        photon = { q, near, tag in
+            guard let bytes = try? await get(photonUrl(q, near, lang, limit: 10, tag: tag)) else { return [] }
+            return parsePhoton(bytes)
+        }
+    }
+    return AiSources(
+        search: { r in ((try? await core.search(r)) ?? []).map { $0.named() } },
+        places: { r in (try? await core.places(r)) ?? [] },
+        place: { id, time, tzS in try? await core.place(PlaceReq(id: id, time: time, tzS: tzS)) },
+        title: { $0.title },
+        photon: photon
+    )
+}
+
 @MainActor @Observable
 final class AppModel {
     let store = Store()
@@ -50,8 +74,12 @@ final class AppModel {
     @ObservationIgnored var mapCenter: LatLon?
     /// The hints of the home screen that were closed.
     private(set) var dismissed: Set<Notice> = UserDefaults.standard.bool(forKey: "hint") ? [.longPress] : []
-    /// The AI service's answer to a sentence in the search; nil until a key can be set up.
-    var searchAI: ((_ words: String) async throws -> (say: String, hits: [Hit]))? = nil
+    /// The account at the AI service and the TomTom key, from the Keychain.
+    private(set) var ai: AiAccount? = firstAccount()
+    private(set) var tomtom: String? = KeyVault.tomtom.loadText()
+    /// The last AI search; it outlives the page, so coming back to it costs nothing.
+    private(set) var aiFound: AiSearch?
+    @ObservationIgnored private var aiJob: Task<Void, Never>?
 
     private(set) var plan: Plan?
     /// The route whose stretches to push are highlighted; another route lets this lapse by itself.
@@ -324,7 +352,7 @@ final class AppModel {
         compute(Plan(to: hit))
     }
 
-    func roundTrip(_ min: Int) { compute(Plan(roundMin: min)) }
+    func roundTrip(_ min: Int, likes: Set<Like> = []) { compute(Plan(roundMin: min, likes: likes)) }
     private func change(_ make: (Plan) -> Plan) { if let plan, plan.received == nil { compute(make(plan)) } }
     func otherRounds() { change { $0.otherRound() } }
     func roundFor(_ min: Int) { change { $0.round(for: min) } }
@@ -454,33 +482,177 @@ final class AppModel {
 
     // MARK: Wish
 
-    /// The AI service's reading of a wish and the stops it chose; nil until a key can be set up.
-    var wayAI: ((_ words: String, _ plan: Plan) async throws -> (wish: Wish, stops: [Hit]))? = nil
-
     /// A wish in words about the planned way. Returns the string key of what to say, nil when it counts.
+    /// Only call it with the task still wanted: a cancelled one changes nothing.
     func wishWay(_ words: String) async -> String? {
         guard let asked = plan else { return nil }
         var stops: [Hit] = []
-        var ai: (() async throws -> Wish)? = nil
-        if let wayAI {
-            ai = {
-                let answer = try await wayAI(words, asked)
+        var ask: (() async throws -> Wish)? = nil
+        if let account = modelAccount {
+            ask = { [self] in
+                let answer = try await wayAI(account, words, asked)
                 stops = answer.stops
                 return answer.wish
             }
         }
         do {
-            let wish = try await understandWay(words, appLanguage, ai)
+            let wish = try await understandWay(words, appLanguage, ask)
             // Another way has been planned meanwhile: the answer is not about it.
-            guard let now = plan, now.to == asked.to, now.from == asked.from else { return nil }
+            guard !Task.isCancelled, let now = plan, now.to == asked.to, now.from == asked.from else { return nil }
             guard let wish else { return "way_wish_simple" }
             if wish.likes.isEmpty && stops.isEmpty && wish.profile == nil && wish.minutes == nil { return "way_wish_nothing" }
-            if let profile = wish.profile { update { $0.profile = profile } }
+            if let profile = wish.profile, now.received == nil { update { $0.profile = profile } }
             compute(now.wished(likes: wish.likes, via: stops, minutes: wish.minutes, now: Int(Date().timeIntervalSince1970)))
             return nil
         } catch {
-            return (error as? AiError)?.textKey ?? "way_wish_nothing"
+            return (error as? AiException)?.error.textKey ?? "way_wish_nothing"
         }
+    }
+
+    // MARK: AI
+
+    /// The account, once a model is chosen.
+    var modelAccount: AiAccount? {
+        guard let ai, !ai.model.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return ai
+    }
+
+    /// nil deletes. False: this build cannot use the Keychain, nothing is saved.
+    @discardableResult func saveAi(_ account: AiAccount?) -> Bool {
+        let done = account.map { KeyVault.ai.save($0) } ?? KeyVault.ai.delete()
+        if !done { return false }
+        ai = account
+        aiJob?.cancel()
+        aiFound = nil
+        return true
+    }
+
+    @discardableResult func saveTomtom(_ key: String?) -> Bool {
+        let done = key.map { KeyVault.tomtom.saveText($0) } ?? KeyVault.tomtom.delete()
+        if done { tomtom = key }
+        return done
+    }
+
+    /// The AI search, one at a time. The same text keeps its answer; `again` asks a failed one once more.
+    func searchAi(_ q: String, again: Bool, around middle: LatLon?) {
+        guard let account = modelAccount else { return }
+        if let found = aiFound, found.q == q, found.busy || found.error == nil || !again { return }
+        aiJob?.cancel()
+        aiFound = AiSearch(q: q, busy: true)
+        aiJob = Task {
+            let answer = await aiSearch(account, q, middle)
+            if let answer, !Task.isCancelled { aiFound = answer }
+        }
+    }
+
+    /// Another text in the field: a waiting request is no longer wanted.
+    func dropAi(_ q: String) {
+        guard let found = aiFound, found.busy, found.q != q else { return }
+        aiJob?.cancel()
+        aiFound = nil
+    }
+
+    /// nil when cancelled.
+    private func aiSearch(_ account: AiAccount, _ q: String, _ middle: LatLon?) async -> AiSearch? {
+        let from = location.at
+        let core = core
+        let lang = appLanguage
+        let metas = metas
+        do {
+            // Only the town goes out, never the street or the position.
+            var town = ""
+            if let from, let area = (try? await core.reverse(from))?.area {
+                town = (area.components(separatedBy: ",").last ?? "").trimmingCharacters(in: .whitespaces)
+            }
+            let understood = try await understand(account, q, metas.map(\.name), town, lang)
+            let now = Int(Date().timeIntervalSince1970)
+            let zone: @Sendable (LatLon) -> Int = { at in
+                zoneFor(metas.first { $0.covers(at) }?.country ?? "", at[1], .current).offset(at: now)
+            }
+            let hits = try await lookUp(understood, from, middle, now, zone, aiSources(core, lang, store.settings.onlineSearch))
+            return AiSearch(q: q, say: understood.say, hits: hits)
+        } catch {
+            guard let failed = error as? AiException else { return nil }
+            return AiSearch(q: q, error: failed.error)
+        }
+    }
+
+    /// The wish page: the service reads the wish, the map finds the destination and the stops.
+    func planWish(_ account: AiAccount, _ words: String) async throws -> WishReady {
+        let here = location.at
+        let core = core
+        var near: [Place] = []
+        if let here {
+            let now = Int(Date().timeIntervalSince1970)
+            near = try await around(here, now, zone(here).offset(at: now)) { try await core.places($0) }
+        }
+        let w = try await wish(account, words, places: near.map { Nearby(name: $0.title, kind: $0.kind) })
+        var place: Hit? = nil
+        if let d = w.destination {
+            let local = ((try? await core.search(SearchReq(q: d, near: here, limit: 1))) ?? []).map { $0.named() }
+            var web: Hit? = nil
+            if store.settings.onlineSearch && needsOnline(d, local) { web = await askOnline(d, here, appLanguage, local).hits.first?.hit }
+            place = web ?? local.first { !$0.partial }
+        }
+        try Task.checkCancellation()
+        var stops: [Int: Hit] = [:]
+        for n in w.via where near.indices.contains(n - 1) { stops[n] = near[n - 1].hit }
+        return WishReady(wish: w, place: place, stops: stops)
+    }
+
+    /// The understood wish is taken.
+    func confirmWish(_ ready: WishReady) {
+        let w = ready.wish
+        let via = w.via.compactMap { ready.stops[$0] }
+        if let profile = w.profile { update { $0.profile = profile } }
+        if let place = ready.place {
+            goTo(place, minutes: w.minutes, likes: w.likes, via: via)
+        } else if w.goal == .round {
+            path = []
+            if via.isEmpty, let minutes = w.minutes { roundTrip(minutes, likes: w.likes) } else { tour(via, minutes: w.minutes, likes: w.likes) }
+        }
+    }
+
+    /// A confirmed wish: destination, optionally with duration, stops and likes for this planning only.
+    func goTo(_ hit: Hit, minutes: Int?, likes: Set<Like>, via: [Hit] = []) {
+        remember(hit)
+        path = []
+        compute(Plan(to: hit, arriveBy: arrival(minutes), likes: likes, via: via))
+    }
+
+    /// A wish without a destination: over the stops back to the start.
+    func tour(_ via: [Hit], minutes: Int?, likes: Set<Like>) { compute(Plan(arriveBy: arrival(minutes), likes: likes, via: via)) }
+
+    private func arrival(_ minutes: Int?) -> Int? { minutes.map { Int(Date().timeIntervalSince1970) + $0 * 60 } }
+
+    /// The way wish for the service, with the places along the way to choose stops from.
+    private func wayAI(_ account: AiAccount, _ words: String, _ plan: Plan) async throws -> (wish: Wish, stops: [Hit]) {
+        let core = core
+        let from = plan.from?.at ?? plan.route?.line.first ?? location.at
+        // Along the direct way where there is one, else along the straight line.
+        var line: [LatLon] = []
+        if let from, let to = plan.to?.at, meters(from, to) >= 1 {
+            let direct = plan.routes.last?.line ?? []
+            line = direct.count > 1 ? direct : [from, to]
+        }
+        var places: [Place] = []
+        if let first = line.first {
+            let now = Int(Date().timeIntervalSince1970)
+            places = try await alongWay(line, now, zone(first).offset(at: now)) { try await core.places($0) }
+        }
+        let sent = places.map { p -> Nearby in
+            let at = along(line, p.at)
+            return Nearby(name: p.title, kind: p.kind, where_: "\(Int((at.share * 10).rounded()) * 10)% along, \(Int((at.offM / 100).rounded()) * 100) m off")
+        }
+        let answer = try await wish(account, words, places: sent, way: true)
+        let chosen = answer.via.compactMap { places.indices.contains($0 - 1) ? places[$0 - 1].hit : nil }
+        return (answer, line.isEmpty ? [] : fitVia(line, chosen))
+    }
+
+    /// A few sentences about a route, only on a tap.
+    func describeWay(_ route: Route) async throws -> String {
+        guard let account = modelAccount else { throw AiException(.model) }
+        return try await describe(account, route, profile, appLanguage)
     }
 
     // MARK: Guidance

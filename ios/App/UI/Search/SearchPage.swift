@@ -18,6 +18,12 @@ private struct NearKey: Equatable {
     var attempt: Int
 }
 
+/// What makes the AI search ask by itself.
+private struct AskKey: Equatable {
+    var q: String
+    var account: AiAccount?
+}
+
 private struct NearResult {
     var key: NearKey
     var places: [Place] = []
@@ -46,7 +52,6 @@ struct SearchPage: View {
     @State private var renameOpen = false
     @State private var entering: Task<Void, Never>? = nil
     @State private var focused = false
-    @State private var answer: (q: String, say: String, hits: [Hit])? = nil
     @FocusState private var typing: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.openURL) private var openURL
@@ -66,6 +71,7 @@ struct SearchPage: View {
             .task { await focus() }
             .task(id: SearchKey(q: query, attempt: attempt, online: online)) { await run() }
             .task(id: nearKey) { await loadNearby() }
+            .task(id: AskKey(q: asked, account: model.modelAccount)) { await askByItself() }
             .onAppear { recents = model.store.recents() }
             .onDisappear { entering?.cancel() }
             .onChange(of: model.searchText, initial: true) { takeLinkText() }
@@ -211,6 +217,11 @@ struct SearchPage: View {
                 if let s = matchSpots(q, names).first(where: { model.store.spots[$0] != nil }) { return tap(s) }
                 if let f = matchFavourites(q, model.store.favourites).first { return favourite(f) }
             }
+            // A sentence is never opened blindly: the AI reads it and the list shows what there is.
+            if model.modelAccount != nil && isSentence(q) {
+                typing = false
+                return askAi(again: true)
+            }
             var local = found
             if local?.q != q {
                 local = await model.search(q)
@@ -280,7 +291,8 @@ struct SearchPage: View {
             // Without a region and without the online search the page finds nothing.
             if noRegion { message(online ? nil : "search_no_region", "search_load_region") { model.open(.regions) } }
         } else {
-            aiSearch
+            aiBlock
+            keyHint
             if setting == nil { spotRows(matchSpots(query, names), matchFavourites(query, model.store.favourites)) }
             results
         }
@@ -318,19 +330,75 @@ struct SearchPage: View {
         }
     }
 
-    /// The AI search's slot: nothing shows until a key can be set up.
-    @ViewBuilder private var aiSearch: some View {
-        if let ask = model.searchAI, query.split(separator: " ").count >= 2 {
-            if let answer, answer.q == query {
-                note(answer.say)
-                hitRows(answer.hits)
-            } else {
-                PlainButton(action: {
-                    let q = query
-                    Task {
-                        if let found = try? await ask(q) { answer = (q: q, say: found.say, hits: found.hits) }
+    // MARK: AI
+
+    private var asked: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// Links and positions are never sent to a service.
+    private var typed: Bool { linkCode(asked) == nil && !isGeo(asked) }
+
+    /// Offered from two words on, asked by itself for a sentence once typing rests.
+    private func askByItself() async {
+        model.dropAi(asked)
+        if model.modelAccount == nil || !typed || !isSentence(asked) { return }
+        try? await Task.sleep(for: .milliseconds(700))
+        if !Task.isCancelled { askAi(again: false) }
+    }
+
+    private func askAi(again: Bool) { model.searchAi(asked, again: again, around: around) }
+
+    /// On top of the map's hits: the row that asks, the wait, what went wrong, or what the AI understood and the places.
+    @ViewBuilder private var aiBlock: some View {
+        if model.modelAccount != nil && typed && wordCount(asked) >= 2 {
+            let ai = model.aiFound?.q == asked ? model.aiFound : nil
+            if ai?.busy == true {
+                HStack(spacing: 12) {
+                    Waiting()
+                    Text(text("ai_waiting")).park(.subheadline, 600)
+                }
+                .padding(16)
+                .accessibilityElement(children: .combine)
+            } else if let ai, let hits = ai.hits {
+                note(ai.say)
+                if hits.isEmpty { note(text("search_ai_none")) }
+                hitRows(hits.map(\.hit)) { i in
+                    switch hits[i].open {
+                    case .open?: text("places_open")
+                    case .closed?: text("places_closed")
+                    default: nil
                     }
-                }) { Text(text("search_ai")) }
+                }
+                if found?.hits.isEmpty == false { note(text("search_ai_other")) }
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    if let error = ai?.error {
+                        Text(text(error.textKey)).park(.headline, 700).foregroundStyle(Sign.rowan.color).padding(.horizontal, 4)
+                    }
+                    PlainButton(action: {
+                        typing = false
+                        askAi(again: true)
+                    }) { Text(text("search_ai")).frame(maxWidth: .infinity) }
+                    .accessibilityIdentifier("search.ai")
+                }
+                .padding(.bottom, 8)
+            }
+        }
+    }
+
+    /// Says that whole sentences need a key, until it is closed.
+    @ViewBuilder private var keyHint: some View {
+        if model.modelAccount == nil && typed && !model.store.settings.aiSearchHintClosed && isSentence(asked) {
+            HStack(spacing: 4) {
+                Button { model.open(.keys) } label: {
+                    Text(text("search_ai_key"))
+                        .park(.subheadline, 700)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                        .padding(.horizontal, 4)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("search.aiKey")
+                IconTap(icon: "ic_close", label: "close") { model.update { $0.aiSearchHintClosed = true } }
             }
         }
     }
@@ -426,9 +494,9 @@ struct SearchPage: View {
 
     // MARK: Rows
 
-    private func hitRows(_ hits: [Hit], _ source: ((Int) -> String)? = nil) -> some View {
+    private func hitRows(_ hits: [Hit], _ source: ((Int) -> String?)? = nil) -> some View {
         ForEach(Array(hits.enumerated()), id: \.offset) { i, hit in
-            Button { pick(hit) } label: { hitRow(hit, source?(i)) }
+            Button { pick(hit) } label: { hitRow(hit, source.flatMap { $0(i) }) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("hit")
         }

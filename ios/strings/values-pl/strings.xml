@@ -7,4 +7,7 @@
     <string name="welcome_location_denied">Bez zgody. Wybierz start samodzielnie albo zezwól później w ustawieniach iPhone’a. Prowadzenie wymaga dokładnej lokalizacji.</string>
     <string name="welcome_notify_denied">Bez zgody. Skręty zobaczysz tylko przy otwartej aplikacji. Zmienisz to w ustawieniach iPhone’a.</string>
     <string name="location_precise_why">Prowadzenie potrzebuje twojej dokładnej lokalizacji, aby na czas zapowiedzieć następny skręt.</string>
+    <string name="ai_save_failed">Ta aplikacja nie może przechowywać kluczy na tym iPhonie, nic nie zapisano.</string>
+    <string name="speech_denied">Longcut nie może używać mikrofonu lub rozpoznawania mowy. Zezwól na oba w ustawieniach iPhone’a.</string>
+    <string name="speech_failed">Wprowadzanie głosowe jest teraz niedostępne.</string>
 </resources>

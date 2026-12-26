@@ -7,4 +7,7 @@
     <string name="welcome_location_denied">Niet toegestaan. Kies zelf je startpunt of sta het later toe in de iPhone-instellingen. Begeleiding vraagt precieze locatie.</string>
     <string name="welcome_notify_denied">Niet toegestaan. Je ziet afslagen alleen met de app open. Wijzig dit in de iPhone-instellingen.</string>
     <string name="location_precise_why">De begeleiding heeft je exacte locatie nodig om de volgende afslag op tijd te noemen.</string>
+    <string name="ai_save_failed">Deze app kan op deze iPhone geen sleutels bewaren, er is niets opgeslagen.</string>
+    <string name="speech_denied">Longcut mag de microfoon of spraakherkenning niet gebruiken. Sta beide toe in de iPhone-instellingen.</string>
+    <string name="speech_failed">Spraakinvoer is nu niet beschikbaar.</string>
 </resources>

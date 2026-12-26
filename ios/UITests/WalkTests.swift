@@ -100,8 +100,8 @@ final class WalkTests: XCTestCase {
         XCTAssert(turn.waitForExistence(timeout: 20), "guidance did not start")
         // A few steps, so that fixes arrive; over 100 m in all, so that the way is kept.
         for i in 1...4 {
-            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.0003 * Double(i), longitude: start.longitude - 0.000125 * Double(i)))
-            sleep(2)
+            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.0003 * Double(i), longitude: start.longitude - 0.000125 * Double(i)), speed: 12)
+            sleep(3)
         }
         sleep(4)
         shot(app, "\(tag)-6-guidance")
@@ -153,13 +153,48 @@ final class WalkTests: XCTestCase {
         XCTAssert(app.buttons["round.menu"].waitForNonExistence(timeout: 20), "the core still holds the region")
         sleep(3)
         shot(app, "\(tag)-8-deleted-large-text")
+
+        if tag == "light-en" { aiPages(app) }
+    }
+
+    /// The keys page, reached from the hint of the search, and the wish page, reached from the home screen.
+    private func aiPages(_ app: XCUIApplication) {
+        app.terminate()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let open = app.buttons["search.open"]
+        XCTAssert(open.waitForExistence(timeout: 60))
+        open.tap()
+        let search = app.textFields["search"]
+        XCTAssert(search.waitForExistence(timeout: 20), "no search page")
+        search.tap()
+        search.typeText("where can I get coffee")
+        let hint = app.buttons["search.aiKey"]
+        XCTAssert(hint.waitForExistence(timeout: 20), "no hint about a key")
+        hint.tap()
+        XCTAssert(app.buttons["keys.openrouter"].waitForExistence(timeout: 20), "no keys page")
+        sleep(1)
+        shot(app, "light-en-9a-keys")
+
+        // An account held in memory only, so that the home screen offers the wish.
+        app.terminate()
+        app.launchEnvironment["LONGCUT_AI"] = "1"
+        app.launch()
+        let wish = app.buttons["wish.open"]
+        XCTAssert(wish.waitForExistence(timeout: 60), "no wish on the home screen")
+        wish.tap()
+        XCTAssert(app.descendants(matching: .any)["wish.words"].waitForExistence(timeout: 20), "no wish page")
+        sleep(1)
+        shot(app, "light-en-9b-wish")
     }
 
     /// The system back button of a full page.
     private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
-    private func move(to at: CLLocationCoordinate2D) {
-        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: at.latitude, longitude: at.longitude))
+    /// With a speed also a course down Broadway, as a phone under way reports it: only then the map turns.
+    private func move(to at: CLLocationCoordinate2D, speed: Double = -1) {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(
+            coordinate: at, altitude: 10, horizontalAccuracy: 5, verticalAccuracy: 5, course: speed < 0 ? -1 : 197, speed: speed, timestamp: Date()))
     }
 
     private func allowLocation() {

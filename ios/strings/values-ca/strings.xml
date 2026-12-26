@@ -7,4 +7,7 @@
     <string name="welcome_location_denied">No permesa. Tria tu la sortida o permet-la després a la configuració de l’iPhone. El guiatge necessita ubicació precisa.</string>
     <string name="welcome_notify_denied">No permeses. Només veuràs els girs amb l’app oberta. Ho pots canviar a la configuració de l’iPhone.</string>
     <string name="location_precise_why">El guiatge necessita la teva ubicació precisa per avisar del gir següent a temps.</string>
+    <string name="ai_save_failed">Aquesta app no pot desar claus en aquest iPhone, així que no s’ha desat res.</string>
+    <string name="speech_denied">Longcut no pot fer servir el micròfon o el reconeixement de veu. Permet tots dos a la configuració de l’iPhone.</string>
+    <string name="speech_failed">L’entrada per veu no està disponible ara.</string>
 </resources>

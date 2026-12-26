@@ -3771,6 +3771,71 @@
     }
    }
   },
+  "ai_save_failed": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Aquesta app no pot desar claus en aquest iPhone, així que no s’ha desat res."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Diese App kann auf diesem iPhone keine Schlüssel speichern, es wurde nichts gesichert."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "This app cannot store keys on this iPhone, so nothing was saved."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Esta app no puede guardar claves en este iPhone, así que no se ha guardado nada."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Cette app ne peut pas conserver de clés sur cet iPhone, rien n’a été enregistré."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Questa app non può salvare chiavi su questo iPhone, quindi non è stato salvato nulla."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Deze app kan op deze iPhone geen sleutels bewaren, er is niets opgeslagen."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Ta aplikacja nie może przechowywać kluczy na tym iPhonie, nic nie zapisano."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Esta app não consegue guardar chaves neste iPhone, por isso nada foi guardado."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Bu uygulama bu iPhone’da anahtar saklayamıyor, hiçbir şey kaydedilmedi."
+     }
+    }
+   }
+  },
   "ai_saved": {
    "extractionState": "manual",
    "localizations": {
@@ -46007,6 +46072,136 @@
      "stringUnit": {
       "state": "translated",
       "value": "Konuş"
+     }
+    }
+   }
+  },
+  "speech_denied": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut no pot fer servir el micròfon o el reconeixement de veu. Permet tots dos a la configuració de l’iPhone."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut darf Mikrofon oder Spracherkennung nicht nutzen. Erlaube beides in den iPhone-Einstellungen."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut may not use the microphone or speech recognition. Allow both in the iPhone settings."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut no puede usar el micrófono o el reconocimiento de voz. Permite ambos en los ajustes del iPhone."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut ne peut pas utiliser le micro ou la reconnaissance vocale. Autorise les deux dans les réglages de l’iPhone."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut non può usare il microfono o il riconoscimento vocale. Consenti entrambi nelle impostazioni dell’iPhone."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut mag de microfoon of spraakherkenning niet gebruiken. Sta beide toe in de iPhone-instellingen."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut nie może używać mikrofonu lub rozpoznawania mowy. Zezwól na oba w ustawieniach iPhone’a."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "A Longcut não pode usar o microfone ou o reconhecimento de voz. Permite ambos nas definições do iPhone."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Longcut mikrofonu veya konuşma tanımayı kullanamıyor. İkisine de iPhone ayarlarından izin ver."
+     }
+    }
+   }
+  },
+  "speech_failed": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "L’entrada per veu no està disponible ara."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Die Spracheingabe geht gerade nicht."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Voice input is not available right now."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "La entrada por voz no está disponible ahora."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "La saisie vocale n’est pas disponible pour le moment."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "L’inserimento vocale non è disponibile ora."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Spraakinvoer is nu niet beschikbaar."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Wprowadzanie głosowe jest teraz niedostępne."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "A entrada por voz não está disponível agora."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Sesle giriş şu anda kullanılamıyor."
      }
     }
    }

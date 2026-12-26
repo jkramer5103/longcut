@@ -1,5 +1,4 @@
-// WayWishTest of the Android app. The cases about places along the way and about reading the
-// answer of an AI service come with the AI features.
+// WayWishTest of the Android app.
 import XCTest
 @testable import Longcut
 
@@ -37,7 +36,7 @@ final class WayWishTests: XCTestCase {
     }
 
     func testFallsBackToTheSimpleWords() async throws {
-        let broken: () async throws -> Wish = { throw AiError.net }
+        let broken: () async throws -> Wish = { throw AiException(.net) }
         let first = try await understandWay("am Meer", "de", broken)
         XCTAssertEqual(first?.likes, [.sea])
         let second = try await understandWay("am Meer", "de", nil)
@@ -48,7 +47,26 @@ final class WayWishTests: XCTestCase {
             _ = try await understandWay("überrasch mich", "de", broken)
             XCTFail("the error of the service is lost")
         } catch {
-            XCTAssertEqual(error as? AiError, .net)
+            XCTAssertEqual((error as? AiException)?.error, .net)
         }
+    }
+
+    func testPlacesAlongTheWayInOrder() async throws {
+        let line: [LatLon] = [[38.0, 0.0], [38.0, 0.08]]
+        func place(_ name: String, _ lat: Double, _ lon: Double) -> Place { Place(id: name, name: name, kind: "beach", at: [lat, lon]) }
+        // Too far off, right at the start, behind it, without a name: all left out.
+        let beaches = [place("Late", 38.002, 0.06), place("Early", 37.998, 0.02), place("Far", 38.1, 0.04), place("Door", 38.0, 0.0005),
+                       place("Behind", 38.0, -0.005), place("", 38.0, 0.04)]
+        let found = try await alongWay(line, 0, 0) { r in
+            XCTAssertEqual(r.bbox?.count, 4)
+            return r.cat == "beach" ? beaches : []
+        }
+        XCTAssertEqual(found.map(\.name), ["Early", "Late"])
+    }
+
+    func testWayAnswersTakeTenStops() throws {
+        let answer = #"{"profile":"unknown","minutes":0,"destination":"","likes":["sea"],"via":[1,2,3,4,5,6,7]}"#
+        XCTAssertThrowsError(try parseWish(answer, places: 9))
+        XCTAssertEqual(try parseWish(answer, places: 9, maxVia: 10).via.count, 7)
     }
 }

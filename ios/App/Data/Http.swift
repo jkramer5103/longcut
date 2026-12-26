@@ -88,7 +88,7 @@ func get(_ url: String, max: Int = 512 * 1024) async throws -> Data? {
 typealias Send = @Sendable (URLRequest) async throws -> Int
 
 #if !canImport(FoundationNetworking)
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+final class NoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
                     newRequest request: URLRequest) async -> URLRequest? { nil }
 }

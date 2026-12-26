@@ -7,4 +7,7 @@
     <string name="welcome_location_denied">Não permitida. Escolhe a partida, ou permite depois nas definições do iPhone. A navegação precisa da localização exata.</string>
     <string name="welcome_notify_denied">Não permitidas. Só verás as curvas com a app aberta. Podes mudar isto nas definições do iPhone.</string>
     <string name="location_precise_why">A orientação precisa da tua localização exata para anunciar a próxima viragem a tempo.</string>
+    <string name="ai_save_failed">Esta app não consegue guardar chaves neste iPhone, por isso nada foi guardado.</string>
+    <string name="speech_denied">A Longcut não pode usar o microfone ou o reconhecimento de voz. Permite ambos nas definições do iPhone.</string>
+    <string name="speech_failed">A entrada por voz não está disponível agora.</string>
 </resources>

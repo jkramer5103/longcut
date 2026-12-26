@@ -16,6 +16,8 @@ enum Page: Hashable {
     case place(id: String = "", hit: Hit? = nil)
     case drive
     case keys
+    /// One service of the keys page.
+    case keyService(Service)
     case wish
     case egg
     case space

@@ -7,4 +7,7 @@
     <string name="welcome_location_denied">Non consentita. Scegli tu la partenza, o consentila dopo nelle impostazioni dell’iPhone. La guida richiede la posizione precisa.</string>
     <string name="welcome_notify_denied">Non consentite. Le svolte si vedono solo con l’app aperta. Puoi cambiarlo nelle impostazioni dell’iPhone.</string>
     <string name="location_precise_why">La guida ha bisogno della tua posizione esatta per indicare in tempo la prossima svolta.</string>
+    <string name="ai_save_failed">Questa app non può salvare chiavi su questo iPhone, quindi non è stato salvato nulla.</string>
+    <string name="speech_denied">Longcut non può usare il microfono o il riconoscimento vocale. Consenti entrambi nelle impostazioni dell’iPhone.</string>
+    <string name="speech_failed">L’inserimento vocale non è disponibile ora.</string>
 </resources>

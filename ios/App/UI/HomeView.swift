@@ -65,9 +65,16 @@ struct HomeView: View {
     private var top: some View {
         VStack(spacing: 12) {
             spotRow
+            if model.ai != nil { wishButton }
             noticeBar
         }
         .padding(.bottom, 2)
+    }
+
+    private var wishButton: some View {
+        PlainButton(action: { model.open(.wish) }) { Text(text("ai_wish_title")).frame(maxWidth: .infinity) }
+            .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
+            .accessibilityIdentifier("wish.open")
     }
 
     // MARK: Saved places

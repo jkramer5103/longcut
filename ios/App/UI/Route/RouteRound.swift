@@ -64,6 +64,7 @@ struct RoundBody: View {
             sun(route)
             Warnings(route: route, pushShown: model.pushShown == route, showPush: showPush)
             Details(route: route, round: true)
+            if model.modelAccount != nil { DescribeWay(model: model, route: route).id(plan.picked) }
         }
     }
 

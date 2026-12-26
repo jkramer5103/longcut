@@ -9,6 +9,15 @@ struct KeyVault: Sendable {
     let name: String
 
     static let tomtom = KeyVault(name: "tomtom")
+    static let ai = KeyVault(name: "ai")
+
+    @discardableResult func save(_ account: AiAccount) -> Bool {
+        guard let data = try? JSONEncoder().encode(account) else { return false }
+        return saveText(String(decoding: data, as: UTF8.self))
+    }
+
+    /// nil when nothing is saved or it cannot be read any more.
+    func load() -> AiAccount? { loadText().flatMap { try? JSONDecoder().decode(AiAccount.self, from: Data($0.utf8)) } }
 
     private var query: [String: Any] {
         [kSecClass as String: kSecClassGenericPassword,

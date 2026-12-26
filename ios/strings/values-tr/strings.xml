@@ -7,4 +7,7 @@
     <string name="welcome_location_denied">İzin yok. Başlangıcı kendin seç ya da sonra iPhone ayarlarından izin ver. Yönlendirme kesin konum ister.</string>
     <string name="welcome_notify_denied">İzin yok. Dönüşleri yalnızca uygulama açıkken görürsün. iPhone ayarlarından değiştirebilirsin.</string>
     <string name="location_precise_why">Yol tarifinin bir sonraki dönüşü zamanında söyleyebilmesi için kesin konumun gerekiyor.</string>
+    <string name="ai_save_failed">Bu uygulama bu iPhone’da anahtar saklayamıyor, hiçbir şey kaydedilmedi.</string>
+    <string name="speech_denied">Longcut mikrofonu veya konuşma tanımayı kullanamıyor. İkisine de iPhone ayarlarından izin ver.</string>
+    <string name="speech_failed">Sesle giriş şu anda kullanılamıyor.</string>
 </resources>

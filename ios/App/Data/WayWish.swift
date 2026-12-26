@@ -1,22 +1,6 @@
 // A wish in words about a planned way, the twin of data/WayWish.kt.
 import Foundation
 
-/// The wish of data/Ai.kt; the service that fills it comes with the AI features.
-struct Wish: Equatable, Sendable {
-    var profile: Profile? = nil
-    var minutes: Int? = nil
-    var destination: String? = nil
-    var likes: Set<Like> = []
-    /// Numbers of the places sent along, from 1.
-    var via: [Int] = []
-}
-
-/// Carries no answer text on purpose: error messages can mirror the key.
-enum AiError: String, Error {
-    case address, net, busy, key, limit, model, refused, cut, answer
-    var textKey: String { "ai_err_\(rawValue)" }
-}
-
 /// Where a point lies beside a way: `share` of the way's length from its start, `offM` to the side.
 struct Along: Equatable {
     let share: Double
@@ -155,8 +139,8 @@ func understandWay(_ words: String, _ language: String, _ ai: (() async throws -
     let found = likesIn(words, language)
     let simple: Wish? = found.isEmpty ? nil : Wish(likes: found)
     guard let ai else { return simple }
-    do { return try await ai() } catch {
+    do { return try await ai() } catch let e as AiException {
         if let simple { return simple }
-        throw error
+        throw e
     }
 }

@@ -1,5 +1,5 @@
 // "How do you want to go?": a wish in words for the planned way, and what of it now counts.
-// The twin of ui/route/WayWish.kt; voice input comes with the other voice features.
+// The twin of ui/route/WayWish.kt.
 import SwiftUI
 
 struct WayWishRow: View {
@@ -10,6 +10,7 @@ struct WayWishRow: View {
     @State private var words = ""
     @State private var busy = false
     @State private var said: String? = nil
+    @State private var job: Task<Void, Never>? = nil
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -34,10 +35,12 @@ struct WayWishRow: View {
         busy = true
         said = nil
         let asked = words
-        Task {
-            said = await model.wishWay(asked)
+        job = Task {
+            let answer = await model.wishWay(asked)
             busy = false
-            if said == nil {
+            if Task.isCancelled { return }
+            said = answer
+            if answer == nil {
                 words = ""
                 show(false)
             }
@@ -65,9 +68,13 @@ struct WayWishRow: View {
                 SpeechButton { words = $0 }
             }
             // What went wrong stands above the buttons: below them it would end up under the keyboard.
-            if let said { Text(text(said)).park(.subheadline, 700) }
+            if let said {
+                Text(text(said)).park(.subheadline, 700)
+            } else if let account = model.modelAccount, let service = Service.allCases.first(where: { $0.holds(account) }) {
+                Text(text("way_wish_sends", text(service.title))).park(.footnote).foregroundStyle(Sign.post.color)
+            }
             if busy {
-                Waiting()
+                AiWaiting { job?.cancel(); busy = false }
             } else {
                 HStack(spacing: 8) {
                     PlainButton(action: send) { Text(text("ai_wish_send")) }.disabled(blank)
