@@ -2,7 +2,12 @@
 // MapLibre und PMTiles liegen als klassische Skripte in vendor/.
 const maplibre = window.maplibregl;
 const protocol = new window.pmtiles.Protocol();
-maplibre.addProtocol('pmtiles', protocol.tile);
+// Tiles fetched ahead stay in memory, so a dead spot does not blank the map.
+const kept = new Map();
+maplibre.addProtocol('pmtiles', async (params, abort) => {
+  const hit = kept.get(params.url);
+  return hit ? { data: hit.slice(0) } : protocol.tile(params, abort);
+});
 maplibre.addProtocol('local', async () => ({ data: new ArrayBuffer(0) }));
 
 const url = (p) => new URL(p, document.baseURI).href;
@@ -14,7 +19,8 @@ function mix(a, b, t) {
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
-function style(lang, extrude) {
+/** `tiles`: URL of the PMTiles file; without one only the route on plain ground. */
+function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const [land, ink, water, moss, post, blaze] = ['--ground', '--ink', '--water', '--moss', '--post', '--blaze'].map(token);
   const on = (t) => mix(land, ink, t);
@@ -45,12 +51,12 @@ function style(lang, extrude) {
     ...[[11, 0.6], [15, 1], [18, 1.8]].flatMap(([z, k]) => [z, ['*', k, ['+', plus, ['interpolate', ['linear'], ['get', 'b'], 20, 0, 45, 2.5, 80, 7]]]])];
   const small = ['all', kind('minor_road', 'other'), ['!', ['in', ['coalesce', ['get', 'kind_detail'], ''], ['literal', ['service', 'alley', 'driveway', 'parking_aisle']]]]];
 
-  return {
+  const spec = {
     version: 8,
     // Keine Glyphendateien: die leere Antwort lässt MapLibre die Zeichen selbst rendern.
     glyphs: 'local://{fontstack}/{range}',
     sources: {
-      map: { type: 'vector', url: 'pmtiles://' + url('data/new-york/map.pmtiles'), attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps' },
+      map: { type: 'vector', url: 'pmtiles://' + url(tiles ?? ''), attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps' },
       routes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
     },
     layers: [
@@ -80,6 +86,25 @@ function style(lang, extrude) {
       label('l-town', 'places', kind('locality'), 16, ink, 8, 'National Park Bold'),
     ],
   };
+  if (!tiles) {
+    delete spec.sources.map;
+    spec.layers = spec.layers.filter((l) => l.source !== 'map');
+  }
+  return spec;
+}
+
+/** Loads tiles (`z/x/y`) of a PMTiles file into memory, a few at a time. */
+export async function keep(tiles, keys) {
+  const todo = keys.map((k) => `pmtiles://${url(tiles)}/${k}`).filter((u) => !kept.has(u));
+  const next = async () => {
+    for (let u = todo.shift(); u; u = todo.shift()) {
+      try {
+        const { data } = await protocol.tile({ url: u }, new AbortController());
+        if (data) kept.set(u, data.slice().buffer);
+      } catch { /* offline: the map asks again itself */ }
+    }
+  };
+  await Promise.all(Array.from({ length: 4 }, next));
 }
 
 const line = (coords, props) => ({ type: 'Feature', properties: props, geometry: { type: 'LineString', coordinates: coords.map(([a, b]) => [b, a]) } });
@@ -104,17 +129,20 @@ export function bounds(points) {
 }
 
 /** Karte, die sofort steht und bei Farbschema- oder Sprachwechsel ihren Stil neu lädt. */
-export function createMap(el, { view, box, lang, interactive = true, locale, onSelect, extrude = false }) {
-  const [s, w, n, e] = box;
+export function createMap(el, { view, box, lang, interactive = true, locale, onSelect, extrude = false, tiles, cooperative = interactive }) {
+  const [s, w, n, e] = box ?? [];
   const map = new maplibre.Map({
-    container: el, style: style(lang, extrude), bounds: view, fitBoundsOptions: { padding: 64 },
-    maxBounds: [[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]], interactive, cooperativeGestures: interactive,
+    container: el, style: style(lang, extrude, tiles), bounds: view, fitBoundsOptions: { padding: 64 },
+    maxBounds: box && [[w - 0.03, s - 0.02], [e + 0.03, n + 0.02]], interactive, cooperativeGestures: cooperative,
     attributionControl: { compact: true }, locale, dragRotate: false, pitchWithRotate: false, touchPitch: false,
   });
+  // The credit shows for a moment, then folds into its button.
+  setTimeout(() => el.querySelector('.maplibregl-compact-show')?.classList.remove('maplibregl-compact-show'), 5000);
   let data = null, currentLang = lang;
   const put = () => data && map.getSource('routes')?.setData(data);
   map.on('style.load', put);
-  const restyle = (l = currentLang) => { currentLang = l; map.setStyle(style(l, extrude), { diff: false }); };
+  const restyle = (l = currentLang) => { currentLang = l; map.setStyle(style(l, extrude, tiles), { diff: false }); };
+  const setTiles = (next) => { if (next !== tiles) { tiles = next; restyle(); } };
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => restyle());
   if (interactive) {
     map.addControl(new maplibre.NavigationControl({ showCompass: false }), 'top-right');
@@ -123,7 +151,7 @@ export function createMap(el, { view, box, lang, interactive = true, locale, onS
   if (onSelect) {
     map.on('click', 'r-other', (ev) => { ev.preventDefault(); onSelect(ev.features[0].properties.kind); });
   }
-  return { map, show(routes, selected) { data = routeData(routes, selected); put(); }, restyle };
+  return { map, show(routes, selected) { data = routeData(routes, selected); put(); }, restyle, setTiles };
 }
 
 /** Laufender Punkt ohne Bedienung. */
@@ -157,5 +185,5 @@ export function marker(map, kind, at, onMove, onDrag) {
     wait = setTimeout(report, 350);
   });
   el.addEventListener('click', (ev) => ev.stopPropagation());
-  return { el, set: (p) => m.setLngLat([p[1], p[0]]) };
+  return { el, set: (p) => m.setLngLat([p[1], p[0]]), remove: () => m.remove() };
 }

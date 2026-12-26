@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Longcut navigator</title>
+  <meta name="description" content="Open a shared Longcut trip and be guided the same way, in the browser.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#EDF0EA" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#111412" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="../brand/icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="../vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="go.css">
+</head>
+<body class="go">
+  <header class="mast wrap">
+    <a class="brand" href="../">
+      <picture><source srcset="../brand/mark-dark.svg" media="(prefers-color-scheme: dark)"><img src="../brand/mark.svg" alt="" width="40" height="40"></picture>
+      Longcut
+    </a>
+    <fieldset class="seg lang">
+      <legend class="sr">Language / Sprache</legend>
+      <label><input type="radio" name="lang" value="en" checked><span lang="en">EN</span></label>
+      <label><input type="radio" name="lang" value="de"><span lang="de">DE</span></label>
+    </fieldset>
+  </header>
+
+  <div id="map" class="map" role="region" aria-label="Map" data-de-aria-label="Karte"></div>
+
+  <main id="main">
+    <noscript><p>The navigator needs JavaScript.</p></noscript>
+    <p class="note" id="offline" role="status" hidden></p>
+    <p class="note" id="message" role="alert" hidden></p>
+    <div class="note row" id="resume" hidden>
+      <p id="resume-text"></p>
+      <button type="button" class="btn solid" id="resume-go" data-de="Weiter">Continue</button>
+      <button type="button" class="btn" id="resume-drop" data-de="Verwerfen">Discard</button>
+    </div>
+
+    <section id="broken" hidden>
+      <h1 tabindex="-1" data-de="Dieser Link ist beschädigt.">This link is damaged.</h1>
+      <p data-de="Er ist abgeschnitten oder stammt aus einer neueren Version von Longcut. Lass ihn dir noch einmal schicken.">It was cut off, or comes from a newer version of Longcut. Ask for it again.</p>
+      <p><a class="btn solid" href="#" data-de="Selbst einen Weg planen">Plan a way instead</a></p>
+    </section>
+
+    <section id="trip" hidden>
+      <h1 id="trip-title" tabindex="-1"></h1>
+      <p class="sum"><strong id="trip-time"></strong> <span id="trip-len"></span></p>
+      <p id="trip-why"></p>
+      <ul id="trip-warn"></ul>
+    </section>
+
+    <section id="plan" hidden>
+      <h1 tabindex="-1" data-de="Wohin?">Where to?</h1>
+      <div class="row">
+        <label class="sr" for="region">Region</label>
+        <select id="region"></select>
+        <button type="button" class="btn" id="near" data-de="In meiner Nähe">Nearest to me</button>
+      </div>
+      <div class="row">
+        <button type="button" class="btn solid" id="load" hidden></button>
+        <progress id="progress" max="1" value="0" aria-label="Download" hidden></progress>
+        <p id="load-state" role="status"></p>
+      </div>
+      <form id="form">
+        <fieldset id="fields" disabled>
+          <fieldset class="seg">
+            <legend class="sr" data-de="Art der Tour">Kind of trip</legend>
+            <label><input type="radio" name="mode" value="ab" checked><span data-de="Zu einem Ziel">To a place</span></label>
+            <label><input type="radio" name="mode" value="round"><span data-de="Rundweg">Round trip</span></label>
+          </fieldset>
+          <fieldset class="seg">
+            <legend class="sr" data-de="Unterwegs">Travelling</legend>
+            <label><input type="radio" name="profile" value="foot" checked><span data-de="Zu Fuß">Walk</span></label>
+            <label><input type="radio" name="profile" value="bike"><span data-de="Rad">Bike</span></label>
+            <label><input type="radio" name="profile" value="scooter"><span>Scooter</span></label>
+            <label><input type="radio" name="profile" value="car"><span data-de="Auto">Car</span></label>
+          </fieldset>
+          <label for="from" data-de="Start">Start</label>
+          <div class="row">
+            <input type="search" id="from" autocomplete="off" enterkeyhint="search">
+            <button type="button" class="btn" id="here" data-de="Mein Standort">My position</button>
+          </div>
+          <div id="to-row">
+            <label for="to" data-de="Ziel">Destination</label>
+            <input type="search" id="to" autocomplete="off" enterkeyhint="search">
+          </div>
+          <div class="row" id="round-row" hidden>
+            <label for="dur" data-de="Dauer">Duration</label>
+            <select id="dur">
+              <option value="1800">30 min</option><option value="3600" selected>1 h</option><option value="5400">1 h 30</option>
+              <option value="7200">2 h</option><option value="10800">3 h</option>
+            </select>
+            <button type="button" class="btn" id="another" data-de="Anderer Vorschlag">Another one</button>
+          </div>
+          <ul id="hits" class="hits" aria-live="polite"></ul>
+          <button type="submit" class="sr" tabindex="-1" data-de="Suchen">Search</button>
+          <p class="quiet" data-de="Oder tippe auf die Karte.">Or tap the map.</p>
+        </fieldset>
+      </form>
+      <p id="plan-state" role="status"></p>
+      <div class="post" id="post" hidden>
+        <svg class="pole" aria-hidden="true" viewBox="0 0 24 300" preserveAspectRatio="none"><rect x="5" y="6" width="14" height="294" rx="2"/><path d="M3 10 12 0l9 10z"/></svg>
+        <fieldset id="plates"><legend class="sr" data-de="Welcher Weg">Which way</legend></fieldset>
+      </div>
+    </section>
+
+    <div id="actions" class="actions" hidden>
+      <button type="button" class="btn solid" id="go" data-de="Hier losgehen">Start here</button>
+      <a class="btn" id="app-link" hidden data-de="In der App öffnen">Open in the app</a>
+      <button type="button" class="btn" id="share" data-de="Teilen">Share</button>
+    </div>
+    <p id="share-state" role="status"></p>
+    <input type="text" id="link" readonly hidden aria-label="Link">
+    <p id="own" hidden><a href="#" data-de="Selbst einen Weg planen">Plan your own way</a></p>
+    <footer class="quiet">
+      <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="../licenses/ODbL-1.0.txt">ODbL 1.0</a>. <a id="sources" hidden data-de="Quellen dieser Region">Sources of this region</a> <a id="report" href="https://github.com/norobb/longcut/issues/new?template=bug.yml" data-de="Problem melden">Report a problem</a></p>
+    </footer>
+  </main>
+
+  <div id="guide" hidden>
+    <div class="turn-sign" id="sign">
+      <svg viewBox="0 0 360 180" aria-hidden="true"><path id="turn-shape"/></svg>
+      <p>
+        <span class="g-top"><svg id="g-arrow" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 2l7 9h-4.5v11h-5V11H5z"/></svg><strong id="g-dist"></strong></span>
+        <span id="g-what"></span><small id="g-name"></small>
+      </p>
+    </div>
+    <div class="dock" id="dock">
+      <p class="note" id="g-note" role="status" hidden></p>
+      <div class="note row" id="g-told" hidden>
+        <p data-de="Lass diese Seite offen und den Bildschirm an. Ein Browser hält GPS an, sobald die Seite verdeckt oder das Telefon gesperrt ist.">Keep this page open and the screen on. A browser stops GPS when the page is hidden or the phone is locked.</p>
+        <button type="button" class="btn" id="g-ok">OK</button>
+      </div>
+      <p class="sum"><strong id="g-time"></strong> <span id="g-rest"></span></p>
+      <div class="row">
+        <button type="button" class="btn solid" id="g-offer" hidden></button>
+        <button type="button" class="btn" id="g-centre" hidden data-de="Zentrieren">Centre map</button>
+        <button type="button" class="btn" id="g-mute"></button>
+        <button type="button" class="btn" id="g-end"></button>
+      </div>
+    </div>
+  </div>
+  <p id="live" class="sr" aria-live="assertive"></p>
+
+  <script src="../vendor/maplibre-gl.js" defer></script>
+  <script src="../vendor/pmtiles.js" defer></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

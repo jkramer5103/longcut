@@ -1,0 +1,95 @@
+// node --test tools/go-test.mjs: the pure parts of the web navigator.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createEngine } from '../web/js/engine.js';
+import * as L from '../web/go/logic.js';
+import { go } from '../web/go/texts.js';
+
+// A hairpin: 1 km north, then back south 11 m further east.
+const loop = [[38.84, 0.1], [38.849, 0.1], [38.849, 0.10013], [38.84, 0.10013]];
+
+test('nearest place on the line, the earlier pass wins', () => {
+  const n = L.nearest(loop, [38.8445, 0.10008]);
+  assert.ok(n.d < 8 && Math.abs(n.m - 500) < 5, `${n.d} ${n.m}`);
+  assert.ok(Math.abs(n.len - 2012) < 5);
+  assert.ok(Math.abs(L.nearest(loop, [38.84, 0.0999]).m) < 1);
+});
+
+test('joining: from the top, in the middle, or not yet', () => {
+  const at = (p) => L.join(loop, { at: p, acc: 5 });
+  assert.deepEqual(at([38.8401, 0.1]), { state: null });
+  assert.equal(Math.round(at([38.8445, 0.1]).state.m / 10), 50);
+  assert.equal(at([38.8445, 0.102]), null);
+  // Standing at the far end of a straight way is not arriving.
+  assert.equal(L.join(loop.slice(0, 2), { at: [38.849, 0.1], acc: 5 }), null);
+});
+
+test('region of a line and of a position', () => {
+  const regions = [{ id: 'big', bbox: [38, -1, 40, 1] }, { id: 'small', bbox: [38.5, -0.3, 39.02, 0.26] }, { id: 'north', bbox: [53, 9, 54, 11] }];
+  assert.equal(L.regionFor(regions, loop).id, 'small');
+  assert.equal(L.regionFor(regions, [[38.6, 0], [39.5, 0]]).id, 'big');
+  assert.equal(L.regionFor(regions, [[0, 0]]), null);
+  assert.equal(L.nearestRegion(regions, [52, 10]).id, 'north');
+});
+
+test('tiles along the way: zooms 12 to 14, capped', () => {
+  const keys = L.tilesAlong(loop);
+  assert.ok([12, 13, 14].every((z) => keys.some((k) => k.startsWith(`${z}/`))), keys.join(' '));
+  assert.ok(keys.every((k) => /^1[234]\/\d+\/\d+$/.test(k)));
+  assert.equal(L.tilesAlong([[38, 0], [40, 2]], 50).length, 50);
+});
+
+test('a fix leaves unknown speed and heading out', () => {
+  const coords = { latitude: 1, longitude: 2, accuracy: 3, speed: null, heading: NaN };
+  assert.deepEqual(L.toFix({ coords, timestamp: 4.4 }), { at: [1, 2], acc: 3, t: 4 });
+  assert.deepEqual(L.toFix({ coords: { ...coords, speed: 0, heading: 90 }, timestamp: 4 }), { at: [1, 2], acc: 3, t: 4, speed: 0, bearing: 90 });
+});
+
+test('distances and times to read', () => {
+  assert.equal(L.distance(444, 'en'), '440 m');
+  assert.equal(L.distance(1549, 'de'), '1,5 km');
+  assert.equal(L.distance(100, 'en', true), '350 ft');
+  assert.equal(L.distance(1609.344 * 2.5, 'en', true), '2.5 mi');
+  assert.equal(L.duration(20), '1 min');
+  assert.equal(L.duration(4800), '1 h 20 min');
+});
+
+test('announcements are worded like the app', () => {
+  const step = (turn, m, name = '') => ({ turn, m, name, class: 8, exit: 0 });
+  const route = { steps: [step('depart', 0, 'Carrer Major'), step('left', 300), step('right', 320, 'Carrer de la Mar'), step('arrive', 900)], pois: [{ name: 'Castell' }] };
+  const say = (e, more = {}) => L.spoken(e, { route, profile: 'foot', speed: 1.4, t: go.en, lang: 'en', ...more });
+  assert.equal(say({ e: 'turn', step: 0, stage: 2 }), 'Now: Set off onto Carrer Major');
+  assert.equal(say({ e: 'turn', step: 1, stage: 1, dist_m: 62 }), 'In 60 metres: Turn left into the residential street, then Turn right');
+  assert.equal(say({ e: 'turn', step: 2, stage: 2 }), 'Now: Turn right');
+  assert.equal(say({ e: 'turn', step: 3, stage: 1, dist_m: 1200 }), 'In 1.2 kilometres: Destination');
+  assert.equal(say({ e: 'turn', step: 3, stage: 2, dist_m: 5 }), null);
+  assert.equal(say({ e: 'poi', idx: 0, dist_m: 60 }, { imperial: true }), 'In 200 feet: Castell');
+  assert.equal(say({ e: 'off_route' }, { t: go.de, lang: 'de' }), 'Du bist neben der Route.');
+  assert.deepEqual(L.ordered([{ e: 'poi' }, { e: 'arrived' }]), [{ e: 'arrived' }]);
+});
+
+test('both languages say the same things', () => {
+  const keys = (o) => Object.entries(o).flatMap(([k, v]) => (v && typeof v === 'object' && !Array.isArray(v) ? keys(v).map((x) => `${k}.${x}`) : [k])).sort();
+  assert.deepEqual(keys(go.de), keys(go.en));
+});
+
+test('joining a shared trip in the middle neither says "set off" nor "off route"', async () => {
+  const read = (p) => readFileSync(new URL(`../web/${p}`, import.meta.url));
+  const e = await createEngine(read('wasm/longcut_wasm.wasm'));
+  e.addRegion('new-york', read('data/new-york/graph.bin'), read('data/new-york/search.bin'));
+  const { routes } = e.call('route', { from: [40.7527, -73.9772], to: [40.7794, -73.9632], profile: 'foot', time: 1766750400 });
+  const { code } = e.call('share', { route: routes[0], profile: 'foot', title: 'Met' });
+  const { route } = e.call('open_share', { code });
+  const i = Math.floor(route.line.length / 2);
+  const found = L.join(route.line, { at: route.line[i], acc: 5 });
+  assert.ok(found.state.m > 1000);
+  e.call('nav_start', { route, profile: 'foot', state: found.state });
+  let t = 1_766_750_400_000;
+  for (const [latitude, longitude] of route.line.slice(i, i + 5)) {
+    const v = e.call('nav_fix', L.toFix({ coords: { latitude, longitude, accuracy: 5 }, timestamp: (t += 20000) }));
+    assert.equal(v.off_route, false);
+    assert.ok(v.events.every((x) => x.e !== 'off_route' && x.step !== 0), JSON.stringify(v.events));
+    assert.ok(v.state.m >= found.state.m - 30);
+  }
+});

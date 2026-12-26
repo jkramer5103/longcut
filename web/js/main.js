@@ -30,7 +30,6 @@ const state = { kind: 'scenic', profile: 'foot', hour: 12, from: null, to: null 
 function setLang(next) {
   lang = next;
   t = texts[lang];
-  store.set('lang', lang);
   document.documentElement.lang = lang;
   document.title = t.title;
   for (const [attr, key, read, write] of [
@@ -220,6 +219,8 @@ $$('input[name=kind]').forEach((r) => r.addEventListener('change', () => { state
 $$('input[name=profile]').forEach((r) => r.addEventListener('change', () => { state.profile = r.value; update(); }));
 $('#taste').addEventListener('change', update);
 $$('input[name=lang]').forEach((r) => r.addEventListener('change', () => {
+  // Only a choice is remembered: the navigator otherwise follows the browser's language.
+  store.set('lang', r.value);
   setLang(r.value);
   main?.restyle(lang);
   hourMap?.restyle(lang);

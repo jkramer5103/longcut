@@ -1,0 +1,80 @@
+/* The navigator, phone first, on top of ../style.css. */
+.go main { display: grid; gap: 1rem; align-content: start; max-width: 40rem; margin-inline: auto; padding: 1.25rem 1.25rem calc(2rem + env(safe-area-inset-bottom)); }
+.go section { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+.go h1 { font-size: 2rem; }
+.go h1:focus { outline: none; }
+.go #map { height: 40svh; min-height: 16rem; border-radius: 0; }
+.go #map:not(.on) { display: none; }
+.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.quiet { color: var(--post); font-size: 1rem; }
+.note { padding: 0.75rem 1rem; background: var(--sheet); border: 2px solid var(--post); border-radius: 12px; font-weight: 600; }
+.note p { flex: 1 1 100%; }
+.sum strong { font-size: 2.25rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-right: 0.5rem; }
+.sum span { font-variant-numeric: tabular-nums; }
+#trip-warn { margin: 0; padding-left: 1.2rem; color: var(--rowan); font-weight: 600; }
+#trip-why:empty, #trip-warn:empty, #share-state:empty, #plan-state:empty, #load-state:empty { display: none; }
+
+#fields { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+#to-row { display: grid; gap: 0.75rem; }
+.go label[for] { font-weight: 600; }
+.go .seg span { padding-inline: 0.5rem; }
+.go select, .go input[type=search], .go input[readonly] { font: inherit; color: inherit; background: var(--sheet-high); border: 2px solid transparent; border-radius: 12px; min-height: 3rem; padding: 0.5rem 0.75rem; min-width: 0; width: 100%; }
+.row > input { flex: 1 1 10rem; width: auto; }
+.go .row > select { flex: 1 1 14rem; width: auto; }
+#own a { display: inline-flex; align-items: center; min-height: 3rem; }
+.go input:disabled, .go select:disabled { opacity: 0.6; }
+.go progress { flex: 1; height: 0.75rem; accent-color: var(--blaze); }
+.hits { list-style: none; margin: 0; padding: 0; background: var(--sheet); border-radius: 12px; overflow: clip; }
+.hits:empty { display: none; }
+.hits button { display: block; width: 100%; min-height: 3rem; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--sheet-high); background: none; color: inherit; font: 600 1rem/1.3 var(--face); text-align: left; cursor: pointer; }
+.hits button small { display: block; font-weight: 450; color: var(--post); }
+.hits p { padding: 0.75rem; }
+.go .post fieldset { gap: 0.75rem; padding-block: 1.5rem 1rem; }
+.go .plate .face { min-height: 4.5rem; }
+.actions { display: grid; gap: 0.75rem; }
+.actions .btn { justify-content: center; text-align: center; }
+
+/* Pins and the own position */
+.pin { width: 1.25rem; height: 1.25rem; border: 4px solid var(--ink); border-radius: 4px; background: var(--sheet); }
+.pin-to { position: absolute; width: 1.75rem; height: 1.75rem; border: 0; background: var(--on-blaze); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.pin-to::after { content: ''; position: absolute; inset: 0.3rem; background: var(--blaze); clip-path: inherit; }
+.me { width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--water); border: 3px solid #fff; box-shadow: 0 2px 0 var(--shadow), 0 0 0 1px rgb(0 0 0 / 0.4); z-index: 1; }
+.me.heading::before { content: ''; position: absolute; left: 50%; bottom: 100%; translate: -50% -2px; border: 0.55rem solid transparent; border-bottom: 0.8rem solid var(--water); }
+
+/* Guiding: the map fills the screen, the sign hangs above, the bar lies below. */
+.guiding { overflow: hidden; }
+.guiding header, .guiding main { display: none !important; }
+.go.guiding #map { position: fixed; inset: 0; height: 100%; }
+#sign { position: fixed; z-index: 2; top: max(0.5rem, env(safe-area-inset-top)); left: 50%; translate: -50% 0; width: min(100% - 1.5rem, 22rem); }
+#sign p { inset: 4% 14%; }
+#sign.up p { top: 26%; }
+#sign .g-top { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
+#sign strong { font-size: 2.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
+#sign #g-what { font-size: 1.3rem; font-weight: 700; line-height: 1.1; text-wrap: balance; }
+#sign small { font-size: 1.05rem; line-height: 1.15; max-height: 2.3em; overflow: hidden; }
+#g-arrow { width: 2.25rem; height: 2.25rem; fill: currentColor; }
+#g-arrow[hidden] { display: none; }
+#sign.off svg { fill: var(--rowan); }
+#sign.off #turn-shape { fill: var(--rowan); }
+#sign.off p, #sign.off #g-arrow { color: var(--ground); }
+#sign.off #g-arrow { fill: var(--ground); }
+.dock { position: fixed; z-index: 2; inset: auto 0 0; display: grid; gap: 0.5rem; max-width: 40rem; margin-inline: auto; max-height: 55svh; overflow: auto; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); background: var(--sheet); border-radius: 20px 20px 0 0; box-shadow: 0 -2px 0 var(--shadow); }
+.dock .btn { flex: 1 1 auto; }
+.dock .note { border-color: var(--ink); }
+.guiding .maplibregl-ctrl-top-right { top: calc(min(50vw, 11rem) + 1rem); }
+.guiding .maplibregl-ctrl-bottom-right, .guiding .maplibregl-ctrl-bottom-left { bottom: var(--dock, 9rem); }
+
+@media (orientation: landscape) and (max-height: 34rem) {
+  #sign { left: 0.75rem; translate: none; width: 17rem; }
+  #sign strong { font-size: 2rem; }
+  .dock { left: auto; width: 22rem; max-height: 100svh; }
+  .guiding .maplibregl-ctrl-top-right { top: 0; right: 22rem; }
+  .guiding .maplibregl-ctrl-bottom-right { bottom: 0; right: 22rem; }
+}
+
+@media (min-width: 60rem) {
+  body.go:not(.guiding) { display: grid; grid-template-columns: minmax(0, 1fr) 30rem; grid-template-rows: auto 1fr; height: 100svh; }
+  .go:not(.guiding) header { grid-column: 1 / -1; max-width: none; }
+  .go:not(.guiding) #map { grid-area: 2 / 1; height: 100%; }
+  .go:not(.guiding) main { grid-area: 2 / 2; overflow: auto; width: 100%; }
+}

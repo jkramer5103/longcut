@@ -1,0 +1,867 @@
+// The web navigator: open a shared trip or plan one, then be guided along exactly that line.
+import { createMap, marker, dot, bounds, keep } from '../js/map.js';
+import { morpher, side } from '../js/turn.js';
+import * as L from './logic.js';
+import { go } from './texts.js';
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const base = new URL('../', location.href);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const landscape = matchMedia('(orientation: landscape) and (max-height: 34rem)');   // as in go.css
+const RESUME_MS = 6 * 3_600_000;
+
+const store = {
+  get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window or full */ } },
+  json: (k) => { try { return JSON.parse(store.get(k)); } catch { return null; } },
+  drop: (...k) => { try { k.forEach((x) => localStorage.removeItem(x)); } catch { /* private window */ } },
+};
+
+let lang = store.get('lang') ?? (navigator.language?.startsWith('de') ? 'de' : 'en');
+let t = go[lang] ?? go.en;
+const imperial = () => lang === 'en' && navigator.language === 'en-US';
+const dist = (m) => L.distance(m, lang, imperial());
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+// ---- Worker ----
+
+const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+const waiting = new Map();
+let calls = 0;
+const call = (m, p = {}, progress) => new Promise((ok, fail) => {
+  waiting.set(++calls, { ok, fail, progress });
+  worker.postMessage({ id: calls, m, p });
+});
+worker.onmessage = ({ data }) => {
+  const w = waiting.get(data.id);
+  if ('progress' in data) return w.progress?.(data.progress);
+  waiting.delete(data.id);
+  if ('err' in data) w.fail(new Error(data.err));
+  else w.ok(data.ok);
+};
+worker.onerror = () => {
+  waiting.forEach((w) => w.fail(new Error('no_core')));
+  waiting.clear();
+  message(t.noCore);
+};
+
+// ---- Regions and the map ----
+
+let list = null;
+async function regions() {
+  if (!list) {
+    try {
+      const r = await fetch(new URL('regions/index.json', base));
+      if (r.ok) list = await r.json();
+    } catch { /* offline: try again next time */ }
+  }
+  return list ?? [];
+}
+const inWorker = new Set();
+const loads = new Map();
+/** Once per region, also when the planner and the guidance both ask. */
+function load(region, progress) {
+  if (!loads.has(region.id)) {
+    loads.set(region.id, call('load', region, progress).then(
+      () => { inWorker.add(region.id); },
+      (err) => { loads.delete(region.id); throw err; },
+    ));
+  }
+  return loads.get(region.id);
+}
+const tilesOf = (r) => (r ? new URL(`regions/${r.id}/map.pmtiles`, base).href : null);
+const mb = (r) => Math.ceil(r.size / 1e6);
+
+let map = null, noMap = false, pins = [];
+function showMap(region, view) {
+  $('#map').classList.add('on');
+  if (noMap) return null;
+  if (!map) {
+    try {
+      map = createMap($('#map'), { view, lang, tiles: tilesOf(region), cooperative: false });
+    } catch {
+      noMap = true;
+      $('#map').textContent = t.noMap;
+      return null;
+    }
+    map.map.on('click', (ev) => tap([ev.lngLat.lat, ev.lngLat.lng]));
+    // The arrow to the line is relative to the map, which may still be turning.
+    map.map.on('moveend', () => render());
+    for (const move of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart']) {
+      map.map.on(move, (ev) => { if (g && ev.originalEvent) { g.follow = false; $('#g-centre').hidden = false; } });
+    }
+  }
+  map.setTiles(tilesOf(region));
+  const sources = $('#sources');
+  sources.hidden = !region;
+  if (region) sources.href = new URL(`regions/${region.id}/NOTICE.txt`, base).href;
+  return map;
+}
+const clearPins = () => { pins.forEach((p) => p.remove()); pins = []; marks = {}; };
+const fit = (points, padding = 48) => map?.map.fitBounds(bounds(points), { padding, maxZoom: 16, bearing: 0, pitch: 0, duration: 0 });
+
+// ---- Views ----
+
+let view = null;      // 'trip' | 'plan' | 'broken'
+let current = null;   // { route, profile, title, code }: what "start" and "share" mean
+
+function message(text) {
+  $('#message').textContent = text;
+  $('#message').hidden = !text;
+}
+
+function section(name) {
+  view = name;
+  for (const id of ['broken', 'trip', 'plan']) $(`#${id}`).hidden = id !== name;
+  $('#own').hidden = name !== 'trip';
+  $('#link').hidden = true;
+  $('#share-state').textContent = '';
+  actions();
+}
+
+function actions() {
+  $('#actions').hidden = !current || view === 'broken';
+  $('#share').disabled = !current?.code;
+  const app = $('#app-link');
+  app.hidden = !current?.code || !/android/i.test(navigator.userAgent);
+  if (current?.code) app.href = `longcut://go/#${current.code}`;
+}
+
+const whys = (route) => route.why.map((w) => t.why[w.k]?.(dist(w.m))).filter(Boolean);
+
+function tripText() {
+  const { route, profile, title } = current;
+  $('#trip-title').textContent = title || t.shared;
+  document.title = `${title || t.shared} · Longcut`;
+  $('#trip-time').textContent = L.duration(route.dur_s);
+  $('#trip-len').textContent = `${dist(route.len_m)} · ${t.profile[profile]}`;
+  $('#trip-why').textContent = whys(route).slice(0, 3).join(', ');
+  $('#trip-warn').replaceChildren(...route.warn.map((w) => el('li', { textContent: t.warn[w] ?? w })));
+}
+
+async function showTrip() {
+  const trip = current;
+  section('trip');
+  tripText();
+  const { route } = trip;
+  const region = L.regionFor(await regions(), route.line);
+  if (current !== trip || g) return;
+  trip.region = region;
+  if (!showMap(region, bounds(route.line))) return;
+  map.map.resize();
+  clearPins();
+  pins = [dot(map.map, 'pin pin-from', route.line[0]), dot(map.map, 'pin pin-to', route.line.at(-1))];
+  map.show([route], route.kind);
+  fit(route.line);
+  if (!region) message(t.noRegion);
+}
+
+async function fromHash() {
+  const code = location.hash.slice(1);
+  message('');
+  current = null;
+  document.title = t.title;
+  if (!code) return showPlan();
+  try {
+    const trip = await call('open_share', { code });
+    current = { ...trip, code };
+    await showTrip();
+    $('#trip-title').focus({ preventScroll: true });
+  } catch (err) {
+    if (err.message !== 'bad_request') return message(t.noCore);
+    section('broken');
+    clearPins();
+    map?.show([], '');
+    $('#broken h1').focus({ preventScroll: true });
+  }
+}
+
+// ---- Planning ----
+
+let region = null;               // chosen in the list
+const ends = { from: null, to: null };
+let marks = {};
+let active = 'from';             // which end a tap on the map sets
+let options = [], chosen = 0, asked = 0, seed = 0, searching = 0;
+const mode = () => $('input[name=mode]:checked').value;
+const profile = () => $('input[name=profile]:checked').value;
+const ready = () => region && inWorker.has(region.id);
+
+function regionList() {
+  const select = $('#region');
+  select.replaceChildren(
+    el('option', { value: '', textContent: t.regions, disabled: true }),
+    ...(list ?? []).map((r) => el('option', { value: r.id, textContent: `${r.name[lang] ?? r.name.en} · ${mb(r)} MB` })),
+  );
+  select.value = region?.id ?? '';
+  $('#load').textContent = region ? t.load(mb(region)) : '';
+}
+
+async function showPlan() {
+  section('plan');
+  document.title = t.title;
+  await regions();
+  if (view !== 'plan' || g) return;
+  regionList();
+  if (!list) return message(t.noRegions);
+  if (region) return choose(region);
+  const last = list.find((r) => r.id === store.get('go.region'));
+  if (last) return choose(last);
+  const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+  if (allowed?.state === 'granted') nearMe();
+  else {
+    // All regions on one blank overview until one is chosen.
+    clearPins();
+    map?.show([], '');
+  }
+}
+
+const position = () => new Promise((ok, fail) => {
+  if (!navigator.geolocation) return fail(new Error('no geolocation'));
+  navigator.geolocation.getCurrentPosition((p) => ok(L.toFix(p)), fail, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+});
+
+async function nearMe() {
+  try {
+    const { at } = await position();
+    const best = L.nearestRegion(await regions(), at);
+    if (best && view === 'plan') choose(best);
+  } catch {
+    message(t.noPosition);
+  }
+}
+
+const boxOf = ({ bbox: [s, w, n, e] }) => [[s, w], [n, e]];
+
+function planMap() {
+  if (!showMap(region, bounds(boxOf(region)))) return;
+  map.map.resize();
+  clearPins();
+  for (const end of ['from', 'to']) if (ends[end]) mark(end);
+  if (options.length) select(chosen);
+  else {
+    map.show([], '');
+    fit(boxOf(region), 8);
+  }
+}
+
+async function choose(next) {
+  if (region?.id !== next.id) {
+    for (const end of ['from', 'to']) { ends[end] = null; $(`#${end}`).value = ''; }
+    options = [];
+    active = 'from';
+    plates();
+    current = null;
+    actions();
+  }
+  region = next;
+  store.set('go.region', region.id);
+  regionList();
+  message('');
+  planMap();
+  $('#fields').disabled = !ready();
+  $('#load').hidden = true;
+  $('#load-state').textContent = ready() ? t.loaded : '';
+  if (ready()) return;
+  const cache = await self.caches?.open('longcut-region').catch(() => null);
+  const dir = new URL(`regions/${next.id}/`, base).href;
+  const stored = (await Promise.all(['graph', 'search'].map((n) => cache?.match(`${dir}${n}.bin.gz?d=${next.osm_date}`)))).every(Boolean);
+  if (region !== next) return;
+  if (stored) download();
+  else $('#load').hidden = false;
+}
+
+async function download() {
+  const want = region;
+  const bar = $('#progress');
+  $('#load').hidden = true;
+  bar.hidden = false;
+  bar.value = 0;
+  let shown = -1;
+  try {
+    await load(want, (p) => {
+      if (region !== want) return;
+      bar.value = p;
+      // Screen readers get every quarter, not every chunk.
+      const step = Math.floor(p * 4) * 25;
+      if (step !== shown) $('#load-state').textContent = t.loading((shown = step));
+    });
+    if (region !== want) return;
+    $('#load-state').textContent = t.loaded;
+    $('#fields').disabled = false;
+    compute();
+  } catch {
+    if (region !== want) return;
+    $('#load-state').textContent = t.loadFailed;
+    $('#load').hidden = false;
+  }
+  bar.hidden = true;
+}
+
+function mark(end) {
+  if (!map) return;
+  marks[end]?.set(ends[end].at);
+  if (marks[end]) return;
+  marks[end] = marker(map.map, end, ends[end].at, (at) => setEnd(end, at), () => {});
+  marks[end].el.setAttribute('aria-label', end === 'from' ? t.startMark : t.endMark);
+  pins.push(marks[end]);
+}
+
+async function setEnd(end, at, name) {
+  const item = (ends[end] = { at, name: name ?? t.pin });
+  $(`#${end}`).value = item.name;
+  $('#hits').replaceChildren();
+  mark(end);
+  if (end === 'from') active = 'to';
+  if (!name) {
+    const hit = await call('reverse', { at }).catch(() => null);
+    if (ends[end] !== item) return;
+    if (hit?.name) $(`#${end}`).value = item.name = hit.name;
+  }
+  compute();
+}
+
+function tap(at) {
+  if (g || view !== 'plan' || !ready()) return;
+  setEnd(mode() === 'round' ? 'from' : active, at);
+}
+
+async function search(input) {
+  const q = input.value.trim(), token = ++searching;
+  if (q.length < 2) return $('#hits').replaceChildren();
+  const center = map?.map.getCenter();
+  const near = ends.from?.at ?? (center && [center.lat, center.lng]);
+  const hits = await call('search', { q, near, limit: 6 }).catch(() => []);
+  if (token !== searching) return;
+  $('#hits').replaceChildren(...(hits.length ? hits.map((h) => {
+    const b = el('button', { type: 'button' }, h.name, el('small', { textContent: [h.area, h.dist_m != null ? dist(h.dist_m) : ''].filter(Boolean).join(' · ') }));
+    b.addEventListener('click', () => {
+      setEnd(input.id, h.at, h.name);
+      fit([ends.from?.at, ends.to?.at].filter(Boolean), 64);
+    });
+    return el('li', {}, b);
+  }) : [el('li', {}, el('p', { textContent: t.noHit }))]));
+}
+
+function plates() {
+  const rows = options.map((r, i) => {
+    const input = el('input', { type: 'radio', name: 'kind', checked: i === chosen });
+    input.addEventListener('change', () => select(i));
+    const icon = el('i', { className: `blaze ${{ balanced: 'bars', direct: 'bar' }[r.kind] ?? 'diamond'}` });
+    const name = r.kind === 'round' ? t.roundN(i + 1) : t[r.kind];
+    return el('label', { className: `plate${i === chosen ? ' on' : ''}` }, input, el('span', { className: 'face' },
+      el('b', {}, icon, name), el('strong', { textContent: L.duration(r.dur_s) }),
+      el('small', { textContent: [dist(r.len_m), whys(r)[0]].filter(Boolean).join(', ') })));
+  });
+  $('#plates').replaceChildren($('#plates legend'), ...rows);
+  $('#post').hidden = !rows.length;
+}
+
+async function select(i) {
+  chosen = i;
+  $$('#plates .plate').forEach((p, k) => p.classList.toggle('on', k === i));
+  const route = options[i];
+  const trip = (current = { route, profile: profile(), title: route.kind === 'round' ? t.roundTrip : ends.to?.name ?? '', region, code: null });
+  actions();
+  if (map) {
+    // The map draws by kind; two round trips share one.
+    map.show(options.map((r, k) => ({ ...r, kind: k === i ? 'sel' : `other${k}` })), 'sel');
+    fit(route.line);
+  }
+  const res = await call('share', { route, profile: trip.profile, title: trip.title }).catch(() => null);
+  if (current !== trip) return;
+  trip.code = res?.code;
+  actions();
+}
+
+async function compute() {
+  const token = ++asked;
+  options = [];
+  chosen = 0;
+  plates();
+  current = null;
+  actions();
+  map?.show([], '');
+  $('#plan-state').textContent = '';
+  const round = mode() === 'round';
+  if (!ready() || !ends.from || (!round && !ends.to)) return;
+  $('#plan-state').textContent = t.working;
+  const req = { from: ends.from.at, profile: profile(), time: Math.round(Date.now() / 1000) };
+  try {
+    const res = round
+      ? await call('round', { ...req, dur_s: Number($('#dur').value), seed })
+      : await call('route', { ...req, to: ends.to.at });
+    if (token !== asked) return;
+    if (!res.routes.length) throw new Error('no_route');
+    options = res.routes;
+    $('#plan-state').textContent = '';
+    plates();
+    select(0);
+  } catch (err) {
+    if (token === asked) $('#plan-state').textContent = t.errors[err.message] ?? t.errors.internal;
+  }
+}
+
+$('#region').addEventListener('change', (ev) => choose(list.find((r) => r.id === ev.target.value)));
+$('#near').addEventListener('click', nearMe);
+$('#load').addEventListener('click', download);
+$('#here').addEventListener('click', async () => {
+  try {
+    const { at } = await position();
+    if (L.regionFor([region], [at])) {
+      setEnd('from', at, t.myPosition);
+      fit([at, ends.to?.at].filter(Boolean), 64);
+    } else $('#plan-state').textContent = t.outside;
+  } catch {
+    $('#plan-state').textContent = t.noPosition;
+  }
+});
+let typing;
+for (const input of [$('#from'), $('#to')]) {
+  input.addEventListener('focus', () => { active = input.id; });
+  input.addEventListener('input', () => {
+    ends[input.id] = null;
+    clearTimeout(typing);
+    typing = setTimeout(() => search(input), 200);
+  });
+}
+$('#form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  $('#hits button')?.click();
+});
+$$('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+  $('#to-row').hidden = mode() === 'round';
+  $('#round-row').hidden = mode() !== 'round';
+  if (mode() === 'round') active = 'from';
+  compute();
+}));
+$$('input[name=profile]').forEach((r) => r.addEventListener('change', compute));
+$('#dur').addEventListener('change', compute);
+$('#another').addEventListener('click', () => { seed++; compute(); });
+
+// A link to "#" does not fire when the address already ends like that.
+$('#own a').addEventListener('click', () => { if (location.href.endsWith('#')) fromHash(); });
+
+// ---- Share ----
+
+$('#share').addEventListener('click', async () => {
+  const link = `${new URL('go/', base).href}#${current.code}`;
+  if (navigator.share) {
+    try {
+      return await navigator.share({ title: current.title || t.shared, url: link });
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+  try {
+    await navigator.clipboard.writeText(link);
+    $('#share-state').textContent = t.copied;
+  } catch {
+    $('#share-state').textContent = t.copyThis;
+    Object.assign($('#link'), { value: link, hidden: false });
+    $('#link').select();
+  }
+});
+
+// ---- Guiding ----
+
+let g = null;          // the running guidance
+let wake = null;
+let muted = store.get('go.muted') === '1';
+const morph = morpher($('#turn-shape'));
+
+/** iOS only speaks once a tap has started speech. */
+function prime() {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(' ');
+  u.volume = 0;
+  speechSynthesis.speak(u);
+}
+
+function say(text, urgent) {
+  if (!text) return;
+  $('#live').textContent = text;
+  if (muted || !window.speechSynthesis) return;
+  if (urgent) speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = lang === 'de' ? 'de-DE' : imperial() ? 'en-US' : 'en-GB';
+  speechSynthesis.speak(u);
+}
+
+async function lock() {
+  try { wake = await navigator.wakeLock?.request('screen'); } catch { /* low battery or not allowed */ }
+}
+
+const note = (text) => {
+  $('#g-note').textContent = text;
+  $('#g-note').hidden = !text;
+};
+
+/** Everything a reload needs; the state is written with every fix, the routes only when they change. */
+const saveTrip = (s) => store.set('go.trip', JSON.stringify({ trip: { ...s.trip, region: undefined }, route: s.route }));
+const saveState = (state) => store.set('go.state', JSON.stringify({ state, t: Date.now() }));
+
+async function start(trip, saved) {
+  if (!navigator.geolocation) return message(t.noGeo);
+  prime();
+  message('');
+  $('#resume').hidden = true;
+  const s = (g = { trip, route: saved?.route ?? trip.route, leg: null, joined: false, follow: true, me: null, view: null, chain: Promise.resolve() });
+  document.body.classList.add('guiding');
+  $('#guide').hidden = false;
+  $('#g-told').hidden = !!store.get('go.told');
+  $('#g-centre').hidden = true;
+  note('');
+  saveTrip(s);
+  saveState(saved?.state ?? null);
+  lock();
+  render();
+  $('#g-mute').focus({ preventScroll: true });
+  if (saved?.state) {
+    enqueue(s, async () => {
+      s.view = await call('nav_start', { route: s.route, profile: trip.profile, state: saved.state });
+      s.joined = true;
+    });
+  }
+  // GPS first: the map may take a while on a bad connection.
+  s.watch = navigator.geolocation.watchPosition(
+    (p) => enqueue(s, () => step(s, L.toFix(p))),
+    (err) => {
+      if (s !== g || s.done) return;
+      if (err.code === err.PERMISSION_DENIED) {
+        // Nothing was under way yet: no "continue?" after a reload.
+        if (!s.joined) store.drop('go.trip', 'go.state');
+        stop();
+        message(t.denied);
+      } else note(t.unavailable);
+    },
+    { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 },
+  );
+  s.timer = setInterval(() => { if (s.fixed && Date.now() - s.fixed > 20000) note(t.noFix); }, 5000);
+  trip.region = L.regionFor(await regions(), trip.route.line);
+  if (s !== g) return;
+  if (showMap(trip.region, bounds(trip.route.line))) {
+    map.map.resize();
+    clearPins();
+    pins = [dot(map.map, 'pin pin-to', trip.route.line.at(-1))];
+    paint(s);
+    if (!s.me) fit(s.route.line);
+    if (trip.region) keep(tilesOf(trip.region), L.tilesAlong(s.route.line));
+  }
+  render();
+}
+
+/** Fixes and new routes one after the other: the core holds a single guidance. */
+function enqueue(s, job) {
+  s.chain = s.chain.then(() => (s === g && !s.done ? job() : null)).catch((err) => note(t.errors[err.message] ?? t.errors.internal));
+  return s.chain;
+}
+
+async function step(s, fix) {
+  s.fix = fix;
+  s.me = fix.at;
+  s.fixed = Date.now();
+  s.course = fix.bearing;
+  note(fix.acc > 60 ? t.weakGps : '');
+  if (!s.joined && !s.leg) {
+    const found = L.join(s.route.line, fix);
+    if (!found) {
+      if (!s.told) say(t.toStartSay(dist(L.metres(fix.at, s.route.line[0]))));
+      s.told = true;
+      paint(s);
+      return render();
+    }
+    await call('nav_start', { route: s.route, profile: s.trip.profile, state: found.state });
+    s.joined = true;
+  }
+  const v = await call('nav_fix', fix);
+  if (s !== g) return;
+  s.view = v;
+  const route = s.leg ?? s.route;
+  for (const e of L.ordered(v.events)) {
+    const text = e.e === 'arrived' && s.leg ? t.atStart
+      : L.spoken(e, { route, profile: s.trip.profile, speed: v.state.speed, t, lang, imperial: imperial() });
+    say(text, e.e === 'off_route' || e.e === 'arrived' || e.stage >= 2);
+  }
+  if (s.joined) saveState(v.state);
+  if (v.state.arrived) {
+    if (s.leg) {
+      // At the start: the next fix takes up the shared line.
+      s.leg = null;
+      s.view = null;
+      s.told = true;
+    } else {
+      s.done = true;
+      release(s);
+      store.drop('go.trip', 'go.state');
+    }
+  }
+  paint(s);
+  render();
+}
+
+/** The line being guided; the shared one stays in grey, and a grey stroke leads back to it. */
+function paint(s) {
+  if (!map) return;
+  const line = s.leg ?? s.route;
+  const routes = [{ ...line, kind: 'sel' }];
+  if (line !== s.trip.route) routes.unshift({ ...s.trip.route, kind: 'shared' });
+  const away = s.me && !s.joined && !s.leg;
+  if (s.me && (away || s.view?.off_route)) {
+    const to = away ? s.route.line[0] : L.nearest(line.line, s.me).at;
+    routes.push({ kind: 'back', line: [s.me, to], segs: [] });
+  }
+  map.show(routes, 'sel');
+  if (!s.me) return;
+  const on = !away && s.view;
+  const at = on ? s.view.at : s.me;
+  const heading = on && !s.view.off_route ? s.view.bearing : s.course;
+  s.dot ??= dot(map.map, 'me', at).setRotationAlignment('map');
+  s.dot.setLngLat([at[1], at[0]]).setRotation(heading ?? 0);
+  s.dot.getElement().classList.toggle('heading', heading != null);
+  camera(s);
+}
+
+function camera(s) {
+  if (!map || !s.follow || !s.me) return;
+  const sign = $('#sign'), dock = $('#dock');
+  const away = !s.joined && !s.leg;
+  if (away || s.view?.off_route) {
+    // Show the way back as a whole: from here to the start, or to the nearest point of the line.
+    const to = away ? s.route.line[0] : L.nearest((s.leg ?? s.route).line, s.me).at;
+    // Padding left over from following would be counted twice.
+    map.map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    map.map.fitBounds(bounds([s.me, to]), {
+      padding: landscape.matches
+        ? { top: 40, bottom: 40, left: sign.offsetWidth + 40, right: dock.offsetWidth + 40 }
+        : { top: sign.offsetHeight + 40, bottom: dock.offsetHeight + 40, left: 48, right: 88 },
+      maxZoom: 17, bearing: 0, pitch: 0, duration: 0,
+    });
+    return;
+  }
+  const at = s.view?.at ?? s.me;
+  // On a phone held sideways the sign is on the left and the dock on the right.
+  const padding = landscape.matches
+    ? { top: 120, bottom: 0, left: sign.offsetWidth, right: dock.offsetWidth }
+    : { top: sign.offsetHeight + 60, bottom: dock.offsetHeight, left: 0, right: 0 };
+  map.map.easeTo({ center: [at[1], at[0]], bearing: s.view?.bearing ?? map.map.getBearing(), pitch: 45, zoom: s.trip.profile === 'car' ? 16 : 17, padding, duration: reduced.matches ? 0 : 900 });
+}
+
+/** What the button on the bar would do: lead to the start, or lead on from here. */
+function offer(s) {
+  if (!s.me || s.done || !s.trip.region) return null;
+  if (!s.joined && !s.leg) return L.metres(s.me, s.route.line[0]) > 60 ? 'start' : null;
+  // A round trip is never recalculated: its destination is its start.
+  return s.view?.off_route && (s.leg || s.route.kind !== 'round') ? 'way' : null;
+}
+
+function render() {
+  const s = g;
+  if (!s) return;
+  const v = s.view, away = !s.joined && !s.leg;
+  const route = s.leg ?? s.route;
+  let big = '', what = t.waiting, name = '', shape = 'straight', target = null;
+  if (s.done) [what, shape] = [t.sayArrived, 'arrive'];
+  else if (s.me && away) [big, what, shape, target] = [dist(L.metres(s.me, route.line[0])), t.toStart, 'arrive', route.line[0]];
+  else if (s.me && v?.off_route) {
+    const near = L.nearest(route.line, s.me);
+    [big, what, name, shape, target] = [dist(near.d), t.offRoute, t.wayBack, 'arrive', near.at];
+  } else if (s.me && v) {
+    const next = route.steps[v.step];
+    if (next) [big, what, name, shape] = [dist(v.step_dist_m), L.turnText(next, t), next.name, next.turn];
+  }
+  $('#g-dist').textContent = big;
+  $('#g-what').textContent = what;
+  $('#g-name').textContent = name;
+  const form = side(shape);
+  morph(form);
+  const sign = $('#sign');
+  sign.classList.toggle('up', form[2] > 0);
+  sign.classList.toggle('off', !away && !s.done && !!v?.off_route);
+  const arrow = $('#g-arrow');
+  arrow.toggleAttribute('hidden', !target);
+  if (target) arrow.style.rotate = `${L.heading(s.me, target) - (map?.map.getBearing() ?? 0)}deg`;
+
+  const left = v && !away ? [v.left_s, v.left_m] : [route.dur_s, route.len_m];
+  $('#g-time').textContent = s.done ? '' : L.duration(left[0]);
+  const locale = navigator.language?.startsWith(lang) ? navigator.language : lang;
+  const clock = new Date(Date.now() + left[0] * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+  $('#g-rest').textContent = s.done ? '' : t.left(L.duration(left[0]), dist(left[1]), clock);
+
+  const kind = offer(s), button = $('#g-offer');
+  button.hidden = !kind;
+  if (kind && !s.busy) button.textContent = !inWorker.has(s.trip.region.id) ? t.loadHere(mb(s.trip.region)) : kind === 'start' ? t.toStartButton : t.newWay;
+  $('#g-mute').textContent = muted ? t.unmute : t.mute;
+  $('#g-end').textContent = s.done ? t.done : s.sure ? t.endSure : t.end;
+}
+
+$('#g-offer').addEventListener('click', async () => {
+  const s = g, button = $('#g-offer'), { region: here } = s.trip;
+  s.busy = true;
+  button.disabled = true;
+  try {
+    if (!inWorker.has(here.id)) await load(here, (p) => { button.textContent = t.loading(Math.round(p * 100)); });
+  } catch {
+    note(t.loadFailed);
+    s.busy = false;
+    button.disabled = false;
+    return render();
+  }
+  button.textContent = t.working;
+  await enqueue(s, async () => {
+    const kind = offer(s);
+    if (!kind) return;
+    // Back to the start or on to the end of the shared line, never anything the sharer did not choose.
+    const toStart = !s.joined;
+    const line = s.trip.route.line;
+    const res = await call('route', {
+      from: s.me, to: toStart ? line[0] : line.at(-1), profile: s.trip.profile,
+      only: toStart ? 'direct' : s.route.kind, heading: s.course, time: Math.round(Date.now() / 1000),
+    });
+    const route = res.routes[0];
+    if (!route) throw new Error('no_route');
+    await call('nav_start', { route, profile: s.trip.profile });
+    s.view = null;
+    if (toStart) s.leg = route;
+    else {
+      s.route = route;
+      saveTrip(s);
+      saveState(null);
+    }
+    s.follow = true;
+    $('#g-centre').hidden = true;
+    say(t.newRoute);
+    note('');
+    keep(tilesOf(here), L.tilesAlong(route.line));
+    // The new way shows at once, not only with the next fix.
+    await step(s, s.fix);
+  });
+  s.busy = false;
+  button.disabled = false;
+  render();
+});
+
+/** GPS, speech queue and screen lock are only needed while on the way. */
+function release(s) {
+  if (s.watch !== undefined) navigator.geolocation.clearWatch(s.watch);
+  clearInterval(s.timer);
+  wake?.release().catch(() => {});
+  wake = null;
+}
+
+function stop(show = true) {
+  const s = g;
+  if (!s) return;
+  g = null;
+  release(s);
+  window.speechSynthesis?.cancel();
+  s.dot?.remove();
+  call('nav_stop').catch(() => {});
+  document.body.classList.remove('guiding');
+  $('#guide').hidden = true;
+  if (map) {
+    map.map.stop();
+    map.map.jumpTo({ pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    map.map.resize();
+  }
+  if (show) {
+    current = s.trip;
+    showTrip().then(() => $('#go').focus({ preventScroll: true }));
+  }
+}
+
+$('#go').addEventListener('click', () => start(current));
+$('#g-end').addEventListener('click', () => {
+  if (!g.done && !g.sure) {
+    const s = g;
+    s.sure = true;
+    setTimeout(() => { s.sure = false; render(); }, 4000);
+    return render();
+  }
+  store.drop('go.trip', 'go.state');
+  stop();
+});
+$('#g-mute').addEventListener('click', () => {
+  muted = !muted;
+  store.set('go.muted', muted ? '1' : '0');
+  if (muted) window.speechSynthesis?.cancel();
+  else prime();
+  render();
+});
+$('#g-centre').addEventListener('click', () => {
+  g.follow = true;
+  $('#g-centre').hidden = true;
+  camera(g);
+});
+$('#g-ok').addEventListener('click', () => {
+  store.set('go.told', '1');
+  $('#g-told').hidden = true;
+});
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && g && !g.done) lock(); });
+new ResizeObserver(() => document.body.style.setProperty('--dock', `${$('#dock').offsetHeight}px`)).observe($('#dock'));
+
+// The browser only; the trip may start at home and stays out of it.
+$('#report').href += `&details=${encodeURIComponent(`Web navigator, ${navigator.userAgent}`)}`;
+
+// ---- Start ----
+
+function resume() {
+  const saved = store.json('go.trip'), last = store.json('go.state');
+  const fresh = saved?.trip && last && !last.state?.arrived && Date.now() - last.t < RESUME_MS;
+  $('#resume').hidden = !fresh;
+  if (!fresh) return;
+  $('#resume-text').textContent = t.resume(saved.trip.title || t.shared);
+  $('#resume-go').onclick = () => {
+    current = saved.trip;
+    start(saved.trip, { route: saved.route, state: last.state });
+  };
+  $('#resume-drop').onclick = () => {
+    store.drop('go.trip', 'go.state');
+    $('#resume').hidden = true;
+  };
+}
+
+function setLang(next) {
+  lang = next;
+  t = go[lang] ?? go.en;
+  document.documentElement.lang = lang;
+  for (const node of $$('[data-de]')) {
+    node.dataset.en ??= node.textContent;
+    node.textContent = lang === 'de' ? node.dataset.de : node.dataset.en;
+  }
+  for (const node of $$('[data-de-aria-label]')) {
+    node.dataset.enAria ??= node.getAttribute('aria-label');
+    node.setAttribute('aria-label', lang === 'de' ? node.dataset.deAriaLabel : node.dataset.enAria);
+  }
+  $(`input[name=lang][value=${lang}]`).checked = true;
+  $('#offline').textContent = t.offline;
+}
+
+$$('input[name=lang]').forEach((r) => r.addEventListener('change', () => {
+  store.set('lang', r.value);
+  setLang(r.value);
+  map?.restyle(lang);
+  message('');
+  resume();
+  if (view === 'trip') tripText();
+  if (view === 'plan') {
+    regionList();
+    plates();
+    $('#load-state').textContent = ready() ? t.loaded : '';
+  }
+}));
+const online = () => { $('#offline').hidden = navigator.onLine; };
+addEventListener('online', online);
+addEventListener('offline', online);
+addEventListener('hashchange', () => {
+  stop(false);
+  resume();
+  fromHash();
+});
+
+setLang(lang);
+online();
+resume();
+fromHash();
+navigator.serviceWorker?.register(new URL('./sw.js', import.meta.url)).catch(() => {});
