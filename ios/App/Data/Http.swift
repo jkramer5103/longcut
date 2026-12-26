@@ -52,6 +52,25 @@ func get(_ url: String, max: Int = 512 * 1024) async throws -> Data? {
     return data
 }
 
+/// A request that posts: the status of the answer. Redirects are not followed.
+typealias Send = @Sendable (URLRequest) async throws -> Int
+
+#if !canImport(FoundationNetworking)
+private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? { nil }
+}
+#endif
+
+@Sendable func send(_ request: URLRequest) async throws -> Int {
+    #if canImport(FoundationNetworking)
+    let (_, response) = try await session.data(for: request)
+    #else
+    let (_, response) = try await session.data(for: request, delegate: NoRedirect())
+    #endif
+    return (response as? HTTPURLResponse)?.statusCode ?? 0
+}
+
 /// Foreign text: without control and direction characters, and cut.
 func clean(_ s: String?, max: Int = 120) -> String {
     var out = String.UnicodeScalarView()

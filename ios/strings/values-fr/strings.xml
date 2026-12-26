@@ -4,7 +4,6 @@
     <string name="mic_why">Pour dire une destination ou un souhait au lieu de l’écrire.</string>
     <string name="speech_why">Pour transformer en texte ce que tu dis.</string>
     <string name="map_label">Carte</string>
-    <string name="region_stop">Arrêter le téléchargement</string>
     <string name="welcome_location_denied">Refusé. Choisis ton départ toi-même, ou autorise plus tard dans les réglages de l’iPhone. Le guidage exige la position précise.</string>
     <string name="welcome_notify_denied">Refusé. Les virages ne s’afficheront qu’avec l’appli ouverte. Tu peux changer ça dans les réglages de l’iPhone.</string>
     <string name="location_precise_why">Le guidage a besoin de ta position exacte pour annoncer le prochain virage à temps.</string>

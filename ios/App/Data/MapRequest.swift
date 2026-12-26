@@ -1,5 +1,11 @@
-// The twin of data/MapRequest.kt. Posting it comes with the regions page.
+// The twin of data/MapRequest.kt.
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// `.github/workflows` of the repo reads this topic, builds the map and adds it to the catalogue.
+private let MAP_REQUESTS = "https://ntfy.sh/longcut-map-requests"
 
 private let dayMs = 24 * 60 * 60 * 1000
 
@@ -40,4 +46,16 @@ extension Array where Element == MapRequest {
     func has(_ r: MapRequest) -> Bool {
         contains { $0.at == r.at && $0.q?.lowercased() == r.q?.lowercased() }
     }
+}
+
+/// False if it did not arrive. Only the body goes out, with the name of the app.
+func postMapRequest(_ r: MapRequest, url: String = MAP_REQUESTS, send: Send = send) async -> Bool {
+    guard let address = URL(string: url) else { return false }
+    var request = URLRequest(url: address)
+    request.httpMethod = "POST"
+    request.httpBody = Data(r.body.utf8)
+    request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    request.setValue(AGENT, forHTTPHeaderField: "User-Agent")
+    request.setValue("*", forHTTPHeaderField: "Accept-Language")
+    return (try? await send(request)) == 200
 }

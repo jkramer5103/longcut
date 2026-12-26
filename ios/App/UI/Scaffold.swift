@@ -8,7 +8,10 @@ struct ListPage<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 2) { content }
+            VStack(alignment: .leading, spacing: 2) {
+                heading
+                content
+            }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 24)
                 .frame(maxWidth: 600)
@@ -16,19 +19,40 @@ struct ListPage<Content: View>: View {
         }
         .foregroundStyle(Sign.ink.color)
         .background(Sign.ground.color.ignoresSafeArea())
+        // Named for the back button; the bar's own title would cut it, so it shows an empty one.
         .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.large)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
+        }
+    }
+
+    /// The large title, scrolling with the page and on up to three lines.
+    @ViewBuilder private var heading: some View {
+        if !title.isEmpty {
+            Text(title)
+                .park(.largeTitle, 800)
+                .lineLimit(3)
+                .minimumScaleFactor(0.6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 4)
+                .padding(.bottom, 8)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 
 /// Above a group of rows; empty = only the gap between two groups.
 struct PageHeader: View {
     let title: String
+    /// 16 lines up with the text of a row, 4 with content that has no card.
+    var inset: CGFloat = 16
 
     var body: some View {
         Text(title)
             .park(.headline, 700)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, inset)
             .padding(.top, 22)
             .padding(.bottom, title.isEmpty ? 0 : 8)
             .accessibilityAddTraits(title.isEmpty ? [] : .isHeader)

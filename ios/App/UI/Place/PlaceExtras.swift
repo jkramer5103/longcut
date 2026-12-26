@@ -32,24 +32,34 @@ struct OutsideRegion: View {
     let place: Place
     let open: (String) -> Void
 
+    /// The request for this place, unless a region of the catalogue already covers the rounded point.
+    private var missing: MapRequest? {
+        let request = placeRequest(place.at)
+        guard let near = request.at, !model.regions.offers.contains(where: { $0.covers(near) }) else { return nil }
+        return request
+    }
+
     var body: some View {
         let store = model.regions
         VStack(alignment: .leading, spacing: 8) {
             Text(text("place_outside")).park(.headline, 600).padding(.horizontal, 4)
-            if store.asking {
+            if store.catalog == .loading {
                 Waiting().frame(maxWidth: .infinity).padding(8)
-            } else if let offer = store.offers?.first(where: { $0.format <= Catalog.graphFormat && $0.covers(place.at) }) {
+            } else if let offer = store.offers.first(where: { !$0.tooNew && $0.covers(place.at) }) {
                 PlainButton(filled: true, action: {
-                    store.download(offer)
+                    store.start(offer.id)
                     model.open(.regions)
                 }) {
-                    Text(text("place_download", offer.label, offer.size.formatted(.byteCount(style: .file)))).frame(maxWidth: .infinity)
+                    Text(text("place_download", offer.label(), offer.size.formatted(.byteCount(style: .file)))).frame(maxWidth: .infinity)
                 }
-            } else if store.offers != nil && store.listError == nil {
-                // Asking for a map of this place comes with the regions.
+            } else if store.catalog == .ok {
                 Text(text("place_no_region")).park().padding(.horizontal, 4)
+                if let request = missing {
+                    Text(text("region_request_why")).park(.footnote).foregroundStyle(Sign.post.color).padding(.horizontal, 4)
+                    AskButton(model: model, request: request, label: "region_request")
+                }
             } else {
-                if store.listError != nil { Text(text("place_region_unknown")).park().padding(.horizontal, 4) }
+                if store.catalog != .idle { Text(text("place_region_unknown")).park().padding(.horizontal, 4) }
                 PlainButton(filled: true, action: { store.refresh() }) {
                     Text(text("place_look_region")).frame(maxWidth: .infinity)
                 }
@@ -114,7 +124,7 @@ struct PhotoStrip: View {
         if media.photos?.isEmpty != true {
             // Without a single photo that names the place, they only show what is around.
             let nearby = media.photos.map { list in !list.contains { $0.match } } ?? false
-            PageHeader(title: text(nearby ? "place_photos_nearby" : "place_photos"))
+            PageHeader(title: text(nearby ? "place_photos_nearby" : "place_photos"), inset: 4)
             strip
         }
     }
@@ -197,7 +207,7 @@ struct ReviewList: View {
     let media: Media?
 
     var body: some View {
-        PageHeader(title: text("place_reviews"))
+        PageHeader(title: text("place_reviews"), inset: 4)
         if let media {
             VStack(alignment: .leading, spacing: 8) { said(media) }
                 .padding(.horizontal, 4)

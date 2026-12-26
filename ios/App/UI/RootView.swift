@@ -25,7 +25,19 @@ struct RootView: View {
             model.home()
         }
         // Also the first time: guidance that the end of the app interrupted goes on.
-        .onChange(of: scenePhase, initial: true) { if scenePhase == .active { model.resume() } }
+        .onChange(of: scenePhase, initial: true) {
+            if scenePhase == .active {
+                model.resume()
+                model.updateRegions()
+            }
+        }
+        // A `.longcut` file opened from the Files app.
+        .onOpenURL { url in
+            if url.isFileURL && url.pathExtension.lowercased() == "longcut" {
+                model.open(.regions)
+                importRegionFile(model, url)
+            }
+        }
         // Arrived: the map is free again.
         .onChange(of: model.guide.state == nil) { model.home() }
         // The first fix.
@@ -114,7 +126,7 @@ struct RootView: View {
         switch page {
         case .walks: WalksPage(model: model)
         case .walkDetail(let id): WalkPage(model: model, id: id)
-        case .regions: RegionsView(store: model.regions)
+        case .regions: RegionsPage(model: model)
         case .search(let start, let spot): SearchPage(model: model, start: start, setting: spot)
         case .place(let id, let hit): PlacePage(model: model, id: id, hit: hit)
         default: EmptyView()  // not built yet, nothing opens them

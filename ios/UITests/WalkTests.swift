@@ -35,7 +35,7 @@ final class WalkTests: XCTestCase {
         let installed = app.descendants(matching: .any)["installed.new-york"]
         XCTAssert(installed.waitForExistence(timeout: 120), "region not installed")
         shot(app, "\(tag)-2-regions")
-        app.buttons["close"].tap()
+        back(app)
         sleep(8)
         shot(app, "\(tag)-3-map")
 
@@ -128,16 +128,22 @@ final class WalkTests: XCTestCase {
         // Delete the region again: the app is as new.
         app.buttons["clear"].tap()
         app.buttons["regions"].tap()
-        app.buttons["delete.new-york"].tap()
+        let delete = app.buttons["delete.new-york"]
+        XCTAssert(delete.waitForExistence(timeout: 20))
+        for _ in 0..<4 where !delete.isHittable { app.swipeUp() }
+        delete.tap()
         let word = language == "de" ? "Löschen" : "Delete"
         app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'delete.new-york'", word)).firstMatch.tap()
         XCTAssert(app.descendants(matching: .any)["installed.new-york"].waitForNonExistence(timeout: 20), "region not deleted")
-        app.buttons["close"].tap()
+        back(app)
         // The core has let go of it: no round trip is offered any more.
         XCTAssert(app.buttons["round.menu"].waitForNonExistence(timeout: 20), "the core still holds the region")
         sleep(3)
         shot(app, "\(tag)-8-deleted-large-text")
     }
+
+    /// The system back button of a full page.
+    private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     private func move(to at: CLLocationCoordinate2D) {
         XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: at.latitude, longitude: at.longitude))

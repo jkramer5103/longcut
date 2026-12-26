@@ -55,6 +55,19 @@ targets:
           Guidance: Guidance needs your precise location to say the next turn in time.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        # A region as a file: opened from the Files app and imported.
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Longcut region
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Owner
+            LSItemContentTypes: [io.github.norobb.longcut.region]
+        UTExportedTypeDeclarations:
+          - UTTypeIdentifier: io.github.norobb.longcut.region
+            UTTypeDescription: Longcut region
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification:
+              public.filename-extension: [longcut]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.norobb.longcut

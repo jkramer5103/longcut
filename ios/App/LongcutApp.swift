@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct LongcutApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @State private var model: AppModel
 
     init() {
@@ -9,15 +10,23 @@ struct LongcutApp: App {
         _model = State(initialValue: model)
         // Also when iOS starts the app for a button of the Live Activity.
         GuideIntent.handler = { model.guideAction($0) }
-        // The titles of full pages in our type.
-        let bar = UINavigationBar.appearance()
-        bar.largeTitleTextAttributes = [.font: parkFont(.largeTitle, 800)]
-        bar.titleTextAttributes = [.font: parkFont(.headline, 700)]
     }
 
     var body: some Scene {
         WindowGroup {
             RootView(model: model).tint(Sign.ink.color)
+        }
+    }
+}
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    /// iOS woke the app because a region download has news. The session exists already: the model made it.
+    func application(_ application: UIApplication, handleEventsForBackgroundURLSession identifier: String,
+                     completionHandler: @escaping () -> Void) {
+        if identifier == BackgroundTransport.identifier {
+            BackgroundTransport.woken = completionHandler
+        } else {
+            completionHandler()
         }
     }
 }

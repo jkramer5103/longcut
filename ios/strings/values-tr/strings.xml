@@ -4,7 +4,6 @@
     <string name="mic_why">Bir hedefi ya da dileği yazmak yerine söylemek için.</string>
     <string name="speech_why">Söylediklerini yazıya çevirmek için.</string>
     <string name="map_label">Harita</string>
-    <string name="region_stop">İndirmeyi durdur</string>
     <string name="welcome_location_denied">İzin yok. Başlangıcı kendin seç ya da sonra iPhone ayarlarından izin ver. Yönlendirme kesin konum ister.</string>
     <string name="welcome_notify_denied">İzin yok. Dönüşleri yalnızca uygulama açıkken görürsün. iPhone ayarlarından değiştirebilirsin.</string>
     <string name="location_precise_why">Yol tarifinin bir sonraki dönüşü zamanında söyleyebilmesi için kesin konumun gerekiyor.</string>

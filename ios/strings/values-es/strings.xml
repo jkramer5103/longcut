@@ -4,7 +4,6 @@
     <string name="mic_why">Para decir un destino o un deseo en vez de escribirlo.</string>
     <string name="speech_why">Para convertir en texto lo que dices.</string>
     <string name="map_label">Mapa</string>
-    <string name="region_stop">Detener la descarga</string>
     <string name="welcome_location_denied">No permitida. Elige tú el punto de partida o permítela después en los ajustes del iPhone. La guía necesita la ubicación precisa.</string>
     <string name="welcome_notify_denied">No permitidas. Solo verás los giros con la app abierta. Puedes cambiarlo en los ajustes del iPhone.</string>
     <string name="location_precise_why">La guía necesita tu ubicación precisa para avisar del siguiente giro a tiempo.</string>

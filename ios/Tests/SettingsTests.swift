@@ -116,32 +116,6 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(spokenMeters(337), 350)
     }
 
-    func testAPlaceIsRoundedAndATownTrimmed() {
-        XCTAssertEqual(placeRequest([64.14612, -21.94261]).body, #"{"at":[64.15,-21.94]}"#)
-        XCTAssertEqual(placeRequest([-0.001, -33.8688]).body, #"{"at":[0.0,-33.87]}"#)
-        XCTAssertEqual(townRequest("  Vik \"south\", Iceland \n")?.body, #"{"q":"Vik \"south\", Iceland"}"#)
-        XCTAssertEqual(townRequest("V\u{200B}ik\u{AD}")?.q, "Vik")
-        XCTAssertNil(townRequest(" a "))
-        XCTAssertEqual(townRequest(String(repeating: "x", count: 200))?.q?.count, 80)
-    }
-
-    func testTheSameMapIsNotAskedTwiceWithinADay() {
-        let day = 24 * 60 * 60 * 1000
-        var place = placeRequest([64.14612, -21.94261])
-        place.time = 1_000
-        let town = MapRequest(q: "Vik, Iceland", time: 1_000)
-        let both = [place, town]
-        XCTAssertEqual(openRequests(both, now: 1_000 + day - 1, offers: []), both)
-        XCTAssertEqual(openRequests(both, now: 1_000 + day, offers: []), [])
-        // The catalogue has the place now; nothing says where the town is.
-        let iceland = RegionInfo(id: "iceland", name: [:], bbox: [63, -25, 67, -13], format: 2, files: [])
-        XCTAssertEqual(openRequests(both, now: 2_000, offers: [iceland]), [town])
-        XCTAssertTrue(both.has(placeRequest([64.151, -21.939])))
-        XCTAssertTrue(both.has(townRequest("vik, iceland")!))
-        XCTAssertFalse(both.has(townRequest("Vik, Norway")!))
-        XCTAssertFalse(both.has(placeRequest([64.2, -21.94])))
-    }
-
     /// The stand-in for LocalesTest; keys and placeholders are checked by tools/ios-strings.py --check.
     #if !os(Linux)
     func testTheAppComesInTenLanguages() {

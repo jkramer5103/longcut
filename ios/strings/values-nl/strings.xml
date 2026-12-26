@@ -4,7 +4,6 @@
     <string name="mic_why">Om een bestemming of een wens te zeggen in plaats van te typen.</string>
     <string name="speech_why">Om wat je zegt om te zetten in tekst.</string>
     <string name="map_label">Kaart</string>
-    <string name="region_stop">Download stoppen</string>
     <string name="welcome_location_denied">Niet toegestaan. Kies zelf je startpunt of sta het later toe in de iPhone-instellingen. Begeleiding vraagt precieze locatie.</string>
     <string name="welcome_notify_denied">Niet toegestaan. Je ziet afslagen alleen met de app open. Wijzig dit in de iPhone-instellingen.</string>
     <string name="location_precise_why">De begeleiding heeft je exacte locatie nodig om de volgende afslag op tijd te noemen.</string>

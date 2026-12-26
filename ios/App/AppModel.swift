@@ -11,7 +11,11 @@ struct Picked: Equatable {
 @MainActor @Observable
 final class AppModel {
     let store = Store()
-    let regions = RegionStore()
+    let regions = RegionStore.live()
+    @ObservationIgnored private let network = Reachability()
+    /// The map request on its way, and the last one that did not arrive.
+    private(set) var asking: MapRequest?
+    private(set) var askFailed: MapRequest?
     let location = Location()
     private let core: Core
 
@@ -118,6 +122,10 @@ final class AppModel {
         guide = Guide(core: core, store: store, platform: GuideHost(location: location, store: store), live: live)
         guide.onState = { [activity] in activity.show($0) }
         regions.onChange = { [weak self] in self?.reload() }
+        regions.hold = { [weak self] in
+            guard let self else { return true }
+            return !self.store.settings.autoRegions || !self.network.unmetered || self.guide.state != nil
+        }
         reload()
     }
 
@@ -143,6 +151,43 @@ final class AppModel {
         } else {
             Task { _ = await location.askPrecise() }
         }
+    }
+
+    /// New map data, by itself: only while it costs nothing and nobody is being guided.
+    func updateRegions() {
+        Task {
+            await network.ready()
+            let stamp = URL.applicationSupportDirectory.appending(path: "regions.checked")
+            regions.autoUpdate(stamp: stamp)
+        }
+    }
+
+    /// Maps that may not be asked again yet.
+    var openAsked: [MapRequest] { openRequests(store.asked, now: unixMs(), offers: regions.offers) }
+
+    /// One at a time, and it goes on when the page is left.
+    func askForMap(_ r: MapRequest) {
+        guard asking == nil else { return }
+        asking = r
+        askFailed = nil
+        Task {
+            if await postMapRequest(r) {
+                var kept = r
+                kept.time = unixMs()
+                store.keepAsked(kept)
+            } else {
+                askFailed = r
+            }
+            asking = nil
+        }
+    }
+
+    /// From a page back to the map, at `at`.
+    func toMap(_ at: LatLon) {
+        closePlan()
+        closePlaces()
+        path = []
+        move(.center(at, zoom: 12))
     }
 
     private func reload() {
