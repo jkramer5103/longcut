@@ -224,6 +224,8 @@ struct HomeView: View {
         let options = Profile.allCases.map { Option(value: $0, label: text($0.label), icon: $0.icon) }
         return HStack(spacing: 6) {
             BoardPicker(options: options, selected: model.profile, iconsOnly: true) { model.profile = $0 }
+            IconTap(icon: "ic_history", label: "home_walks") { model.open(.walks) }
+                .accessibilityIdentifier("walks")
             IconTap(icon: "ic_map", label: "home_regions") { model.open(.regions) }
                 .accessibilityIdentifier("regions")
         }

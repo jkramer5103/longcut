@@ -111,7 +111,6 @@ final class GuideLogicTests: XCTestCase {
         XCTAssertEqual(joined(nil, part(0, 1)), part(0, 1))
     }
 
-    /// The highlights of the walk come with ui/walk (stage 5b).
     func testOnlyWhatLiesBehindCountsAsPassed() {
         var done = route
         done.lenM = 100
@@ -120,6 +119,13 @@ final class GuideLogicTests: XCTestCase {
         var s = Session(route: route, profile: .foot, state: state, started: 0, done: done)
         // Detours add to what was walked, not to what was passed.
         XCTAssertEqual(passed(s), 150)
+        func poi(_ m: Double) -> RoutePoi { RoutePoi(at: [0, 0], m: m, offM: 0, kind: "castle", name: "p\(m)", rank: 1) }
+        var with = route
+        with.pois = [poi(120), poi(400)]
+        var walk = Walk(id: 0, end: 0, profile: .foot, to: "x", route: with, walkedM: 900, arrived: false, passedM: passed(s))
+        XCTAssertEqual(walk.highlights(3).map(\.name), ["p120.0"])
+        walk.arrived = true
+        XCTAssertEqual(walk.highlights(3).count, 2)
         s.state = nil
         s.done = nil
         XCTAssertEqual(passed(s), 0)

@@ -85,14 +85,31 @@ final class WalkTests: XCTestCase {
         app.buttons["start"].tap()
         let turn = app.descendants(matching: .any)["turnPlate"].firstMatch
         XCTAssert(turn.waitForExistence(timeout: 20), "guidance did not start")
-        // A few steps, so that fixes arrive.
+        // A few steps, so that fixes arrive; over 100 m in all, so that the way is kept.
         for i in 1...4 {
-            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.00006 * Double(i), longitude: start.longitude - 0.000025 * Double(i)))
+            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.0003 * Double(i), longitude: start.longitude - 0.000125 * Double(i)))
             sleep(2)
         }
         sleep(4)
         shot(app, "\(tag)-6-guidance")
+        // The first tap only asks.
         app.buttons["end"].tap()
+        app.buttons["end"].tap()
+
+        // A way long enough to be kept asks how it was, and stands in the look back.
+        let close = app.buttons["walk.close"]
+        if close.waitForExistence(timeout: 10) {
+            shot(app, "\(tag)-6b-ended")
+            close.tap()
+            app.buttons["walks"].tap()
+            let row = app.buttons["walk.row"].firstMatch
+            XCTAssert(row.waitForExistence(timeout: 20), "the way is not in the look back")
+            shot(app, "\(tag)-6c-walks")
+            row.tap()
+            XCTAssert(app.buttons["walk.delete"].waitForExistence(timeout: 20), "no page of the way")
+            sleep(5)
+            shot(app, "\(tag)-6d-walk")
+        }
 
         // The same at a large text size, region kept.
         app.terminate()

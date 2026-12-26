@@ -1,0 +1,79 @@
+// Shape of a way and the one question about it, the twin of ui/walk/Common.kt.
+import SwiftUI
+
+/// The shape of a way, coloured by beauty. Decoration only, the words beside it say what counts.
+struct RouteShape: View {
+    let route: Route
+
+    var body: some View {
+        Canvas { context, size in
+            let line = route.line
+            if line.count < 2 { return }
+            let k = cos(line[0][0] * .pi / 180)
+            let xs = line.map { $0[1] * k }, ys = line.map { $0[0] }
+            let x0 = xs.min()!, x1 = xs.max()!, y0 = ys.min()!, y1 = ys.max()!
+            let pad = 4.0
+            let s = min((size.width - 2 * pad) / max(x1 - x0, 1e-6), (size.height - 2 * pad) / max(y1 - y0, 1e-6))
+            let dx = (size.width - (x1 - x0) * s) / 2, dy = (size.height - (y1 - y0) * s) / 2
+            func at(_ p: LatLon) -> CGPoint { CGPoint(x: dx + (p[1] * k - x0) * s, y: dy + (y1 - p[0]) * s) }
+            let marks = running(line)
+            for (n, seg) in route.segs.enumerated() {
+                let next = n + 1 < route.segs.count ? route.segs[n + 1].i : line.count - 1
+                guard seg.i >= 0, seg.i < line.count, next >= 0, next < line.count else { continue }
+                let points = cut(line, marks, marks[seg.i], marks[next])
+                if points.count < 2 { continue }
+                var path = Path()
+                path.move(to: at(points[0]))
+                for p in points.dropFirst() { path.addLine(to: at(p)) }
+                context.stroke(path, with: .color(beautyTone(seg.beauty).color),
+                               style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// The one question: two large answers, to be changed at any time.
+struct Rating: View {
+    let liked: Bool?
+    let rate: (Bool) -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            answer(true, "ic_like", "walk_yes")
+            answer(false, "ic_dislike", "walk_no")
+        }
+    }
+
+    private func answer(_ value: Bool, _ icon: String, _ label: String) -> some View {
+        let on = liked == value
+        return Button { rate(value) } label: {
+            VStack(spacing: 4) {
+                Icon(icon, 28)
+                Text(text(label)).park(.headline, 700).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(on ? Sign.ground.color : Sign.ink.color)
+            .padding(.vertical, 12)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(on ? Sign.ink.color : Sign.sheetHigh.color, in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier(value ? "rate.yes" : "rate.no")
+    }
+}
+
+/// A highlight one passed.
+struct PassedRow: View {
+    let poi: RoutePoi
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Icon(placeIcon(poi.kind))
+            Text(poi.name).park()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

@@ -47,20 +47,23 @@ struct WayWishRow: View {
     private var field: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(text("way_wish_ask")).park(.headline, 700)
-            TextField(text("way_wish_example"), text: $words)
-                .park()
-                .focused($typing)
-                .submitLabel(.send)
-                .onSubmit { send() }
-                .padding(.horizontal, 14)
-                .frame(minHeight: 56)
-                .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
-                .accessibilityLabel(text("way_wish_ask"))
-                .onChange(of: words) {
-                    if words.count > 500 { words = String(words.prefix(500)) }
-                    said = nil
-                }
-                .onAppear { typing = true }
+            HStack(spacing: 4) {
+                TextField(text("way_wish_example"), text: $words)
+                    .park()
+                    .focused($typing)
+                    .submitLabel(.send)
+                    .onSubmit { send() }
+                    .padding(.horizontal, 14)
+                    .frame(minHeight: 56)
+                    .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel(text("way_wish_ask"))
+                    .onChange(of: words) {
+                        if words.count > 500 { words = String(words.prefix(500)) }
+                        said = nil
+                    }
+                    .onAppear { typing = true }
+                SpeechButton { words = $0 }
+            }
             // What went wrong stands above the buttons: below them it would end up under the keyboard.
             if let said { Text(text(said)).park(.subheadline, 700) }
             if busy {

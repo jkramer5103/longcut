@@ -2,46 +2,28 @@
 import CoreText
 import SwiftUI
 
-extension Tone {
-    var color: Color {
-        Color(uiColor: UIColor { UIColor(hex: hex($0.userInterfaceStyle == .dark)) })
-    }
-}
-
-extension UIColor {
-    convenience init(hex: UInt32) {
-        self.init(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
-    }
-}
-
 // MARK: - Type
-
-/// National Park at its size for the standard text setting, not yet scaled.
-func parkFont(_ style: UIFont.TextStyle, _ weight: Int) -> UIFont {
-    let base = UIFont.preferredFont(forTextStyle: style, compatibleWith: UITraitCollection(preferredContentSizeCategory: .large)).pointSize
-    let descriptor = UIFontDescriptor(fontAttributes: [
-        .name: "NationalPark-Regular",
-        UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [0x77676874: weight],  // 'wght'
-    ])
-    return UIFont(descriptor: descriptor, size: base)
-}
 
 /// National Park, variable weight, growing with Dynamic Type.
 private struct ParkFont: ViewModifier {
     @Environment(\.dynamicTypeSize) var size
     let style: UIFont.TextStyle
     let weight: Int
+    /// Caps the growth where large type would break a number apart, as a factor of the standard size.
+    var most: CGFloat? = nil
 
     func body(content: Content) -> some View {
         _ = size  // makes the view follow a change of the text size
-        let font = UIFontMetrics(forTextStyle: style).scaledFont(for: parkFont(style, weight))
+        let base = parkFont(style, weight)
+        let metrics = UIFontMetrics(forTextStyle: style)
+        let font = most.map { metrics.scaledFont(for: base, maximumPointSize: base.pointSize * $0) } ?? metrics.scaledFont(for: base)
         return content.font(Font(font as CTFont))
     }
 }
 
 extension View {
-    func park(_ style: UIFont.TextStyle = .body, _ weight: Int = 450) -> some View {
-        modifier(ParkFont(style: style, weight: weight))
+    func park(_ style: UIFont.TextStyle = .body, _ weight: Int = 450, most: CGFloat? = nil) -> some View {
+        modifier(ParkFont(style: style, weight: weight, most: most))
     }
 }
 
@@ -251,9 +233,6 @@ struct SwitchRow: View {
 }
 
 // MARK: - Plate
-
-/// Where the pointed end goes. Left and right are directions, they do not mirror with the script.
-enum Point { case left, right, ahead, none }
 
 struct PlateShape: Shape {
     var left: CGFloat

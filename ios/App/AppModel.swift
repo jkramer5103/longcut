@@ -58,6 +58,7 @@ final class AppModel {
     private(set) var camera: CameraRequest?
     private var moves = 0
     @ObservationIgnored private(set) var guide: Guide!
+    @ObservationIgnored private let activity = GuideActivity()
     /// Traffic and closures along the way; stage 7.
     @ObservationIgnored let live: (any LiveFeed)? = nil
     /// The camera goes along while guided; a move of the map by hand ends it.
@@ -69,6 +70,7 @@ final class AppModel {
 
     var mapRoutes: [MapRoute] {
         if let g = guide.state { return [MapRoute(route: g.session.route, selected: true, from: g.view?.state.m ?? 0)] }
+        if let walk = guide.finished { return [MapRoute(route: walk.route, selected: true)] }
         guard let plan else { return [] }
         return plan.routes.enumerated().map { i, r in MapRoute(route: r, selected: i == plan.picked, push: r == pushShown) }
     }
@@ -78,7 +80,7 @@ final class AppModel {
 
     var mapMarks: [Mark] {
         let g = guide.state
-        let shown = g?.session.route ?? plan?.route
+        let shown = g?.session.route ?? guide.finished?.route ?? plan?.route
         let to = g != nil ? g?.session.to : plan?.to
         var marks = routeMarks(shown?.pois ?? [], passed: g?.view?.state.m)
         if let at = to?.at ?? picked?.at { marks.append(Mark(at: at, icon: "pin", pin: true)) }
@@ -114,6 +116,7 @@ final class AppModel {
         // After RegionStore has tidied up.
         core = Core(root: RegionStore.root)
         guide = Guide(core: core, store: store, platform: GuideHost(location: location, store: store), live: live)
+        guide.onState = { [activity] in activity.show($0) }
         regions.onChange = { [weak self] in self?.reload() }
         reload()
     }
@@ -478,6 +481,18 @@ final class AppModel {
     func stopGuide() {
         guide.stop()
         home()
+    }
+
+    /// A button of the Live Activity.
+    func guideAction(_ action: GuideAction) {
+        switch action {
+        case .end:
+            if guide.state != nil { stopGuide() } else { guide.endInterrupted() }
+        case .voice:
+            if let state = guide.state { guide.voice(!state.voice) }
+        case .take:
+            guide.answer(true)
+        }
     }
 
     /// Saves the answer and learns from it; a changed answer replaces the old one.

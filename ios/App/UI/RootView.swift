@@ -2,7 +2,7 @@
 import SwiftUI
 
 /// What the controls over the map are for.
-private enum Mode { case browse, plan, guide }
+private enum Mode { case browse, plan, guide, arrived }
 
 struct RootView: View {
     @Bindable var model: AppModel
@@ -10,7 +10,9 @@ struct RootView: View {
     @Environment(\.scenePhase) var scenePhase
     @State private var map = MapState()
 
-    private var mode: Mode { model.guide.state != nil ? .guide : model.plan != nil ? .plan : .browse }
+    private var mode: Mode {
+        model.guide.state != nil ? .guide : model.guide.finished != nil ? .arrived : model.plan != nil ? .plan : .browse
+    }
 
     var body: some View {
         NavigationStack(path: $model.path) {
@@ -81,12 +83,14 @@ struct RootView: View {
             if let state = model.guide.state {
                 GuideView(guide: model.guide, state: state, inset: $model.mapInset, following: $model.following) { model.stopGuide() }
             }
+        case .arrived:
+            if let walk = model.guide.finished { ArriveView(model: model, walk: walk) }
         }
     }
 
     /// Only while the map is turned or tilted, and not during guidance, which turns it on purpose.
     @ViewBuilder private var compass: some View {
-        if mode != .guide && (map.bearing != 0 || map.tilted) {
+        if mode != .guide && mode != .arrived && (map.bearing != 0 || map.tilted) {
             MapButton(icon: "ic_north", label: "map_north", turn: -map.bearing) { map.north() }
                 .padding(.top, model.mapInset.top + 8)
                 .padding(.trailing, 12)
@@ -108,6 +112,8 @@ struct RootView: View {
     /// The one place where a full page is added.
     @ViewBuilder private func page(_ page: Page) -> some View {
         switch page {
+        case .walks: WalksPage(model: model)
+        case .walkDetail(let id): WalkPage(model: model, id: id)
         case .regions: RegionsView(store: model.regions)
         case .search(let start, let spot): SearchPage(model: model, start: start, setting: spot)
         case .place(let id, let hit): PlacePage(model: model, id: id, hit: hit)

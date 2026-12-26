@@ -166,7 +166,7 @@ struct MapView: UIViewRepresentable {
         coordinator.guide(follow != nil, on: map)
         if let follow {
             // Only once the controls are measured, else the position lands in the wrong place.
-            if following && inset.bottom > 0 {
+            if following && (inset.bottom > 0 || inset.left > 0) {
                 map.whenSized { coordinator.follow(follow, inset: inset, on: map) }
             } else {
                 coordinator.followed = nil

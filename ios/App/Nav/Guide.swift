@@ -46,7 +46,7 @@ struct GuideState: Equatable {
 
     /// The speed limit here; only cars have them.
     var limit: Speed? { view.flatMap { limitAt(session.route, $0.state.m) } }
-    var kmh: Int { Int((fix?.speed ?? 0) * 3.6) }
+    var kmh: Int { Int(((fix?.speed ?? 0) * 3.6).rounded()) }
     /// Faster than the sign says, as the speed plate of ui/guide shows it.
     var speeding: Bool { limit.limitKmh > 0 && kmh > limit.limitKmh + 1 }
 }
@@ -79,7 +79,11 @@ struct Offer: Equatable {
 
 @MainActor @Observable
 final class Guide {
-    var state: GuideState?
+    var state: GuideState? {
+        didSet { onState?(state) }
+    }
+    /// Hears every change, for the Live Activity.
+    @ObservationIgnored var onState: ((GuideState?) -> Void)?
     /// The way just ended, until arrival and feedback are closed. Already saved in the store.
     var finished: Walk?
     @ObservationIgnored private(set) var service: GuideService?
@@ -126,6 +130,12 @@ final class Guide {
 
     func stop() { end(arrived: false) }
 
+    /// Ends a guidance that was interrupted and is not running: "end" on a Live Activity left behind.
+    func endInterrupted() {
+        guard state == nil, let s = store.session() else { return }
+        finished = record(s, arrived: s.state?.arrived == true, end: lastActive(s))
+    }
+
     /// The answer to `GuideState.offer`.
     func answer(_ take: Bool) { service?.answer(take) }
 
@@ -136,6 +146,13 @@ final class Guide {
         var s = store.settings
         s.voice = on
         store.save(s)
+    }
+
+    /// All, warnings only or off.
+    func voiceMode(_ mode: VoiceMode) {
+        store.save(store.settings.withVoice(mode))
+        state?.voice = mode != .off
+        if mode != .all { platform.announcer.hush() }
     }
 
     func end(arrived: Bool) {

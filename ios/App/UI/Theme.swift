@@ -20,3 +20,6 @@ enum Sign {
     static let moss = Tone(light: 0x2C7548, dark: 0x83C99A)
     static let rowan = Tone(light: 0xBE2F26, dark: 0xFF9A8E)
 }
+
+/// Where the pointed end of a plate goes. Left and right are directions, they do not mirror with the script.
+enum Point { case left, right, ahead, none }

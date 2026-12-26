@@ -133,6 +133,7 @@ struct SearchPage: View {
             if !query.isEmpty {
                 IconTap(icon: "ic_close", label: "search_clear") { query = "" }
             }
+            SpeechButton(show: query.isEmpty) { query = $0 }
         }
         .padding(.leading, 14)
         .frame(minHeight: 64)
