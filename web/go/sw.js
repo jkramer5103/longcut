@@ -1,7 +1,7 @@
 // The page opens offline after the first visit. Network first, so a new deployment is never held back.
-const CACHE = 'longcut-go-1';
+const CACHE = 'longcut-go-2';
 const SHELL = [
-  './', 'app.js', 'logic.js', 'texts.js', 'worker.js', 'go.css', 'manifest.webmanifest',
+  './', 'app.js', 'cells.js', 'logic.js', 'texts.js', 'worker.js', 'go.css', 'manifest.webmanifest',
   '../style.css', '../js/engine.js', '../js/map.js', '../js/turn.js', '../js/texts.js',
   '../vendor/maplibre-gl.js', '../vendor/maplibre-gl.css', '../vendor/pmtiles.js',
   '../wasm/longcut_wasm.wasm', '../fonts/national-park.ttf', '../brand/icon.svg', '../brand/mark.svg', '../brand/mark-dark.svg',
@@ -24,7 +24,7 @@ self.addEventListener('fetch', (ev) => {
   const url = new URL(request.url);
   // Map ranges stay with the browser; region data has its own cache in worker.js.
   if (request.method !== 'GET' || url.origin !== location.origin || request.headers.has('range')
-    || url.pathname.endsWith('.pmtiles') || (url.pathname.includes('/regions/') && !url.pathname.endsWith('/index.json'))) return;
+    || url.pathname.includes('/roads/') || url.pathname.endsWith('.pmtiles') || (url.pathname.includes('/regions/') && !url.pathname.endsWith('/index.json'))) return;
   ev.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const stored = await cache.match(request, { ignoreSearch: true });

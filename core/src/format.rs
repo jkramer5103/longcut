@@ -409,6 +409,50 @@ impl Raw {
     }
 }
 
+/// Strongly connected components per node (Kosaraju, without recursion).
+pub fn components(raw: &Raw, ok: &(dyn Fn(&Edge, bool) -> bool + Sync)) -> Vec<u32> {
+    let n = raw.nodes.len();
+    let out = |v: u32| &raw.halves[raw.first[v as usize] as usize..raw.first[v as usize + 1] as usize];
+    let mut order = Vec::with_capacity(n);
+    let mut seen = vec![false; n];
+    for s in 0..n as u32 {
+        if std::mem::replace(&mut seen[s as usize], true) {
+            continue;
+        }
+        let mut stack = vec![(s, 0)];
+        while let Some((v, i)) = stack.last_mut() {
+            let Some(h) = out(*v).get(*i) else {
+                order.push(*v);
+                stack.pop();
+                continue;
+            };
+            *i += 1;
+            if !seen[h.to as usize] && ok(&raw.edges[(h.edge & !REV) as usize], h.edge & REV != 0) {
+                seen[h.to as usize] = true;
+                stack.push((h.to, 0));
+            }
+        }
+    }
+    let mut comp = vec![u32::MAX; n];
+    for (c, &s) in order.iter().rev().enumerate() {
+        if comp[s as usize] != u32::MAX {
+            continue;
+        }
+        comp[s as usize] = c as u32;
+        let mut stack = vec![s];
+        while let Some(v) = stack.pop() {
+            for h in out(v) {
+                // Backwards: the edge is used from `h.to` to `v`.
+                if comp[h.to as usize] == u32::MAX && ok(&raw.edges[(h.edge & !REV) as usize], h.edge & REV == 0) {
+                    comp[h.to as usize] = c as u32;
+                    stack.push(h.to);
+                }
+            }
+        }
+    }
+    comp
+}
+
 enum Bytes {
     #[cfg(not(target_arch = "wasm32"))]
     Map(memmap2::Mmap),

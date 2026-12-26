@@ -20,6 +20,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - House numbers of Dénia and Barcelona come from the official register besides OSM (`tools/addresses.py`, steps in `CATALOG.md`).
 - Places of Dénia, Barcelona and Hamburg come from Overture Maps besides OSM (`tools/places.py`). The other ten regions still have OSM only. In a sample of Dénia, 16 % lay more than 250 m from their registered address.
 - AI search (`data/AiSearch.kt`): the AI turns a sentence into search texts, a kind and a town; the hits always come from the region's map and Photon. The core understands plain sentences without AI too (`find` in `core/src/search.rs`).
+- `tools/serve.mjs` (`tools/serve.md`): the web navigator without regions, for local use only. Its road cells come from brouter.de, whose owner does not want products on that server; the app needs an own copy of the files before it can do the same.
 - Vehicles on the map are drawn in code (`map/Vehicles.kt`). Favourites are in `favourites.json`, home, work and school still in `spots.json`.
 - `avoid` (toll, motorway, ferry, unpaved) in route and round trip requests is a surcharge, not a ban.
 - On by default: online search, photos and reviews, update check. Everything else on the network is off by default. README and website say so; update them there when this changes.

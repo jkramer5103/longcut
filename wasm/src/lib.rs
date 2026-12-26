@@ -81,3 +81,29 @@ pub unsafe extern "C" fn call(req_ptr: *const u8, req_len: usize) -> u64 {
     let len = len as u32;
     ((len as u64) << 32) | ptr as u64
 }
+
+mod cells;
+mod rd5;
+
+// Share the packer's access and speed rules without its native PBF/raster dependencies.
+mod osm {
+    pub type Tags = Vec<(Box<str>, Box<str>)>;
+    pub fn tag<'a>(tags: &'a Tags, key: &str) -> Option<&'a str> {
+        tags.iter().find(|t| &*t.0 == key).map(|t| &*t.1)
+    }
+}
+#[allow(dead_code)]
+#[path = "../../packer/src/access.rs"]
+mod access;
+
+/// Replace the previous route corridor. All topology, costs and path finding stay in Wasm.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn set_cells(ptr: *const u8, len: usize) -> i32 {
+    match cells::build(unsafe { input(ptr, len) }) {
+        Ok(graph) => {
+            engine().install_graph(graph, None);
+            0
+        }
+        Err(()) => -1,
+    }
+}

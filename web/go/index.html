@@ -51,20 +51,22 @@
       <p id="trip-from"></p>
       <p id="trip-why"></p>
       <ul id="trip-warn"></ul>
-      <p class="quiet" data-de="Longcut sucht schöne Wege statt der kürzesten. Diese Seite zeigt einen davon auf der Karte und führt dich im Browser an ihm entlang.">Longcut looks for pretty ways instead of the shortest ones. This page shows one on a map and can guide you along it, in your browser.</p>
+      <p id="trip-about" class="quiet" data-de="Longcut sucht schöne Wege statt der kürzesten. Diese Seite zeigt einen davon auf der Karte und führt dich im Browser an ihm entlang.">Longcut looks for pretty ways instead of the shortest ones. This page shows one on a map and can guide you along it, in your browser.</p>
     </section>
 
     <section id="plan" hidden>
       <h1 tabindex="-1" data-de="Wohin?">Where to?</h1>
-      <div class="row">
-        <label class="sr" for="region">Region</label>
-        <select id="region"></select>
-        <button type="button" class="btn" id="near" data-de="In meiner Nähe">Nearest to me</button>
-      </div>
-      <div class="row">
-        <button type="button" class="btn solid" id="load" hidden></button>
-        <progress id="progress" max="1" value="0" aria-label="Download" hidden></progress>
-        <p id="load-state" role="status"></p>
+      <div id="region-controls" hidden>
+        <div class="row">
+          <label class="sr" for="region">Region</label>
+          <select id="region"></select>
+          <button type="button" class="btn" id="near" data-de="In meiner Nähe">Nearest to me</button>
+        </div>
+        <div class="row">
+          <button type="button" class="btn solid" id="load" hidden></button>
+          <progress id="progress" max="1" value="0" aria-label="Download" hidden></progress>
+          <p id="load-state" role="status"></p>
+        </div>
       </div>
       <form id="form">
         <fieldset id="fields" disabled>
@@ -82,13 +84,13 @@
           </fieldset>
           <label for="from" data-de="Start">Start</label>
           <div class="row">
-            <input type="search" id="from" autocomplete="off" enterkeyhint="search">
+            <input type="search" id="from" autocomplete="off" maxlength="200" enterkeyhint="search">
             <button type="button" class="btn" id="here" data-de="Mein Standort">My position</button>
           </div>
           <p id="from-note" role="alert"></p>
           <div id="to-row">
             <label for="to" data-de="Ziel">Destination</label>
-            <input type="search" id="to" autocomplete="off" enterkeyhint="search">
+            <input type="search" id="to" autocomplete="off" maxlength="200" enterkeyhint="search">
           </div>
           <div class="row" id="round-row" hidden>
             <label for="dur" data-de="Dauer">Duration</label>
@@ -120,6 +122,7 @@
     <p id="own" hidden><a href="#" data-de="Selbst einen Weg planen">Plan your own way</a></p>
     <footer class="quiet">
       <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="../licenses/ODbL-1.0.txt">ODbL 1.0</a>. <a id="sources" hidden data-de="Quellen dieser Region">Sources of this region</a></p>
+      <p id="online-info" hidden><span data-de="Dein Browser berechnet die Route. Photon erhält Suchanfragen und ggf. den Suchbereich. OpenFreeMap liefert Kartenausschnitte.">Your browser calculates the route. Photon receives searches and any nearby search area. OpenFreeMap serves visible tiles.</span> <a href="https://brouter.de/" data-de="Straßendaten von BRouter">Road data from BRouter</a></p>
       <div class="feedback">
         <a class="btn report" href="https://github.com/norobb/longcut/issues/new?template=bug.yml" target="_blank" rel="noopener" data-de="Problem melden">Report a problem</a>
         <p data-de="Öffnet GitHub in einem neuen Tab. Du brauchst dort ein Konto, und alle können den Text lesen.">Opens GitHub in a new tab. You need an account there, and everyone can read what you write.</p>
