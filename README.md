@@ -21,7 +21,7 @@
 
 Longcut is an Android navigation app that finds the prettiest way instead of the fastest. On foot, by bike, by e-scooter or by car. Once a region is on the phone, map, search, routing and guidance work without a connection. No account, no server of its own.
 
-**[Navigate in your browser](https://norobb.github.io/longcut/go/)**, on an iPhone too, in all 13 regions. Or [open a trip somebody shared](https://norobb.github.io/longcut/go/#AV1T30tUQRQ-Z-b-3Lt3jfyRGtY1izDdStAsipBYafuJVBQEEaNO3sndudu9cxOFiqi3MJEgosBefIhIxIIgrJck6K23CnrqUSiiPyDp7rZGNi9nzpzvm_PNdxgAaD7FlM_iyFOB118YLPmi4LOwGEjBnzgzbn3LCe3I08-T-u2VcTtDNLfBqXPseZwjPVHrjov7zS32pt7BWkIDuoj1oC_gFkqnscmo3dy7saa2o8Fu2tC-71xrB7VNuq-jo2UKd6HRqlPi1KFGCcIdbMNmXofO5k8UIWt1GaAhQRNMQAqgEQsMHUhzm4YpalHLMdqtbVaXlU2Z6cO9_ak977AZ9n4kRt8NMnAG87E2cATzd4nWfYGkS2TrHpJ7Td0eA7sJ9mjYN0u049-QdG_Dzl6t3cR1JnUtTAursw27t-PeLswdIAPfsQ4A0lVziiwcVQCUJHoMaDgcBkuPuXc08JmUIopUyJKcUjuBlBcCoFGNFNxDgS-5XIMyIX1u6WVhkIeREnykAtXLFLNCcfJB6RKXlbYVApKkppcxkM5xMeT_vc0CcJ1yUwCyGqsaSFXDam5U61rqT3R12DhQYGrCG-ahl-OxioZ8Lr1-IX0uVIVDzaqomgoFNNDHmOLhVwssX0QqCMXQBxv0yGfD_JYGdikMilwmyQqmG2NohxRTidYhJQIJZtXPV3j-OvSBEV2JWcjJA7y2hHAQKAsV1OTHRwQXLHsojGXi2z3c-ZY0djrQkOdCJu38bHnDszkuR4uscHleW6ZzNJ2B9afVTu-kGA0KTHgn4ojHRdXivqAtDjQeE2H5bWGcML1_cM9x0xv8RUkG6s8KHhaWZmVihpCr3dky_qQPDchYj_AHncT3lpEB93SpPIPy8NiwmsZFlDftAxmoXXNerCh4hl_IlH7fbcpAzX__awF3t824u8C-KvhYKRBSgZ7MY4Jd-g1krw): from Hamburg's town hall to the Elbphilharmonie, the whole route is in that link. The [website](https://norobb.github.io/longcut/) shows how the router thinks.
+**[Navigate in your browser](https://norobb.github.io/longcut/go/)**, on an iPhone too, in 16 regions. Or [open a trip somebody shared](https://norobb.github.io/longcut/go/#AV1T30tUQRQ-Z-b-3Lt3jfyRGtY1izDdStAsipBYafuJVBQEEaNO3sndudu9cxOFiqi3MJEgosBefIhIxIIgrJck6K23CnrqUSiiPyDp7rZGNi9nzpzvm_PNdxgAaD7FlM_iyFOB118YLPmi4LOwGEjBnzgzbn3LCe3I08-T-u2VcTtDNLfBqXPseZwjPVHrjov7zS32pt7BWkIDuoj1oC_gFkqnscmo3dy7saa2o8Fu2tC-71xrB7VNuq-jo2UKd6HRqlPi1KFGCcIdbMNmXofO5k8UIWt1GaAhQRNMQAqgEQsMHUhzm4YpalHLMdqtbVaXlU2Z6cO9_ak977AZ9n4kRt8NMnAG87E2cATzd4nWfYGkS2TrHpJ7Td0eA7sJ9mjYN0u049-QdG_Dzl6t3cR1JnUtTAursw27t-PeLswdIAPfsQ4A0lVziiwcVQCUJHoMaDgcBkuPuXc08JmUIopUyJKcUjuBlBcCoFGNFNxDgS-5XIMyIX1u6WVhkIeREnykAtXLFLNCcfJB6RKXlbYVApKkppcxkM5xMeT_vc0CcJ1yUwCyGqsaSFXDam5U61rqT3R12DhQYGrCG-ahl-OxioZ8Lr1-IX0uVIVDzaqomgoFNNDHmOLhVwssX0QqCMXQBxv0yGfD_JYGdikMilwmyQqmG2NohxRTidYhJQIJZtXPV3j-OvSBEV2JWcjJA7y2hHAQKAsV1OTHRwQXLHsojGXi2z3c-ZY0djrQkOdCJu38bHnDszkuR4uscHleW6ZzNJ2B9afVTu-kGA0KTHgn4ojHRdXivqAtDjQeE2H5bWGcML1_cM9x0xv8RUkG6s8KHhaWZmVihpCr3dky_qQPDchYj_AHncT3lpEB93SpPIPy8NiwmsZFlDftAxmoXXNerCh4hl_IlH7fbcpAzX__awF3t824u8C-KvhYKRBSgZ7MY4Jd-g1krw): from Hamburg's town hall to the Elbphilharmonie, the whole route is in that link. The [website](https://norobb.github.io/longcut/) shows how the router thinks.
 
 > [!NOTE]
 > The app is [ready to download](#install). It has been tested on a simulator, hardly on real phones yet: please report what goes wrong: from the settings of the app, where no account is needed, or [on GitHub](https://github.com/norobb/longcut/issues/new/choose).
@@ -201,25 +201,28 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 
 ## Regions
 
-13 regions, downloaded inside the app from the [`regions` release](https://github.com/norobb/longcut/releases/tag/regions). Each file is checked against its SHA-256 before it is used.[^sizes]
+16 regions and those people asked for, downloaded inside the app from the [`regions` release](https://github.com/norobb/longcut/releases/tag/regions). Each file is checked against its SHA-256 before it is used.[^sizes]
 
 Is your area missing? Ask for it on the regions page of the app, or under the region list of the web navigator: no account needed. It is usually in the app's region list in about half an hour, sometimes longer. Requested regions are for the app; the web navigator does not get them.
 
-| Region | Country | Size | OSM data |
-|---|:-:|--:|:-:|
-| Amsterdam | NL | 115&nbsp;MB | 2026-12-18 |
-| Barcelona | ES | 109&nbsp;MB | 2026-12-18 |
-| Cinque Terre | IT | 28&nbsp;MB | 2026-12-24 |
-| Dénia & Costa Blanca | ES | 53&nbsp;MB | 2026-12-24 |
-| Edinburgh | GB | 49&nbsp;MB | 2026-12-18 |
-| Hamburg | DE | 159&nbsp;MB | 2026-12-24 |
-| Istanbul | TR | 69&nbsp;MB | 2026-12-18 |
-| Kraków | PL | 94&nbsp;MB | 2026-12-24 |
-| Lisbon | PT | 73&nbsp;MB | 2026-12-18 |
-| New York | US | 114&nbsp;MB | 2026-12-18 |
-| Paris | FR | 209&nbsp;MB | 2026-12-18 |
-| Prague | CZ | 91&nbsp;MB | 2026-12-24 |
-| San Francisco | US | 47&nbsp;MB | 2026-12-18 |
+| Region | Country | Size |
+|---|:-:|--:|
+| Alicante | ES | 44&nbsp;MB |
+| Amsterdam | NL | 118&nbsp;MB |
+| Barcelona | ES | 122&nbsp;MB |
+| Cinque Terre | IT | 29&nbsp;MB |
+| Dénia & Costa Blanca | ES | 59&nbsp;MB |
+| Edinburgh | GB | 51&nbsp;MB |
+| Hamburg | DE | 165&nbsp;MB |
+| Istanbul | TR | 81&nbsp;MB |
+| Kraków | PL | 96&nbsp;MB |
+| Lisbon | PT | 77&nbsp;MB |
+| Madrid | ES | 145&nbsp;MB |
+| New York | US | 132&nbsp;MB |
+| Paris | FR | 223&nbsp;MB |
+| Prague | CZ | 94&nbsp;MB |
+| San Francisco | US | 51&nbsp;MB |
+| Valencia | ES | 91&nbsp;MB |
 
 ## Install
 
@@ -1032,6 +1035,6 @@ The code is [MITNC-1.0](LICENSE): the MIT licence with a "No Claude" clause. Any
 [MapLibre](https://maplibre.org), [Protomaps](https://protomaps.com), [PMTiles](https://github.com/protomaps/PMTiles), [three.js](https://threejs.org), [fst](https://github.com/BurntSushi/fst), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), [ONNX Runtime](https://github.com/microsoft/onnxruntime), [Supertonic](https://github.com/supertone-inc/supertonic) (model under [OpenRAIL-M](https://huggingface.co/Supertone/supertonic-3)), Material Symbols, Noto Sans, and [National Park](https://github.com/benhoepner/National-Park), a typeface drawn from the routed wooden signs of the US National Park Service. Design rules owe to Swiss and German trail signs, [unslop](https://github.com/heydamir/unslop) by Damir Sokolovsky (CC BY 4.0) and [Hallmark](https://github.com/Nutlope/hallmark).
 
 [^voice]: Size from `DOWNLOAD_BYTES` in the app, 128,774,318 bytes.
-[^sizes]: Sum of the files per region as listed in the release's `catalog.json`, in millions of bytes.
+[^sizes]: Sum of the files per region as listed in the release's `catalog.json`, in millions of bytes, on 2026-12-26. Regions are rebuilt from time to time, so sizes change.
 [^model]: Spearman correlation, from the [engineering journal](docs/ENGINEERING_JOURNAL.md). Boosted trees ship.
 [^journal]: [Engineering journal](docs/ENGINEERING_JOURNAL.md).

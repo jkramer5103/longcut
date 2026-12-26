@@ -2,7 +2,7 @@
 //   node --test tools/requests-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ASSETS, MAX_PER_DAY, MAX_PER_RUN, MAX_TRIES, boxAround, covered, merge, parseMessages, parsePlace, plan, record, request, sound } from './requests.mjs';
+import { MAX_ASSETS, MAX_PER_DAY, MAX_PER_RUN, MAX_TRIES, boxAround, covered, findTown, merge, parseMessages, parsePlace, plan, record, request, sound, townIndex } from './requests.mjs';
 
 const line = (id, message, event = 'message') => JSON.stringify({ id, event, message: typeof message === 'string' ? message : JSON.stringify(message) });
 const empty = { seen: {}, builds: [] };
@@ -97,6 +97,25 @@ test('a geocoder that is down leaves the request, one that finds nothing fails i
   assert.deepEqual(down, { items: [], outcomes: {} });
   const none = await run([{ id: 'a', q: 'Nowhereville' }], { geocode: async () => null });
   assert.deepEqual(none.outcomes, { a: 'failed' });
+});
+
+test('a town is found by any of its names, the country decides between namesakes', () => {
+  const row = (name, others, lat, lon, country, people) => ['1', name, name, others, lat, lon, 'P', 'PPL', country, '', '', '', '', '', people].join('\t');
+  const rows = townIndex([
+    row('Valencia', 'València,Valence', 39.47, -0.38, 'ES', 800000),
+    row('Valencia', '', 10.16, -68, 'VE', 1600000),
+    row('New York City', 'New York,Nueva York', 40.71, -74, 'US', 8000000),
+    row('York', '', 53.96, -1.08, 'GB', 150000),
+    row('Frankfurt am Main', 'Frankfurt', 50.11, 8.68, 'DE', 750000),
+    '',
+  ]);
+  assert.deepEqual(findTown('Valencia, España', rows), [39.47, -0.38]);
+  assert.deepEqual(findTown('valencia spanien', rows), [39.47, -0.38]);
+  assert.deepEqual(findTown('Valencia', rows), [10.16, -68]);
+  assert.deepEqual(findTown('new york', rows), [40.71, -74]);
+  assert.deepEqual(findTown('Frankfurt (Main)', rows), [50.11, 8.68]);
+  assert.equal(findTown('Nowhereville', rows), null);
+  assert.equal(findTown('!!', rows), null);
 });
 
 test('publishing keeps the other regions', () => {

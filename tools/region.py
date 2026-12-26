@@ -9,12 +9,14 @@
     region.py terrain <sources.csv> <attribution.json> credit lines, one per source of Mapterhorn's coverage
 """
 
+import io
 import json
 import math
 import re
 import sys
 import unicodedata
 import urllib.request
+import zipfile
 from itertools import combinations
 from pathlib import Path
 
@@ -127,11 +129,12 @@ def country(lat, lon, index):
     if found:
         return max(found)[1]
     # Extracts of two countries together (Ireland and Northern Ireland).
-    with get(f"https://photon.komoot.io/reverse?lat={lat}&lon={lon}&limit=1") as r:
-        code = str(json.load(r)["features"][0]["properties"].get("countrycode", ""))
-    if not re.fullmatch(r"[A-Z]{2}", code):
-        sys.exit("no country for this place")
-    return code
+    # The nearest town of GeoNames' list (CC BY 4.0) decides.
+    with get("https://download.geonames.org/export/dump/cities500.zip") as r:
+        rows = zipfile.ZipFile(io.BytesIO(r.read())).read("cities500.txt").decode().splitlines()
+    towns = (row.split("\t") for row in rows)
+    squeeze = math.cos(math.radians(lat))
+    return min(towns, key=lambda t: math.hypot(float(t[4]) - lat, (float(t[5]) - lon) * squeeze))[8]
 
 
 def clean(name):

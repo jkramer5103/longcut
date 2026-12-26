@@ -90,7 +90,8 @@ export async function plan({ messages, boxes, state, now, assets, geocode }) {
       if (!towns.has(key)) {
         try {
           towns.set(key, await geocode(m.q));
-        } catch {
+        } catch (e) {
+          console.log(`a request waits, the town search failed: ${e.cause?.code ?? e.message}`);
           continue;
         }
       }
@@ -111,6 +112,41 @@ export function record(state, outcomes, builds, now) {
   for (const [id, v] of Object.entries(state.seen)) if (now - v.t < KEEP_S) seen[id] = v;
   for (const [id, r] of Object.entries(outcomes)) seen[id] = { t: now, r, tries: (seen[id]?.tries ?? 0) + (r === 'failed') };
   return { seen, builds: [...state.builds.filter((t) => now - t < KEEP_S), ...Array(builds).fill(now)] };
+}
+
+const LANGUAGES = ['en', 'de', 'es', 'ca', 'fr', 'it', 'pt', 'nl', 'pl', 'tr'];
+const words = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/** Every name in the rows of GeoNames' cities500.txt → its towns. */
+export function townIndex(rows) {
+  const index = new Map();
+  for (const row of rows) {
+    const c = row.split('\t');
+    if (c.length < 15) continue;
+    const town = { at: [Number(c[4]), Number(c[5])], people: Number(c[14]), code: c[8] };
+    for (const key of new Set([c[1], c[2], ...c[3].split(',')].map((n) => words(n).join(' ')))) {
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push(town);
+    }
+  }
+  return index;
+}
+
+const isCountry = (code, text) => LANGUAGES.some((l) => words(new Intl.DisplayNames([l], { type: 'region' }).of(code)).join(' ') === text);
+
+/**
+ * [lat, lon] or null. The longest beginning of `q` that is a town counts, the rest may name the country, the biggest town wins.
+ * shortcut: a state or province in the rest is ignored ("Paris, Texas"); read admin1CodesASCII.txt if people ask that way.
+ */
+export function findTown(q, index) {
+  const asked = words(q);
+  for (let n = asked.length; n > 0; n--) {
+    const found = index.get(asked.slice(0, n).join(' '));
+    if (!found) continue;
+    const inCountry = found.filter((t) => isCountry(t.code, asked.slice(n).join(' ')));
+    return (inCountry.length ? inCountry : found).reduce((a, b) => (b.people > a.people ? b : a)).at;
+  }
+  return null;
 }
 
 const ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -154,11 +190,17 @@ async function fetchText(url) {
   return res.text();
 }
 
+let towns;
+/** GeoNames' list of towns (CC BY 4.0), fetched once and only when a request names one. */
 async function geocode(q) {
-  const url = new URL('https://photon.komoot.io/api/');
-  url.search = new URLSearchParams({ q, layer: 'city', limit: '1' });
-  const at = JSON.parse(await fetchText(url)).features[0]?.geometry.coordinates;
-  return at && inRange(at[1], 80) && inRange(at[0], 180) ? [at[1], at[0]] : null;
+  if (!towns) {
+    const res = await fetch('https://download.geonames.org/export/dump/cities500.zip', { signal: AbortSignal.timeout(60000) });
+    if (!res.ok) throw new Error(`geonames.org: HTTP ${res.status}`);
+    const zip = join(mkdtempSync(join(tmpdir(), 'towns-')), 'towns.zip');
+    writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
+    towns = townIndex(execFileSync('unzip', ['-p', zip, 'cities500.txt'], { encoding: 'utf8', maxBuffer: 1 << 28 }).split('\n'));
+  }
+  return findTown(q, towns);
 }
 
 const assetNames = () => {

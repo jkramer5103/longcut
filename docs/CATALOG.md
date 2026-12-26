@@ -38,7 +38,7 @@ tools/addresses.py <id> <id>.tsv        # pip install duckdb; prints datasets an
 cargo run --release -p longcut-packer --bin search -- build <S,W,N,E> <regions>/<id>/search.bin <extract>.osm.pbf… <id>.tsv
 ```
 
-`search.bin` of `denia`, `barcelona` and `hamburg` also holds places from Overture Maps. Their `NOTICE` names the sources and carries the licence texts and Foursquare's notice (`packer/licences/`); after a change of release or region, compare the sources the tool prints with `places()` in `packer/src/bin/release.rs`.
+`search.bin` also holds places from Overture Maps. The `NOTICE` names the sources and carries the licence texts and Foursquare's notice (`packer/licences/`); after a change of release or region, compare the sources the tool prints with `places()` in `packer/src/bin/release.rs`.
 
 ```
 tools/places.py <id> <id>.places.tsv    # pip install duckdb; prints datasets and licences
@@ -57,3 +57,5 @@ cargo run -p longcut-packer --bin release -- check <output>/catalog.json <region
 Then upload everything from `<output>` to the release. `check` recomputes all checksums and compares catalogue entries and `NOTICE`.
 
 A `.longcut` file for import is a ZIP of the five files and `region.json`, without folders.
+
+Towns that people ask for are looked up in GeoNames' `cities500` ([geonames.org](https://www.geonames.org), CC BY 4.0). No row of it ends up in a region.

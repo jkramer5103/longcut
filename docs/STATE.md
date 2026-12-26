@@ -6,7 +6,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - Name **Longcut**, package `io.github.norobb.longcut`. No server, no trackers, no accounts.
 - Modes: on foot, ordinary bicycle, e-scooter, car. The “car mode” is read as car navigation.
 - A single public repo, `norobb/longcut`: source code, website (`web/`, on GitHub Pages via `.github/workflows/pages.yml`), README and the regions as release `regions`. Source-available under MITNC-1.0.
-- 13 regions, format v2 (`GRAPH_FORMAT`), catalogue v1. Boundaries in `packer/regions.json`; rebuild the packer after a change.
+- 16 regions in the web navigator and the app, more in the app on request, format v2 (`GRAPH_FORMAT`), catalogue v1. Boundaries in `packer/regions.json`; rebuild the packer after a change.
 - Languages: en (default), de, es, ca, fr, it, pt, nl, pl, tr. No native speaker has read the last seven.
 - AI services only with your own key: OpenRouter first, then Gemini. TomTom key for traffic outside the open sources.
 
@@ -18,7 +18,10 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - Real cars without Google Play: Settings → Android Auto (`CarInstall.kt`). Android Auto wants the system installer as initiator and Play as installer; through Shizuku the app starts that installer over itself. An ordinary update loses it again, one through Shizuku keeps it.
 - Reports without a GitHub account go to the public ntfy topic `longcut-app-reports`; `.github/workflows/reports.yml` turns them into issues labelled `from-app` every two hours. ntfy keeps them for 12 hours.
 - House numbers of Dénia and Barcelona come from the official register besides OSM (`tools/addresses.py`, steps in `CATALOG.md`).
-- Places of Dénia, Barcelona and Hamburg come from Overture Maps besides OSM (`tools/places.py`). The other ten regions still have OSM only. In a sample of Dénia, 16 % lay more than 250 m from their registered address.
+- Places come from Overture Maps besides OSM (`tools/places.py`). In a sample of Dénia, 16 % lay more than 250 m from their registered address.
+- Regions are built by the workflow `regions.yml` (`tools/region.sh`), by hand or on request: app and web navigator post to the public ntfy topic `longcut-map-requests`, the workflow looks every ten minutes, builds at most 3 per run and 24 per day and tries each five times. GitHub's schedule skips runs for hours, so a timer on the owner's server starts the workflow when a request waits; building stays with GitHub. Its memory is `requests.json` in the release `regions`. Some GitHub machines are refused by Geofabrik; that run fails early, start it again.
+- Sand beaches can be walked (`packer/src/beaches.rs`): a line along the water, joined to the ways that reach it, on foot only. Dry river beds may be crossed too; not checked on site.
+- Way wish (`data/WayWish.kt`): on a planned way, say or type how you would like to go ("rather by the sea"). Simple wishes are understood without AI, others need it. The points come from the region's map and the core routes over them.
 - AI search (`data/AiSearch.kt`): the AI turns a sentence into search texts, a kind and a town; the hits always come from the region's map and Photon. The core understands plain sentences without AI too (`find` in `core/src/search.rs`).
 - `tools/serve.mjs` (`tools/serve.md`): the web navigator without regions, for local use only. Its road cells come from brouter.de, whose owner does not want products on that server; the app needs an own copy of the files before it can do the same.
 - Vehicles on the map are drawn in code (`map/Vehicles.kt`). Favourites are in `favourites.json`, home, work and school still in `spots.json`.
