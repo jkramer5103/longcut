@@ -24,7 +24,7 @@ Longcut is an Android navigation app that finds the prettiest way instead of the
 **[Navigate in your browser](https://norobb.github.io/longcut/go/)**, on an iPhone too, in all 13 regions. Or [open a trip somebody shared](https://norobb.github.io/longcut/go/#AV1T30tUQRQ-Z-b-3Lt3jfyRGtY1izDdStAsipBYafuJVBQEEaNO3sndudu9cxOFiqi3MJEgosBefIhIxIIgrJck6K23CnrqUSiiPyDp7rZGNi9nzpzvm_PNdxgAaD7FlM_iyFOB118YLPmi4LOwGEjBnzgzbn3LCe3I08-T-u2VcTtDNLfBqXPseZwjPVHrjov7zS32pt7BWkIDuoj1oC_gFkqnscmo3dy7saa2o8Fu2tC-71xrB7VNuq-jo2UKd6HRqlPi1KFGCcIdbMNmXofO5k8UIWt1GaAhQRNMQAqgEQsMHUhzm4YpalHLMdqtbVaXlU2Z6cO9_ak977AZ9n4kRt8NMnAG87E2cATzd4nWfYGkS2TrHpJ7Td0eA7sJ9mjYN0u049-QdG_Dzl6t3cR1JnUtTAursw27t-PeLswdIAPfsQ4A0lVziiwcVQCUJHoMaDgcBkuPuXc08JmUIopUyJKcUjuBlBcCoFGNFNxDgS-5XIMyIX1u6WVhkIeREnykAtXLFLNCcfJB6RKXlbYVApKkppcxkM5xMeT_vc0CcJ1yUwCyGqsaSFXDam5U61rqT3R12DhQYGrCG-ahl-OxioZ8Lr1-IX0uVIVDzaqomgoFNNDHmOLhVwssX0QqCMXQBxv0yGfD_JYGdikMilwmyQqmG2NohxRTidYhJQIJZtXPV3j-OvSBEV2JWcjJA7y2hHAQKAsV1OTHRwQXLHsojGXi2z3c-ZY0djrQkOdCJu38bHnDszkuR4uscHleW6ZzNJ2B9afVTu-kGA0KTHgn4ojHRdXivqAtDjQeE2H5bWGcML1_cM9x0xv8RUkG6s8KHhaWZmVihpCr3dky_qQPDchYj_AHncT3lpEB93SpPIPy8NiwmsZFlDftAxmoXXNerCh4hl_IlH7fbcpAzX__awF3t824u8C-KvhYKRBSgZ7MY4Jd-g1krw): from Hamburg's town hall to the Elbphilharmonie, the whole route is in that link. The [website](https://norobb.github.io/longcut/) shows how the router thinks.
 
 > [!NOTE]
-> The app is [ready to download](#install). It has been tested on a simulator, hardly on real phones yet: please [report what goes wrong](https://github.com/norobb/longcut/issues/new/choose).
+> The app is [ready to download](#install). It has been tested on a simulator, hardly on real phones yet: please report what goes wrong: from the settings of the app, where no account is needed, or [on GitHub](https://github.com/norobb/longcut/issues/new/choose).
 
 ## Showcase
 
@@ -175,7 +175,7 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 - Photos from Wikimedia Commons and open reviews from Mangrove on place pages.
 - Trip links, and a navigator in the browser that opens them.
 - Choose what the updater fetches: normal releases or the newest CI build, release or debug.
-- Report a problem from the settings. You see what goes along before anything is sent.
+- Report a problem from the settings, with or without a GitHub account. You see what goes along before anything is sent.
 - Some signs point further than the map goes.
 
 </details>
@@ -222,7 +222,7 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 3. Answer the first questions, then download the region you are in.
 
 > [!TIP]
-> In a real car, Android Auto only shows navigation apps that came from Google Play. An APK from here appears only in Google's test tool, the Desktop Head Unit, once unknown sources are allowed in Android Auto's developer settings.
+> In a car, Android Auto only shows navigation apps that look as if they came from Google Play. Longcut can arrange that itself: Settings → Android Auto. It needs the free helper app [Shizuku](https://shizuku.rikka.app/), asks you to confirm one more installation and keeps your data. After an update, do it again if Shizuku was not running.
 
 ## How it works
 
@@ -924,7 +924,7 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | Photos and reviews, when a place page opens | on | [Wikimedia Commons](https://commons.wikimedia.org), [Mangrove](https://mangrove.reviews) | The place's coordinates |
 | Update check, at most daily at start | on | GitHub | An ordinary request |
 | Trip link | when you share it | Whoever you send it to | The route, its name and the way of travelling, start and end cut off if you like. It sits behind the `#`, which browsers do not send to the server |
-| Report a problem | when you send it | GitHub, in your browser | What you wrote, app version, phone model, Android version, regions. Public. Shown to you first |
+| Report a problem | when you send it | [ntfy.sh](https://ntfy.sh), from where [a workflow](.github/workflows/reports.yml) makes a public issue within a few hours; or GitHub, in your browser | What you wrote, app version, phone model, Android version, regions, the crash report if attached. Public, also while it waits on ntfy.sh. Shown to you first |
 | Region list and downloads | on request | GitHub | An ordinary request |
 | Natural voice | on request | GitHub (sherpa-onnx release) | An ordinary request |
 | Reviews on Google Maps | on tap | Google, in your browser | The place's name and address |
@@ -944,7 +944,7 @@ Each of the features that is on can be switched off in the settings. The voice o
 - The app is Android only. Elsewhere there is the browser navigator, and browsers pause GPS as soon as the screen locks or the tab is hidden. It has been tested in Chromium with simulated GPS, not on an iPhone.
 - Trip links open the app directly only in the APKs published here. In a build of your own they open the browser, and the page has a button that opens the app.
 - Not tried: Android Auto in a real car, battery drain over long distances, TalkBack.
-- Android Auto shows navigation apps that did not come from Google Play only in its test tool, the Desktop Head Unit, not in a real car. That is [Google's rule](https://developer.android.com/training/cars/testing).
+- The way into Android Auto without Google Play (Settings → Android Auto, with Shizuku) has been tried on a simulator, where it gives the app the install source Android Auto asks for. No car has confirmed it, and a later Android or Android Auto may close it.
 - AI and TomTom have not been run with real keys.
 - The updater and the release build have only been tried on a simulator, not on a phone.
 - Catalan, French, Italian, Portuguese, Dutch, Polish and Turkish have not been read by a native speaker.

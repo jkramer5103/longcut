@@ -16,6 +16,7 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +35,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.norobb.longcut.BuildConfig
+import io.github.norobb.longcut.CarInstall
+import io.github.norobb.longcut.CarStep
 import io.github.norobb.longcut.UpdateState
 import io.github.norobb.longcut.data.Channel
 import io.github.norobb.longcut.data.SHOWN_VERSION
@@ -60,6 +63,7 @@ import androidx.compose.foundation.lazy.items
 import io.github.norobb.longcut.ui.sign.Option
 import io.github.norobb.longcut.ui.sign.Picker
 import io.github.norobb.longcut.ui.sign.SwitchRow
+import kotlinx.coroutines.delay
 
 /** Merkmale, die die App deutlich mehr bzw. weniger mag, stärkste zuerst. Kleines Rauschen zählt nicht. */
 fun learnedFeats(learned: List<Float>): Pair<List<Int>, List<Int>> {
@@ -83,6 +87,15 @@ fun SettingsPage(m: AppModel) {
         val locale = ctx.getSystemService(LocaleManager::class.java).applicationLocales.let { if (it.isEmpty) LocalConfiguration.current.locales[0] else it[0] }
         locale.getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
     } else null
+    // Asked again every second: Shizuku is installed, started and allowed outside of this page.
+    var car by remember { mutableStateOf(if (BuildConfig.PLAY) null else CarInstall.step(ctx)) }
+    var carOpen by rememberSaveable { mutableStateOf(false) }
+    if (!BuildConfig.PLAY) LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            car = CarInstall.step(ctx)
+        }
+    }
     SettingsContent(
         m.settings, m.regions, language,
         onChange = { m.update(it) },
@@ -100,7 +113,10 @@ fun SettingsPage(m: AppModel) {
         onChannel = { c -> m.update { it.copy(ci = c.ci, debugApk = c.debug) }; m.updater.check(manual = true, m.settings) },
         onReport = { m.open(Page.Report()) },
         onEgg = { m.open(Page.Egg) },
+        car = car?.let { it == CarStep.ON },
+        onCar = { carOpen = true },
     )
+    car?.takeIf { carOpen }?.let { CarDialog(it, m.updater) { carOpen = false } }
     UpdateDialog(m.updater)
 }
 
@@ -125,6 +141,9 @@ fun SettingsContent(
     onEgg: () -> Unit = {},
     onChannel: (Channel) -> Unit = {},
     onReport: () -> Unit = {},
+    /** Whether Android Auto shows the app; null = no row. */
+    car: Boolean? = null,
+    onCar: () -> Unit = {},
 ) {
     var confirm by rememberSaveable { mutableStateOf(askReset) }
     val (more, less) = learnedFeats(settings.learned.zip(settings.pictures) { a, b -> a + b / 2 })
@@ -287,7 +306,7 @@ fun SettingsContent(
             item {
                 SegmentedListItem(
                     onClick = onUpdate,
-                    shapes = ListItemDefaults.segmentedShapes(0, 1),
+                    shapes = ListItemDefaults.segmentedShapes(0, if (car == null) 1 else 2),
                     colors = rowColors(),
                     leadingContent = { Icon(painterResource(R.drawable.ic_download), null) },
                     supportingContent = when (update) {
@@ -301,6 +320,15 @@ fun SettingsContent(
                         is UpdateState.Failed -> ({ Text(stringResource(update.error.text)) })
                     },
                 ) { Text(stringResource(R.string.update_check)) }
+            }
+            if (car != null) item {
+                SegmentedListItem(
+                    onClick = onCar,
+                    shapes = ListItemDefaults.segmentedShapes(1, 2),
+                    colors = rowColors(),
+                    leadingContent = { Icon(painterResource(R.drawable.ic_car), null) },
+                    supportingContent = { Text(stringResource(if (car) R.string.car_on else R.string.car_off)) },
+                ) { Text("Android Auto") }
             }
         }
 

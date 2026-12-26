@@ -6,8 +6,10 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URI
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -45,10 +47,11 @@ data class AiAccount(val provider: AiProvider, val key: String, val model: Strin
     override fun toString() = "AiAccount($provider)"
 }
 
-enum class AiError { ADDRESS, NET, KEY, LIMIT, MODEL, REFUSED, CUT, ANSWER }
+/** NET: no connection at all. BUSY: the service was reached but is overloaded or too slow. */
+enum class AiError { ADDRESS, NET, BUSY, KEY, LIMIT, MODEL, REFUSED, CUT, ANSWER }
 
-/** Trägt absichtlich keinen Antworttext: Fehlermeldungen können den Schlüssel zurückspiegeln. `badRequest` = HTTP 400. */
-class AiException(val error: AiError, val badRequest: Boolean = false) : IOException(error.name)
+/** Trägt absichtlich keinen Antworttext: Fehlermeldungen können den Schlüssel zurückspiegeln. `status` = HTTP code, 0 without one. */
+class AiException(val error: AiError, val status: Int = 0) : IOException(error.name)
 
 /** Ein Wunsch in Worten, übersetzt in das, was die App ohnehin einstellen kann; `via` sind Nummern aus der mitgeschickten Liste, ab 1. */
 data class Wish(val profile: Profile?, val minutes: Int?, val destination: String?, val likes: Set<Like>, val via: List<Int> = emptyList())
@@ -62,7 +65,10 @@ private const val MAX_ANSWER = 4 * 1024 * 1024
 private const val MAX_TOKENS = 4_096
 private val LOOPBACK = setOf("127.0.0.1", "localhost", "[::1]")
 
-private fun fail(e: AiError, badRequest: Boolean = false): Nothing = throw AiException(e, badRequest)
+private fun fail(e: AiError, status: Int = 0): Nothing = throw AiException(e, status)
+
+/** Read timeouts in ms: first try, model list, second try. A var for the tests. */
+internal var aiTimeouts = Triple(15_000, 3_000, 25_000)
 
 /** Verschlüsselt, außer auf dem eigenen Gerät; ohne Zugangsdaten oder Anhängsel in der Adresse. */
 fun validBase(base: String): Boolean {
@@ -72,15 +78,21 @@ fun validBase(base: String): Boolean {
     return u.scheme == "https" || (u.scheme == "http" && host in LOOPBACK)
 }
 
-private fun request(a: AiAccount, path: String, body: JsonObject? = null, on: (HttpURLConnection) -> Unit = {}): JsonObject {
+private fun request(
+    a: AiAccount, path: String, body: JsonObject? = null, on: (HttpURLConnection) -> Unit = {},
+    timeoutMs: Int = 60_000, log: String? = null,
+): JsonObject {
     if (!validBase(a.base)) fail(AiError.ADDRESS)
     // Zeilenumbrüche aus der Zwischenablage würden sonst eigene Kopfzeilen beginnen.
     if (a.key.any { it <= ' ' || it >= '\u007f' }) fail(AiError.KEY)
+    val started = System.nanoTime()
+    var connected = false
+    var code = 0
     try {
         val c = URI(a.base.trimEnd('/') + path).toURL().openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 10_000
-            c.readTimeout = 60_000
+            c.readTimeout = timeoutMs
             on(c)
             // Eine Umleitung nähme den Schlüssel mit zu einem anderen Rechner.
             c.instanceFollowRedirects = false
@@ -99,21 +111,24 @@ private fun request(a: AiAccount, path: String, body: JsonObject? = null, on: (H
             if (body != null) {
                 c.doOutput = true
                 c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(body.toString().encodeToByteArray()) }
             }
-            val code = c.responseCode
+            // On its own, so that "no connection" and "no answer" stay apart.
+            c.connect()
+            connected = true
+            if (body != null) c.outputStream.use { it.write(body.toString().encodeToByteArray()) }
+            code = c.responseCode
             if (code != 200) {
                 val text = c.errorStream?.use { String(it.readNBytesCompat(64 * 1024)) }.orEmpty()
                 fail(
                     when {
                         // Google meldet einen falschen Schlüssel als 400.
                         code == 401 || code == 403 || "API_KEY_INVALID" in text -> AiError.KEY
-                        code == 402 || code == 429 || code == 529 -> AiError.LIMIT
+                        code == 402 || code == 429 -> AiError.LIMIT
                         code == 404 -> AiError.MODEL
-                        code >= 500 -> AiError.NET
+                        code >= 500 -> AiError.BUSY
                         else -> AiError.ANSWER
                     },
-                    badRequest = code == 400,
+                    status = code,
                 )
             }
             val bytes = c.inputStream.use { it.readNBytesCompat(MAX_ANSWER + 1) }
@@ -125,7 +140,13 @@ private fun request(a: AiAccount, path: String, body: JsonObject? = null, on: (H
     } catch (e: AiException) {
         throw e
     } catch (e: IOException) {
-        fail(AiError.NET)
+        fail(if (connected) AiError.BUSY else AiError.NET)
+    } finally {
+        // Never the key, the question or the answer. Unit tests have no android.util.Log.
+        if (log != null) try {
+            android.util.Log.i("Longcut", "$log $code ${(System.nanoTime() - started) / 1_000_000}ms")
+        } catch (_: RuntimeException) {
+        }
     }
 }
 
@@ -182,35 +203,80 @@ fun checkTomtom(key: String, base: String = "https://api.tomtom.com") {
 }
 
 /** Die Modelle, aus denen der Nutzer wählen kann, wie der Anbieter sie nennt. */
-fun models(a: AiAccount): List<String> {
+fun models(a: AiAccount, on: (HttpURLConnection) -> Unit = {}, timeoutMs: Int = 60_000): List<String> {
+    fun list(path: String) = request(a, path, on = on, timeoutMs = timeoutMs)
     val ids = when (a.provider) {
-        AiProvider.GEMINI -> request(a, "/models?pageSize=1000")["models"].list.mapNotNull { m ->
+        AiProvider.GEMINI -> list("/models?pageSize=1000")["models"].list.mapNotNull { m ->
             m.obj?.takeIf { o -> o["supportedGenerationMethods"].list.any { it.str == "generateContent" } }
                 ?.get("name").str?.removePrefix("models/")
         }
-        AiProvider.ANTHROPIC -> request(a, "/models?limit=1000")["data"].list.mapNotNull { m ->
+        AiProvider.ANTHROPIC -> list("/models?limit=1000")["data"].list.mapNotNull { m ->
             val structured = m.obj?.get("capabilities").obj?.get("structured_outputs").obj?.get("supported")
             m.obj?.takeIf { structured != JsonPrimitive(false) }?.get("id").str
         }
-        AiProvider.OPENAI, AiProvider.COMPATIBLE -> request(a, "/models")["data"].list.mapNotNull { it.obj?.get("id").str }
+        AiProvider.OPENAI, AiProvider.COMPATIBLE -> list("/models")["data"].list.mapNotNull { it.obj?.get("id").str }
     }
     return ids.filter { it.isNotBlank() }.sorted()
 }
 
+/** How much a model is asked to think, least first. DEFAULT leaves the parameter out. */
+private enum class Think { OFF, LOW, DEFAULT }
+
+/** The step each model accepted, so that a rejected one costs a request only once. */
+private val accepted = ConcurrentHashMap<String, Think>()
+
+private fun firstStep(a: AiAccount): Think {
+    val m = a.model
+    return when {
+        a.provider == AiProvider.GEMINI && "2.5-flash-lite" in m -> Think.DEFAULT
+        // „minimal“: every Flash-Lite knows it, these do not.
+        a.provider == AiProvider.GEMINI && "flash-lite" !in m &&
+            listOf("pro", "gemini-4-carbon", "-neon", "-hydrogen", "3.8-flash", "3.7-flash").any { it in m } -> Think.LOW
+        a.base == OPENROUTER && m == "openrouter/free" -> Think.DEFAULT
+        else -> Think.OFF
+    }
+}
+
 /**
- * Eine Frage, eine Antwort als Text. Erst mit wenig Nachdenken; lehnt das Modell die Angabe mit 400 ab,
- * noch einmal ohne.
+ * Eine Frage, eine Antwort als Text. An overloaded or slow service is asked once more,
+ * with the provider's fast model if that is another one.
  */
-private fun ask(a: AiAccount, system: String, user: String, schema: JsonObject?, on: (HttpURLConnection) -> Unit): String = try {
-    send(a, system, user, schema, quick = true, on)
-} catch (e: AiException) {
-    if (!e.badRequest) throw e
-    send(a, system, user, schema, quick = false, on)
+private fun ask(a: AiAccount, system: String, user: String, schema: JsonObject?, on: (HttpURLConnection) -> Unit): String {
+    val (first, list, second) = aiTimeouts
+    return try {
+        stepDown(a, system, user, schema, first, on)
+    } catch (e: AiException) {
+        if (e.error != AiError.BUSY) throw e
+        val fast = runCatching { fastModel(a.provider, models(a, on, list)) }.getOrNull()
+        stepDown(if (fast != null) a.copy(model = fast) else a, system, user, schema, second, on)
+    }
+}
+
+/** Least thinking first; a model that rejects the setting with 400 is asked with the next one. */
+private fun stepDown(a: AiAccount, system: String, user: String, schema: JsonObject?, timeoutMs: Int, on: (HttpURLConnection) -> Unit): String {
+    val id = "${a.provider} ${a.base} ${a.model}"
+    var step = accepted[id] ?: firstStep(a)
+    while (true) {
+        try {
+            return send(a, system, user, schema, step, timeoutMs, on).also { accepted[id] = step }
+        } catch (e: AiException) {
+            if (e.status != 400 || e.error == AiError.KEY || step == Think.DEFAULT) throw e
+            step = Think.entries[step.ordinal + 1]
+        }
+    }
 }
 
 /** Mit [schema] hält sich die Antwort beim Anbieter an die Form. */
-private fun send(a: AiAccount, system: String, user: String, schema: JsonObject?, quick: Boolean, on: (HttpURLConnection) -> Unit): String {
+private fun send(
+    a: AiAccount, system: String, user: String, schema: JsonObject?, step: Think, timeoutMs: Int, on: (HttpURLConnection) -> Unit,
+): String {
     if (a.model.isBlank()) fail(AiError.MODEL)
+    fun post(path: String, body: JsonObject) = request(a, path, body, on, timeoutMs, "${a.provider} ${a.model} $step")
+    val effort = when (step) {
+        Think.OFF -> "none"
+        Think.LOW -> "low"
+        Think.DEFAULT -> null
+    }
     fun body(fill: JsonObjectBuilder.() -> Unit) = buildJsonObject {
         put("model", a.model)
         fill()
@@ -221,19 +287,18 @@ private fun send(a: AiAccount, system: String, user: String, schema: JsonObject?
     }
     return when (a.provider) {
         AiProvider.GEMINI -> {
-            val r = request(a, "/interactions", body {
+            val r = post("/interactions", body {
                 put("system_instruction", system)
                 put("input", user)
                 put("store", false)
                 putJsonObject("generation_config") {
                     put("max_output_tokens", MAX_TOKENS)
-                    // „minimal“ kennt nur Flash-Lite.
-                    if (quick) put("thinking_level", if ("flash-lite" in a.model) "minimal" else "low")
+                    if (effort != null) put("thinking_level", if (step == Think.OFF) "minimal" else effort)
                 }
                 if (schema != null) {
                     putJsonObject("response_format") { put("type", "text"); put("mime_type", "application/json"); put("schema", schema) }
                 }
-            }, on)
+            })
             when (r["status"].str) {
                 "completed" -> {}
                 "incomplete" -> fail(AiError.CUT)
@@ -242,18 +307,18 @@ private fun send(a: AiAccount, system: String, user: String, schema: JsonObject?
             textBlocks(r["steps"].list.filter { it.obj?.get("type").str == "model_output" }.flatMap { it.obj?.get("content").list }, "text")
         }
         AiProvider.OPENAI -> {
-            val r = request(a, "/responses", body {
+            val r = post("/responses", body {
                 put("instructions", system)
                 put("input", user)
                 put("store", false)
                 put("max_output_tokens", MAX_TOKENS)
-                if (quick) putJsonObject("reasoning") { put("effort", "low") }
+                if (effort != null) putJsonObject("reasoning") { put("effort", effort) }
                 if (schema != null) {
                     putJsonObject("text") {
                         putJsonObject("format") { put("type", "json_schema"); put("name", "wish"); put("strict", true); put("schema", schema) }
                     }
                 }
-            }, on)
+            })
             when (r["status"].str) {
                 "completed" -> {}
                 "incomplete" -> fail(AiError.CUT)
@@ -264,17 +329,18 @@ private fun send(a: AiAccount, system: String, user: String, schema: JsonObject?
             textBlocks(content, "output_text")
         }
         AiProvider.ANTHROPIC -> {
-            val r = request(a, "/messages", body {
+            val r = post("/messages", body {
                 put("max_tokens", MAX_TOKENS)
                 put("system", system)
                 messages(withSystem = false)
-                if (quick || schema != null) {
+                if (step == Think.OFF) putJsonObject("thinking") { put("type", "disabled") }
+                if (step != Think.DEFAULT || schema != null) {
                     putJsonObject("output_config") {
-                        if (quick) put("effort", "low")
+                        if (step != Think.DEFAULT) put("effort", "low")
                         if (schema != null) putJsonObject("format") { put("type", "json_schema"); put("schema", schema) }
                     }
                 }
-            }, on)
+            })
             when (r["stop_reason"].str) {
                 "end_turn" -> {}
                 "refusal" -> fail(AiError.REFUSED)
@@ -284,22 +350,22 @@ private fun send(a: AiAccount, system: String, user: String, schema: JsonObject?
             textBlocks(r["content"].list, "text")
         }
         AiProvider.COMPATIBLE -> {
-            val r = request(a, "/chat/completions", body {
+            val r = post("/chat/completions", body {
                 messages(withSystem = true)
                 put("stream", false)
                 put("max_tokens", MAX_TOKENS)
                 if (a.base == OPENROUTER) {
                     // Unter den Anbietern eines Modells den schnellsten nehmen.
                     putJsonObject("provider") { put("sort", "throughput") }
-                    if (quick) putJsonObject("reasoning") { put("effort", "low") }
-                } else if (quick) put("reasoning_effort", "low")
+                    if (effort != null) putJsonObject("reasoning") { put("effort", effort) }
+                } else if (effort != null) put("reasoning_effort", effort)
                 if (schema != null) {
                     putJsonObject("response_format") {
                         put("type", "json_schema")
                         putJsonObject("json_schema") { put("name", "wish"); put("strict", true); put("schema", schema) }
                     }
                 }
-            }, on)
+            })
             val choice = r["choices"].list.firstOrNull().obj ?: fail(AiError.ANSWER)
             when (choice["finish_reason"].str) {
                 "stop", null -> {}
@@ -414,7 +480,12 @@ fun describe(a: AiAccount, route: Route, profile: Profile, language: String, on:
 /** Eine blockierende Anfrage als Coroutine: Abbrechen trennt die Verbindung, die Antwort verfällt. */
 suspend fun <T> aiCall(block: (on: (HttpURLConnection) -> Unit) -> T): T = suspendCancellableCoroutine { cont ->
     val open = AtomicReference<HttpURLConnection?>()
-    CoroutineScope(Dispatchers.IO).launch { cont.resumeWith(runCatching { block(open::set) }) }
+    // Every further request of a cancelled call stops here. Set first: the handler below then sees either the connection or nothing left to do.
+    fun hold(c: HttpURLConnection) {
+        open.set(c)
+        if (!cont.isActive) throw CancellationException()
+    }
+    CoroutineScope(Dispatchers.IO).launch { cont.resumeWith(runCatching { block(::hold) }) }
     cont.invokeOnCancellation { CoroutineScope(Dispatchers.IO).launch { open.get()?.disconnect() } }
 }
 

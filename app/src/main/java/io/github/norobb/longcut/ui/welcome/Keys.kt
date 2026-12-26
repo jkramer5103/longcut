@@ -96,6 +96,7 @@ enum class Service(
 val AiError.text get() = when (this) {
     AiError.ADDRESS -> R.string.ai_err_address
     AiError.NET -> R.string.ai_err_net
+    AiError.BUSY -> R.string.ai_err_busy
     AiError.KEY -> R.string.ai_err_key
     AiError.LIMIT -> R.string.ai_err_limit
     AiError.MODEL -> R.string.ai_err_model

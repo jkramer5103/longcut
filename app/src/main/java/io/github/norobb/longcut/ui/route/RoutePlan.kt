@@ -2,10 +2,13 @@ package io.github.norobb.longcut.ui.route
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -56,6 +59,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
@@ -63,6 +67,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,6 +110,7 @@ import kotlinx.coroutines.delay
 import io.github.norobb.longcut.ui.sign.Plate
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.Waiting
+import kotlinx.coroutines.flow.first
 
 class PlanActions(
     val close: () -> Unit = {},
@@ -208,12 +214,19 @@ fun PlanContent(
         var panelW by remember { mutableIntStateOf(0) }
         // To see the highlighted part, the sheet has to get out of the way.
         LaunchedEffect(pushShown) { if (pushShown) expanded = false }
+        // The limit itself moves, so every frame is laid out whole and the pinned button never leaves the sheet.
+        val target = if (expanded) maxHeight - with(density) { headerH.toDp() } - 8.dp else maxHeight * 0.55f
+        val max = animateDpAsState(target, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "sheet")
 
         if (map != null) {
             // Rundwege liegen woanders, Wege zum Ziel teilen sich den Ausschnitt.
             val shown = if (plan.roundMin != null) listOfNotNull(plan.route) else plan.routes
+            // What the map was last fitted to: back from the expanded sheet, fitting again would only make it sway.
+            var fitted by remember { mutableStateOf<Any?>(null) }
             LaunchedEffect(shown, wide, headerH, if (expanded) 0 else panelH, panelW, pushShown, sideRight) {
                 if (shown.isEmpty() || (expanded && !wide)) return@LaunchedEffect
+                // Never while the sheet still moves: the map would be fitted into what is left halfway, then again.
+                if (!wide) snapshotFlow { max.value }.first { it == target }
                 delay(120) // erst wenn das Panel seine Höhe gefunden hat
                 val edge = with(density) { 28.dp.roundToPx() }
                 // The destination flag stands on its point: it needs its own height above the way.
@@ -222,7 +235,10 @@ fun PlanContent(
                 else intArrayOf(edge, headerH + flag, edge, panelH + edge)
                 val push = plan.route?.takeIf { pushShown }?.let { pushLines(it).flatten() }.orEmpty()
                 // A short stretch alone would zoom to the paving stones: keep about 100 m around it.
-                map.fit(if (push.isEmpty()) shown.flatMap { it.line } + listOfNotNull(plan.to?.at) else push.flatMap { listOf(listOf(it[0] - 0.001, it[1] - 0.001), listOf(it[0] + 0.001, it[1] + 0.001)) })
+                val points = if (push.isEmpty()) shown.flatMap { it.line } + listOfNotNull(plan.to?.at) else push.flatMap { listOf(listOf(it[0] - 0.001, it[1] - 0.001), listOf(it[0] + 0.001, it[1] + 0.001)) }
+                val view = points to map.inset.toList()
+                if (view != fitted) map.fit(points)
+                fitted = view
             }
             DisposableEffect(map) { onDispose { map.inset = intArrayOf(0, 0, 0, 0) } }
         }
@@ -254,7 +270,6 @@ fun PlanContent(
                     Header(plan, actions)
                 }
             }
-            val max = if (expanded) maxHeight - with(density) { headerH.toDp() } - 8.dp else maxHeight * 0.55f
             val pull = remember(trip) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
@@ -275,8 +290,12 @@ fun PlanContent(
                 shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
             ) {
                 Column(
-                    Modifier.heightIn(max = max).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-                        .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
+                    // Read while measuring: the animation does not recompose.
+                    Modifier.layout { measurable, constraints ->
+                        val limit = max.value.roundToPx().coerceIn(constraints.minHeight, constraints.maxHeight)
+                        val placed = measurable.measure(constraints.copy(maxHeight = limit))
+                        layout(placed.width, placed.height) { placed.place(0, 0) }
+                    }.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)),
                 ) {
                     Handle(expanded) { expanded = it }
                     Column(Modifier.weight(1f, fill = false).nestedScroll(pull).verticalScroll(scroll)) {
@@ -434,26 +453,32 @@ private fun Action(label: Int, icon: Int, tonal: Boolean = false, onClick: () ->
 
 @Composable
 private fun StartButton(plan: Plan, profile: Profile, actions: PlanActions) {
-    if (plan.status != PlanStatus.READY || plan.route == null) return
-    Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    // Grows in when the way arrives, so the sheet does not jump by its height.
+    AnimatedVisibility(
+        plan.status == PlanStatus.READY && plan.route != null,
+        enter = fadeIn() + expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()),
+        exit = ExitTransition.None,
     ) {
-        Plate(Modifier.weight(1f), onClick = actions.start) {
-            Icon(painterResource(R.drawable.ic_play), null)
-            Text(
-                stringResource(
-                    when (profile) {
-                        Profile.FOOT -> R.string.route_go_foot
-                        Profile.BIKE, Profile.SCOOTER -> R.string.route_go_ride
-                        Profile.CAR -> R.string.route_go_car
-                    },
-                ),
-                Modifier.weight(1f), textAlign = TextAlign.Center,
-            )
-        }
-        PlainButton(actions.share, Modifier.heightIn(min = 56.dp)) {
-            Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_link), Modifier.size(24.dp))
+        Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Plate(Modifier.weight(1f), onClick = actions.start) {
+                Icon(painterResource(R.drawable.ic_play), null)
+                Text(
+                    stringResource(
+                        when (profile) {
+                            Profile.FOOT -> R.string.route_go_foot
+                            Profile.BIKE, Profile.SCOOTER -> R.string.route_go_ride
+                            Profile.CAR -> R.string.route_go_car
+                        },
+                    ),
+                    Modifier.weight(1f), textAlign = TextAlign.Center,
+                )
+            }
+            PlainButton(actions.share, Modifier.heightIn(min = 56.dp)) {
+                Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_link), Modifier.size(24.dp))
+            }
         }
     }
 }

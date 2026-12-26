@@ -100,6 +100,9 @@ dependencies {
     implementation(libs.graphics.shapes)
     implementation(libs.maplibre)
     implementation(libs.car)
+    // Installs through the system installer as the shell user, which is what Android Auto asks of us (CarInstall).
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
     testImplementation(libs.car.testing)
     testImplementation(libs.robolectric)
     debugImplementation(libs.compose.tooling)

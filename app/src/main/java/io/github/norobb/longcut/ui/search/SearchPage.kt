@@ -139,9 +139,10 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
                     val local = found?.takeIf { it.q == q } ?: search(q).also { found = it }
                     // Fehlt etwas in der eigenen Karte, führt Eingabe zum Treffer aus dem Netz.
                     val remote = if (online && needsOnline(q, local.hits)) (web?.takeIf { it.q == q && !it.busy } ?: askOnline(q, m.here?.at, lang, local.hits).also { web = it }).hits else emptyList()
-                    // A hit that only matches part of the words is never opened blindly.
-                    val best = if (local.hits.firstOrNull()?.partial == true) remote.firstOrNull { covers(q, it.hit) }?.hit
-                    else remote.firstOrNull()?.hit ?: local.hits.firstOrNull()
+                    // The very address first; a hit that only matches part of the words is never opened blindly.
+                    val best = exactOnline(q, local.hits.firstOrNull(), remote).firstOrNull()?.hit
+                        ?: if (local.hits.firstOrNull()?.partial == true) remote.firstOrNull { covers(q, it.hit) }?.hit
+                        else remote.firstOrNull()?.hit ?: local.hits.firstOrNull()
                     best?.let(::pick)
                 }
             },

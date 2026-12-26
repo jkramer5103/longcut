@@ -33,9 +33,24 @@
     <string name="settings_regions_none">Ainda nenhuma</string>
     <string name="settings_language">Idioma da app</string>
     <string name="settings_privacy">Privacidade</string>
-    <string name="settings_privacy_text">Mapas, rotas e orientação funcionam no seu telemóvel. O Longcut liga-se para transferir regiões, para pesquisa online, fotos, avaliações, imagens de satélite e atualizações, e para os serviços que configurar com uma chave. Tudo pode ficar desligado.</string>
+    <string name="settings_privacy_text">Mapas, rotas e orientação funcionam no seu telemóvel. O Longcut liga-se para transferir regiões, para pesquisa online, fotos, avaliações, imagens de satélite e atualizações, e para os serviços que configurar com uma chave. Tudo pode ficar desligado. Um relatório só sai quando o enviar.</string>
     <string name="settings_about">Sobre</string>
     <string name="settings_sources">Fontes e licenças</string>
     <string name="settings_version">Versão</string>
-    <string name="settings_privacy_text_play">Mapas, rotas e orientação funcionam no seu telemóvel. O Longcut liga-se para transferir regiões, para pesquisa online, fotos, avaliações e imagens de satélite, e para os serviços que configurar com uma chave. Tudo pode ficar desligado.</string>
+    <string name="settings_privacy_text_play">Mapas, rotas e orientação funcionam no seu telemóvel. O Longcut liga-se para transferir regiões, para pesquisa online, fotos, avaliações e imagens de satélite, e para os serviços que configurar com uma chave. Tudo pode ficar desligado. Um relatório só sai quando o enviar.</string>
+    <string name="car_on">O carro mostra o Longcut</string>
+    <string name="car_off">O carro ainda não mostra o Longcut</string>
+    <string name="car_on_long">O teu carro pode mostrar o Longcut.</string>
+    <string name="car_get">É preciso a app auxiliar gratuita Shizuku. Obtém-na, instala-a e inicia-a uma vez.</string>
+    <string name="car_get_action">Obter Shizuku</string>
+    <string name="car_start">O Shizuku está instalado mas parado. Abre-o e inicia-o. Para quando o telemóvel reinicia.</string>
+    <string name="car_open_shizuku">Abrir Shizuku</string>
+    <string name="car_allow">O Shizuku está a funcionar. O Longcut ainda precisa da tua autorização para o usar.</string>
+    <string name="car_allow_action">Permitir</string>
+    <string name="car_refused">O Longcut ainda não pode usar o Shizuku. Abre o Shizuku e permite lá.</string>
+    <string name="car_ready">Tudo pronto. O Longcut instala-se mais uma vez, como o carro quer. O Android pede confirmação. Os teus dados ficam.</string>
+    <string name="car_ready_action">Mostrar no carro</string>
+    <string name="car_guiding">Termina primeiro a navegação.</string>
+    <string name="car_failed">Não resultou. Tenta de novo.</string>
+    <string name="car_note">O carro só mostra apps que parecem vir da Play Store. Uma atualização mantém isto se o Shizuku estiver a funcionar; senão, repete depois.</string>
 </resources>

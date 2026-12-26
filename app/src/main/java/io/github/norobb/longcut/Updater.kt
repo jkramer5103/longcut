@@ -32,6 +32,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** NET: GitHub nicht erreichbar. BAD: Datei passt nicht. OLDER: lower versionCode. INSTALL: Android hat abgelehnt. */
 enum class UpdateError { NET, BAD, OLDER, INSTALL }
@@ -62,6 +63,13 @@ class Updater(private val app: Context) {
         private set
     /** „Später“: bis zum nächsten Start nicht mehr melden. */
     var dismissed by mutableStateOf(false)
+
+    /** The installed app, copied for the installer (see [enableForCar]); large, so gone at the next start. */
+    private val selfCopy = File(app.cacheDir, "share/longcut.apk")
+
+    init {
+        scope.launch { selfCopy.delete() }
+    }
 
     private fun apk(r: Release) = File(dir, "${r.sha256}.apk")
     /** Gemerkt, damit eine unpassende Ausgabe nicht bei jedem Start erneut geladen wird. */
@@ -149,6 +157,8 @@ class Updater(private val app: Context) {
         if (Guide.state.value != null) return
         state = UpdateState.Ready(r)
         scope.launch {
+            // Kept in the car: an app Android Auto takes now is updated the same way, as long as Shizuku can.
+            if (CarInstall.accepted(app) && CarInstall.ready() && installAsPlay(apk(r))) return@launch
             try {
                 val installer = app.packageManager.packageInstaller
                 val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
@@ -171,6 +181,24 @@ class Updater(private val app: Context) {
                 state = UpdateState.Failed(UpdateError.INSTALL, r)
             }
         }
+    }
+
+    /** Through Shizuku, as if from Play: the only way into Android Auto. Never during guidance, never in a Play build. */
+    private suspend fun installAsPlay(apk: File) =
+        !BuildConfig.PLAY && Guide.state.value == null && CarInstall.install(app, apk)
+
+    /** The installed app, installed over itself; false if Android's installer did not come up. */
+    suspend fun enableForCar(): Boolean = withContext(Dispatchers.IO) {
+        val info = app.applicationInfo
+        // One file only: a split installation cannot be handed over like this.
+        if (info.splitSourceDirs?.isNotEmpty() == true) return@withContext false
+        try {
+            selfCopy.parentFile?.mkdirs()
+            File(info.sourceDir).copyTo(selfCopy, overwrite = true)
+        } catch (_: IOException) {
+            return@withContext false
+        }
+        installAsPlay(selfCopy)
     }
 
     fun failed() { state = UpdateState.Failed(UpdateError.INSTALL, (state as? UpdateState.Ready)?.release) }

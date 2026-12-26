@@ -25,6 +25,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -32,6 +35,7 @@ import io.github.norobb.longcut.R
 import io.github.norobb.longcut.data.ReportKind
 import io.github.norobb.longcut.data.SHOWN_VERSION
 import io.github.norobb.longcut.data.issueUrl
+import io.github.norobb.longcut.data.reportBody
 import io.github.norobb.longcut.data.reportDetails
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Sign
@@ -51,6 +55,7 @@ fun ReportPage(m: AppModel, route: String?) {
     )
     ReportContent(
         details, m.crash, if (route == null) ReportKind.BUG else ReportKind.ROUTE, m::back,
+        sending = m.sending, onSend = m::sendReport,
         onGitHub = { url, withCrash ->
             if (runCatching { web.openUri(url) }.isSuccess && withCrash) m.crashHandled()
         },
@@ -71,6 +76,8 @@ fun ReportContent(
     onGitHub: (url: String, withCrash: Boolean) -> Unit = { _, _ -> },
     onShare: (text: String, withCrash: Boolean) -> Unit = { _, _ -> },
     scrollTo: Int = 0,
+    sending: AppModel.Sending? = null,
+    onSend: (ReportKind, body: String, withCrash: Boolean) -> Unit = { _, _, _ -> },
 ) {
     var kind by rememberSaveable { mutableStateOf(start) }
     var what by rememberSaveable { mutableStateOf("") }
@@ -108,7 +115,25 @@ fun ReportContent(
             Column(Modifier.fillMaxWidth().padding(top = 20.dp), Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.report_public), side, style = MaterialTheme.typography.bodyLarge)
                 if (kind == ReportKind.ROUTE) Text(stringResource(R.string.report_where), side, style = MaterialTheme.typography.bodyLarge)
-                PlainButton({ onGitHub(issueUrl(kind, what, details, log), log.isNotEmpty()) }, Modifier.fillMaxWidth(), filled = true) {
+                val body = reportBody(kind, what, details, log)
+                // Of what is on the page now; a changed report may be sent again.
+                val mine = sending?.takeIf { it.kind == kind && it.body == body }
+                val busy = sending != null && sending.ok == null
+                PlainButton(
+                    { onSend(kind, body, log.isNotEmpty()) }, Modifier.fillMaxWidth(),
+                    enabled = !busy && mine?.ok != true && (what.isNotBlank() || log.isNotEmpty()), filled = true,
+                ) {
+                    if (mine?.ok == true) Icon(painterResource(R.drawable.ic_check), null)
+                    Text(stringResource(if (mine != null && mine.ok == null) R.string.report_sending else R.string.report_send))
+                }
+                mine?.ok?.let {
+                    Text(
+                        stringResource(if (it) R.string.report_sent else R.string.report_failed),
+                        side.semantics { liveRegion = LiveRegionMode.Polite },
+                        color = if (it) Sign.ink else Sign.rowan, style = MaterialTheme.typography.titleMedium,
+                    )
+                }
+                PlainButton({ onGitHub(issueUrl(kind, what, details, log), log.isNotEmpty()) }, Modifier.fillMaxWidth()) {
                     Icon(painterResource(R.drawable.ic_open), null)
                     Text(stringResource(R.string.report_github))
                 }

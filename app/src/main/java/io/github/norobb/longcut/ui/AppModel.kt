@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.norobb.longcut.data.ReportKind
+import io.github.norobb.longcut.data.postReport
 import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
@@ -45,9 +47,11 @@ import io.github.norobb.longcut.ui.place.Category
 import io.github.norobb.longcut.ui.place.zoneFor
 import java.time.ZoneId
 import java.io.File
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Seiten über der Karte. [Home] ist die Karte selbst. */
@@ -143,6 +147,23 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun crashHandled() {
         forgetCrash(getApplication<App>().filesDir)
         crashHint = false
+    }
+
+    /** The last report sent from the app; `ok` is null while it is on its way. */
+    data class Sending(val kind: ReportKind, val body: String, val ok: Boolean? = null)
+    var sending by mutableStateOf<Sending?>(null)
+        private set
+
+    /** One at a time, and it goes on when the page is left. */
+    fun sendReport(kind: ReportKind, body: String, withCrash: Boolean) {
+        if (sending?.let { it.ok == null } == true) return
+        val report = Sending(kind, body)
+        sending = report
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) { postReport(kind, body) }
+            sending = report.copy(ok = ok)
+            if (ok && withCrash) crashHandled()
+        }
     }
 
     val settings get() = store.settings()

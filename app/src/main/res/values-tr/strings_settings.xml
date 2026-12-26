@@ -33,9 +33,24 @@
     <string name="settings_regions_none">Henüz indirilen yok</string>
     <string name="settings_language">Uygulama dili</string>
     <string name="settings_privacy">Gizlilik</string>
-    <string name="settings_privacy_text">Haritalar, rotalar ve yönlendirme telefonunuzda çalışır. Longcut; bölge indirmek, çevrimiçi arama, fotoğraflar, yorumlar, uydu görüntüleri ve güncellemeler ile anahtarla kurduğunuz hizmetler için internete çıkar. Hepsi kapalı bırakılabilir.</string>
+    <string name="settings_privacy_text">Haritalar, rotalar ve yönlendirme telefonunuzda çalışır. Longcut; bölge indirmek, çevrimiçi arama, fotoğraflar, yorumlar, uydu görüntüleri ve güncellemeler ile anahtarla kurduğunuz hizmetler için internete çıkar. Hepsi kapalı bırakılabilir. Bildirim yalnızca siz gönderdiğinizde çıkar.</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_sources">Veri kaynakları ve lisanslar</string>
     <string name="settings_version">Sürüm</string>
-    <string name="settings_privacy_text_play">Haritalar, rotalar ve yönlendirme telefonunuzda çalışır. Longcut; bölge indirmek, çevrimiçi arama, fotoğraflar, yorumlar ve uydu görüntüleri ile anahtarla kurduğunuz hizmetler için internete çıkar. Hepsi kapalı bırakılabilir.</string>
+    <string name="settings_privacy_text_play">Haritalar, rotalar ve yönlendirme telefonunuzda çalışır. Longcut; bölge indirmek, çevrimiçi arama, fotoğraflar, yorumlar ve uydu görüntüleri ile anahtarla kurduğunuz hizmetler için internete çıkar. Hepsi kapalı bırakılabilir. Bildirim yalnızca siz gönderdiğinizde çıkar.</string>
+    <string name="car_on">Araba Longcut’ı gösteriyor</string>
+    <string name="car_off">Araba Longcut’ı henüz göstermiyor</string>
+    <string name="car_on_long">Araban Longcut’ı gösterebilir.</string>
+    <string name="car_get">Bunun için ücretsiz yardımcı uygulama Shizuku gerekiyor. Edin, kur ve bir kez başlat.</string>
+    <string name="car_get_action">Shizuku’yu edin</string>
+    <string name="car_start">Shizuku kurulu ama çalışmıyor. Açıp başlat. Telefon yeniden başlayınca durur.</string>
+    <string name="car_open_shizuku">Shizuku’yu aç</string>
+    <string name="car_allow">Shizuku çalışıyor. Longcut’ın onu kullanmak için iznine ihtiyacı var.</string>
+    <string name="car_allow_action">İzin ver</string>
+    <string name="car_refused">Longcut henüz Shizuku’yu kullanamıyor. Shizuku’yu açıp oradan izin ver.</string>
+    <string name="car_ready">Her şey hazır. Longcut, arabanın istediği şekilde bir kez daha kurulur. Android onay ister. Verilerin kalır.</string>
+    <string name="car_ready_action">Arabada göster</string>
+    <string name="car_guiding">Önce yönlendirmeyi bitir.</string>
+    <string name="car_failed">Olmadı. Tekrar dene.</string>
+    <string name="car_note">Araba yalnızca Play Store’dan gelmiş gibi görünen uygulamaları gösterir. Shizuku çalışıyorsa güncelleme bunu korur; yoksa sonrasında yeniden yap.</string>
 </resources>

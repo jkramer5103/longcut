@@ -9,6 +9,7 @@ nav3 = "1.2.2"
 serialization = "1.13.0"
 coroutines = "1.11.0"
 maplibre = "13.8.1"
+shizuku = "13.1.5"
 car = "1.7.0"
 
 [libraries]
@@ -28,6 +29,8 @@ maplibre = { module = "org.maplibre.gl:android-sdk-opengl", version.ref = "mapli
 car = { module = "androidx.car.app:app", version.ref = "car" }
 car-testing = { module = "androidx.car.app:app-testing", version.ref = "car" }
 robolectric = { module = "org.robolectric:robolectric", version = "4.16.1" }
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 junit = { module = "junit:junit", version = "4.13.2" }
 
 [plugins]

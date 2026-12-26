@@ -34,6 +34,7 @@
     <string name="ai_tomtom_sends">Le test envoie à TomTom la clé et un point fixe à Dénia, pas ta position. Avec le trafic en direct, TomTom reçoit la zone autour de ton trajet quand tu conduis.</string>
     <string name="ai_err_address">Cette adresse ne marche pas. Utilise https.</string>
     <string name="ai_err_net">Le service n’a pas répondu. Vérifie ta connexion et réessaie.</string>
+    <string name="ai_err_busy">Le service est surchargé ou trop lent. Réessaie ou choisis un autre modèle.</string>
     <string name="ai_err_key">Le service refuse la clé. Recopie-la ou crées-en une nouvelle.</string>
     <string name="ai_err_limit">Ton quota est épuisé ou rien n’a été payé. Réessaie plus tard ou vérifie ton compte chez le service.</string>
     <string name="ai_err_model">Ce modèle n’est pas disponible. Choisis-en un autre sous IA et clés.</string>

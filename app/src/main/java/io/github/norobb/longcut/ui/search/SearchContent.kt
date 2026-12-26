@@ -61,6 +61,8 @@ import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.Place
 import io.github.norobb.longcut.data.OnlineHit
 import io.github.norobb.longcut.data.Spot
+import io.github.norobb.longcut.data.covers
+import io.github.norobb.longcut.data.houseNumber
 import io.github.norobb.longcut.ui.place.Categories
 import io.github.norobb.longcut.ui.place.Category
 import io.github.norobb.longcut.ui.place.Nearby
@@ -72,12 +74,39 @@ import io.github.norobb.longcut.ui.sign.Bar
 import io.github.norobb.longcut.ui.sign.Plate
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.Waiting
+import kotlin.math.cos
+import kotlin.math.hypot
 
 /** Das Ergebnis zur Anfrage [q]; bei einem Fehler sind die Treffer leer. */
 data class Found(val q: String, val hits: List<Hit> = emptyList(), val err: Err? = null)
 
 /** Was die Onlinesuche zur Anfrage [q] sagt. */
 data class Web(val q: String, val hits: List<OnlineHit> = emptyList(), val busy: Boolean = false, val failed: Boolean = false)
+
+/** How the hits are arranged: [top] is the very address the own map lacks, found online; [rest] is the web's other hits. */
+data class Ordered(val top: List<OnlineHit>, val local: List<Hit>, val rest: List<OnlineHit>)
+
+/** About 10 km in degrees: further from the street the map found, the same number is somebody else's. */
+private const val SAME_PLACE = 0.1
+
+/** The web's hits that are the asked address itself: the number [first] lacks, with its suffix, every word typed, and near it. */
+fun exactOnline(q: String, first: Hit?, web: List<OnlineHit>): List<OnlineHit> {
+    val wanted = first?.missing?.let(::houseNumber) ?: return emptyList()
+    val east = cos(Math.toRadians(first.at[0]))
+    return web.filter {
+        val street = if (it.hit.kind == "address") it.hit.name else it.hit.area.substringBefore(',')
+        houseNumber(street) == wanted && covers(q, it.hit) && hypot(it.hit.at[0] - first.at[0], (it.hit.at[1] - first.at[1]) * east) < SAME_PLACE
+    }
+}
+
+fun order(q: String, local: List<Hit>, web: Web?): Ordered {
+    // While the web is still being asked for a number, the neighbours would pass for the answer.
+    if (web?.busy == true && local.firstOrNull()?.missing != null) return Ordered(emptyList(), emptyList(), emptyList())
+    val found = web?.hits.orEmpty()
+    val top = exactOnline(q, local.firstOrNull(), found)
+    // Mit Treffern aus dem Netz passt das Eigene schlecht: nur die ersten, sonst läge das Netz weit unten.
+    return Ordered(top, if (found.isEmpty()) local else local.take(3), found - top.toSet())
+}
 
 class SearchActions(
     val back: () -> Unit = {},
@@ -162,33 +191,36 @@ private fun LazyListScope.results(q: String, found: Found?, web: Web?, noRegion:
     }
     if (found.err != null && !noRegion) return message(found.err.text, R.string.retry, on.retry)
     val first = found.hits.firstOrNull()
-    first?.missing?.let { m ->
+    val w = web?.takeIf { it.q == q }
+    val shown = order(q, found.hits, w)
+    fun asking() = item {
+        Row(Modifier.fillMaxWidth().padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+            Waiting()
+            Text(stringResource(R.string.search_online_asking), style = MaterialTheme.typography.labelLarge)
+        }
+    }
+    if (w?.busy == true && first?.missing != null) asking()
+    hits(shown.top.map { it.hit }, on.pick) { "${stringResource(R.string.search_online)} · ${shown.top[it].source.title}" }
+    first?.missing?.takeIf { shown.top.isEmpty() && w?.busy != true }?.let { m ->
         // For an address the hit is the next best house: say which number it is.
         note {
             if (first.kind == "address") stringResource(R.string.search_missing_near, m.uppercase(), first.name.substringAfterLast(' '))
             else stringResource(R.string.search_missing, m.uppercase())
         }
     }
-    val w = web?.takeIf { it.q == q }
     fun online() {
         when {
             w == null -> {}
-            w.busy -> item {
-                Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    Waiting()
-                    Text(stringResource(R.string.search_online_asking), style = MaterialTheme.typography.labelLarge)
-                }
-            }
+            w.busy -> if (first?.missing == null) asking()
             w.failed -> note { stringResource(R.string.search_online_failed) }
-            w.hits.isNotEmpty() -> {
+            shown.rest.isNotEmpty() -> {
                 note { stringResource(R.string.search_online) }
-                hits(w.hits.map { it.hit }, on.pick) { w.hits[it].source.title }
+                hits(shown.rest.map { it.hit }, on.pick) { shown.rest[it].source.title }
             }
         }
     }
-    // Mit Treffern aus dem Netz passt das Eigene schlecht: nur die ersten, sonst läge das Netz weit unten.
-    val local = if (w?.hits.isNullOrEmpty()) found.hits else found.hits.take(3)
-    if (first?.partial == true) {
+    val local = shown.local
+    if (first?.partial == true && local.isNotEmpty()) {
         // What matches only in part comes after the web, and says so.
         online()
         note { stringResource(R.string.search_partial) }
@@ -280,7 +312,7 @@ private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start:
     hits(recents, on.pick)
 }
 
-private fun LazyListScope.hits(hits: List<Hit>, pick: (Hit) -> Unit, source: (Int) -> String? = { null }) {
+private fun LazyListScope.hits(hits: List<Hit>, pick: (Hit) -> Unit, source: @Composable (Int) -> String? = { null }) {
     itemsIndexed(hits) { i, h ->
         val distance = h.distM?.let { LocalResources.current.distance(it) }
         // Bei großer Schrift nähme die Entfernung rechts dem Namen den Platz.

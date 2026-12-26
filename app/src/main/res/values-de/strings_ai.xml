@@ -33,6 +33,7 @@
     <string name="ai_tomtom_sends">Beim Prüfen gehen der Schlüssel und ein fester Testpunkt in Dénia an TomTom, nicht dein Standort. Mit Live-Verkehr geht beim Fahren die Gegend um deine Route an TomTom.</string>
     <string name="ai_err_address">Diese Adresse geht nicht. Nimm https.</string>
     <string name="ai_err_net">Der Dienst hat nicht geantwortet. Prüfe die Verbindung und versuch es noch einmal.</string>
+    <string name="ai_err_busy">Der Dienst ist überlastet oder zu langsam. Versuch es noch einmal oder wähle ein anderes Modell.</string>
     <string name="ai_err_key">Der Dienst lehnt den Schlüssel ab. Kopiere ihn neu oder erstelle einen neuen.</string>
     <string name="ai_err_limit">Dein Kontingent ist aufgebraucht oder es fehlt Guthaben. Versuch es später oder sieh in dein Konto beim Dienst.</string>
     <string name="ai_err_model">Dieses Modell gibt es nicht. Wähle unter „KI und Schlüssel“ ein anderes.</string>

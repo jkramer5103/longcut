@@ -2,6 +2,11 @@ package io.github.norobb.longcut
 
 import io.github.norobb.longcut.data.covers
 import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.data.OnlineHit
+import io.github.norobb.longcut.ui.search.Ordered
+import io.github.norobb.longcut.ui.search.Web
+import io.github.norobb.longcut.ui.search.exactOnline
+import io.github.norobb.longcut.ui.search.order
 import io.github.norobb.longcut.data.Source
 import io.github.norobb.longcut.data.cartoUrl
 import io.github.norobb.longcut.data.houseNumber
@@ -29,6 +34,30 @@ private fun portal(number: Int, ext: String, lat: Double = 38.84, type: String =
     """{"type":"$type","address":"CALLE DE LA PRUEBA $number$ext, Villa","portalNumber":$number,"extension":"$ext","muni":"Villa","lat":$lat,"lng":0.1}"""
 
 class OnlineTest {
+    @Test fun theAskedAddressFoundOnlineComesFirst() {
+        val at = listOf(53.55, 9.99)
+        fun web(name: String, area: String = "Hamburg", kind: String = "address") = OnlineHit(Hit(name, area, kind, at), Source.PHOTON)
+        val local = listOf(Hit("Jungfernstieg 7", "Neustadt, Hamburg", "address", at, missing = "3a"))
+        val neighbour = web("Jungfernstieg 3")
+        val exact = web("Jungfernstieg 3a")
+        val shop = web("Laden", "Jungfernstieg 3a, Hamburg", "place")
+        val elsewhere = web("Ballindamm 3a")
+        val otherTown = OnlineHit(Hit("Jungfernstieg 3a", "Kiel", "address", listOf(54.32, 10.14)), Source.PHOTON)
+        val q = "Jungfernstieg 3a"
+
+        val ordered = order(q, local, Web(q, listOf(neighbour, exact, elsewhere, shop)))
+        assertEquals(listOf(exact, shop), ordered.top)
+        assertEquals(listOf(neighbour, elsewhere), ordered.rest)
+        assertEquals(local, ordered.local)
+        // Nothing is presented while the web is asked, and without an exact address all stays as it was.
+        assertEquals(Ordered(emptyList(), emptyList(), emptyList()), order(q, local, Web(q, busy = true)))
+        assertEquals(Ordered(emptyList(), local, listOf(neighbour)), order(q, local, Web(q, listOf(neighbour))))
+        assertEquals(Ordered(emptyList(), local, emptyList()), order(q, local, null))
+        // A map that has the number needs no rearranging.
+        assertTrue(exactOnline(q, local[0].copy(missing = null), listOf(exact)).isEmpty())
+        assertTrue(exactOnline(q, local[0], listOf(otherTown)).isEmpty())
+    }
+
     @Test fun onlyTheRoughAreaAndKnownLanguagesGoOut() {
         val url = photonUrl("Burg & Meer", listOf(38.84267, 0.10643), "es")
         assertEquals("https://photon.komoot.io/api?q=Burg+%26+Meer&limit=6&lat=38.8&lon=0.1", url)

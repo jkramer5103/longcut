@@ -18,6 +18,13 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Android Auto (CarInstall): the system installer, Shizuku, and whether Play is named as the source. -->
+        <intent>
+            <action android:name="android.intent.action.INSTALL_PACKAGE" />
+            <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="com.android.vending" />
     </queries>
 
     <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
@@ -96,6 +103,13 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
         </provider>
+        <!-- Where Shizuku hands over its binder; the permission keeps every other app out. -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <receiver
             android:name=".UpdateReceiver"
             android:exported="false" />

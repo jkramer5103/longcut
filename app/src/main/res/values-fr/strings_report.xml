@@ -10,8 +10,12 @@
     <string name="report_attach">Joindre le rapport de plantage</string>
     <string name="report_attach_hint">L’endroit du code du dernier plantage, sans aucun texte issu de celui-ci.</string>
     <string name="report_added">Ajouté automatiquement</string>
-    <string name="report_public">Tout le monde peut lire ce que vous envoyez sur GitHub : n’indiquez pas votre adresse. L’envoi demande un compte GitHub.</string>
-    <string name="report_where">GitHub demandera aussi où c’était.</string>
+    <string name="report_public">Ce que tu envoies devient public sur GitHub, alors n’indique pas ton adresse. Personne ne peut te répondre si tu ne dis pas comment te joindre.</string>
+    <string name="report_where">Dis à peu près où c’était.</string>
+    <string name="report_send">Envoyer</string>
+    <string name="report_sending">Envoi …</string>
+    <string name="report_sent">Envoyé. Ce sera public sur GitHub dans quelques heures. Personne ne peut te répondre si tu n’as pas laissé de contact.</string>
+    <string name="report_failed">L’envoi a échoué. Ton texte est toujours là : réessaie, ouvre GitHub ou partage-le.</string>
     <string name="report_github">Ouvrir sur GitHub</string>
     <string name="report_share">Partager en texte</string>
     <string name="crash_hint">Longcut a planté la dernière fois. Le signaler ?</string>

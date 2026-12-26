@@ -13,6 +13,7 @@ import io.github.norobb.longcut.data.AiProvider
 import io.github.norobb.longcut.data.KeyVault
 import io.github.norobb.longcut.data.Nearby
 import io.github.norobb.longcut.data.aiCall
+import io.github.norobb.longcut.data.aiTimeouts
 import io.github.norobb.longcut.data.fastModel
 import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Wish
@@ -63,6 +64,9 @@ class AiTest {
     private lateinit var server: HttpServer
     private var status = 200
     private var reply = ""
+    /** Status and reply per request, where one test needs more than one. */
+    private var answering: ((path: String, body: String) -> Pair<Int, String>)? = null
+    private val patience = aiTimeouts
     private val paths = mutableListOf<String>()
     private val headers = mutableListOf<Map<String, String>>()
     private val bodies = mutableListOf<String>()
@@ -73,9 +77,10 @@ class AiTest {
             paths += x.requestURI.toString()
             headers += x.requestHeaders.entries.associate { it.key.lowercase() to it.value.first() }
             bodies += x.requestBody.readBytes().decodeToString()
-            if (status == 302) x.responseHeaders.add("Location", "/elsewhere")
-            val bytes = reply.encodeToByteArray()
-            x.sendResponseHeaders(status, bytes.size.toLong().coerceAtLeast(1))
+            val (code, text) = answering?.invoke(paths.last(), bodies.last()) ?: (status to reply)
+            if (code == 302) x.responseHeaders.add("Location", "/elsewhere")
+            val bytes = text.encodeToByteArray()
+            x.sendResponseHeaders(code, bytes.size.toLong().coerceAtLeast(1))
             x.responseBody.use { if (bytes.isEmpty()) it.write(' '.code) else it.write(bytes) }
         }
         // Sonst hält eine hängende Antwort den ganzen Server auf.
@@ -83,7 +88,10 @@ class AiTest {
         server.start()
     }
 
-    @After fun stop() = server.stop(0)
+    @After fun stop() {
+        aiTimeouts = patience
+        server.stop(0)
+    }
 
     private fun account(p: AiProvider) = AiAccount(p, "secret-key", "some-model", "http://127.0.0.1:${server.address.port}/v1")
 
@@ -151,31 +159,85 @@ class AiTest {
         assertTrue("2. Long Beach (beach)" in bodies.last())
     }
 
-    @Test fun everyProviderThinksOnlyALittle() {
+    @Test fun everyProviderThinksAsLittleAsItCan() {
         val expected = mapOf(
-            AiProvider.GEMINI to "\"thinking_level\":\"low\"", AiProvider.OPENAI to "\"reasoning\":{\"effort\":\"low\"}",
-            AiProvider.ANTHROPIC to "\"output_config\":{\"effort\":\"low\",\"format\"", AiProvider.COMPATIBLE to "\"reasoning_effort\":\"low\"",
+            AiProvider.GEMINI to "\"thinking_level\":\"minimal\"", AiProvider.OPENAI to "\"reasoning\":{\"effort\":\"none\"}",
+            AiProvider.ANTHROPIC to "\"thinking\":{\"type\":\"disabled\"},\"output_config\":{\"effort\":\"low\",\"format\"",
+            AiProvider.COMPATIBLE to "\"reasoning_effort\":\"none\"",
         )
         for ((p, part) in expected) {
             reply = answer(p, GOOD)
             wish(account(p), "x")
             assertTrue("$p ${bodies.last()}", part in bodies.last())
         }
+        // Models that do not know "minimal" start at "low", 2.5 Flash-Lite does not think by itself.
         reply = answer(AiProvider.GEMINI, GOOD)
-        wish(account(AiProvider.GEMINI).copy(model = "gemini-3.5-flash-lite"), "x")
-        assertTrue("\"thinking_level\":\"minimal\"" in bodies.last())
+        for ((model, level) in listOf("gemini-3.8-flash" to "low", "gemini-3.1-pro" to "low", "gemini-3.8-flash-lite" to "minimal", "gemini-2.5-flash-lite" to null)) {
+            wish(account(AiProvider.GEMINI).copy(model = model), "x")
+            if (level == null) assertFalse(model, "thinking_level" in bodies.last())
+            else assertTrue(model, "\"thinking_level\":\"$level\"" in bodies.last())
+        }
     }
 
-    @Test fun aRejectedParameterIsLeftOutOnce() {
+    @Test fun aRejectedSettingStepsDownToNone() {
         for (p in AiProvider.entries) {
             bodies.clear()
             status = 400
             reply = """{"error":{"message":"unknown parameter"}}"""
             assertEquals(AiError.ANSWER, errorOf { wish(account(p), "x") })
-            assertEquals(p.name, 2, bodies.size)
-            assertTrue(p.name, "low" in bodies.first())
-            assertFalse(p.name, "\"low\"" in bodies.last())
+            assertEquals(p.name, 3, bodies.size)
+            assertTrue(p.name, "\"low\"" in bodies[1])
+            assertFalse(p.name, "\"low\"" in bodies.last() || "disabled" in bodies.last() || "\"none\"" in bodies.last() || "minimal" in bodies.last())
+            assertTrue(p.name, "additionalProperties" in bodies.last())
         }
+    }
+
+    @Test fun theAcceptedStepIsRemembered() {
+        val a = account(AiProvider.ANTHROPIC).copy(model = "no-off")
+        answering = { _, body -> if ("disabled" in body) 400 to "{}" else 200 to answer(a.provider, GOOD) }
+        wish(a, "x")
+        assertEquals(2, bodies.size)
+        wish(a, "x")
+        assertEquals(3, bodies.size)
+        assertFalse("disabled" in bodies.last())
+    }
+
+    @Test fun anOverloadedModelGivesWayToTheFastOne() {
+        val a = account(AiProvider.GEMINI).copy(model = "gemini-big")
+        val list = """{"models":[{"name":"models/gemini-9-flash-lite","supportedGenerationMethods":["generateContent"]}]}"""
+        answering = { path, body ->
+            when {
+                "/models" in path -> 200 to list
+                "gemini-big" in body -> 503 to "{}"
+                else -> 200 to answer(a.provider, GOOD)
+            }
+        }
+        assertEquals(90, wish(a, "x").minutes)
+        assertEquals(listOf("/v1/interactions", "/v1/models?pageSize=1000", "/v1/interactions"), paths)
+        assertTrue("gemini-9-flash-lite" in bodies.last())
+        // Without another model the same one is asked once more, and then it is over.
+        paths.clear()
+        answering = { _, _ -> 529 to "{}" }
+        assertEquals(AiError.BUSY, errorOf { wish(a, "x") })
+        assertEquals(3, paths.size)
+    }
+
+    @Test fun noAnswerInTimeIsNotAMissingConnection() {
+        aiTimeouts = Triple(200, 200, 200)
+        val release = CountDownLatch(1)
+        answering = { _, _ -> release.await(5, TimeUnit.SECONDS); 200 to "{}" }
+        assertEquals(AiError.BUSY, errorOf { wish(account(AiProvider.OPENAI), "x") })
+        release.countDown()
+    }
+
+    @Test fun cancellingStopsTheSecondTry() = runBlocking {
+        aiTimeouts = Triple(2_000, 2_000, 2_000)
+        val release = CountDownLatch(1)
+        answering = { _, _ -> release.await(5, TimeUnit.SECONDS); 503 to "{}" }
+        assertNull(withTimeoutOrNull(300) { aiCall { on -> wish(account(AiProvider.OPENAI), "x", on = on) } })
+        release.countDown()
+        Thread.sleep(500)
+        assertEquals(1, paths.size)
     }
 
     @Test fun cancellingDropsTheAnswer() = runBlocking {
@@ -218,7 +280,7 @@ class AiTest {
 
     @Test fun httpErrorsAndRedirects() {
         val a = account(AiProvider.GEMINI)
-        for ((code, error) in listOf(401 to AiError.KEY, 403 to AiError.KEY, 404 to AiError.MODEL, 429 to AiError.LIMIT, 503 to AiError.NET, 400 to AiError.ANSWER)) {
+        for ((code, error) in listOf(401 to AiError.KEY, 403 to AiError.KEY, 404 to AiError.MODEL, 429 to AiError.LIMIT, 503 to AiError.BUSY, 400 to AiError.ANSWER)) {
             status = code
             reply = """{"error":{"message":"secret-key"}}"""
             assertEquals("$code", error, errorOf { wish(a, "x") })

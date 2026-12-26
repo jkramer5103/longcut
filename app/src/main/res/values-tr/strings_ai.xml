@@ -34,6 +34,7 @@
     <string name="ai_tomtom_sends">Sınama TomTom’a anahtarı ve Dénia’daki sabit bir test noktasını gönderir, konumunu değil. Canlı trafik açıkken sürerken TomTom rotanın çevresini alır.</string>
     <string name="ai_err_address">Bu adres çalışmıyor. https kullan.</string>
     <string name="ai_err_net">Hizmet yanıt vermedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="ai_err_busy">Hizmet aşırı yüklü ya da çok yavaş. Tekrar dene ya da başka bir model seç.</string>
     <string name="ai_err_key">Hizmet anahtarı reddediyor. Tekrar kopyala ya da yenisini oluştur.</string>
     <string name="ai_err_limit">Kotan bitti ya da hiç ödeme yapılmadı. Sonra dene ya da hesabına bak.</string>
     <string name="ai_err_model">Bu model kullanılamıyor. Yapay zekâ ve anahtar altında başka bir tane seç.</string>

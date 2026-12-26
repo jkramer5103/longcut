@@ -33,6 +33,7 @@
     <string name="ai_tomtom_sends">Al comprobar se envían a TomTom la clave y un punto de prueba fijo en Dénia, no tu ubicación. Con el tráfico en directo, TomTom recibe la zona de tu ruta al conducir.</string>
     <string name="ai_err_address">Esta dirección no sirve. Usa https.</string>
     <string name="ai_err_net">El servicio no respondió. Revisa la conexión e inténtalo de nuevo.</string>
+    <string name="ai_err_busy">El servicio está saturado o va demasiado lento. Inténtalo de nuevo o elige otro modelo.</string>
     <string name="ai_err_key">El servicio rechaza la clave. Cópiala de nuevo o crea otra.</string>
     <string name="ai_err_limit">Has agotado tu cupo o falta saldo. Inténtalo más tarde o revisa tu cuenta en el servicio.</string>
     <string name="ai_err_model">Este modelo no está disponible. Elige otro en «IA y claves».</string>

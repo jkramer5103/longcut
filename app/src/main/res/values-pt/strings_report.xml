@@ -10,8 +10,12 @@
     <string name="report_attach">Anexar relatório de falha</string>
     <string name="report_attach_hint">Em que ponto do código ocorreu a última falha, sem qualquer texto dela.</string>
     <string name="report_added">Acrescentado automaticamente</string>
-    <string name="report_public">Todos podem ler o que envia no GitHub, por isso não indique a sua morada. Para enviar precisa de uma conta GitHub.</string>
-    <string name="report_where">O GitHub também vai perguntar onde foi.</string>
+    <string name="report_public">O que enviares fica público no GitHub, por isso não escrevas a tua morada. Ninguém pode responder se não disseres como te contactar.</string>
+    <string name="report_where">Diz mais ou menos onde foi.</string>
+    <string name="report_send">Enviar</string>
+    <string name="report_sending">A enviar …</string>
+    <string name="report_sent">Enviado. Daqui a umas horas fica público no GitHub. Ninguém pode responder se não deixaste um contacto.</string>
+    <string name="report_failed">Não foi enviado. O texto continua aqui: tenta de novo, abre o GitHub ou partilha-o.</string>
     <string name="report_github">Abrir no GitHub</string>
     <string name="report_share">Partilhar como texto</string>
     <string name="crash_hint">O Longcut falhou da última vez. Comunicar?</string>

@@ -34,6 +34,7 @@
     <string name="ai_tomtom_sends">La prova envia a TomTom la clau i un punt fix de Dénia, no la teva ubicació. Amb el trànsit en directe, TomTom rep la zona de la ruta quan condueixes.</string>
     <string name="ai_err_address">Aquesta adreça no funciona. Fes servir https.</string>
     <string name="ai_err_net">El servei no ha respost. Comprova la connexió i torna-ho a provar.</string>
+    <string name="ai_err_busy">El servei està saturat o és massa lent. Torna-ho a provar o tria un altre model.</string>
     <string name="ai_err_key">El servei rebutja la clau. Torna-la a copiar o crea’n una de nova.</string>
     <string name="ai_err_limit">S’ha acabat la quota o no hi ha saldo. Prova més tard o mira el teu compte al servei.</string>
     <string name="ai_err_model">Aquest model no està disponible. Tria’n un altre a IA i claus.</string>

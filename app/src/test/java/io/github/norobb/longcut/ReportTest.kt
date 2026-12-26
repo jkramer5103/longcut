@@ -1,5 +1,7 @@
 package io.github.norobb.longcut
 
+import com.sun.net.httpserver.HttpServer
+import io.github.norobb.longcut.data.MAX_REPORT
 import io.github.norobb.longcut.data.MAX_URL
 import io.github.norobb.longcut.data.ReportKind
 import io.github.norobb.longcut.data.crashTrace
@@ -7,8 +9,11 @@ import io.github.norobb.longcut.data.forgetCrash
 import io.github.norobb.longcut.data.issueUrl
 import io.github.norobb.longcut.data.keepCrashes
 import io.github.norobb.longcut.data.lastCrash
+import io.github.norobb.longcut.data.postReport
+import io.github.norobb.longcut.data.reportBody
 import io.github.norobb.longcut.data.reportDetails
 import java.io.File
+import java.net.InetSocketAddress
 import java.net.URLDecoder
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -48,6 +53,43 @@ class ReportTest {
         val text = issueUrl(ReportKind.BUG, "Ö".repeat(3000), "d", log)
         assertTrue(text.length <= MAX_URL)
         assertNull(query(text)["log"])
+    }
+
+    @Test fun aSentReportStaysSmallAndLosesTheLogFirst() {
+        val log = "at a.b(C.kt:1)\n".repeat(1000)
+        val short = reportBody(ReportKind.BUG, "Ö".repeat(200), "details", log)
+        assertTrue(short.encodeToByteArray().size in MAX_REPORT - 10..MAX_REPORT)
+        assertTrue(short.startsWith("Ö".repeat(200) + "\n\ndetails\n\nat a.b"))
+        val long = reportBody(ReportKind.BUG, "\uD83D\uDEB2".repeat(1500), "details", log)
+        assertTrue(long.encodeToByteArray().size <= MAX_REPORT)
+        assertTrue(long.endsWith("\uD83D\uDEB2\n\ndetails"))
+        assertEquals("x", reportBody(ReportKind.IDEA, " x ", "details", "trace"))
+        assertEquals("x\n\ndetails", reportBody(ReportKind.ROUTE, "x", "details", "trace"))
+    }
+
+    @Test fun aReportIsPostedAsPlainTextAndFailureIsTold() {
+        var title: String? = null
+        var sent: String? = null
+        var status = 200
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/topic") { x ->
+            title = x.requestHeaders.getFirst("Title")
+            sent = x.requestMethod + " " + x.requestBody.readBytes().decodeToString()
+            x.sendResponseHeaders(status, -1)
+            x.close()
+        }
+        server.start()
+        val url = "http://127.0.0.1:${server.address.port}/topic"
+        try {
+            assertTrue(postReport(ReportKind.ROUTE, "Über den Berg", url))
+            assertEquals("route", title)
+            assertEquals("POST Über den Berg", sent)
+            status = 429
+            assertFalse(postReport(ReportKind.BUG, "x", url))
+        } finally {
+            server.stop(0)
+        }
+        assertFalse(postReport(ReportKind.BUG, "x", url))
     }
 
     @Test fun detailsNameNoPlaceButTheRegions() {

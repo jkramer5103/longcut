@@ -10,8 +10,12 @@
     <string name="report_attach">Absturzbericht anhängen</string>
     <string name="report_attach_hint">Wo im Programm der letzte Absturz passiert ist, ohne Texte daraus.</string>
     <string name="report_added">Wird automatisch ergänzt</string>
-    <string name="report_public">Was du auf GitHub sendest, kann jeder lesen, also lass deine Adresse weg. Zum Senden brauchst du ein GitHub-Konto.</string>
-    <string name="report_where">GitHub fragt außerdem, wo es war.</string>
+    <string name="report_public">Was du sendest, wird auf GitHub öffentlich, also lass deine Adresse weg. Zurückschreiben kann niemand, außer du nennst einen Kontakt.</string>
+    <string name="report_where">Schreib dazu, wo es ungefähr war.</string>
+    <string name="report_send">Senden</string>
+    <string name="report_sending">Wird gesendet …</string>
+    <string name="report_sent">Gesendet. In ein paar Stunden steht es öffentlich auf GitHub. Antworten kann dir nur, wer einen Kontakt von dir hat.</string>
+    <string name="report_failed">Das ging nicht durch. Dein Text ist noch da: Versuch es noch einmal, öffne GitHub oder teile ihn.</string>
     <string name="report_github">Auf GitHub öffnen</string>
     <string name="report_share">Stattdessen als Text teilen</string>
     <string name="crash_hint">Longcut ist beim letzten Mal abgestürzt. Melden?</string>

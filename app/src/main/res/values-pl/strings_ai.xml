@@ -34,6 +34,7 @@
     <string name="ai_tomtom_sends">Sprawdzenie wysyła do TomTom klucz i stały punkt w Dénii, nie twoją lokalizację. Przy ruchu na żywo TomTom dostaje okolicę trasy, gdy jedziesz.</string>
     <string name="ai_err_address">Ten adres nie działa. Użyj https.</string>
     <string name="ai_err_net">Usługa nie odpowiada. Sprawdź połączenie i spróbuj ponownie.</string>
+    <string name="ai_err_busy">Usługa jest przeciążona lub zbyt wolna. Spróbuj ponownie albo wybierz inny model.</string>
     <string name="ai_err_key">Usługa odrzuca klucz. Skopiuj go jeszcze raz albo utwórz nowy.</string>
     <string name="ai_err_limit">Limit wyczerpany albo brak wpłaty. Spróbuj później albo sprawdź konto w usłudze.</string>
     <string name="ai_err_model">Ten model jest niedostępny. Wybierz inny w AI i kluczach.</string>

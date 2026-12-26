@@ -10,8 +10,12 @@
     <string name="report_attach">Adjunta l’informe de fallada</string>
     <string name="report_attach_hint">En quin punt del codi es va produir l’última fallada, sense cap text.</string>
     <string name="report_added">S’afegeix automàticament</string>
-    <string name="report_public">Tothom pot llegir el que enviïs a GitHub, així que no hi posis la teva adreça. Per enviar-ho cal un compte de GitHub.</string>
-    <string name="report_where">GitHub també preguntarà on va ser.</string>
+    <string name="report_public">El que envies es publica a GitHub, així que no hi posis l’adreça de casa. Ningú no et pot respondre si no hi poses com contactar-te.</string>
+    <string name="report_where">Digues més o menys on va ser.</string>
+    <string name="report_send">Envia</string>
+    <string name="report_sending">S’està enviant …</string>
+    <string name="report_sent">Enviat. D’aquí a unes hores serà públic a GitHub. Ningú no et pot respondre si no has deixat un contacte.</string>
+    <string name="report_failed">No s’ha enviat. El text encara hi és: torna-ho a provar, obre GitHub o comparteix-lo.</string>
     <string name="report_github">Obre a GitHub</string>
     <string name="report_share">Comparteix com a text</string>
     <string name="crash_hint">Longcut va fallar l’última vegada. Vols informar-ne?</string>

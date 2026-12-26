@@ -10,8 +10,12 @@
     <string name="report_attach">Çökme raporunu ekle</string>
     <string name="report_attach_hint">Son çökmenin kodun neresinde olduğu; içindeki metinler eklenmez.</string>
     <string name="report_added">Kendiliğinden eklenenler</string>
-    <string name="report_public">GitHub’a gönderdiğinizi herkes okuyabilir, ev adresinizi yazmayın. Göndermek için GitHub hesabı gerekir.</string>
-    <string name="report_where">GitHub ayrıca nerede olduğunu soracak.</string>
+    <string name="report_public">Gönderdiğin şey GitHub’da herkese açık olur, ev adresini yazma. Sana nasıl ulaşılacağını eklemezsen kimse yanıt veremez.</string>
+    <string name="report_where">Aşağı yukarı nerede olduğunu yaz.</string>
+    <string name="report_send">Gönder</string>
+    <string name="report_sending">Gönderiliyor …</string>
+    <string name="report_sent">Gönderildi. Birkaç saat içinde GitHub’da herkese açık olur. İletişim bırakmadıysan kimse yanıt veremez.</string>
+    <string name="report_failed">Gönderilemedi. Metnin hâlâ burada: tekrar dene, GitHub’ı aç ya da paylaş.</string>
     <string name="report_github">GitHub’da aç</string>
     <string name="report_share">Metin olarak paylaş</string>
     <string name="crash_hint">Longcut geçen sefer çöktü. Bildirilsin mi?</string>

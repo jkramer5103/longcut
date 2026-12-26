@@ -33,6 +33,7 @@
     <string name="ai_tomtom_sends">Checking sends the key and a fixed test point in Dénia to TomTom, not your location. With live traffic on, TomTom receives the area around your route when you drive.</string>
     <string name="ai_err_address">This address does not work. Use https.</string>
     <string name="ai_err_net">The service did not answer. Check your connection and try again.</string>
+    <string name="ai_err_busy">The service is overloaded or too slow. Try again, or choose another model.</string>
     <string name="ai_err_key">The service rejects the key. Copy it again, or create a new one.</string>
     <string name="ai_err_limit">Your allowance is used up or nothing has been paid in. Try later or check your account at the service.</string>
     <string name="ai_err_model">This model is not available. Pick another one under AI and keys.</string>

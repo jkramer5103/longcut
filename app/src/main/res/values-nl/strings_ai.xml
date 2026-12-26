@@ -34,6 +34,7 @@
     <string name="ai_tomtom_sends">De test stuurt de sleutel en een vast punt in Dénia naar TomTom, niet je locatie. Met live verkeer krijgt TomTom het gebied rond je route als je rijdt.</string>
     <string name="ai_err_address">Dit adres werkt niet. Gebruik https.</string>
     <string name="ai_err_net">De dienst antwoordde niet. Controleer je verbinding en probeer het opnieuw.</string>
+    <string name="ai_err_busy">De dienst is overbelast of te traag. Probeer het opnieuw of kies een ander model.</string>
     <string name="ai_err_key">De dienst weigert de sleutel. Kopieer hem opnieuw of maak een nieuwe.</string>
     <string name="ai_err_limit">Je tegoed is op of er is niets betaald. Probeer later of kijk in je account bij de dienst.</string>
     <string name="ai_err_model">Dit model is niet beschikbaar. Kies een ander onder AI en sleutels.</string>

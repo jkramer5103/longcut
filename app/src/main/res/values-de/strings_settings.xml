@@ -32,9 +32,24 @@
     <string name="settings_regions_none">Noch keine geladen</string>
     <string name="settings_language">App-Sprache</string>
     <string name="settings_privacy">Privatsphäre</string>
-    <string name="settings_privacy_text">Karten, Routen und Führung laufen auf deinem Handy. Ins Netz geht Longcut zum Laden von Regionen, für Onlinesuche, Fotos, Bewertungen, Satellitenbilder und Updates sowie für Dienste, die du mit einem Schlüssel einrichtest. Alles lässt sich weglassen.</string>
+    <string name="settings_privacy_text">Karten, Routen und Führung laufen auf deinem Handy. Ins Netz geht Longcut zum Laden von Regionen, für Onlinesuche, Fotos, Bewertungen, Satellitenbilder und Updates sowie für Dienste, die du mit einem Schlüssel einrichtest. Alles lässt sich weglassen. Eine Meldung geht nur raus, wenn du sie sendest.</string>
     <string name="settings_about">Über Longcut</string>
     <string name="settings_sources">Datenquellen und Lizenzen</string>
     <string name="settings_version">Version</string>
-    <string name="settings_privacy_text_play">Karten, Routen und Führung laufen auf deinem Handy. Ins Netz geht Longcut zum Laden von Regionen, für Onlinesuche, Fotos, Bewertungen und Satellitenbilder sowie für Dienste, die du mit einem Schlüssel einrichtest. Alles lässt sich weglassen.</string>
+    <string name="settings_privacy_text_play">Karten, Routen und Führung laufen auf deinem Handy. Ins Netz geht Longcut zum Laden von Regionen, für Onlinesuche, Fotos, Bewertungen und Satellitenbilder sowie für Dienste, die du mit einem Schlüssel einrichtest. Alles lässt sich weglassen. Eine Meldung geht nur raus, wenn du sie sendest.</string>
+    <string name="car_on">Das Auto zeigt Longcut</string>
+    <string name="car_off">Das Auto zeigt Longcut noch nicht</string>
+    <string name="car_on_long">Dein Auto kann Longcut anzeigen.</string>
+    <string name="car_get">Dafür braucht es die kostenlose Helfer-App Shizuku. Hol sie, installiere sie und starte sie einmal.</string>
+    <string name="car_get_action">Shizuku holen</string>
+    <string name="car_start">Shizuku ist installiert, läuft aber nicht. Öffne die App und starte den Dienst. Nach einem Neustart des Handys ist er wieder aus.</string>
+    <string name="car_open_shizuku">Shizuku öffnen</string>
+    <string name="car_allow">Shizuku läuft. Longcut braucht noch deine Erlaubnis, es zu nutzen.</string>
+    <string name="car_allow_action">Erlauben</string>
+    <string name="car_refused">Longcut darf Shizuku noch nicht nutzen. Öffne Shizuku und erlaube es dort.</string>
+    <string name="car_ready">Alles bereit. Longcut installiert sich noch einmal, so wie das Auto es will. Android fragt nach. Deine Daten bleiben.</string>
+    <string name="car_ready_action">Im Auto anzeigen</string>
+    <string name="car_guiding">Beende zuerst die Führung.</string>
+    <string name="car_failed">Das hat nicht geklappt. Versuch es noch einmal.</string>
+    <string name="car_note">Das Auto zeigt nur Apps, die aussehen, als kämen sie aus dem Play Store. Ein Update behält das, wenn Shizuku läuft; sonst danach noch einmal machen.</string>
 </resources>

@@ -10,8 +10,12 @@
     <string name="report_attach">Dołącz raport o awarii</string>
     <string name="report_attach_hint">Miejsce w kodzie, w którym nastąpiła ostatnia awaria, bez żadnych treści.</string>
     <string name="report_added">Dodawane automatycznie</string>
-    <string name="report_public">To, co wyślesz na GitHubie, może przeczytać każdy, więc nie podawaj adresu domowego. Do wysłania potrzebne jest konto GitHub.</string>
-    <string name="report_where">GitHub zapyta też, gdzie to było.</string>
+    <string name="report_public">To, co wyślesz, będzie publiczne na GitHubie, więc nie podawaj adresu domowego. Nikt nie odpisze, jeśli nie dodasz kontaktu.</string>
+    <string name="report_where">Napisz mniej więcej, gdzie to było.</string>
+    <string name="report_send">Wyślij</string>
+    <string name="report_sending">Wysyłanie …</string>
+    <string name="report_sent">Wysłano. Za kilka godzin będzie publiczne na GitHubie. Nikt nie odpisze, jeśli nie zostawiłeś kontaktu.</string>
+    <string name="report_failed">Nie udało się wysłać. Tekst nadal tu jest: spróbuj ponownie, otwórz GitHub albo udostępnij.</string>
     <string name="report_github">Otwórz na GitHubie</string>
     <string name="report_share">Udostępnij jako tekst</string>
     <string name="crash_hint">Longcut ostatnio uległ awarii. Zgłosić?</string>

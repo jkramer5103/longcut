@@ -10,8 +10,12 @@
     <string name="report_attach">Crashrapport meesturen</string>
     <string name="report_attach_hint">Waar in de code de laatste crash gebeurde, zonder tekst eruit.</string>
     <string name="report_added">Automatisch toegevoegd</string>
-    <string name="report_public">Iedereen kan lezen wat je op GitHub plaatst, dus laat je adres weg. Om te versturen heb je een GitHub-account nodig.</string>
-    <string name="report_where">GitHub vraagt ook waar het was.</string>
+    <string name="report_public">Wat je stuurt wordt openbaar op GitHub, dus laat je adres weg. Niemand kan antwoorden, tenzij je erbij zet hoe je te bereiken bent.</string>
+    <string name="report_where">Zeg ongeveer waar het was.</string>
+    <string name="report_send">Versturen</string>
+    <string name="report_sending">Versturen …</string>
+    <string name="report_sent">Verstuurd. Over een paar uur staat het openbaar op GitHub. Niemand kan antwoorden, tenzij je een contact hebt achtergelaten.</string>
+    <string name="report_failed">Het is niet aangekomen. Je tekst staat er nog: probeer opnieuw, open GitHub of deel hem.</string>
     <string name="report_github">Openen op GitHub</string>
     <string name="report_share">Als tekst delen</string>
     <string name="crash_hint">Longcut is de vorige keer gecrasht. Melden?</string>

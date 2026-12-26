@@ -10,8 +10,12 @@
     <string name="report_attach">Allega il rapporto di arresto</string>
     <string name="report_attach_hint">In quale punto del codice è avvenuto l’ultimo arresto, senza alcun testo.</string>
     <string name="report_added">Aggiunto automaticamente</string>
-    <string name="report_public">Quello che invii su GitHub può leggerlo chiunque: non indicare il tuo indirizzo. Per inviare serve un account GitHub.</string>
-    <string name="report_where">GitHub chiederà anche dove è successo.</string>
+    <string name="report_public">Quello che invii diventa pubblico su GitHub, quindi non scrivere il tuo indirizzo. Nessuno può risponderti se non scrivi come contattarti.</string>
+    <string name="report_where">Di’ più o meno dov’era.</string>
+    <string name="report_send">Invia</string>
+    <string name="report_sending">Invio in corso …</string>
+    <string name="report_sent">Inviato. Tra qualche ora sarà pubblico su GitHub. Nessuno può risponderti se non hai lasciato un contatto.</string>
+    <string name="report_failed">Non è partito. Il testo è ancora qui: riprova, apri GitHub o condividilo.</string>
     <string name="report_github">Apri su GitHub</string>
     <string name="report_share">Condividi come testo</string>
     <string name="crash_hint">L’ultima volta Longcut si è arrestata. Segnalarlo?</string>

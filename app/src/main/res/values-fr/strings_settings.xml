@@ -33,9 +33,24 @@
     <string name="settings_regions_none">Aucune pour l’instant</string>
     <string name="settings_language">Langue de l’appli</string>
     <string name="settings_privacy">Vie privée</string>
-    <string name="settings_privacy_text">Cartes, itinéraires et guidage fonctionnent sur votre téléphone. Longcut se connecte pour télécharger des régions, pour la recherche en ligne, les photos, les avis, les images satellite et les mises à jour, et pour les services configurés avec une clé. Tout peut rester désactivé.</string>
+    <string name="settings_privacy_text">Cartes, itinéraires et guidage fonctionnent sur votre téléphone. Longcut se connecte pour télécharger des régions, pour la recherche en ligne, les photos, les avis, les images satellite et les mises à jour, et pour les services configurés avec une clé. Tout peut rester désactivé. Un signalement ne part que quand vous l’envoyez.</string>
     <string name="settings_about">À propos</string>
     <string name="settings_sources">Sources et licences</string>
     <string name="settings_version">Version</string>
-    <string name="settings_privacy_text_play">Cartes, itinéraires et guidage fonctionnent sur votre téléphone. Longcut se connecte pour télécharger des régions, pour la recherche en ligne, les photos, les avis et les images satellite, et pour les services configurés avec une clé. Tout peut rester désactivé.</string>
+    <string name="settings_privacy_text_play">Cartes, itinéraires et guidage fonctionnent sur votre téléphone. Longcut se connecte pour télécharger des régions, pour la recherche en ligne, les photos, les avis et les images satellite, et pour les services configurés avec une clé. Tout peut rester désactivé. Un signalement ne part que quand vous l’envoyez.</string>
+    <string name="car_on">La voiture affiche Longcut</string>
+    <string name="car_off">La voiture n’affiche pas encore Longcut</string>
+    <string name="car_on_long">Ta voiture peut afficher Longcut.</string>
+    <string name="car_get">Il faut l’application d’aide gratuite Shizuku. Récupère-la, installe-la et démarre-la une fois.</string>
+    <string name="car_get_action">Obtenir Shizuku</string>
+    <string name="car_start">Shizuku est installée mais arrêtée. Ouvre-la et démarre-la. Elle s’arrête au redémarrage du téléphone.</string>
+    <string name="car_open_shizuku">Ouvrir Shizuku</string>
+    <string name="car_allow">Shizuku fonctionne. Longcut a encore besoin de ton autorisation pour l’utiliser.</string>
+    <string name="car_allow_action">Autoriser</string>
+    <string name="car_refused">Longcut n’a pas encore le droit d’utiliser Shizuku. Ouvre Shizuku et autorise-le là-bas.</string>
+    <string name="car_ready">Tout est prêt. Longcut se réinstalle, comme la voiture le veut. Android demande confirmation. Tes données restent.</string>
+    <string name="car_ready_action">Afficher dans la voiture</string>
+    <string name="car_guiding">Termine d’abord le guidage.</string>
+    <string name="car_failed">Ça n’a pas marché. Réessaie.</string>
+    <string name="car_note">La voiture n’affiche que les applications qui semblent venir du Play Store. Une mise à jour le garde si Shizuku fonctionne ; sinon, refais-le ensuite.</string>
 </resources>
