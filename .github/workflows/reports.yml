@@ -1,0 +1,41 @@
+name: Reports from the app
+
+# Reports sent without a GitHub account wait on ntfy.sh for 12 hours. Every run turns the new ones into issues.
+# Without a server of our own: anyone can write to the topic, hence the limits and the quoted text.
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+concurrency: reports
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TOPIC: longcut-app-reports
+    steps:
+      - name: Make issues of new reports
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 30 "https://ntfy.sh/$TOPIC/json?poll=1&since=12h" >new.jsonl
+          [ -s new.jsonl ] || { echo "nothing new"; exit 0; }
+          gh label create from-app --description "Sent from the app without a GitHub account" --color 1B6CA8 2>/dev/null || true
+          gh issue list --label from-app --state all --limit 200 --json body -q '.[].body' >known.txt
+          # shortcut: at most 5 issues per run, more reports than that wait for the next run or expire.
+          jq -c 'select(.event == "message" and (.message // "" | length) > 0)' new.jsonl | while read -r report; do
+            id=$(jq -r .id <<<"$report")
+            grep -qF "ntfy:$id " known.txt && continue
+            [ "${made:-0}" -lt 5 ] || break
+            # The text stays inside the fence: no mentions, links or markup from strangers.
+            jq -r '"<!-- ntfy:\(.id) -->\nSent from the app without a GitHub account.\n\n~~~~text\n" + (.message[:5000] | gsub("~~~+"; "")) + "\n~~~~"' <<<"$report" >body.md
+            title=$(jq -r '(.title // "report" | if . == "bug" or . == "route" or . == "idea" then . else "report" end) + ": " + (.message | gsub("\\s+"; " ") | gsub("[@#<>`]"; "") | .[:70])' <<<"$report")
+            gh issue create --title "$title" --body-file body.md --label from-app </dev/null
+            made=$((${made:-0} + 1))
+          done
