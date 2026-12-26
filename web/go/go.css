@@ -18,7 +18,7 @@
 #to-row { display: grid; gap: 0.75rem; }
 .go label[for] { font-weight: 600; }
 .go .seg span { padding-inline: 0.5rem; }
-.go select, .go input[type=search], .go input[readonly] { font: inherit; color: inherit; background: var(--sheet-high); border: 2px solid transparent; border-radius: 12px; min-height: 3rem; padding: 0.5rem 0.75rem; min-width: 0; width: 100%; }
+.go select, .go input[type=search], .go input[type=text] { font: inherit; color: inherit; background: var(--sheet-high); border: 2px solid transparent; border-radius: 12px; min-height: 3rem; padding: 0.5rem 0.75rem; min-width: 0; width: 100%; }
 .row > input { flex: 1 1 10rem; width: auto; }
 .go .row > select { flex: 1 1 14rem; width: auto; }
 #own a { display: inline-flex; align-items: center; min-height: 3rem; }
@@ -95,6 +95,10 @@
 .go .norobb { height: 1.6rem; }
 
 #region-controls { display: grid; gap: 0.75rem; }
+#missing summary { padding-block: 0.75rem; font-weight: 600; cursor: pointer; }
+#ask { display: grid; gap: 0.5rem; }
+#ask-state { margin-top: 0.5rem; font-weight: 600; }
+#ask-state:empty { display: none; }
 #online-info { margin-top: 0.5rem; font-size: 0.9rem; }
 .hits button:is(:hover, :focus-visible) { background: var(--sheet-high); }
 .go.world #plan:has(#post:not([hidden])) #fields > .quiet { display: none; }

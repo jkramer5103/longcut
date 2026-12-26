@@ -189,6 +189,14 @@ class Store(ctx: Context) {
         write(File(dir, "favourites.json"), HITS, favourites)
     }
 
+    private var asked by mutableStateOf(read(File(dir, "asked.json"), ASKED) ?: emptyList())
+    /** Maps asked for, newest first. */
+    fun asked() = asked
+    fun keepAsked(r: MapRequest) {
+        asked = listOf(r) + openRequests(asked, r.time, emptyList())
+        write(File(dir, "asked.json"), ASKED, asked)
+    }
+
     fun session() = read(File(dir, "session.json"), Session.serializer())
     fun save(s: Session?) { File(dir, "session.json").let { if (s == null) it.delete() else write(it, Session.serializer(), s) } }
 
@@ -221,6 +229,7 @@ class Store(ctx: Context) {
 
     private companion object {
         val HITS = kotlinx.serialization.builtins.ListSerializer(Hit.serializer())
+        val ASKED = kotlinx.serialization.builtins.ListSerializer(MapRequest.serializer())
         val SPOTS = kotlinx.serialization.builtins.MapSerializer(Spot.serializer(), Hit.serializer())
     }
 }

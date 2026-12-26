@@ -32,4 +32,11 @@
     <string name="region_err_gone">Deze regio wordt niet meer aangeboden. Je kunt de download wissen.</string>
     <string name="region_here">Je bent hier</string>
     <string name="region_load_for">Kaart van %1$s downloaden</string>
+    <string name="region_missing">Ontbreekt jouw streek?</string>
+    <string name="region_missing_town">Plaats, land</string>
+    <string name="region_request_why">De aanvraag gaat naar ntfy.sh en is daar openbaar: alleen de plaats of de afgeronde plek, geen naam.</string>
+    <string name="region_request">Kaart aanvragen</string>
+    <string name="region_request_here">Kaart van hier aanvragen</string>
+    <string name="region_requested">Aangevraagd. De kaart is er meestal na ongeveer een half uur.</string>
+    <string name="region_request_failed">Het is niet aangekomen. Probeer opnieuw.</string>
 </resources>

@@ -32,4 +32,11 @@
     <string name="region_err_gone">Tego regionu już nie ma w ofercie. Możesz porzucić pobranie.</string>
     <string name="region_here">Jesteś tutaj</string>
     <string name="region_load_for">Pobierz mapę: %1$s</string>
+    <string name="region_missing">Brakuje Twojej okolicy?</string>
+    <string name="region_missing_town">Miejscowość, kraj</string>
+    <string name="region_request_why">Prośba trafia na ntfy.sh i jest tam publiczna: tylko miejscowość lub zaokrąglony punkt, bez nazwiska.</string>
+    <string name="region_request">Poproś o mapę</string>
+    <string name="region_request_here">Poproś o mapę tej okolicy</string>
+    <string name="region_requested">Wysłano prośbę. Mapa zwykle jest po około pół godzinie.</string>
+    <string name="region_request_failed">Nie udało się wysłać. Spróbuj ponownie.</string>
 </resources>

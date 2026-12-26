@@ -32,4 +32,11 @@
     <string name="region_err_gone">Cette région n’est plus proposée. Tu peux abandonner le téléchargement.</string>
     <string name="region_here">Vous êtes ici</string>
     <string name="region_load_for">Télécharger la carte de %1$s</string>
+    <string name="region_missing">Ta région manque ?</string>
+    <string name="region_missing_town">Ville, pays</string>
+    <string name="region_request_why">La demande part sur ntfy.sh et y est publique : seulement la ville ou le lieu arrondi, sans nom.</string>
+    <string name="region_request">Demander la carte</string>
+    <string name="region_request_here">Demander la carte d’ici</string>
+    <string name="region_requested">Demandée. La carte est en général là dans une demi-heure environ.</string>
+    <string name="region_request_failed">L’envoi a échoué. Réessaie.</string>
 </resources>

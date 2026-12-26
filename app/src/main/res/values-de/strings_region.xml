@@ -31,4 +31,11 @@
     <string name="region_err_gone">Diese Region wird nicht mehr angeboten. Du kannst den Download verwerfen.</string>
     <string name="region_here">Du bist hier</string>
     <string name="region_load_for">Karte für %1$s laden</string>
+    <string name="region_missing">Deine Gegend fehlt?</string>
+    <string name="region_missing_town">Ort, Land</string>
+    <string name="region_request_why">Die Anfrage geht an ntfy.sh und ist dort öffentlich: nur der Ort oder die gerundete Stelle, kein Name.</string>
+    <string name="region_request">Karte anfragen</string>
+    <string name="region_request_here">Karte für deinen Standort anfragen</string>
+    <string name="region_requested">Angefragt. Die Karte ist meist in etwa einer halben Stunde da.</string>
+    <string name="region_request_failed">Das ging nicht durch. Versuch es noch einmal.</string>
 </resources>

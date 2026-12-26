@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.data.Catalog
+import io.github.norobb.longcut.data.MapRequest
 import io.github.norobb.longcut.data.Photo
 import io.github.norobb.longcut.data.RegionInfo
 import io.github.norobb.longcut.data.Review
@@ -56,6 +57,8 @@ import io.github.norobb.longcut.data.get
 import io.github.norobb.longcut.data.stars
 import io.github.norobb.longcut.ui.LongcutTheme
 import io.github.norobb.longcut.ui.Sign
+import io.github.norobb.longcut.ui.regions.AskButton
+import io.github.norobb.longcut.ui.regions.Asking
 import io.github.norobb.longcut.ui.settings.header
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.Waiting
@@ -65,7 +68,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Der Ort liegt außerhalb der geladenen Regionen: was der Katalog dazu sagt. */
-data class Outside(val catalog: Catalog = Catalog.IDLE, val offer: RegionInfo? = null)
+data class Outside(
+    val catalog: Catalog = Catalog.IDLE, val offer: RegionInfo? = null,
+    /** To ask for a map of this place; null when the catalogue covers it after all. */
+    val request: MapRequest? = null, val asking: Asking = Asking(),
+)
 
 /** Fotos und Bewertungen; null = lädt noch, `failed` = nicht erreichbar. */
 data class Media(val photos: List<Photo>? = null, val reviews: List<Review>? = null, val failed: Boolean = false)
@@ -89,7 +96,13 @@ internal fun LazyListScope.outside(o: Outside, on: ExtraActions) {
                 offer != null -> PlainButton({ on.download(offer.id) }, wide, filled = true) {
                     Text(stringResource(R.string.place_download, offer.label(), Formatter.formatShortFileSize(LocalContext.current, offer.size)))
                 }
-                o.catalog == Catalog.OK -> Text(stringResource(R.string.place_no_region), Modifier.padding(horizontal = 4.dp))
+                o.catalog == Catalog.OK -> {
+                    Text(stringResource(R.string.place_no_region), Modifier.padding(horizontal = 4.dp))
+                    if (o.request != null) {
+                        Text(stringResource(R.string.region_request_why), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = Sign.post)
+                        AskButton(o.request, o.asking, R.string.region_request)
+                    }
+                }
                 else -> {
                     if (o.catalog != Catalog.IDLE) Text(stringResource(R.string.place_region_unknown), Modifier.padding(horizontal = 4.dp))
                     PlainButton(on.look, wide, filled = true) { Text(stringResource(R.string.place_look_region)) }

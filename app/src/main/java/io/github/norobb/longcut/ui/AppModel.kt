@@ -9,6 +9,8 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.norobb.longcut.data.ReportKind
+import io.github.norobb.longcut.data.MapRequest
+import io.github.norobb.longcut.data.postMapRequest
 import io.github.norobb.longcut.data.postReport
 import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.App
@@ -188,6 +190,23 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val ok = withContext(Dispatchers.IO) { postReport(kind, body) }
             sending = report.copy(ok = ok)
             if (ok && withCrash) crashHandled()
+        }
+    }
+
+    /** The map request on its way, and the last one that did not arrive. */
+    var asking by mutableStateOf<MapRequest?>(null)
+        private set
+    var askFailed by mutableStateOf<MapRequest?>(null)
+        private set
+
+    /** One at a time, and it goes on when the page is left. */
+    fun askForMap(r: MapRequest) {
+        if (asking != null) return
+        asking = r
+        askFailed = null
+        viewModelScope.launch {
+            if (withContext(Dispatchers.IO) { postMapRequest(r) }) store.keepAsked(r.copy(time = System.currentTimeMillis())) else askFailed = r
+            asking = null
         }
     }
 

@@ -1,9 +1,6 @@
 package io.github.norobb.longcut.data
 
 import java.io.File
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URI
 import java.net.URLEncoder
 import java.util.Locale
 
@@ -59,24 +56,8 @@ fun reportBody(kind: ReportKind, what: String, details: String, log: String): St
 }
 
 /** Blocking. False if it did not arrive. */
-fun postReport(kind: ReportKind, body: String, url: String = REPORTS): Boolean = try {
-    val c = URI(url).toURL().openConnection() as HttpURLConnection
-    try {
-        c.connectTimeout = 10_000
-        c.readTimeout = 20_000
-        c.instanceFollowRedirects = false
-        c.doOutput = true
-        c.setRequestProperty("Title", kind.name.lowercase(Locale.ROOT))
-        c.setRequestProperty("Content-Type", "text/plain; charset=utf-8")
-        c.setRequestProperty("User-Agent", AGENT)
-        c.outputStream.use { it.write(body.encodeToByteArray()) }
-        c.responseCode == 200
-    } finally {
-        c.disconnect()
-    }
-} catch (_: IOException) {
-    false
-}
+fun postReport(kind: ReportKind, body: String, url: String = REPORTS): Boolean =
+    post(url, body, "Title" to kind.name.lowercase(Locale.ROOT), "Content-Type" to "text/plain; charset=utf-8")
 
 /** Class names and frames only: the messages of exceptions can hold coordinates or what was searched for. */
 fun crashTrace(e: Throwable): String = buildString {

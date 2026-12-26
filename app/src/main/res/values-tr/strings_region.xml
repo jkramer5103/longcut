@@ -32,4 +32,11 @@
     <string name="region_err_gone">Bu bölge artık sunulmuyor. İndirmeyi silebilirsin.</string>
     <string name="region_here">Buradasın</string>
     <string name="region_load_for">%1$s haritasını indir</string>
+    <string name="region_missing">Bölgen eksik mi?</string>
+    <string name="region_missing_town">Yer, ülke</string>
+    <string name="region_request_why">İstek ntfy.sh’ye gider ve orada herkese açıktır: yalnızca yer adı ya da yuvarlanmış konum, isim yok.</string>
+    <string name="region_request">Harita iste</string>
+    <string name="region_request_here">Bulunduğun yerin haritasını iste</string>
+    <string name="region_requested">İstendi. Harita genelde yarım saat içinde gelir.</string>
+    <string name="region_request_failed">Gönderilemedi. Tekrar dene.</string>
 </resources>

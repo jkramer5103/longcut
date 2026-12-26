@@ -32,4 +32,11 @@
     <string name="region_err_gone">Aquesta regió ja no s’ofereix. Pots descartar la baixada.</string>
     <string name="region_here">Ets aquí</string>
     <string name="region_load_for">Baixa el mapa de %1$s</string>
+    <string name="region_missing">Hi falta la teva zona?</string>
+    <string name="region_missing_town">Població, país</string>
+    <string name="region_request_why">La petició va a ntfy.sh i allà és pública: només la població o el punt arrodonit, cap nom.</string>
+    <string name="region_request">Demana el mapa</string>
+    <string name="region_request_here">Demana el mapa d’on ets</string>
+    <string name="region_requested">Demanat. El mapa sol arribar en mitja hora.</string>
+    <string name="region_request_failed">No s’ha enviat. Torna-ho a provar.</string>
 </resources>

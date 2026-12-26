@@ -202,6 +202,8 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 
 13 regions, downloaded inside the app from the [`regions` release](https://github.com/norobb/longcut/releases/tag/regions). Each file is checked against its SHA-256 before it is used.[^sizes]
 
+Is your area missing? Ask for it on the regions page of the app, or under the region list of the web navigator: no account needed. It is usually in the app's region list in about half an hour, sometimes longer. Requested regions are for the app; the web navigator does not get them.
+
 | Region | Country | Size | OSM data |
 |---|:-:|--:|:-:|
 | Amsterdam | NL | 115&nbsp;MB | 2026-12-18 |
@@ -929,6 +931,7 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | Trip link | when you share it | Whoever you send it to | The route, its name and the way of travelling, start and end cut off if you like. It sits behind the `#`, which browsers do not send to the server |
 | Report a problem | when you send it | [ntfy.sh](https://ntfy.sh), from where [a workflow](.github/workflows/reports.yml) makes a public issue within a few hours; or GitHub, in your browser | What you wrote, app version, phone model, Android version, regions, the crash report if attached. Public, also while it waits on ntfy.sh. Shown to you first |
 | Region list and downloads | on request | GitHub | An ordinary request |
+| Ask for a missing map, in the app or the web navigator | when you send it | [ntfy.sh](https://ntfy.sh), from where a workflow on GitHub builds the map and adds it | The town you typed, or the place rounded to 0.01° (about 1 km; app only). No name. Public there |
 | Natural voice | on request | GitHub (sherpa-onnx release) | An ordinary request |
 | Reviews on Google Maps | on tap | Google, in your browser | The place's name and address |
 | Streamed map | off | [OpenFreeMap](https://openfreemap.org) | Which map tiles you look at |
@@ -938,7 +941,7 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | AI search, by itself for a sentence or question, else on tap | your key | the same | Your search text, the names of your regions and of the town you are in, the app language. No coordinates or streets |
 | AI route description | your key | the same | Numbers, and names along the way. No coordinates, streets or destination |
 
-Each of the features that is on can be switched off in the settings. The voice of your phone and its location service follow the phone's own rules. The website loads everything from GitHub Pages and contacts nobody else.
+Each of the features that is on can be switched off in the settings. The voice of your phone and its location service follow the phone's own rules. The website loads everything from GitHub Pages and contacts nobody else, except ntfy.sh when you ask for a map in the navigator.
 
 ## Limits and untested
 

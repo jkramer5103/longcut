@@ -37,6 +37,8 @@ import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.data.commonsUrl
 import io.github.norobb.longcut.data.get
+import io.github.norobb.longcut.data.placeRequest
+import io.github.norobb.longcut.ui.regions.asking
 import io.github.norobb.longcut.data.mangroveUrl
 import io.github.norobb.longcut.data.parseCommons
 import io.github.norobb.longcut.data.parseReviews
@@ -125,7 +127,10 @@ fun PlacePage(m: AppModel, id: String, hit: Hit? = null) {
         go = { ui.place?.let { m.goTo(it.hit(res)) } },
         call = { open(ctx, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) },
         web = { open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
-        outside = if (away) Outside(loader.catalog, loader.offers.firstOrNull { !it.tooNew && it.covers(p!!.at) }) else null,
+        outside = if (away) Outside(
+            loader.catalog, loader.offers.firstOrNull { !it.tooNew && it.covers(p!!.at) },
+            placeRequest(p!!.at).takeIf { r -> loader.offers.none { it.covers(r.at!!) } }, asking(m, loader.offers),
+        ) else null,
         media = media,
         extra = ExtraActions(
             look = loader::refresh,

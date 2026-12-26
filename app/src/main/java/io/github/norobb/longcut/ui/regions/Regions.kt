@@ -16,6 +16,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,14 +49,21 @@ import kotlin.math.hypot
 import io.github.norobb.longcut.data.Catalog
 import io.github.norobb.longcut.data.Load
 import io.github.norobb.longcut.data.LoadError
+import io.github.norobb.longcut.data.MapRequest
+import io.github.norobb.longcut.data.has
+import io.github.norobb.longcut.data.openRequests
+import io.github.norobb.longcut.data.placeRequest
+import io.github.norobb.longcut.data.townRequest
 import io.github.norobb.longcut.data.RegionInfo
 import io.github.norobb.longcut.ui.AppModel
+import io.github.norobb.longcut.ui.home.contains
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
 import androidx.compose.material3.HorizontalDivider
 import io.github.norobb.longcut.ui.settings.ListPage
+import io.github.norobb.longcut.ui.settings.header
 import io.github.norobb.longcut.ui.sign.Bar
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.Waiting
@@ -79,7 +90,21 @@ data class RegionsState(
     val catalog: Catalog = Catalog.IDLE,
     val importing: Boolean = false,
     val importError: LoadError? = null,
+    val asking: Asking = Asking(),
+    /** The position, when neither a loaded region nor the catalogue covers it. */
+    val missingHere: LatLon? = null,
 )
+
+/** What has been asked for, what is on its way, what did not arrive. */
+data class Asking(
+    val asked: List<MapRequest> = emptyList(),
+    val busy: MapRequest? = null,
+    val failed: MapRequest? = null,
+    val send: (MapRequest) -> Unit = {},
+)
+
+fun asking(m: AppModel, offers: List<RegionInfo>) =
+    Asking(openRequests(m.store.asked(), System.currentTimeMillis(), offers), m.asking, m.askFailed, m::askForMap)
 
 class RegionActions(
     val load: (String) -> Unit = {},
@@ -140,7 +165,11 @@ fun rememberRegions(m: AppModel): Pair<RegionsState, RegionActions> {
     val country = Resources.getSystem().configuration.locales[0].country
     val state = RegionsState(
         regionRows(m.regions.orEmpty(), loader::sizeOf, loader.offers, loader.loads, m.here?.at, country, loader::outdated),
-        loader.catalog, loader.importing, loader.importError,
+        loader.catalog, loader.importing, loader.importError, asking(m, loader.offers),
+        m.here?.at?.takeIf { at ->
+            loader.catalog == Catalog.OK && m.regions?.none { it.contains(at) } == true &&
+                placeRequest(at).at!!.let { near -> loader.offers.none { it.covers(near) } }
+        },
     )
     // „*/*“, weil .longcut keinem bekannten Typ zugeordnet ist.
     return state to RegionActions(
@@ -153,6 +182,8 @@ fun rememberRegions(m: AppModel): Pair<RegionsState, RegionActions> {
 @Composable
 fun RegionsPage(m: AppModel) {
     val (state, actions) = rememberRegions(m)
+    // Who has looked before sees what has been added since: the list is asked again on every visit.
+    LaunchedEffect(Unit) { if (state.catalog == Catalog.OK) actions.retry() }
     RegionsContent(state, actions, m::back)
 }
 
@@ -160,6 +191,35 @@ fun RegionsPage(m: AppModel) {
 fun RegionsContent(state: RegionsState, actions: RegionActions, onBack: () -> Unit, askDelete: String? = null) {
     ListPage(stringResource(R.string.region_title), onBack) {
         item { RegionList(state, actions, askDelete = askDelete) }
+        header { stringResource(R.string.region_missing) }
+        item { Missing(state.asking, state.missingHere) }
+    }
+}
+
+@Composable
+private fun Missing(asking: Asking, here: LatLon?) {
+    var town by rememberSaveable { mutableStateOf(asking.asked.firstNotNullOfOrNull { it.q }.orEmpty()) }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            town, { town = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text(stringResource(R.string.region_missing_town)) },
+            shape = RoundedCornerShape(12.dp), keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        )
+        Text(stringResource(R.string.region_request_why), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        AskButton(townRequest(town), asking, R.string.region_request)
+        if (here != null) AskButton(placeRequest(here), asking, R.string.region_request_here)
+    }
+}
+
+/** The button, or after it arrived the answer; [request] null while nothing usable is typed. */
+@Composable
+internal fun AskButton(request: MapRequest?, asking: Asking, label: Int) {
+    val said = Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }
+    if (request != null && asking.asked.has(request)) Text(stringResource(R.string.region_requested), said, style = MaterialTheme.typography.titleMedium)
+    else {
+        PlainButton({ request?.let(asking.send) }, Modifier.fillMaxWidth(), enabled = request != null && asking.busy == null, filled = true) {
+            Text(stringResource(if (request != null && asking.busy == request) R.string.report_sending else label))
+        }
+        if (request != null && asking.failed == request) Text(stringResource(R.string.region_request_failed), said, color = Sign.rowan, style = MaterialTheme.typography.titleMedium)
     }
 }
 

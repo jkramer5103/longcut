@@ -243,6 +243,29 @@ function regionList() {
   $('#load').textContent = region ? t.load(region.name[lang] ?? region.name.en, mb(region)) : '';
 }
 
+// A workflow of the repository reads this topic, builds the map and adds it. Nothing but the town is sent.
+const MAP_REQUESTS = 'https://ntfy.sh/longcut-map-requests';
+const townsAsked = new Map(); // town → whether it arrived, so that pressing again sends nothing
+$('#ask-town').addEventListener('input', () => { $('#ask-state').textContent = ''; });
+$('#ask').addEventListener('submit', async (ev) => {
+  ev.preventDefault();
+  const input = $('#ask-town'), typed = () => input.value.replace(/\p{C}/gu, '').trim(), q = typed(), state = $('#ask-state');
+  if (q.length < 2) {
+    state.textContent = t.askShort;
+    return input.focus();
+  }
+  state.textContent = t.asking;
+  // A plain string goes without a preflight; 200 means it arrived.
+  if (!townsAsked.has(q)) {
+    townsAsked.set(q, fetch(MAP_REQUESTS, { method: 'POST', body: JSON.stringify({ q }), signal: AbortSignal.timeout(20000) })
+      .then((r) => r.status === 200, () => false));
+  }
+  const ok = await townsAsked.get(q);
+  if (!ok) townsAsked.delete(q);
+  // Changed while it was on its way: the answer is about the old town.
+  if (typed() === q) state.textContent = ok ? t.asked : t.askFailed;
+});
+
 async function showPlan() {
   section('plan');
   document.title = t.title;

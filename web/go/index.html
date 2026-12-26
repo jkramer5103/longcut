@@ -67,6 +67,18 @@
           <progress id="progress" max="1" value="0" aria-label="Download" hidden></progress>
           <p id="load-state" role="status"></p>
         </div>
+        <details id="missing">
+          <summary data-de="Deine Gegend fehlt?">Is your area missing?</summary>
+          <form id="ask">
+            <p class="quiet" id="ask-why" data-de="Die Anfrage geht an ntfy.sh und ist dort öffentlich: nur der Ort, kein Name.">The request goes to ntfy.sh and is public there: only the town, no name.</p>
+            <label for="ask-town" data-de="Ort, Land">Town, country</label>
+            <div class="row">
+              <input type="text" id="ask-town" autocomplete="off" maxlength="80" enterkeyhint="send" aria-describedby="ask-why">
+              <button type="submit" class="btn" id="ask-send" data-de="Karte anfragen">Ask for a map</button>
+            </div>
+          </form>
+          <p id="ask-state" role="status"></p>
+        </details>
       </div>
       <form id="form">
         <fieldset id="fields" disabled>

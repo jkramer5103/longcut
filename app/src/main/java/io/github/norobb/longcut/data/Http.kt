@@ -3,6 +3,7 @@ package io.github.norobb.longcut.data
 import io.github.norobb.longcut.BuildConfig
 import java.io.IOException
 import java.net.HttpURLConnection
+import java.net.URI
 
 /** Nennt nur die App: nichts über Gerät oder Nutzer. */
 val AGENT = "Longcut/${BuildConfig.VERSION_NAME} (Android)"
@@ -28,6 +29,25 @@ fun get(url: String, max: Int = 512 * 1024, on: (HttpURLConnection) -> Unit = {}
     } finally {
         c.disconnect()
     }
+}
+
+/** Blocking. False if it did not arrive. */
+internal fun post(url: String, body: String, vararg headers: Pair<String, String>): Boolean = try {
+    val c = URI(url).toURL().openConnection() as HttpURLConnection
+    try {
+        c.connectTimeout = 10_000
+        c.readTimeout = 20_000
+        c.instanceFollowRedirects = false
+        c.doOutput = true
+        headers.forEach { (name, value) -> c.setRequestProperty(name, value) }
+        c.setRequestProperty("User-Agent", AGENT)
+        c.outputStream.use { it.write(body.encodeToByteArray()) }
+        c.responseCode == 200
+    } finally {
+        c.disconnect()
+    }
+} catch (_: IOException) {
+    false
 }
 
 /** Fremder Text: ohne Steuerzeichen und gekürzt. */
