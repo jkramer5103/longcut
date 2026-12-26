@@ -1,0 +1,4 @@
+module LongcutCore {
+    header "longcut.h"
+    export *
+}
