@@ -1,0 +1,27 @@
+name: A bad route or a wrong place
+description: Ugly, dangerous or impossible way, missing place, wrong opening hours.
+labels: [route]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Everybody can read this. Please leave out your home address and trip links that start there.
+        If the map itself is wrong (missing path, closed shop), it helps everyone to [fix it in OpenStreetMap](https://www.openstreetmap.org/fixthemap). Longcut takes it over with the next region update.
+  - type: input
+    id: where
+    attributes:
+      label: Where?
+      description: Town and street, coordinates, or a trip link from "Share".
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong with it?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Version and region
+      description: The app fills this in.

@@ -1,0 +1,146 @@
+# Tests what a push touched. On main and on a version tag it also publishes signed APKs, normal and debug:
+#   main    -> prerelease "ci", always the newest build only
+#   v1.2.0  -> release "v1.2.0"
+# Signing needs the secrets SIGNING_KEYSTORE (base64), SIGNING_PASSWORD and SIGNING_ALIAS (tools/ci-secrets.sh).
+name: CI
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Only the newest push of a branch counts; a tagged release always finishes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      core: ${{ steps.diff.outputs.core }}
+      web: ${{ steps.diff.outputs.web }}
+      app: ${{ steps.diff.outputs.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          # Without a known base (tag, manual run, force push) everything counts as touched.
+          if [[ $GITHUB_REF != refs/tags/* && -n $BASE ]] && git fetch -q --depth=1 origin "$BASE"; then
+            files=$(git diff --name-only "$BASE" HEAD)
+          else
+            files=$(git ls-files)
+          fi
+          touched() { grep -qE "$2" <<<"$files" && echo "$1=true" || echo "$1=false"; }
+          core='^(core|jni|wasm|packer)/|^Cargo|^rust-toolchain|^\.github/workflows/ci\.yml'
+          { touched core "$core"; touched web "$core|^(web|tools)/"; touched app "$core|^(app|gradle)/|gradle|^tools/app-native"; } | tee -a "$GITHUB_OUTPUT"
+
+  core:
+    needs: changes
+    if: needs.changes.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: cargo test --release --workspace
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --test tools/*-test.mjs
+
+  # Tests and both APKs in one Gradle run, so everything is compiled once.
+  app:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    env:
+      APK: ${{ github.event_name != 'pull_request' }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: env.APK == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      # Also saves us from Maven Central, which turns shared runners away now and then (429).
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            longcut
+      - name: Test and build
+        run: |
+          tasks=(:app:testDebugUnitTest)
+          if [ "$APK" = true ]; then
+            tools/app-native.sh
+            tasks+=(:app:assembleRelease :app:assembleDebug)
+            [[ $GITHUB_REF == refs/tags/* ]] || tasks+=("-PciRun=$GITHUB_RUN_NUMBER")
+          fi
+          JAVA_HOME=$JAVA_HOME_21_X64 ./gradlew --console=plain "${tasks[@]}"
+      - if: env.APK == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/debug/*.apk
+          retention-days: 3
+          compression-level: 0
+
+  # The only job that sees the key; it runs no code from dependencies.
+  publish:
+    needs: [core, web, app]
+    if: ${{ !cancelled() && !failure() && needs.app.result == 'success' && github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SIGNING_KEYSTORE: ${{ secrets.SIGNING_KEYSTORE }}
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+      SIGNING_ALIAS: ${{ secrets.SIGNING_ALIAS }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk
+      - name: Sign and publish
+        run: |
+          if [ -z "$SIGNING_KEYSTORE" ]; then
+            echo "::notice::No signing key in the repository secrets, nothing published. See tools/ci-secrets.sh."
+            [[ $GITHUB_REF != refs/tags/* ]]; exit
+          fi
+          key=$RUNNER_TEMP/key; trap 'rm -f "$key"' EXIT
+          base64 -d <<<"$SIGNING_KEYSTORE" >"$key"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then name=longcut-${GITHUB_REF_NAME#v}; else name=longcut-ci-$GITHUB_RUN_NUMBER; fi
+          for pair in release: debug:-debug; do
+            "$tools/zipalign" -P 16 -f 4 "${pair%%:*}"/*.apk aligned.apk
+            "$tools/apksigner" sign --ks "$key" --ks-key-alias "$SIGNING_ALIAS" --ks-pass env:SIGNING_PASSWORD \
+              --v4-signing-enabled false --out "$name${pair#*:}.apk" aligned.apk
+          done
+          "$tools/apksigner" verify --print-certs "$name.apk"
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            gh release create "$GITHUB_REF_NAME" "$name.apk" "$name-debug.apk" --verify-tag --generate-notes
+            exit
+          fi
+          notes="Newest build of \`main\`, straight from CI and not tested by hand: ${GITHUB_SHA::7}, run $GITHUB_RUN_NUMBER."
+          gh release view ci >/dev/null 2>&1 || gh release create ci --prerelease --target "$GITHUB_SHA" --title "CI build" --notes "$notes"
+          old=$(gh release view ci --json assets -q '.assets[].name')
+          gh release upload ci "$name.apk" "$name-debug.apk" --clobber
+          gh api -X PATCH "repos/$GH_REPO/git/refs/tags/ci" -f sha="$GITHUB_SHA" -F force=true >/dev/null
+          gh release edit ci --notes "$notes"
+          for f in $old; do [[ $f == "$name"* ]] || gh release delete-asset ci "$f" -y; done

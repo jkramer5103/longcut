@@ -1,0 +1,27 @@
+name: Something is wrong
+description: Crash, wrong announcement, something that does not work. German is fine too.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everybody can read this. Please leave out your home address and trip links that start there.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead? You can paste screenshots here.
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Version and device
+      description: The app fills this in. Otherwise the version (Settings, About), phone and Android version, or the browser.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Crash report
+      description: Only if the app offered one.
+      render: text

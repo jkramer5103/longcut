@@ -1,0 +1,10 @@
+name: An idea
+description: Something Longcut should be able to do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What would you like to do, and when would you need it?
+    validations:
+      required: true
