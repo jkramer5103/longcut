@@ -19,6 +19,6 @@ __pycache__/
 .stversions/
 .cargo/config.toml
 
-# Website: gebaut mit tools/site-data.sh, aber eingecheckt, weil GitHub Actions web/ so veröffentlicht
+# Website: built by tools/site-data.sh but checked in, because GitHub Actions publishes web/ as it is
 !web/data/**/*.pmtiles
 web/regions/

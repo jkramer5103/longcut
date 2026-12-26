@@ -10,11 +10,11 @@ def word(t,size,x,y,track=-.012):
         g=gs[cm[ord(c)]];g.draw(TransformPen(p,(s,0,0,-s,x,y)));x+=g.width*s+track*size
     return p.getCommands(),x
 Y,I='#FFCB1F','#15181A'
-# Marke im 108er-Raster des Android-Symbols. Der Weg schwingt parallel zum runden Rand um die Raute herum.
+# Mark on the 108 grid of the Android icon. The way swings around the diamond, parallel to the round edge.
 L='M31 29H46V44A19 19 0 0 0 65 63H67L78 70.5L67 78H65A34 34 0 0 1 31 44Z'
 D='M66 30L76 43L66 56L56 43Z'
 def mark(fg,k=1.68,x=50,y=50):
-    # Mitte des Zeichens optisch bei (54, 54)
+    # Optical centre of the mark at (54, 54)
     return f'<g transform="translate({x-54*k:.2f} {y-54*k:.2f}) scale({k})" fill="{fg}" stroke="{fg}" stroke-width="2.4" stroke-linejoin="round"><path d="{L}"/><path d="{D}"/></g>'
 def svg(w,h,b,bg=None):
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}">'+(f'<rect width="{w}" height="{h}" fill="{bg}"/>' if bg else '')+b+'</svg>'

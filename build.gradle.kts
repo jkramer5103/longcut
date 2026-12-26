@@ -1,5 +1,5 @@
 buildscript {
-    // AGP bringt ein älteres Kotlin mit; hier die gewünschte Version festlegen.
+    // AGP ships an older Kotlin; pin the wanted version here.
     dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:${libs.versions.kotlin.get()}") }
 }
 plugins {
