@@ -26,15 +26,14 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 
 ## Open
 - First signed release v1.1.0 (on the laptop). Until then there is no APK.
-- On merging: bring the history to `norobb/longcut` and there switch the Pages source from `main:/docs` to “GitHub Actions”.
 
 ## Unverified
-- Android Auto in a real car, battery on long distances, TalkBack.
+- Android Auto on the Desktop Head Unit or in a car, battery on long distances, TalkBack. Android Auto shows apps from outside Google Play only in the Desktop Head Unit; a real car needs a Play install (internal testing is enough).
 - AI and TomTom with a real key.
 - Route time on a phone.
 - No lawyer has checked whether Copernicus and WorldCover are compatible with the ODbL. Sources and terms are in the `NOTICE` of each region.
 
 ## Before the first release of the app (v1.1.0)
-- Run through the updater for real once (1.1.0 → 1.1.1, wrong checksum, wrong certificate, declining) and operate the minified release APK. So far both have only been read and built.
+- Updater (install, wrong checksum, wrong certificate, same version, interrupted download) and minified release APK were tried on the simulator on 2026-12-26. Not yet on a phone.
 - On ARM Linux, without `-Pandroid.enableResourceOptimizations=false` the release APK lacks manifest and resources, although the build reports success.
 - Sign with the key from the laptop, tag `v1.1.0`, attach the APK to the release as a file. The app looks there for updates.
