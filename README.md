@@ -23,8 +23,8 @@ Longcut is an Android navigation app that finds the prettiest way instead of the
 
 **[Navigate in your browser](https://norobb.github.io/longcut/go/)**, on an iPhone too, in all 13 regions. Or [open a trip somebody shared](https://norobb.github.io/longcut/go/#AV1T30tUQRQ-Z-b-3Lt3jfyRGtY1izDdStAsipBYafuJVBQEEaNO3sndudu9cxOFiqi3MJEgosBefIhIxIIgrJck6K23CnrqUSiiPyDp7rZGNi9nzpzvm_PNdxgAaD7FlM_iyFOB118YLPmi4LOwGEjBnzgzbn3LCe3I08-T-u2VcTtDNLfBqXPseZwjPVHrjov7zS32pt7BWkIDuoj1oC_gFkqnscmo3dy7saa2o8Fu2tC-71xrB7VNuq-jo2UKd6HRqlPi1KFGCcIdbMNmXofO5k8UIWt1GaAhQRNMQAqgEQsMHUhzm4YpalHLMdqtbVaXlU2Z6cO9_ak977AZ9n4kRt8NMnAG87E2cATzd4nWfYGkS2TrHpJ7Td0eA7sJ9mjYN0u049-QdG_Dzl6t3cR1JnUtTAursw27t-PeLswdIAPfsQ4A0lVziiwcVQCUJHoMaDgcBkuPuXc08JmUIopUyJKcUjuBlBcCoFGNFNxDgS-5XIMyIX1u6WVhkIeREnykAtXLFLNCcfJB6RKXlbYVApKkppcxkM5xMeT_vc0CcJ1yUwCyGqsaSFXDam5U61rqT3R12DhQYGrCG-ahl-OxioZ8Lr1-IX0uVIVDzaqomgoFNNDHmOLhVwssX0QqCMXQBxv0yGfD_JYGdikMilwmyQqmG2NohxRTidYhJQIJZtXPV3j-OvSBEV2JWcjJA7y2hHAQKAsV1OTHRwQXLHsojGXi2z3c-ZY0djrQkOdCJu38bHnDszkuR4uscHleW6ZzNJ2B9afVTu-kGA0KTHgn4ojHRdXivqAtDjQeE2H5bWGcML1_cM9x0xv8RUkG6s8KHhaWZmVihpCr3dky_qQPDchYj_AHncT3lpEB93SpPIPy8NiwmsZFlDftAxmoXXNerCh4hl_IlH7fbcpAzX__awF3t824u8C-KvhYKRBSgZ7MY4Jd-g1krw): from Hamburg's town hall to the Elbphilharmonie, the whole route is in that link. The [website](https://norobb.github.io/longcut/) shows how the router thinks.
 
-> [!IMPORTANT]
-> There is no app release yet. The first signed version will be v1.1.0. Until then you can [build it yourself](#build) or use the website. The [region downloads](#regions) are already there.
+> [!NOTE]
+> The app is [ready to download](#install). It has been tested on a simulator, hardly on real phones yet: please [report what goes wrong](https://github.com/norobb/longcut/issues/new/choose).
 
 ## Showcase
 
@@ -216,8 +216,6 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 | San Francisco | US | 47&nbsp;MB | 2026-12-18 |
 
 ## Install
-
-No release yet, see above. Once there is one:
 
 1. Download the APK from [the latest release](https://github.com/norobb/longcut/releases/latest). Android 10 or newer, arm64. Each release also has a `-debug` APK: larger, slower, for hunting faults. The newest untested build of `main` is in the [`ci` prerelease](https://github.com/norobb/longcut/releases/tag/ci). All of them can replace each other, except that Android never goes back to an older version.
 2. Open it and allow your browser or file manager to install it. It does not come from the Play Store.

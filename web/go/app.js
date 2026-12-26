@@ -136,6 +136,7 @@ function tripText() {
   document.title = `${title || t.shared} · Longcut`;
   $('#trip-time').textContent = L.duration(route.dur_s);
   $('#trip-len').textContent = `${dist(route.len_m)} · ${t.profile[profile]}`;
+  $('#trip-from').textContent = current.from ? t.startsAt(current.from) : '';
   $('#trip-why').textContent = whys(route).slice(0, 3).join(', ');
   $('#trip-warn').replaceChildren(...route.warn.map((w) => el('li', { textContent: t.warn[w] ?? w })));
 }
@@ -148,6 +149,10 @@ async function showTrip() {
   const region = L.regionFor(await regions(), route.line);
   if (current !== trip || g) return;
   trip.region = region;
+  // Name the start where that costs no download.
+  trip.from = route.steps[0]?.name || (region && inWorker.has(region.id) ? (await call('reverse', { at: route.line[0] }).catch(() => null))?.name : '') || '';
+  if (current !== trip || g) return;
+  tripText();
   if (!showMap(region, bounds(route.line))) return;
   map.map.resize();
   clearPins();
@@ -195,7 +200,7 @@ function regionList() {
     ...(list ?? []).map((r) => el('option', { value: r.id, textContent: `${r.name[lang] ?? r.name.en} · ${mb(r)} MB` })),
   );
   select.value = region?.id ?? '';
-  $('#load').textContent = region ? t.load(mb(region)) : '';
+  $('#load').textContent = region ? t.load(region.name[lang] ?? region.name.en, mb(region)) : '';
 }
 
 async function showPlan() {
@@ -207,19 +212,20 @@ async function showPlan() {
   if (!list) return message(t.noRegions);
   if (region) return choose(region);
   const last = list.find((r) => r.id === store.get('go.region'));
-  if (last) return choose(last);
+  // Only a position the browser hands out without asking; where you are beats where you were.
   const allowed = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
-  if (allowed?.state === 'granted') nearMe();
-  else {
-    // All regions on one blank overview until one is chosen.
-    clearPins();
-    map?.show([], '');
-  }
+  const at = allowed?.state === 'granted' ? (await position(4000).catch(() => null))?.at : null;
+  if (view !== 'plan' || g || region) return;
+  const next = (at && L.regionFor(list, [at])) || last || (at && L.nearestRegion(list, at));
+  if (next) return choose(next);
+  // All regions on one blank overview until one is chosen.
+  clearPins();
+  map?.show([], '');
 }
 
-const position = () => new Promise((ok, fail) => {
+const position = (timeout = 15000) => new Promise((ok, fail) => {
   if (!navigator.geolocation) return fail(new Error('no geolocation'));
-  navigator.geolocation.getCurrentPosition((p) => ok(L.toFix(p)), fail, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
+  navigator.geolocation.getCurrentPosition((p) => ok(L.toFix(p)), fail, { enableHighAccuracy: true, timeout, maximumAge: 30000 });
 });
 
 async function nearMe() {
@@ -252,6 +258,7 @@ async function choose(next) {
     options = [];
     active = 'from';
     plates();
+    $('#from-note').textContent = '';
     current = null;
     actions();
   }
@@ -263,7 +270,7 @@ async function choose(next) {
   $('#fields').disabled = !ready();
   $('#load').hidden = true;
   $('#load-state').textContent = ready() ? t.loaded : '';
-  if (ready()) return;
+  if (ready()) return !options.length && ends.to ? compute() : undefined;
   const cache = await self.caches?.open('longcut-region').catch(() => null);
   const dir = new URL(`regions/${next.id}/`, base).href;
   const stored = (await Promise.all(['graph', 'search'].map((n) => cache?.match(`${dir}${n}.bin.gz?d=${next.osm_date}`)))).every(Boolean);
@@ -312,6 +319,7 @@ async function setEnd(end, at, name) {
   const item = (ends[end] = { at, name: name ?? t.pin });
   $(`#${end}`).value = item.name;
   $('#hits').replaceChildren();
+  if (end === 'from') $('#from-note').textContent = '';
   mark(end);
   if (end === 'from') active = 'to';
   if (!name) {
@@ -333,9 +341,14 @@ async function search(input) {
   const center = map?.map.getCenter();
   const near = ends.from?.at ?? (center && [center.lat, center.lng]);
   const hits = await call('search', { q, near, limit: 6 }).catch(() => []);
+  // Two hits of one name: the address next to each tells them apart.
+  await Promise.all(hits.filter((h) => hits.some((o) => o !== h && o.name === h.name)).map(async (h) => {
+    const by = (await call('reverse', { at: h.at }).catch(() => null))?.name;
+    if (by && by !== h.name) h.street = by;
+  }));
   if (token !== searching) return;
   $('#hits').replaceChildren(...(hits.length ? hits.map((h) => {
-    const b = el('button', { type: 'button' }, h.name, el('small', { textContent: [h.area, h.dist_m != null ? dist(h.dist_m) : ''].filter(Boolean).join(' · ') }));
+    const b = el('button', { type: 'button' }, h.name, el('small', { textContent: [h.street, h.area, h.dist_m != null ? dist(h.dist_m) : ''].filter(Boolean).join(' · ') }));
     b.addEventListener('click', () => {
       setEnd(input.id, h.at, h.name);
       fit([ends.from?.at, ends.to?.at].filter(Boolean), 64);
@@ -347,7 +360,11 @@ async function search(input) {
 function plates() {
   const rows = options.map((r, i) => {
     const input = el('input', { type: 'radio', name: 'kind', checked: i === chosen });
-    input.addEventListener('change', () => select(i));
+    input.addEventListener('change', () => {
+      select(i);
+      // On a phone the map is above the signs, out of sight.
+      $('#map').scrollIntoView({ block: 'nearest', behavior: reduced.matches ? 'auto' : 'smooth' });
+    });
     const icon = el('i', { className: `blaze ${{ balanced: 'bars', direct: 'bar' }[r.kind] ?? 'diamond'}` });
     const name = r.kind === 'round' ? t.roundN(i + 1) : t[r.kind];
     return el('label', { className: `plate${i === chosen ? ' on' : ''}` }, input, el('span', { className: 'face' },
@@ -384,8 +401,10 @@ async function compute() {
   actions();
   map?.show([], '');
   $('#plan-state').textContent = '';
+  $('#from-note').textContent = '';
   const round = mode() === 'round';
-  if (!ready() || !ends.from || (!round && !ends.to)) return;
+  if (!ready() || (!round && !ends.to)) return;
+  if (!ends.from) return needStart(token);
   $('#plan-state').textContent = t.working;
   const req = { from: ends.from.at, profile: profile(), time: Math.round(Date.now() / 1000) };
   try {
@@ -401,6 +420,20 @@ async function compute() {
   } catch (err) {
     if (token === asked) $('#plan-state').textContent = t.errors[err.message] ?? t.errors.internal;
   }
+}
+
+/** A destination or a round trip without a start: begin where the person is, else ask. */
+async function needStart(token) {
+  const ask = (text) => {
+    $('#from-note').textContent = text;
+    $('#from').focus();
+  };
+  if ($('#from').value) return ask(t.whereStart);
+  $('#from-note').textContent = t.locating;
+  const at = (await position().catch(() => null))?.at;
+  if (token !== asked || $('#from').value) return;
+  if (at && L.regionFor([region], [at])) return setEnd('from', at, t.myPosition);
+  ask(at ? `${t.outside} ${t.whereStart}` : t.whereStart);
 }
 
 $('#region').addEventListener('change', (ev) => choose(list.find((r) => r.id === ev.target.value)));
@@ -430,9 +463,12 @@ $('#form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   $('#hits button')?.click();
 });
-$$('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+function showMode() {
   $('#to-row').hidden = mode() === 'round';
   $('#round-row').hidden = mode() !== 'round';
+}
+$$('input[name=mode]').forEach((r) => r.addEventListener('change', () => {
+  showMode();
   if (mode() === 'round') active = 'from';
   compute();
 }));
@@ -440,8 +476,42 @@ $$('input[name=profile]').forEach((r) => r.addEventListener('change', compute));
 $('#dur').addEventListener('change', compute);
 $('#another').addEventListener('click', () => { seed++; compute(); });
 
-// A link to "#" does not fire when the address already ends like that.
-$('#own a').addEventListener('click', () => { if (location.href.endsWith('#')) fromHash(); });
+/** From a received trip to the planner: same region, same destination. */
+function keepGoal({ region: from, route, profile: by }) {
+  region = from;
+  options = [];
+  plates();
+  ends.from = ends.to = null;
+  $('#from').value = $('#to').value = '';
+  $('#hits').replaceChildren();
+  active = 'from';
+  $('input[name=mode][value=ab]').checked = true;
+  $(`input[name=profile][value=${by}]`).checked = true;
+  showMode();
+  // A round trip ends where it began: nothing to keep but the region.
+  const at = route.line.at(-1);
+  if (L.metres(route.line[0], at) < 100) return;
+  ends.to = { at, name: t.tripEnd };
+  $('#to').value = t.tripEnd;
+}
+
+$('#own a').addEventListener('click', () => {
+  if (current?.region) keepGoal(current);
+  // A link to "#" does not fire when the address already ends like that.
+  if (location.href.endsWith('#')) fromHash();
+});
+
+$('#app-link').addEventListener('click', () => {
+  let left = false;
+  const gone = () => { left = true; };
+  document.addEventListener('visibilitychange', gone, { once: true });
+  setTimeout(() => {
+    document.removeEventListener('visibilitychange', gone);
+    // Still here: nothing took the link.
+    if (left || document.visibilityState !== 'visible') return;
+    $('#share-state').replaceChildren(`${t.noApp} `, el('a', { href: 'https://github.com/norobb/longcut/releases/latest', target: '_blank', rel: 'noopener', textContent: t.getApp }));
+  }, 1500);
+});
 
 // ---- Share ----
 
@@ -507,6 +577,7 @@ async function start(trip, saved) {
   prime();
   message('');
   $('#resume').hidden = true;
+  online();
   const s = (g = { trip, route: saved?.route ?? trip.route, leg: null, joined: false, follow: true, me: null, view: null, chain: Promise.resolve() });
   document.body.classList.add('guiding');
   $('#guide').hidden = false;
@@ -558,12 +629,28 @@ function enqueue(s, job) {
   return s.chain;
 }
 
+/** On the way to the start its end is the "start", not the "destination". */
+const words = (s) => (s.leg ? { ...t, turn: { ...t.turn, arrive: t.start } } : t);
+
 async function step(s, fix) {
   s.fix = fix;
   s.me = fix.at;
   s.fixed = Date.now();
   s.course = fix.bearing;
   note(fix.acc > 60 ? t.weakGps : '');
+  if (s.leg) {
+    // Already on the shared way: take it up here instead of going on to its start. Closer than
+    // the first join, so that a parallel street does not count.
+    const found = L.join(s.route.line, fix, Math.max(20, Math.min(fix.acc, 40)));
+    s.onSince = L.follows(found, s.onSince);
+    if (s.onSince === true) {
+      await call('nav_start', { route: s.route, profile: s.trip.profile, state: found.state });
+      if (s !== g) return;
+      s.leg = s.view = null;
+      s.joined = true;
+      say(t.onRoute, true);
+    }
+  }
   if (!s.joined && !s.leg) {
     const found = L.join(s.route.line, fix);
     if (!found) {
@@ -581,7 +668,7 @@ async function step(s, fix) {
   const route = s.leg ?? s.route;
   for (const e of L.ordered(v.events)) {
     const text = e.e === 'arrived' && s.leg ? t.atStart
-      : L.spoken(e, { route, profile: s.trip.profile, speed: v.state.speed, t, lang, imperial: imperial() });
+      : L.spoken(e, { route, profile: s.trip.profile, speed: v.state.speed, t: words(s), lang, imperial: imperial() });
     say(text, e.e === 'off_route' || e.e === 'arrived' || e.stage >= 2);
   }
   if (s.joined) saveState(v.state);
@@ -669,7 +756,7 @@ function render() {
     [big, what, name, shape, target] = [dist(near.d), t.offRoute, t.wayBack, 'arrive', near.at];
   } else if (s.me && v) {
     const next = route.steps[v.step];
-    if (next) [big, what, name, shape] = [dist(v.step_dist_m), L.turnText(next, t), next.name, next.turn];
+    if (next) [big, what, name, shape] = [dist(v.step_dist_m), L.turnText(next, words(s)), next.name, next.turn];
   }
   $('#g-dist').textContent = big;
   $('#g-what').textContent = what;
@@ -683,15 +770,24 @@ function render() {
   arrow.toggleAttribute('hidden', !target);
   if (target) arrow.style.rotate = `${L.heading(s.me, target) - (map?.map.getBearing() ?? 0)}deg`;
 
-  const left = v && !away ? [v.left_s, v.left_m] : [route.dur_s, route.len_m];
-  $('#g-time').textContent = s.done ? '' : L.duration(left[0]);
-  const locale = navigator.language?.startsWith(lang) ? navigator.language : lang;
-  const clock = new Date(Date.now() + left[0] * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  $('#g-rest').textContent = s.done ? '' : t.left(L.duration(left[0]), dist(left[1]), clock);
+  // Before the start the approach and the trip are two things, not one arrival time.
+  let time = '', rest = '';
+  const [left_s, left_m] = v && !away ? [v.left_s, v.left_m] : [route.dur_s, route.len_m];
+  if (s.leg) [time, rest] = [L.duration(left_s), t.toStartLeft(dist(left_m))];
+  else if (s.joined && !s.done) {
+    const locale = navigator.language?.startsWith(lang) ? navigator.language : lang;
+    const clock = new Date(Date.now() + left_s * 1000).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+    [time, rest] = [L.duration(left_s), t.left(L.duration(left_s), dist(left_m), clock)];
+  } else if (s.me && !s.done) [time, rest] = [dist(L.metres(s.me, route.line[0])), t.toStartLine];
+  $('#g-time').textContent = time;
+  $('#g-rest').textContent = rest;
+  $('#g-sum').hidden = !time;
+  $('#g-then').textContent = s.joined || s.done ? '' : t.thenTrip(L.duration(s.trip.route.dur_s), dist(s.trip.route.len_m));
+  $('#g-feedback').hidden = !s.done;
 
   const kind = offer(s), button = $('#g-offer');
   button.hidden = !kind;
-  if (kind && !s.busy) button.textContent = !inWorker.has(s.trip.region.id) ? t.loadHere(mb(s.trip.region)) : kind === 'start' ? t.toStartButton : t.newWay;
+  if (kind && !s.busy) button.textContent = (kind === 'start' ? t.toStartButton : t.newWay) + (inWorker.has(s.trip.region.id) ? '' : t.costs(mb(s.trip.region)));
   $('#g-mute').textContent = muted ? t.unmute : t.mute;
   $('#g-end').textContent = s.done ? t.done : s.sure ? t.endSure : t.end;
 }
@@ -799,17 +895,25 @@ $('#g-ok').addEventListener('click', () => {
   $('#g-told').hidden = true;
 });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && g && !g.done) lock(); });
-new ResizeObserver(() => document.body.style.setProperty('--dock', `${$('#dock').offsetHeight}px`)).observe($('#dock'));
+const sizes = new ResizeObserver((all) => all.forEach(({ target }) => document.body.style.setProperty(`--${target.id}`, `${target.offsetHeight}px`)));
+[$('#dock'), $('#sign')].forEach((n) => sizes.observe(n));
 
 // The browser only; the trip may start at home and stays out of it.
-$('#report').href += `&details=${encodeURIComponent(`Web navigator, ${navigator.userAgent}`)}`;
+$$('.report').forEach((a) => { a.href += `&details=${encodeURIComponent(`Web navigator, ${navigator.userAgent}`)}`; });
 
 // ---- Start ----
+
+/** Without a connection: say what to tap, if there is something under way. */
+function online() {
+  $('#offline').hidden = navigator.onLine;
+  $('#offline').textContent = $('#resume').hidden ? t.offline : t.offlineResume;
+}
 
 function resume() {
   const saved = store.json('go.trip'), last = store.json('go.state');
   const fresh = saved?.trip && last && !last.state?.arrived && Date.now() - last.t < RESUME_MS;
   $('#resume').hidden = !fresh;
+  online();
   if (!fresh) return;
   $('#resume-text').textContent = t.resume(saved.trip.title || t.shared);
   $('#resume-go').onclick = () => {
@@ -819,6 +923,7 @@ function resume() {
   $('#resume-drop').onclick = () => {
     store.drop('go.trip', 'go.state');
     $('#resume').hidden = true;
+    online();
   };
 }
 
@@ -835,7 +940,6 @@ function setLang(next) {
     node.setAttribute('aria-label', lang === 'de' ? node.dataset.deAriaLabel : node.dataset.enAria);
   }
   $(`input[name=lang][value=${lang}]`).checked = true;
-  $('#offline').textContent = t.offline;
 }
 
 $$('input[name=lang]').forEach((r) => r.addEventListener('change', () => {
@@ -851,7 +955,6 @@ $$('input[name=lang]').forEach((r) => r.addEventListener('change', () => {
     $('#load-state').textContent = ready() ? t.loaded : '';
   }
 }));
-const online = () => { $('#offline').hidden = navigator.onLine; };
 addEventListener('online', online);
 addEventListener('offline', online);
 addEventListener('hashchange', () => {
@@ -861,7 +964,6 @@ addEventListener('hashchange', () => {
 });
 
 setLang(lang);
-online();
 resume();
 fromHash();
 navigator.serviceWorker?.register(new URL('./sw.js', import.meta.url)).catch(() => {});

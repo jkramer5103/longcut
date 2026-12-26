@@ -48,8 +48,10 @@
     <section id="trip" hidden>
       <h1 id="trip-title" tabindex="-1"></h1>
       <p class="sum"><strong id="trip-time"></strong> <span id="trip-len"></span></p>
+      <p id="trip-from"></p>
       <p id="trip-why"></p>
       <ul id="trip-warn"></ul>
+      <p class="quiet" data-de="Longcut sucht schöne Wege statt der kürzesten. Diese Seite zeigt einen davon auf der Karte und führt dich im Browser an ihm entlang.">Longcut looks for pretty ways instead of the shortest ones. This page shows one on a map and can guide you along it, in your browser.</p>
     </section>
 
     <section id="plan" hidden>
@@ -83,6 +85,7 @@
             <input type="search" id="from" autocomplete="off" enterkeyhint="search">
             <button type="button" class="btn" id="here" data-de="Mein Standort">My position</button>
           </div>
+          <p id="from-note" role="alert"></p>
           <div id="to-row">
             <label for="to" data-de="Ziel">Destination</label>
             <input type="search" id="to" autocomplete="off" enterkeyhint="search">
@@ -116,13 +119,17 @@
     <input type="text" id="link" readonly hidden aria-label="Link">
     <p id="own" hidden><a href="#" data-de="Selbst einen Weg planen">Plan your own way</a></p>
     <footer class="quiet">
-      <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="../licenses/ODbL-1.0.txt">ODbL 1.0</a>. <a id="sources" hidden data-de="Quellen dieser Region">Sources of this region</a> <a id="report" href="https://github.com/norobb/longcut/issues/new?template=bug.yml" data-de="Problem melden">Report a problem</a></p>
+      <p>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="../licenses/ODbL-1.0.txt">ODbL 1.0</a>. <a id="sources" hidden data-de="Quellen dieser Region">Sources of this region</a></p>
+      <div class="feedback">
+        <a class="btn report" href="https://github.com/norobb/longcut/issues/new?template=bug.yml" target="_blank" rel="noopener" data-de="Problem melden">Report a problem</a>
+        <p data-de="Öffnet GitHub in einem neuen Tab. Du brauchst dort ein Konto, und alle können den Text lesen.">Opens GitHub in a new tab. You need an account there, and everyone can read what you write.</p>
+      </div>
     </footer>
   </main>
 
   <div id="guide" hidden>
     <div class="turn-sign" id="sign">
-      <svg viewBox="0 0 360 180" aria-hidden="true"><path id="turn-shape"/></svg>
+      <svg viewBox="0 0 360 180" preserveAspectRatio="none" aria-hidden="true"><path id="turn-shape"/></svg>
       <p>
         <span class="g-top"><svg id="g-arrow" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M12 2l7 9h-4.5v11h-5V11H5z"/></svg><strong id="g-dist"></strong></span>
         <span id="g-what"></span><small id="g-name"></small>
@@ -131,10 +138,16 @@
     <div class="dock" id="dock">
       <p class="note" id="g-note" role="status" hidden></p>
       <div class="note row" id="g-told" hidden>
-        <p data-de="Lass diese Seite offen und den Bildschirm an. Ein Browser hält GPS an, sobald die Seite verdeckt oder das Telefon gesperrt ist.">Keep this page open and the screen on. A browser stops GPS when the page is hidden or the phone is locked.</p>
+        <p data-de="Lass diese Seite offen und den Bildschirm an. Ist der Bildschirm aus, kann die Seite dich nicht mehr finden.">Keep this page open and the screen on. When the screen is off, the page cannot find you any more.</p>
         <button type="button" class="btn" id="g-ok">OK</button>
       </div>
-      <p class="sum"><strong id="g-time"></strong> <span id="g-rest"></span></p>
+      <p class="sum" id="g-sum"><strong id="g-time"></strong> <span id="g-rest"></span></p>
+      <p id="g-then"></p>
+      <div class="feedback" id="g-feedback" hidden>
+        <p data-de="Wie war der Weg?">How was the way?</p>
+        <a class="btn report" href="https://github.com/norobb/longcut/issues/new?template=bug.yml" target="_blank" rel="noopener" data-de="Problem melden">Report a problem</a>
+        <p data-de="Öffnet GitHub in einem neuen Tab. Du brauchst dort ein Konto, und alle können den Text lesen.">Opens GitHub in a new tab. You need an account there, and everyone can read what you write.</p>
+      </div>
       <div class="row">
         <button type="button" class="btn solid" id="g-offer" hidden></button>
         <button type="button" class="btn" id="g-centre" hidden data-de="Zentrieren">Centre map</button>

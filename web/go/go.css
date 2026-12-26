@@ -12,7 +12,7 @@
 .sum strong { font-size: 2.25rem; font-weight: 800; font-variant-numeric: tabular-nums; margin-right: 0.5rem; }
 .sum span { font-variant-numeric: tabular-nums; }
 #trip-warn { margin: 0; padding-left: 1.2rem; color: var(--rowan); font-weight: 600; }
-#trip-why:empty, #trip-warn:empty, #share-state:empty, #plan-state:empty, #load-state:empty { display: none; }
+#trip-from:empty, #trip-why:empty, #from-note:empty, #g-then:empty, #trip-warn:empty, #share-state:empty, #plan-state:empty, #load-state:empty { display: none; }
 
 #fields { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
 #to-row { display: grid; gap: 0.75rem; }
@@ -22,6 +22,9 @@
 .row > input { flex: 1 1 10rem; width: auto; }
 .go .row > select { flex: 1 1 14rem; width: auto; }
 #own a { display: inline-flex; align-items: center; min-height: 3rem; }
+#from-note { font-weight: 700; }
+.feedback { display: grid; justify-items: start; gap: 0.25rem; margin-top: 0.75rem; }
+.feedback .btn { justify-content: center; color: var(--ink); }
 .go input:disabled, .go select:disabled { opacity: 0.6; }
 .go progress { flex: 1; height: 0.75rem; accent-color: var(--blaze); }
 .hits { list-style: none; margin: 0; padding: 0; background: var(--sheet); border-radius: 12px; overflow: clip; }
@@ -46,30 +49,36 @@
 .guiding header, .guiding main { display: none !important; }
 .go.guiding #map { position: fixed; inset: 0; height: 100%; }
 #sign { position: fixed; z-index: 2; top: max(0.5rem, env(safe-area-inset-top)); left: 50%; translate: -50% 0; width: min(100% - 1.5rem, 22rem); }
-#sign p { inset: 4% 14%; }
-#sign.up p { top: 26%; }
-#sign .g-top { display: flex; align-items: center; justify-content: center; gap: 0.5rem; }
-#sign strong { font-size: 2.75rem; line-height: 1; font-variant-numeric: tabular-nums; }
-#sign #g-what { font-size: 1.3rem; font-weight: 700; line-height: 1.1; text-wrap: balance; }
-#sign small { font-size: 1.05rem; line-height: 1.15; max-height: 2.3em; overflow: hidden; }
-#g-arrow { width: 2.25rem; height: 2.25rem; fill: currentColor; }
+/* The sign grows with its text, so that large type is never cut; the plate stretches along. */
+#sign { display: grid; }
+#sign > svg { position: absolute; inset: 0; }
+#sign p { position: relative; inset: auto; min-width: 0; padding: 4% 14%; overflow-wrap: anywhere; hyphens: auto; }
+#sign.up p { padding-top: 13%; }
+#sign .g-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.5rem; }
+#sign strong { white-space: nowrap; font-size: min(2.75rem, 18vw, 12vh); line-height: 1; font-variant-numeric: tabular-nums; }
+#sign #g-what { font-size: min(1.3rem, 9vh); font-weight: 700; line-height: 1.1; text-wrap: balance; }
+#sign small { font-size: min(1.05rem, 8vh); line-height: 1.15; }
+#g-arrow { width: min(2.25rem, 14vw, 10vh); height: min(2.25rem, 14vw, 10vh); flex: none; fill: currentColor; }
 #g-arrow[hidden] { display: none; }
 #sign.off svg { fill: var(--rowan); }
 #sign.off #turn-shape { fill: var(--rowan); }
 #sign.off p, #sign.off #g-arrow { color: var(--ground); }
 #sign.off #g-arrow { fill: var(--ground); }
-.dock { position: fixed; z-index: 2; inset: auto 0 0; display: grid; gap: 0.5rem; max-width: 40rem; margin-inline: auto; max-height: 55svh; overflow: auto; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); background: var(--sheet); border-radius: 20px 20px 0 0; box-shadow: 0 -2px 0 var(--shadow); }
-.dock .btn { flex: 1 1 auto; }
+.dock { position: fixed; z-index: 2; inset: auto 0 0; display: grid; gap: 0.5rem; max-width: 40rem; margin-inline: auto; max-height: 45svh; overflow: auto; padding: 0.75rem 1rem calc(0.75rem + env(safe-area-inset-bottom)); background: var(--sheet); border-radius: 20px 20px 0 0; box-shadow: 0 -2px 0 var(--shadow); }
+.dock .btn { flex: 1 1 auto; min-height: 56px; }
+.dock .sum strong { font-size: min(2.25rem, 14vw, 11vh); }
+#g-rest { display: inline-block; }
 .dock .note { border-color: var(--ink); }
-.guiding .maplibregl-ctrl-top-right { top: calc(min(50vw, 11rem) + 1rem); }
+.go .maplibregl-ctrl-group button { width: 48px; height: 48px; }
+.guiding .maplibregl-ctrl-top-right { top: calc(var(--sign, 11rem) + 1rem); }
 .guiding .maplibregl-ctrl-bottom-right, .guiding .maplibregl-ctrl-bottom-left { bottom: var(--dock, 9rem); }
 
 @media (orientation: landscape) and (max-height: 34rem) {
-  #sign { left: 0.75rem; translate: none; width: 17rem; }
-  #sign strong { font-size: 2rem; }
-  .dock { left: auto; width: 22rem; max-height: 100svh; }
-  .guiding .maplibregl-ctrl-top-right { top: 0; right: 22rem; }
-  .guiding .maplibregl-ctrl-bottom-right { bottom: 0; right: 22rem; }
+  #sign { left: 0.75rem; translate: none; width: min(17rem, 40vw); }
+  #sign strong { font-size: min(2rem, 12vh); }
+  .dock { left: auto; width: min(22rem, 46vw); max-height: 100svh; }
+  .guiding .maplibregl-ctrl-top-right { top: 0; right: min(22rem, 46vw); }
+  .guiding .maplibregl-ctrl-bottom-right { bottom: 0; right: min(22rem, 46vw); }
 }
 
 @media (min-width: 60rem) {

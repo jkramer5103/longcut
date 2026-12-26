@@ -14,7 +14,7 @@ const store = {
   set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } },
 };
 
-let lang = store.get('lang') === 'de' ? 'de' : 'en';
+let lang = (store.get('lang') ?? navigator.language)?.startsWith('de') ? 'de' : 'en';
 let t = texts[lang];
 let data = null;          // routes.json
 let view = null;          // what is currently on the plates and the map

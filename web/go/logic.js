@@ -35,10 +35,10 @@ export function nearest(line, at, slack = 15) {
 }
 
 /** How to start guiding at a fix: null while not on the way, else the state for `nav_start` (null = from the top). */
-export function join(line, fix) {
+export function join(line, fix, off = Math.max(40, Math.min(2 * fix.acc, 80))) {
   const n = nearest(line, fix.at);
   // Standing at the far end of a way is not having walked it.
-  if (n.d > Math.max(40, Math.min(2 * fix.acc, 80)) || (n.m > n.len - 50 && n.len > 100)) return null;
+  if (n.d > off || (n.m > n.len - 50 && n.len > 100)) return null;
   // said_stage 4 = "now" was said: no "set off" in the middle of the way.
   return { state: n.m < 100 ? null : { m: n.m, peak_m: n.m, said_stage: 4 } };
 }
@@ -94,7 +94,7 @@ export function distance(m, lang, imperial) {
 
 export function duration(s) {
   const min = Math.max(1, Math.round(s / 60));
-  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`;
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h${min % 60 ? ` ${min % 60} min` : ''}`;
 }
 
 // ---- What is said, like app/.../nav/Phrases.kt and SpeechRules.kt ----
@@ -111,7 +111,9 @@ const instruction = (step, t) => {
 
 function sentence(steps, k, profile, now, speed, t) {
   const step = steps[k], next = steps[k + 1];
-  const then = next && next.turn !== 'arrive' && next.m - step.m <= Math.max(35, (speed ?? 0) * 8) ? next : null;
+  // Two flights of stairs are one "stairs down" to the ear.
+  const again = next?.turn === step.turn && step.turn.startsWith('steps');
+  const then = next && !again && next.turn !== 'arrive' && next.m - step.m <= Math.max(35, (speed ?? 0) * 8) ? next : null;
   let first;
   if ((step.class === MOTORWAY || steps[k - 1]?.class === MOTORWAY) && step.exit_ref?.trim()) first = t.sayExit(step.exit_ref.trim());
   else {
@@ -147,7 +149,7 @@ export function spoken(e, { route, profile, speed, t, lang, imperial }) {
   }
   if (e.e === 'poi') {
     const name = route.pois[e.idx]?.name?.trim();
-    return name ? ahead(e.dist_m, name, lang, imperial, t) : null;
+    return name ? t.saySight(ahead(e.dist_m, name, lang, imperial, t)) : null;
   }
   return { off_route: t.sayOff, back_on_route: t.sayBack, weak_gps: t.weakGps, arrived: t.sayArrived }[e.e] ?? null;
 }
@@ -157,4 +159,14 @@ export function ordered(events) {
   const rank = (e) => ({ arrived: 0, off_route: 1, back_on_route: 3, poi: 5, weak_gps: 6 })[e.e] ?? (e.stage >= 2 ? 2 : 4);
   const all = [...events].sort((a, b) => rank(a) - rank(b));
   return all[0]?.e === 'arrived' ? all.slice(0, 1) : all;
+}
+
+/** Metres one has to go along the shared way before it counts as taken up; less is only crossing it. */
+const FOLLOW = 60;
+/** Feeds every `join` result on the way to the start: true once the way is followed, else what to pass in next time. */
+export function follows(found, since) {
+  if (!found) return null;
+  const m = found.state?.m ?? 0;
+  // At its start there is nothing to skip.
+  return m < FOLLOW || m - (since ?? m) >= FOLLOW || (since == null ? m : Math.min(since, m));
 }

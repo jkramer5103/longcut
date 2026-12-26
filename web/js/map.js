@@ -8,7 +8,6 @@ maplibre.addProtocol('pmtiles', async (params, abort) => {
   const hit = kept.get(params.url);
   return hit ? { data: hit.slice(0) } : protocol.tile(params, abort);
 });
-maplibre.addProtocol('local', async () => ({ data: new ArrayBuffer(0) }));
 
 const url = (p) => new URL(p, document.baseURI).href;
 export const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -37,9 +36,11 @@ function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
   });
   const fill = (id, src, filter, color, extra = {}) => ({ id, type: 'fill', source: 'map', 'source-layer': src, filter, paint: { 'fill-color': color }, ...extra });
   const name = ['coalesce', ['get', `name:${lang}`], ['get', 'name']];
-  const label = (id, src, filter, size, color, minzoom, font = 'National Park Regular', layout = {}) => ({
+  // The first name only picks the weight, the second is the family of style.css.
+  const face = (weight) => [`National Park ${weight}`, 'National Park'];
+  const label = (id, src, filter, size, color, minzoom, weight = 'Regular', layout = {}) => ({
     id, type: 'symbol', source: 'map', 'source-layer': src, filter, minzoom,
-    layout: { 'text-field': name, 'text-font': [font], 'text-size': size, 'text-max-width': 8, 'text-padding': 8, ...layout },
+    layout: { 'text-field': name, 'text-font': face(weight), 'text-size': size, 'text-max-width': 8, 'text-padding': 8, ...layout },
     paint: { 'text-color': color, 'text-halo-color': land, 'text-halo-width': 1.4 },
   });
   const route = (id, role, color, width) => ({
@@ -53,8 +54,7 @@ function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
 
   const spec = {
     version: 8,
-    // No glyph files: the empty response makes MapLibre render the characters itself.
-    glyphs: 'local://{fontstack}/{range}',
+    // No `glyphs` entry: MapLibre then draws the characters itself, from the page's fonts.
     sources: {
       map: { type: 'vector', url: 'pmtiles://' + url(tiles ?? ''), attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps' },
       routes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -79,11 +79,17 @@ function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
       route('r-other', 'other', post, zoom(11, 2, 15, 4)),
       route('r-edge', 'main', dark ? '#000000' : ink, beauty(4.5)),
       route('r-main', 'main', blaze, beauty(0.5)),
+      // Which way round: below the labels, so that names stay readable.
+      {
+        id: 'r-dir', type: 'symbol', source: 'routes', filter: ['==', ['get', 'role'], 'dir'],
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 80, 'text-max-angle': 360, 'text-field': '›', 'text-font': face('Bold'), 'text-size': 24, 'text-keep-upright': false, 'text-allow-overlap': true, 'text-ignore-placement': true },
+        paint: { 'text-color': token('--on-blaze'), 'text-halo-color': blaze, 'text-halo-width': 2 },
+      },
       label('l-water', 'water', ['==', ['geometry-type'], 'Point'], 13, mix(water, ink, dark ? 0 : 0.15), 9),
-      label('l-park', 'pois', kind('park', 'garden', 'beach', 'nature_reserve'), 13, mix(moss, ink, dark ? 0 : 0.1), 13.5, 'National Park Bold'),
-      label('l-street', 'roads', kind('minor_road', 'major_road', 'medium_road', 'path'), 12, post, 15, 'National Park Regular', { 'symbol-placement': 'line' }),
+      label('l-park', 'pois', kind('park', 'garden', 'beach', 'nature_reserve'), 13, mix(moss, ink, dark ? 0 : 0.1), 13.5, 'Bold'),
+      label('l-street', 'roads', kind('minor_road', 'major_road', 'medium_road', 'path'), 12, post, 15, 'Regular', { 'symbol-placement': 'line' }),
       label('l-quarter', 'places', kind('neighbourhood', 'macrohood'), 13, post, 12),
-      label('l-town', 'places', kind('locality'), 16, ink, 8, 'National Park Bold'),
+      label('l-town', 'places', kind('locality'), 16, ink, 8, 'Bold'),
     ],
   };
   if (!tiles) {
@@ -119,6 +125,8 @@ export function routeData(routes, selected) {
     const part = main.line.slice(s.i, (main.segs[n + 1]?.i ?? main.line.length - 1) + 1);
     if (part.length > 1) features.push(line(part, { role: 'main', b: s.beauty, kind: main.kind }));
   });
+  // One feature for the whole way: the arrows need room, the sections are often short.
+  if (main) features.push(line(main.line, { role: 'dir' }));
   return { type: 'FeatureCollection', features };
 }
 

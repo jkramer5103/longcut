@@ -53,6 +53,7 @@ test('distances and times to read', () => {
   assert.equal(L.distance(1609.344 * 2.5, 'en', true), '2.5 mi');
   assert.equal(L.duration(20), '1 min');
   assert.equal(L.duration(4800), '1 h 20 min');
+  assert.equal(L.duration(3600), '1 h');
 });
 
 test('announcements are worded like the app', () => {
@@ -64,9 +65,27 @@ test('announcements are worded like the app', () => {
   assert.equal(say({ e: 'turn', step: 2, stage: 2 }), 'Now: Turn right');
   assert.equal(say({ e: 'turn', step: 3, stage: 1, dist_m: 1200 }), 'In 1.2 kilometres: Destination');
   assert.equal(say({ e: 'turn', step: 3, stage: 2, dist_m: 5 }), null);
-  assert.equal(say({ e: 'poi', idx: 0, dist_m: 60 }, { imperial: true }), 'In 200 feet: Castell');
+  assert.equal(say({ e: 'poi', idx: 0, dist_m: 60 }, { imperial: true }), 'On your way in 200 feet: Castell');
+  assert.equal(say({ e: 'poi', idx: 0, dist_m: 30 }, { t: go.de, lang: 'de' }), 'Unterwegs in 30 Metern: Castell');
   assert.equal(say({ e: 'off_route' }, { t: go.de, lang: 'de' }), 'Du bist neben der Route.');
   assert.deepEqual(L.ordered([{ e: 'poi' }, { e: 'arrived' }]), [{ e: 'arrived' }]);
+});
+
+test('two flights of stairs are said once, the end of the way to the start is the start', () => {
+  const step = (turn, m) => ({ turn, m, name: '', class: 3, exit: 0 });
+  const route = { steps: [step('steps_down', 100), step('steps_down', 120), step('arrive', 500)], pois: [] };
+  const say = (e, t = go.de) => L.spoken(e, { route, profile: 'foot', speed: 1.4, t, lang: 'de' });
+  assert.equal(say({ e: 'turn', step: 0, stage: 2 }), 'Jetzt: Treppe hinunter');
+  const leg = { ...go.de, turn: { ...go.de.turn, arrive: go.de.start } };
+  assert.equal(say({ e: 'turn', step: 2, stage: 1, dist_m: 30 }, leg), 'In 30 Metern: Start');
+});
+
+test('on the way to the start, only a fix close to the shared line takes it up', () => {
+  const at = (lon, off) => L.join(loop.slice(0, 2), { at: [38.8445, lon], acc: 5 }, off);
+  // 30 m beside the way: near enough to begin with, not to leave the approach for.
+  assert.ok(at(0.10035));
+  assert.equal(at(0.10035, 20), null);
+  assert.ok(at(0.10005, 20));
 });
 
 test('both languages say the same things', () => {
@@ -92,4 +111,14 @@ test('joining a shared trip in the middle neither says "set off" nor "off route"
     assert.ok(v.events.every((x) => x.e !== 'off_route' && x.step !== 0), JSON.stringify(v.events));
     assert.ok(v.state.m >= found.state.m - 30);
   }
+});
+
+test('crossing the shared way does not skip its beginning, following it does', () => {
+  const run = (...ms) => ms.reduce((since, m) => (since === true ? true : L.follows(m == null ? null : { state: { m } }, since)), null);
+  assert.equal(run(20), true);
+  assert.notEqual(run(500, 510, 520), true);
+  assert.notEqual(run(500, 530, null, 540, 565), true);
+  assert.notEqual(run(500, 460, 420), true);
+  assert.equal(run(500, 460, 490, 525), true);
+  assert.equal(run(500, 530, 560), true);
 });

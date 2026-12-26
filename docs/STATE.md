@@ -28,7 +28,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - README images: `docs/readme/make.py` (header, signs, GeoJSON and STL block), `tools/readme-shots.sh` (screenshots; look at each before checking in for whether an address is on it).
 
 ## Open
-- First release: `git tag v1.1.0 && git push origin v1.1.0`. CI signs and publishes it; the key is in the repository secrets since 2026-12-26 (`tools/ci-secrets.sh`).
+- Next release: raise `versionCode` and `versionName` in `app/build.gradle.kts`, then `git tag vX.Y.Z && git push origin vX.Y.Z`. CI signs and publishes; the key is in the repository secrets since 2026-12-26 (`tools/ci-secrets.sh`).
 - App Links: `.well-known/assetlinks.json` lives in the repo norobb.github.io. For a Play release, Google's signing certificate has to be added there.
 
 ## Unverified
@@ -37,7 +37,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - Route time on a phone.
 - No lawyer has checked whether Copernicus and WorldCover are compatible with the ODbL. Sources and terms are in the `NOTICE` of each region.
 
-## Before the first release of the app (v1.1.0)
+## Releases
 - Updater (install, wrong checksum, wrong certificate, same version, interrupted download) and minified release APK were tried on the simulator on 2026-12-26. Not yet on a phone.
 - On ARM Linux, without `-Pandroid.enableResourceOptimizations=false` the release APK lacks manifest and resources, although the build reports success.
 - `versionCode` must rise with every release and never be higher in a release than in a later CI build: Android refuses to go back.
