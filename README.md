@@ -230,6 +230,8 @@ Is your area missing? Ask for it on the regions page of the app, or under the re
 2. Open it and allow your browser or file manager to install it. It does not come from the Play Store.
 3. Answer the first questions, then download the region you are in.
 
+**iPhone (alpha).** Releases from 1.2.0 on also carry an unsigned IPA for iOS 17 or newer. It has never run on a real iPhone, and iOS does not take it as it is: sign it with your own Apple ID through [SideStore](https://sidestore.io) or [AltStore](https://altstore.io) and refresh it every 7 days. What works and what is missing is in [docs/IOS.md](docs/IOS.md).
+
 > [!TIP]
 > In a car, Android Auto only shows navigation apps that look as if they came from Google Play. Longcut can arrange that itself: Settings → Android Auto. It needs the free helper app [Shizuku](https://shizuku.rikka.app/), asks you to confirm one more installation and keeps your data. After an update, do it again if Shizuku was not running.
 
@@ -952,7 +954,7 @@ Each of the features that is on can be switched off in the settings. The voice o
 > [!WARNING]
 > Longcut reads a map, not the road. A way it suggests may be closed, locked or unpleasant today. Look up.
 
-- The app is Android only. Elsewhere there is the browser navigator, and browsers pause GPS as soon as the screen locks or the tab is hidden. It has been tested in Chromium with simulated GPS, not on an iPhone.
+- The iPhone app is an [early alpha](docs/IOS.md): seen in the simulator only, much is missing. Elsewhere there is the browser navigator, and browsers pause GPS as soon as the screen locks or the tab is hidden. It has been tested in Chromium with simulated GPS, not on an iPhone.
 - Trip links open the app directly only in the APKs published here. In a build of your own they open the browser, and the page has a button that opens the app.
 - Not tried: Android Auto in a real car, battery drain over long distances, TalkBack.
 - The way into Android Auto without Google Play (Settings → Android Auto, with Shizuku) has been tried on a simulator, where it gives the app the install source Android Auto asks for. No car has confirmed it, and a later Android or Android Auto may close it.

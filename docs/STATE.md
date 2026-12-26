@@ -10,7 +10,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - Languages: en (default), de, es, ca, fr, it, pt, nl, pl, tr. No native speaker has read the last seven.
 - AI services only with your own key: OpenRouter first, then Gemini. TomTom key for traffic outside the open sources.
 
-## New in 1.1
+## New in 1.1 and 1.2
 - Units (metric, miles with feet or yards), home, work and school, online search (Photon, CartoCiudad), AI wish with waypoints, self-update, satellite imagery, photos (Wikimedia Commons) and reviews (Mangrove), easter eggs, e-scooter is pushed where riding is forbidden.
 - Trip links (`core/src/share.rs`), opened by the app and by the navigator `web/go/`. A shared route is never swapped for another one: after leaving it, both lead back to it.
 - Every release has a normal and a debug APK; the `ci` prerelease always holds the newest build of `main`. The updater offers both choices. All builds carry the same signature.
@@ -41,7 +41,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - README images: `docs/readme/make.py` (header, signs, GeoJSON and STL block), `tools/readme-shots.sh` (screenshots; look at each before checking in for whether an address is on it).
 
 ## Open
-- Next release: raise `versionCode` and `versionName` in `app/build.gradle.kts`, then `git tag -a vX.Y.Z` with the release notes as message (the updater shows them) and `git push origin vX.Y.Z`. CI signs and publishes; the key is in the repository secrets since 2026-12-26 (`tools/ci-secrets.sh`).
+- Next release: raise `versionCode` and `versionName` in `app/build.gradle.kts` and `MARKETING_VERSION` in `ios/project.yml`, push, wait for the workflows CI and iOS, then `git tag -a vX.Y.Z` with the release notes as message (the updater shows them) and `git push origin vX.Y.Z`. CI signs and publishes the APKs; the IPA is the artifact `Longcut-unsigned-ipa` of the iOS run, uploaded by hand as `longcut-X.Y.Z-ios-alpha-unsigned.ipa`. The key is in the repository secrets since 2026-12-26 (`tools/ci-secrets.sh`).
 - App Links: `.well-known/assetlinks.json` lives in the repo norobb.github.io. For a Play release, Google's signing certificate has to be added there.
 
 ## Unverified
