@@ -39,13 +39,36 @@ final class WalkTests: XCTestCase {
         sleep(8)
         shot(app, "\(tag)-3-map")
 
+        // A category, then its places on the map.
+        app.buttons["search.open"].tap()
+        let cafes = app.buttons["category.cafe"]
+        XCTAssert(cafes.waitForExistence(timeout: 20), "no categories")
+        for _ in 0..<4 where !cafes.isHittable { app.scrollViews["search.scroll"].swipeUp() }
+        cafes.tap()
+        let onMap = app.buttons["places.map"]
+        XCTAssert(onMap.waitForExistence(timeout: 30), "no places of the category")
+        onMap.tap()
+        XCTAssert(app.buttons["places.close"].waitForExistence(timeout: 20), "no places on the map")
+        sleep(5)
+        shot(app, "\(tag)-3b-category-map")
+        app.buttons["places.close"].tap()
+
+        app.buttons["search.open"].tap()
         let search = app.textFields["search"]
+        XCTAssert(search.waitForExistence(timeout: 20), "no search page")
         search.tap()
         search.typeText("Washington Square")
         let hit = app.buttons.matching(NSPredicate(format: "identifier == 'hit' AND label CONTAINS %@", "Washington Square Park")).firstMatch
         XCTAssert(hit.waitForExistence(timeout: 30), "no hit")
         shot(app, "\(tag)-4-search")
         hit.tap()
+
+        // A park has a page of its own.
+        let go = app.buttons["place.go"]
+        XCTAssert(go.waitForExistence(timeout: 30), "no place page")
+        sleep(3)
+        shot(app, "\(tag)-4b-place")
+        go.tap()
 
         XCTAssert(app.buttons["route.scenic"].waitForExistence(timeout: 60), "no route")
         sleep(6)

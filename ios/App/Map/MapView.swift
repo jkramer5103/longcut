@@ -23,6 +23,16 @@ struct MapView: UIViewRepresentable {
     let regions: [MapFiles]
     let routes: [MapRoute]
     let marks: [Mark]
+    /// The building being chosen.
+    let outline: [LatLon]
+    /// Places whose mark can be tapped, and what a tap on one does, by its index.
+    let places: [LatLon]
+    let onPlace: (Int) -> Void
+    /// Set while a place is chosen on the map: every tap then picks.
+    let onPick: ((Picked) -> Void)?
+    let onLongPress: (LatLon) -> Void
+    /// The map has come to rest, with its middle.
+    let onIdle: (LatLon) -> Void
     /// The chosen route draws itself in when it is new.
     let reveal: Bool
     let camera: CameraRequest?
@@ -45,6 +55,11 @@ struct MapView: UIViewRepresentable {
         map.isPitchEnabled = false
         map.setCenter(CLLocationCoordinate2D(latitude: 30, longitude: 0), zoomLevel: 1, animated: false)
         map.accessibilityLabel = text("map_label")
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
+        // Only once the map's own taps have passed, so that a double tap still zooms.
+        for other in map.gestureRecognizers ?? [] where other is UITapGestureRecognizer { tap.require(toFail: other) }
+        map.addGestureRecognizer(tap)
+        map.addGestureRecognizer(UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pressed(_:))))
         return map
     }
 
@@ -58,6 +73,15 @@ struct MapView: UIViewRepresentable {
         if state.marks != marks {
             state.marks = marks
             state.drawMarks(map)
+        }
+        state.places = places
+        state.onPlace = onPlace
+        state.onPick = onPick
+        state.onLongPress = onLongPress
+        state.onIdle = onIdle
+        if state.outline != outline {
+            state.outline = outline
+            state.drawOutline(map)
         }
         state.show(routes, reveal: reveal, on: map)
         map.tintColor = UIColor(hex: Sign.water.hex(key.dark))
@@ -122,6 +146,12 @@ struct MapView: UIViewRepresentable {
         var style: StyleKey?
         var routes: [MapRoute] = []
         var marks: [Mark] = []
+        var outline: [LatLon] = []
+        var places: [LatLon] = []
+        var onPlace: (Int) -> Void = { _ in }
+        var onPick: ((Picked) -> Void)?
+        var onLongPress: (LatLon) -> Void = { _ in }
+        var onIdle: (LatLon) -> Void = { _ in }
         var moved = -1
         var inset = MapInset()
         var following = false
@@ -171,11 +201,59 @@ struct MapView: UIViewRepresentable {
         }
 
         func drawMarks(_ map: MLNMapView) { set(marksJson(marks), placeSource, map) }
+        func drawOutline(_ map: MLNMapView) { set(polygonJson(outline), pickSource, map) }
+
+        @objc func tapped(_ gesture: UITapGestureRecognizer) {
+            guard let map = gesture.view as? MLNMapView else { return }
+            let point = gesture.location(in: map)
+            if let onPick {
+                let at = map.convert(point, toCoordinateFrom: map)
+                if let ring = building(map, point, [at.latitude, at.longitude]) {
+                    onPick(Picked(at: centroid(ring), ring: ring))
+                } else {
+                    // No building hit: the tapped point counts.
+                    onPick(Picked(at: [at.latitude, at.longitude]))
+                }
+                return
+            }
+            // The mark nearest to the finger, at most 32 points away.
+            let near = places.enumerated().map { i, p -> (Int, CGFloat) in
+                let on = map.convert(CLLocationCoordinate2D(latitude: p[0], longitude: p[1]), toPointTo: map)
+                return (i, hypot(on.x - point.x, on.y - point.y))
+            }
+            if let hit = near.filter({ $0.1 <= 32 }).min(by: { $0.1 < $1.1 }) { onPlace(hit.0) }
+        }
+
+        @objc func pressed(_ gesture: UILongPressGestureRecognizer) {
+            guard gesture.state == .began, let map = gesture.view as? MLNMapView else { return }
+            let at = map.convert(gesture.location(in: map), toCoordinateFrom: map)
+            onLongPress([at.latitude, at.longitude])
+        }
+
+        /// Outline of the building under the finger, from the drawn tiles.
+        private func building(_ map: MLNMapView, _ point: CGPoint, _ here: LatLon) -> [LatLon]? {
+            let layers = Set((map.style?.layers ?? []).map(\.identifier).filter { $0.hasPrefix("building@") })
+            if layers.isEmpty { return nil }
+            var polygons: [MLNPolygon] = []
+            for feature in map.visibleFeatures(at: point, styleLayerIdentifiers: layers) {
+                if let one = feature as? MLNPolygonFeature { polygons.append(one) }
+                if let many = feature as? MLNMultiPolygonFeature { polygons += many.polygons }
+            }
+            let rings = polygons.map { p in
+                (0..<Int(p.pointCount)).map { i -> LatLon in [p.coordinates[i].latitude, p.coordinates[i].longitude] }
+            }
+            return rings.first { inside($0, here) }
+        }
+
+        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+            onIdle([mapView.centerCoordinate.latitude, mapView.centerCoordinate.longitude])
+        }
 
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             for (name, image) in mapImages(dark: self.style?.dark ?? false) { style.setImage(image, forName: name) }
             draw(mapView)
             drawMarks(mapView)
+            drawOutline(mapView)
         }
     }
 }
@@ -219,7 +297,62 @@ private func mapImages(dark: Bool) -> [(String, UIImage)] {
         polygon([(31, 14), (38, 21), (31, 28), (24, 21)]).fill()
     }
     images.append(("pin", pin))
+    images += SHOP_ICONS.map { kind -> (String, UIImage) in
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).image { _ in
+            paint(UIBezierPath(roundedRect: CGRect(x: 4, y: 4, width: 24, height: 24), cornerRadius: 5), fill: sheet, stroke: ink, width: 1.8)
+            shopGlyph(kind, ink: ink)
+        }
+        return ("shop-\(kind)", image)
+    }
     return images
+}
+
+/// The sign on the square of a shop, the same lines as on Android.
+private func shopGlyph(_ kind: String, ink: UIColor) {
+    let path = UIBezierPath()
+    func open(_ points: [(CGFloat, CGFloat)]) {
+        for (i, p) in points.enumerated() {
+            if i == 0 { path.move(to: CGPoint(x: p.0, y: p.1)) } else { path.addLine(to: CGPoint(x: p.0, y: p.1)) }
+        }
+    }
+    func closed(_ points: [(CGFloat, CGFloat)]) {
+        open(points)
+        path.close()
+    }
+    var filled = false
+    switch kind {
+    case "supermarket":
+        closed([(9, 14), (23, 14), (21, 23), (11, 23)])
+        open([(12, 14), (15, 9)])
+        open([(20, 14), (17, 9)])
+    case "bakery":
+        path.append(UIBezierPath(roundedRect: CGRect(x: 8, y: 12, width: 16, height: 10), cornerRadius: 5))
+        open([(14, 12), (12, 17)])
+        open([(20, 12), (18, 17)])
+    case "pharmacy":
+        filled = true
+        closed([(13, 9), (19, 9), (19, 13), (23, 13), (23, 19), (19, 19), (19, 23), (13, 23), (13, 19), (9, 19), (9, 13), (13, 13)])
+    case "fuel":
+        closed([(10, 9), (18, 9), (18, 23), (10, 23)])
+        open([(10, 14), (18, 14)])
+        open([(18, 17), (22, 19), (22, 11)])
+    case "charging":
+        filled = true
+        closed([(18, 7), (10, 18), (15, 18), (14, 25), (22, 14), (17, 14)])
+    default:
+        closed([(10, 13), (22, 13), (22, 23), (10, 23)])
+        open([(13, 13), (13, 9), (19, 9), (19, 13)])
+    }
+    path.lineWidth = 2
+    path.lineCapStyle = .round
+    path.lineJoinStyle = .round
+    if filled {
+        ink.setFill()
+        path.fill()
+    } else {
+        ink.setStroke()
+        path.stroke()
+    }
 }
 
 /// Camera moves wait until the view has a size.

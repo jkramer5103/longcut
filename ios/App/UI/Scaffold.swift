@@ -44,3 +44,18 @@ extension View {
             .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
     }
 }
+
+/// As high as its content up to `most`, then it scrolls: large text never pushes the controls off the screen.
+struct FitScroll<Content: View>: View {
+    let most: CGFloat
+    @ViewBuilder var content: Content
+    @State private var height: CGFloat = 0
+
+    var body: some View {
+        ScrollView {
+            content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: max(0, min(height, most)))
+    }
+}

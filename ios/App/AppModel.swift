@@ -2,8 +2,11 @@
 import Foundation
 import Observation
 
-/// Which end of the plan the search is looking for.
-enum Seek: Equatable { case start, destination }
+/// A building tapped on the map: its middle and outline, the outline empty where there is none.
+struct Picked: Equatable {
+    var at: LatLon
+    var ring: [LatLon] = []
+}
 
 @MainActor @Observable
 final class AppModel {
@@ -31,11 +34,20 @@ final class AppModel {
     func open(_ page: Page) { if pages.last != page { path.append(page) } }
     func back() { if !path.isEmpty { path.removeLast() } }
 
-    var query = ""
-    private(set) var hits: [Hit] = []
-    private(set) var searched = false
-    /// Set while the start or the destination of the plan is searched.
-    var seeking: Seek?
+    /// The category chosen in the search; stays across the place page and the map.
+    var category: Category?
+    var openNow = false
+    /// Hits that lie on the map as marks.
+    private(set) var mapPlaces: [Place] = []
+    /// The saved place whose building is being chosen on the map.
+    private(set) var picking: Spot?
+    var picked: Picked?
+    /// The middle of the map, for the search without a position.
+    @ObservationIgnored var mapCenter: LatLon?
+    /// The hints of the home screen that were closed.
+    private(set) var dismissed: Set<Notice> = UserDefaults.standard.bool(forKey: "hint") ? [.longPress] : []
+    /// The AI service's answer to a sentence in the search; nil until a key can be set up.
+    var searchAI: ((_ words: String) async throws -> (say: String, hits: [Hit]))? = nil
 
     private(set) var plan: Plan?
     /// The route whose stretches to push are highlighted; another route lets this lapse by itself.
@@ -58,11 +70,15 @@ final class AppModel {
         return plan.routes.enumerated().map { i, r in MapRoute(route: r, selected: i == plan.picked, push: r == pushShown) }
     }
 
+    /// The places on the map, only while nothing else is going on.
+    var browsingPlaces: [Place] { guide == nil && plan == nil && picking == nil ? mapPlaces : [] }
+
     var mapMarks: [Mark] {
         let shown = guide?.route ?? plan?.route
         let to = guide != nil ? guideTo : plan?.to
         var marks = (shown?.pois ?? []).map { Mark(at: $0.at, icon: "poi-\($0.kind)", name: $0.name) }
-        if let to { marks.append(Mark(at: to.at, icon: "pin", pin: true)) }
+        if let at = to?.at ?? picked?.at { marks.append(Mark(at: at, icon: "pin", pin: true)) }
+        marks += browsingPlaces.map(placeMark)
         marks += (guide != nil ? [] : plan?.via ?? []).map { Mark(at: $0.at, icon: "poi-attraction", name: $0.name) }
         return marks
     }
@@ -81,7 +97,7 @@ final class AppModel {
 
     /// The own position if a region holds it, else the first region.
     func home() {
-        guard plan == nil, guide == nil else { return }
+        guard plan == nil, guide == nil, picking == nil, mapPlaces.isEmpty else { return }
         if let at = location.at, metas.contains(where: { $0.covers(at) }) {
             move(.center(at, zoom: 14))
         } else if let b = metas.first?.bbox {
@@ -101,49 +117,131 @@ final class AppModel {
     private func reload() {
         // Quick: the core only maps the files.
         metas = (try? core.reload()) ?? []
+        // Ids only hold until the next map package.
+        mapPlaces = []
         closePlan()
         home()
     }
 
-    // MARK: Search
+    // MARK: Places
 
-    func search() async {
-        let q = query.trimmingCharacters(in: .whitespaces)
-        searched = false
-        guard q.count >= 2 else { hits = []; return }
-        try? await Task.sleep(for: .milliseconds(200))
-        if Task.isCancelled { return }
-        let near = location.at ?? metas.first.map { [($0.bbox[0] + $0.bbox[2]) / 2, ($0.bbox[1] + $0.bbox[3]) / 2] }
-        let found = try? await core.search(SearchReq(q: q, near: near, limit: 12))
-        if Task.isCancelled { return }
-        hits = found ?? []
-        searched = true
+    /// Time zone at `at`; without a fitting region the zone of the device.
+    func zone(_ at: LatLon) -> TimeZone { zoneFor(metas.first { $0.covers(at) }?.country ?? "", at[1], .current) }
+
+    /// Everything that is more than an address or a point, and everything outside the regions, has a page of its own.
+    func placeWorthy(_ h: Hit) -> Bool {
+        h.id != nil || !["address", "street", "point", "coordinate"].contains(h.kind) || !metas.contains { $0.covers(h.at) }
     }
 
-    func endSearch() {
-        seeking = nil
-        query = ""
-        hits = []
+    func show(_ h: Hit) {
+        if !placeWorthy(h) { return goTo(h) }
+        remember(h)
+        open(.place(id: h.id ?? "", hit: h))
     }
 
-    /// A hit was tapped. nil = the own position, only offered for the start.
-    func take(_ hit: Hit?) {
-        let what = seeking
-        endSearch()
-        if what == .start {
-            startFrom(hit)
-        } else if let hit {
-            goTo(hit)
+    /// Ids only hold until the next map package, so the recents keep none.
+    func remember(_ hit: Hit) {
+        var kept = hit
+        kept.id = nil
+        store.remember(kept)
+    }
+
+    /// The places of a category as marks, fitted together with the own position.
+    func showOnMap(_ places: [Place]) {
+        mapPlaces = places
+        path = []
+        let points = places.map(\.at) + (location.at.map { [$0] } ?? [])
+        if points.count > 1 { move(.fit(points)) }
+    }
+
+    func closePlaces() {
+        mapPlaces = []
+        category = nil
+    }
+
+    /// The building of a saved place is chosen on the map.
+    func pickOnMap(_ spot: Spot) {
+        closePlan()
+        mapPlaces = []
+        path = []
+        picked = nil
+        picking = spot
+        // Near enough that buildings are drawn.
+        if let at = store.spots[spot]?.at ?? location.at ?? mapCenter { move(.center(at, zoom: 17)) }
+    }
+
+    func endPick() {
+        picking = nil
+        picked = nil
+    }
+
+    /// The address at a point, to show before it is saved.
+    func address(_ at: LatLon) async -> Hit? { (try? await core.reverse(at))?.named() }
+
+    func savePick() async {
+        guard let spot = picking, let at = picked?.at else { return }
+        let near = await address(at)
+        // Cancelled meanwhile.
+        guard picking == spot else { return }
+        store.setSpot(spot, Hit(name: near?.name ?? text("map_point"), area: near?.area ?? "", kind: "point", at: at))
+        endPick()
+    }
+
+    /// A long press: the destination, or while picking the point itself.
+    func longPress(_ at: LatLon) {
+        if guide != nil { return }
+        if picking != nil {
+            picked = Picked(at: at)
+            return
         }
+        Task {
+            var hit = await address(at) ?? Hit(name: text("map_point"), kind: "point", at: at)
+            hit.at = at
+            if guide == nil { goTo(hit) }
+        }
+    }
+
+    func nearbyPlaces(_ cat: Category, around: LatLon) async throws -> [Place] {
+        try await nearby(core, cat, around, openOnly: openNow, now: Int(Date().timeIntervalSince1970), zone: zone(around))
+    }
+
+    func closedAtArrival(_ id: String, _ durS: Double, at: LatLon) async -> String? {
+        await closedOnArrival(core, id, durS, zone(at))
+    }
+
+    func place(_ id: String, time: Int? = nil, tzS: Int = 0) async throws -> Place? {
+        try await core.place(PlaceReq(id: id, time: time, tzS: tzS))
+    }
+
+    func search(_ q: String) async -> Found {
+        do {
+            return Found(q: q, hits: try await core.search(SearchReq(q: q, near: location.at)).map { $0.named() })
+        } catch {
+            return Found(q: q, err: (error as? CoreError)?.err ?? .internal)
+        }
+    }
+
+    // MARK: Position
+
+    /// How things stand with the position.
+    var positionAccess: Access {
+        // Qualified: @Observable gives every class an `access` of its own.
+        Longcut.access(fine: location.precise, coarse: location.allowed, blocked: location.status == .denied || location.status == .restricted,
+               enabled: true, hasFix: location.last != nil)
+    }
+
+    func dismiss(_ n: Notice) {
+        dismissed.insert(n)
+        if n == .longPress { UserDefaults.standard.set(true, forKey: "hint") }
     }
 
     // MARK: Plan
 
     func goTo(_ hit: Hit) {
-        // Ids only hold until the next map package.
-        var kept = hit
-        kept.id = nil
-        store.remember(kept)
+        remember(hit)
+        closePlaces()
+        endPick()
+        path = []
         compute(Plan(to: hit))
     }
 
@@ -153,7 +251,10 @@ final class AppModel {
     func roundFor(_ min: Int) { change { $0.round(for: min) } }
     func likeForTrip(_ like: Like) { change { $0.toggling(like) } }
     func dropVia(_ i: Int) { change { $0.dropping(via: i) } }
-    func startFrom(_ hit: Hit?) { change { $0.starting(from: hit) } }
+    func startFrom(_ hit: Hit?) {
+        path = []
+        change { $0.starting(from: hit) }
+    }
     func arriveBy(_ unix: Int?) { change { $0.arriving(by: unix) } }
     func retry() { change { $0 } }
 
@@ -183,7 +284,6 @@ final class AppModel {
         pushShown = nil
         // The map stays where it is; a fitted route would be fitted again as the controls change.
         camera = nil
-        endSearch()
     }
 
     func showPlan() {

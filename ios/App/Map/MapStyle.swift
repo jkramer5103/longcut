@@ -17,6 +17,7 @@ private func css(_ c: UInt32) -> String { String(format: "#%06X", c) }
 /// GeoJSON sources that the view fills at run time.
 let routeSource = "routes"
 let placeSource = "places"
+let pickSource = "pick"
 
 enum MapStyle {
     static func json(dark: Bool, regions: [MapFiles]) -> String {
@@ -112,7 +113,12 @@ enum MapStyle {
         let pin = mark("m-pin", "pin", ["icon-anchor": "bottom", "icon-ignore-placement": true])
 
         let empty: [String: Any] = ["type": "geojson", "data": ["type": "FeatureCollection", "features": [Any]()] as [String: Any]]
-        var sources: [String: Any] = [routeSource: empty, placeSource: empty]
+        var sources: [String: Any] = [routeSource: empty, placeSource: empty, pickSource: empty]
+        // The building chosen for a saved place.
+        let pick: [[String: Any]] = [
+            ["id": "pick-fill", "type": "fill", "source": pickSource, "paint": ["fill-color": css(blaze), "fill-opacity": 0.65] as [String: Any]],
+            ["id": "pick-edge", "type": "line", "source": pickSource, "paint": ["line-color": css(ink), "line-width": 3] as [String: Any]],
+        ]
         for r in regions {
             sources["map-\(r.id)"] = ["type": "vector", "url": "pmtiles://\(r.map.absoluteString)", "attribution": "© OpenStreetMap, Protomaps"]
             if let relief = r.relief {
@@ -138,6 +144,7 @@ enum MapStyle {
         layers += each(ground)
         layers += hills
         layers += each(ways)
+        layers += pick
         layers += routes
         layers += each(names)
         layers += [poi, pin]

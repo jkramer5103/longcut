@@ -18,7 +18,6 @@ struct HomeView: View {
     @Bindable var model: AppModel
     let height: CGFloat
     @State private var menuOpen = false
-    @State private var dismissed: Set<Notice> = [.longPress]  // no long press on this map yet
     @State private var bottomHeight: CGFloat = 0
     @Environment(\.openURL) var openURL
 
@@ -28,20 +27,36 @@ struct HomeView: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { menuOpen = false }
             }
             VStack(spacing: 8) {
-                // Always in this place, or the field would lose the keyboard at the first letter.
-                SearchBox(model: model)
-                if model.query.isEmpty {
-                    FitScroll(most: max(80, height - bottomHeight - 100)) { top }
-                    Spacer(minLength: 0)
-                    bottom.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
-                } else {
-                    Spacer(minLength: 0)
-                }
+                searchButton
+                FitScroll(most: max(80, height - bottomHeight - 100)) { top }
+                Spacer(minLength: 0)
+                bottom.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
             }
             .frame(maxWidth: 600)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
         }
+    }
+
+    /// Looks like a field and opens the search page.
+    private var searchButton: some View {
+        Button { model.open(.search()) } label: {
+            HStack(spacing: 12) {
+                Icon("ic_search")
+                Text(text("search_hint")).park().multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(Sign.ink.color)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .frame(minHeight: 56)
+            .background {
+                RoundedRectangle(cornerRadius: 12).fill(Sign.sheet.color).hardShadow()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("search.open")
     }
 
     private var top: some View {
@@ -81,14 +96,10 @@ struct HomeView: View {
 
     // MARK: Notice
 
-    private var found: Access {
-        let l = model.location
-        return access(fine: l.precise, coarse: l.allowed, blocked: l.status == .denied || l.status == .restricted,
-                      enabled: true, hasFix: l.last != nil)
-    }
+    private var found: Access { model.positionAccess }
 
     @ViewBuilder private var noticeBar: some View {
-        if let n = notice(found, model.location.fix, model.metas, dismissed) {
+        if let n = notice(found, model.location.fix, model.metas, model.dismissed) {
             if n == .searching {
                 HStack(spacing: 12) {
                     Waiting()
@@ -138,7 +149,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             // Without a region nothing works, this hint stays.
             if n != .noRegion {
-                IconTap(icon: "ic_close", label: "close") { dismissed.insert(n) }
+                IconTap(icon: "ic_close", label: "close") { model.dismiss(n) }
             }
         }
         .foregroundStyle(Sign.ink.color)

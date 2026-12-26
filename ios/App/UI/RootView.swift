@@ -39,6 +39,9 @@ struct RootView: View {
         GeometryReader { screen in
             ZStack {
                 MapView(regions: model.mapFiles, routes: model.mapRoutes, marks: model.mapMarks,
+                        outline: model.picked?.ring ?? [], places: model.browsingPlaces.map(\.at),
+                        onPlace: { openPlace($0) }, onPick: picker, onLongPress: { model.longPress($0) },
+                        onIdle: { model.mapCenter = $0 },
                         reveal: model.plan?.status == .ready, camera: model.camera,
                         following: model.guide != nil, showsUser: model.location.allowed && !model.mapFiles.isEmpty,
                         inset: model.mapInset)
@@ -51,7 +54,13 @@ struct RootView: View {
     @ViewBuilder private func controls(height: CGFloat) -> some View {
         switch mode {
         case .browse:
-            HomeView(model: model, height: height)
+            if let spot = model.picking {
+                PickOverlay(model: model, spot: spot)
+            } else if !model.mapPlaces.isEmpty {
+                PlacesBar(model: model)
+            } else {
+                HomeView(model: model, height: height)
+            }
         case .plan:
             if let plan = model.plan { PlanView(model: model, plan: plan) }
         case .guide:
@@ -61,10 +70,23 @@ struct RootView: View {
         }
     }
 
+    private func openPlace(_ i: Int) {
+        let places = model.browsingPlaces
+        if model.path.isEmpty && places.indices.contains(i) { model.open(.place(id: places[i].id)) }
+    }
+
+    /// Taps choose a building only while picking.
+    private var picker: ((Picked) -> Void)? {
+        if mode != .browse || model.picking == nil { return nil }
+        return { model.picked = $0 }
+    }
+
     /// The one place where a full page is added.
     @ViewBuilder private func page(_ page: Page) -> some View {
         switch page {
         case .regions: RegionsView(store: model.regions)
+        case .search(let start, let spot): SearchPage(model: model, start: start, setting: spot)
+        case .place(let id, let hit): PlacePage(model: model, id: id, hit: hit)
         default: EmptyView()  // not built yet, nothing opens them
         }
     }

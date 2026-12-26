@@ -127,3 +127,48 @@ struct Mark: Equatable {
 func marksJson(_ marks: [Mark]) -> Data {
     collection(marks.map { geoFeature("Point", [$0.at[1], $0.at[0]], ["role": $0.pin ? "pin" : "poi", "icon": $0.icon, "name": $0.name]) })
 }
+
+/// Is `p` inside the ring? A ray to the east, an odd number of crossings = inside.
+func inside(_ ring: [LatLon], _ p: LatLon) -> Bool {
+    var odd = false
+    for i in ring.indices {
+        let a = ring[i], b = ring[(i + 1) % ring.count]
+        if (a[0] > p[0]) != (b[0] > p[0]) && p[1] < a[1] + (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0]) { odd.toggle() }
+    }
+    return odd
+}
+
+/// Centre of area of a building; for an area without extent the mean. The ring is not empty.
+func centroid(_ ring: [LatLon]) -> LatLon {
+    // Counted around the first point, else the rounding eats the small area.
+    let o = ring[0]
+    var area = 0.0, lat = 0.0, lon = 0.0
+    for i in ring.indices {
+        let a = ring[i], b = ring[(i + 1) % ring.count]
+        let cross = (a[1] - o[1]) * (b[0] - o[0]) - (b[1] - o[1]) * (a[0] - o[0])
+        area += cross
+        lat += (a[0] - o[0] + b[0] - o[0]) * cross
+        lon += (a[1] - o[1] + b[1] - o[1]) * cross
+    }
+    if abs(area) < 1e-14 {
+        return [ring.reduce(0) { $0 + $1[0] } / Double(ring.count), ring.reduce(0) { $0 + $1[1] } / Double(ring.count)]
+    }
+    return [o[0] + lat / (3 * area), o[1] + lon / (3 * area)]
+}
+
+/// The outline of the chosen building for the map; nothing below three points.
+func polygonJson(_ ring: [LatLon]) -> Data {
+    collection(ring.count < 3 ? [] : [geoFeature("Polygon", [(ring + [ring[0]]).map { [$0[1], $0[0]] }], [:])])
+}
+
+/// The stops still ahead at metre `atM` of the line; they are visited in order.
+func remainingVias(_ line: [LatLon], _ vias: [LatLon], _ atM: Double) -> [LatLon] {
+    if vias.isEmpty { return vias }
+    let run = running(line)
+    var from = 0
+    return vias.filter { v in
+        guard let i = (from..<max(from, line.count)).min(by: { meters(line[$0], v) < meters(line[$1], v) }) else { return true }
+        from = i
+        return run[i] > atM
+    }
+}

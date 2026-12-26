@@ -4,10 +4,12 @@ import SwiftUI
 struct RouteBody: View {
     let model: AppModel
     let plan: Plan
+    let closed: String?
     let showPush: () -> Void
 
     var body: some View {
         if let route = plan.route {
+            if let closed { Text(closed).park(.headline, 700).foregroundStyle(Sign.rowan.color) }
             VStack(alignment: .leading, spacing: 8) {
                 choice
                 ArriveBy(by: plan.arriveBy) { model.arriveBy($0) }

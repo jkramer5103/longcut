@@ -7,6 +7,9 @@ struct PlanView: View {
     let plan: Plan
     @State private var expanded = false
     @State private var sunset: Int? = nil
+    /// Local time the destination opens again, if it is surely closed on arrival.
+    @State private var closed: String? = nil
+    @State private var naming = false
     @State private var headerHeight: CGFloat = 0
     @State private var buttonHeight: CGFloat = 0
     @State private var bodyHeight: CGFloat = 0
@@ -17,9 +20,7 @@ struct PlanView: View {
     var body: some View {
         GeometryReader { screen in
             Group {
-                if model.seeking != nil {
-                    search
-                } else if vertical == .compact {
+                if vertical == .compact {
                     // The size class, not the measures: the keyboard must not flip the layout.
                     wide(screen.size)
                 } else {
@@ -33,19 +34,19 @@ struct PlanView: View {
             sunset = nil
             if plan.roundMin != nil, let at = plan.route?.line.first { sunset = await model.sunset(at) }
         }
+        .task(id: arrival) {
+            closed = nil
+            guard let to = plan.to, let id = to.id, let route = plan.route else { return }
+            closed = await model.closedAtArrival(id, route.durS, at: to.at)
+        }
+        .modifier(FavouriteDialog(model: model, hit: plan.to, open: $naming))
         .onChange(of: plan.status) { _, status in
             if status == .ready { UIAccessibility.post(notification: .announcement, argument: text("route_found", plan.routes.count)) }
         }
     }
 
-    private var search: some View {
-        VStack {
-            SearchBox(model: model)
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-    }
+    /// What the note about closing depends on.
+    private var arrival: String { "\(plan.to?.id ?? "") \(plan.route?.durS ?? 0)" }
 
     // MARK: Portrait
 
@@ -172,19 +173,19 @@ struct PlanView: View {
                 .padding(.horizontal, 8)
                 .padding(.top, 8)
                 .accessibilityAddTraits(.isHeader)
-            place("ic_locate", from, text("route_start", from), strong: false, seek: .start)
+            place("ic_locate", from, text("route_start", from), strong: false, start: true)
         } else {
             let to = plan.to?.name ?? ""
-            place("ic_locate", from, text("route_start", from), strong: false, seek: .start)
-            place("ic_place", to, text("route_dest", to), strong: true, seek: .destination)
+            place("ic_locate", from, text("route_start", from), strong: false, start: true)
+            place("ic_place", to, text("route_dest", to), strong: true, start: false)
         }
         stops
     }
 
-    private func place(_ icon: String, _ name: String, _ spoken: String, strong: Bool, seek: Seek) -> some View {
+    private func place(_ icon: String, _ name: String, _ spoken: String, strong: Bool, start: Bool) -> some View {
         let large = typeSize.isAccessibilitySize
         let style: UIFont.TextStyle = strong ? (large ? .headline : .title2) : (large ? .subheadline : .body)
-        return Button { model.seeking = seek } label: {
+        return Button { model.open(.search(start: start)) } label: {
             HStack(spacing: 12) {
                 Icon(icon, 20)
                 Text(name).park(style, strong ? 750 : 450).lineLimit(2).multilineTextAlignment(.leading)
@@ -197,8 +198,8 @@ struct PlanView: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(spoken)
-        .accessibilityHint(text(seek == .start ? "route_change_start" : "route_change_dest"))
-        .accessibilityIdentifier(seek == .start ? "plan.start" : "plan.dest")
+        .accessibilityHint(text(start ? "route_change_start" : "route_change_dest"))
+        .accessibilityIdentifier(start ? "plan.start" : "plan.dest")
     }
 
     @ViewBuilder private var stops: some View {
@@ -230,7 +231,8 @@ struct PlanView: View {
                 if plan.roundMin != nil {
                     RoundBody(model: model, plan: plan, sunset: sunset, showPush: showPush)
                 } else {
-                    RouteBody(model: model, plan: plan, showPush: showPush)
+                    RouteBody(model: model, plan: plan, closed: closed.map { closedText($0) }, showPush: showPush)
+                    if let to = plan.to { saveButton(to) }
                 }
             case .failed: failed
             case .locating, .loading: loading
@@ -239,6 +241,17 @@ struct PlanView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
+    }
+
+    private func saveButton(_ to: Hit) -> some View {
+        let saved = model.store.favourites.first { $0.at == to.at }
+        return Button { naming = true } label: {
+            Text(saved.map { text("fav_saved", $0.name) } ?? text("fav_save"))
+                .park(.headline, 600)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// To see the highlighted part, the sheet has to get out of the way.
@@ -277,10 +290,10 @@ struct PlanView: View {
             action("retry", "ic_refresh", filled: true) { model.retry() }
         }
         if err == nil || err == .noWayStart || (err == .outsideRegion && way) {
-            action("route_choose_start", "ic_search", filled: false) { model.seeking = .start }
+            action("route_choose_start", "ic_search", filled: false) { model.open(.search(start: true)) }
         }
         if way, let err, [Err.noWayEnd, .outsideRegion, .noRoute, .tooClose, .tooFar].contains(err) {
-            action("route_other_dest", "ic_search", filled: false) { model.seeking = .destination }
+            action("route_other_dest", "ic_search", filled: false) { model.open(.search()) }
         }
     }
 
