@@ -261,6 +261,8 @@ data class PlacesReq(
     val time: Long? = null,
     @SerialName("tz_s") val tzS: Int = 0,
     val limit: Int = 50,
+    /** South, west, north, east. */
+    val bbox: List<Double>? = null,
 )
 
 @Serializable

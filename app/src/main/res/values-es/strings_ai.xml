@@ -29,7 +29,7 @@
     <string name="ai_save">Guardar</string>
     <string name="ai_delete">Borrar clave</string>
     <string name="ai_replaces">Longcut usa un solo servicio de IA a la vez. Guardar aquí sustituye al otro.</string>
-    <string name="ai_openrouter_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Para una búsqueda con IA, tu texto y los nombres de tus regiones y de la localidad donde estás. Sin coordenadas ni calles. OpenRouter indica que por defecto no registra los mensajes; lo que haga con ellos el proveedor de un modelo gratuito depende de él.</string>
+    <string name="ai_openrouter_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Para una búsqueda con IA, tu texto y los nombres de tus regiones y de la localidad donde estás. Para un deseo sobre un camino planificado, el nombre y tipo de lugares del recorrido. Sin coordenadas ni calles. OpenRouter indica que por defecto no registra los mensajes; lo que haga con ellos el proveedor de un modelo gratuito depende de él.</string>
     <string name="ai_tomtom_sends">Al comprobar se envían a TomTom la clave y un punto de prueba fijo en Dénia, no tu ubicación. Con el tráfico en directo, TomTom recibe la zona de tu ruta al conducir.</string>
     <string name="ai_err_address">Esta dirección no sirve. Usa https.</string>
     <string name="ai_err_net">El servicio no respondió. Revisa la conexión e inténtalo de nuevo.</string>
@@ -61,10 +61,17 @@
     <string name="ai_wish_search">Buscarlo tú</string>
     <string name="ai_wish_go">Planear esta ruta</string>
     <string name="ai_wish_round">Planear un circuito</string>
+    <string name="way_wish_ask">¿Cómo quieres ir?</string>
+    <string name="way_wish_example">Mejor junto al mar</string>
+    <string name="way_wish_sends">Se envía a %1$s: tu frase y, en un camino a un destino, el nombre y tipo de lugares del recorrido. Sin coordenadas, pero los nombres muestran más o menos dónde estás.</string>
+    <string name="way_wish_simple">Sin clave de IA solo funcionan deseos sencillos: mar, bosque, casco antiguo, vistas, calma, sombra.</string>
+    <string name="way_wish_nothing">Eso no cambia nada en este camino.</string>
+    <string name="way_wish_no_sea">No hay camino junto al mar a tu alcance.</string>
+    <string name="speak">Hablar</string>
     <string name="ai_describe">Describir esta ruta</string>
     <string name="ai_describe_sends">Envía cifras y nombres del camino a tu servicio de IA, sin coordenadas.</string>
     <string name="ai_describe_from">Escrito por tu servicio de IA. Puede equivocarse.</string>
-    <string name="ai_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Para una búsqueda con IA, tu texto y los nombres de tus regiones y de la localidad donde estás. Sin coordenadas ni calles. Lo que haga el servicio con ello figura en sus condiciones.</string>
+    <string name="ai_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Para una búsqueda con IA, tu texto y los nombres de tus regiones y de la localidad donde estás. Para un deseo sobre un camino planificado, el nombre y tipo de lugares del recorrido. Sin coordenadas ni calles. Lo que haga el servicio con ello figura en sus condiciones.</string>
     <string-array name="ai_openrouter_steps">
         <item>Abre la página de abajo e inicia sesión o crea una cuenta.</item>
         <item>Crea una clave nueva y ponle un nombre.</item>

@@ -322,6 +322,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Another duration keeps the start and what was chosen for this trip. */
     fun roundFor(min: Int) { plan?.let { compute(it.copy(roundMin = min, seed = 0)) } ?: roundTrip(min) }
     fun likeForTrip(like: Like) { plan?.let { compute(it.copy(likes = if (like in it.likes) it.likes - like else it.likes + like, seed = 0)) } }
+    /** A wish about the planned way: what it adds counts for this trip; new stops replace the old ones. */
+    fun wishWay(likes: Set<Like>, via: List<Hit>, minutes: Int?, profile: Profile?) {
+        val p = plan ?: return
+        profile?.let { new -> update { it.copy(profile = new) } }
+        compute(
+            if (p.roundMin != null) p.copy(likes = p.likes + likes, roundMin = minutes ?: p.roundMin, seed = 0)
+            else p.copy(likes = p.likes + likes, via = via.ifEmpty { p.via }, arriveBy = arrival(minutes) ?: p.arriveBy),
+        )
+    }
+    fun dropVia(i: Int) { plan?.let { p -> compute(p.copy(via = p.via.filterIndexed { n, _ -> n != i })) } }
     fun startFrom(hit: Hit?) { plan?.let { pages.retainAll { p -> p == Page.Home }; compute(it.copy(from = hit)) } }
     fun arriveBy(unix: Long?) { plan?.let { compute(it.copy(arriveBy = unix)) } }
     fun retry() { plan?.let { compute(it) } }
@@ -369,7 +379,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val via = p.via.filterIndexed { i, _ -> i !in p.skipped }.map { it.at }
-        Guide.start(getApplication(), Session(r, p.received ?: settings.profile, p.to, null, System.currentTimeMillis(), via = via, shared = p.received != null))
+        Guide.start(getApplication(), Session(r, p.received ?: settings.profile, p.to, null, System.currentTimeMillis(), via = via, shared = p.received != null, likes = p.likes))
         closePlan()
     }
 

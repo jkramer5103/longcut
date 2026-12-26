@@ -239,13 +239,15 @@ class GuideService : Service() {
         replace(fix, back = s.session.shared) { it.view?.offRoute == true }
     }
 
+    private fun taste(s: Session) = app.store.settings().let { it.copy(likes = it.likes + s.likes) }.taste
+
     /** Die Zwischenziele, die noch vor einem liegen. */
     private fun openVias(s: Session) = remainingVias(s.route.line, s.via, s.state?.m ?: 0.0)
 
     private suspend fun fresh(s: GuideState, fix: Fix, kind: Kind = s.session.route.kind): Route? = try {
         app.core.route(
             RouteReq(
-                fix.at, s.session.route.line.last(), s.session.profile, app.store.settings().taste,
+                fix.at, s.session.route.line.last(), s.session.profile, taste(s.session),
                 System.currentTimeMillis() / 1000, only = kind, heading = fix.bearing, live = liveFor(s.traffic), via = openVias(s.session),
                 avoid = app.store.settings().avoiding(s.session.profile),
             ),
@@ -274,7 +276,7 @@ class GuideService : Service() {
         val rest = if (from <= 0) session.route else app.core.openShare(app.core.share(ShareReq(session.route, session.profile, fromM = from))).route
         app.core.route(
             RouteReq(
-                fix.at, rest.line.first(), session.profile, app.store.settings().taste,
+                fix.at, rest.line.first(), session.profile, taste(session),
                 System.currentTimeMillis() / 1000, only = Kind.DIRECT, heading = fix.bearing, live = liveFor(s.traffic),
                 avoid = app.store.settings().avoiding(session.profile),
             ),

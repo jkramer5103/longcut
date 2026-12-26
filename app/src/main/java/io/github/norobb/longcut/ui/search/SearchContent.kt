@@ -25,6 +25,7 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,6 +66,7 @@ import io.github.norobb.longcut.data.OnlineHit
 import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.covers
 import io.github.norobb.longcut.data.houseNumber
+import io.github.norobb.longcut.ui.sign.speech
 import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.place.Categories
@@ -341,7 +343,7 @@ private fun Field(field: TextFieldState, hint: Int, on: SearchActions) {
         textStyle = MaterialTheme.typography.titleLarge,
         placeholder = { Text(stringResource(hint), style = MaterialTheme.typography.titleLarge) },
         leadingIcon = { IconButton(on.back) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
-        trailingIcon = if (field.text.isEmpty()) null else {
+        trailingIcon = if (field.text.isEmpty()) speech { field.setTextAndPlaceCursorAtEnd(it) } else {
             { IconButton({ field.clearText() }) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.search_clear)) } }
         },
         lineLimits = TextFieldLineLimits.SingleLine,

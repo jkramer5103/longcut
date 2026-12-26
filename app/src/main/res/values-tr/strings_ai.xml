@@ -30,7 +30,7 @@
     <string name="ai_save">Kaydet</string>
     <string name="ai_delete">Anahtarı sil</string>
     <string name="ai_replaces">Longcut aynı anda tek bir yapay zekâ hizmeti kullanır. Burada kaydedersen diğerinin yerine geçer.</string>
-    <string name="ai_openrouter_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Yapay zekâ aramasında metniniz, bölgelerinizin ve bulunduğunuz yerleşimin adı. Koordinat ve sokak gitmez. OpenRouter varsayılan olarak istemleri kaydetmediğini belirtiyor; ücretsiz bir modeli barındıranın bunlarla ne yaptığı ona kalmıştır.</string>
+    <string name="ai_openrouter_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Yapay zekâ aramasında metniniz, bölgelerinizin ve bulunduğunuz yerleşimin adı. Planlanmış bir yol için bir istekte, yol boyundaki yerlerin adı ve türü. Koordinat ve sokak gitmez. OpenRouter varsayılan olarak istemleri kaydetmediğini belirtiyor; ücretsiz bir modeli barındıranın bunlarla ne yaptığı ona kalmıştır.</string>
     <string name="ai_tomtom_sends">Sınama TomTom’a anahtarı ve Dénia’daki sabit bir test noktasını gönderir, konumunu değil. Canlı trafik açıkken sürerken TomTom rotanın çevresini alır.</string>
     <string name="ai_err_address">Bu adres çalışmıyor. https kullan.</string>
     <string name="ai_err_net">Hizmet yanıt vermedi. Bağlantını kontrol edip tekrar dene.</string>
@@ -62,10 +62,17 @@
     <string name="ai_wish_search">Kendin ara</string>
     <string name="ai_wish_go">Böyle planla</string>
     <string name="ai_wish_round">Tur planla</string>
+    <string name="way_wish_ask">Nasıl gitmek istersin?</string>
+    <string name="way_wish_example">Deniz kenarından olsun</string>
+    <string name="way_wish_sends">%1$s hizmetine gider: cümlen ve bir hedefe giden yolda, yol boyundaki yerlerin adı ve türü. Koordinat gitmez, ama adlar nerede olduğunu aşağı yukarı belli eder.</string>
+    <string name="way_wish_simple">Yapay zekâ anahtarı olmadan yalnızca basit istekler anlaşılır: deniz, orman, eski şehir, manzara, sakinlik, gölge.</string>
+    <string name="way_wish_nothing">Bu, yolda bir şey değiştirmiyor.</string>
+    <string name="way_wish_no_sea">Erişilebilir mesafede deniz kenarından yol yok.</string>
+    <string name="speak">Konuş</string>
     <string name="ai_describe">Bu yolu anlat</string>
     <string name="ai_describe_sends">Yapay zekâ hizmetine yol boyu sayı ve adları gönderir, koordinat yok.</string>
     <string name="ai_describe_from">Yapay zekâ hizmetin yazdı. Yanılabilir.</string>
-    <string name="ai_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Yapay zekâ aramasında metniniz, bölgelerinizin ve bulunduğunuz yerleşimin adı. Koordinat ve sokak gitmez. Hizmetin bunlarla ne yaptığı kendi koşullarında yazar.</string>
+    <string name="ai_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Yapay zekâ aramasında metniniz, bölgelerinizin ve bulunduğunuz yerleşimin adı. Planlanmış bir yol için bir istekte, yol boyundaki yerlerin adı ve türü. Koordinat ve sokak gitmez. Hizmetin bunlarla ne yaptığı kendi koşullarında yazar.</string>
     <string-array name="ai_openrouter_steps">
         <item>Aşağıdaki sayfayı aç, giriş yap ya da hesap oluştur.</item>
         <item>Yeni bir anahtar oluştur ve ad ver.</item>

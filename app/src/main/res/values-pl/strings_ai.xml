@@ -30,7 +30,7 @@
     <string name="ai_save">Zapisz</string>
     <string name="ai_delete">Usuń klucz</string>
     <string name="ai_replaces">Longcut używa jednej usługi AI naraz. Zapis tutaj zastępuje drugą.</string>
-    <string name="ai_openrouter_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Przy wyszukiwaniu z AI twój tekst oraz nazwy twoich regionów i miejscowości, w której jesteś. Bez współrzędnych i ulic. OpenRouter podaje, że domyślnie nie zapisuje zapytań; co zrobi z nimi dostawca darmowego modelu, zależy od niego.</string>
+    <string name="ai_openrouter_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Przy wyszukiwaniu z AI twój tekst oraz nazwy twoich regionów i miejscowości, w której jesteś. Przy życzeniu dotyczącym zaplanowanej drogi nazwy i rodzaje miejsc wzdłuż niej. Bez współrzędnych i ulic. OpenRouter podaje, że domyślnie nie zapisuje zapytań; co zrobi z nimi dostawca darmowego modelu, zależy od niego.</string>
     <string name="ai_tomtom_sends">Sprawdzenie wysyła do TomTom klucz i stały punkt w Dénii, nie twoją lokalizację. Przy ruchu na żywo TomTom dostaje okolicę trasy, gdy jedziesz.</string>
     <string name="ai_err_address">Ten adres nie działa. Użyj https.</string>
     <string name="ai_err_net">Usługa nie odpowiada. Sprawdź połączenie i spróbuj ponownie.</string>
@@ -62,10 +62,17 @@
     <string name="ai_wish_search">Poszukaj samodzielnie</string>
     <string name="ai_wish_go">Zaplanuj tak</string>
     <string name="ai_wish_round">Zaplanuj pętlę</string>
+    <string name="way_wish_ask">Jak chcesz iść?</string>
+    <string name="way_wish_example">Raczej wzdłuż morza</string>
+    <string name="way_wish_sends">Do %1$s trafia twoje zdanie, a przy drodze do celu także nazwy i rodzaje miejsc wzdłuż niej. Bez współrzędnych, ale nazwy zdradzają mniej więcej, gdzie jesteś.</string>
+    <string name="way_wish_simple">Bez klucza AI działają tylko proste życzenia: morze, las, starówka, widoki, spokój, cień.</string>
+    <string name="way_wish_nothing">To niczego w tej drodze nie zmienia.</string>
+    <string name="way_wish_no_sea">W zasięgu nie ma drogi nad morzem.</string>
+    <string name="speak">Mów</string>
     <string name="ai_describe">Opisz tę drogę</string>
     <string name="ai_describe_sends">Wysyła do usługi AI liczby i nazwy z trasy, bez współrzędnych.</string>
     <string name="ai_describe_from">Napisane przez twoją usługę AI. Może się mylić.</string>
-    <string name="ai_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Przy wyszukiwaniu z AI twój tekst oraz nazwy twoich regionów i miejscowości, w której jesteś. Bez współrzędnych i ulic. Co robi z nimi usługa, określa jej regulamin.</string>
+    <string name="ai_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Przy wyszukiwaniu z AI twój tekst oraz nazwy twoich regionów i miejscowości, w której jesteś. Przy życzeniu dotyczącym zaplanowanej drogi nazwy i rodzaje miejsc wzdłuż niej. Bez współrzędnych i ulic. Co robi z nimi usługa, określa jej regulamin.</string>
     <string-array name="ai_openrouter_steps">
         <item>Otwórz stronę poniżej i zaloguj się lub załóż konto.</item>
         <item>Utwórz nowy klucz i nadaj mu nazwę.</item>

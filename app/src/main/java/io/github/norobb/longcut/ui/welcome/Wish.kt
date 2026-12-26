@@ -2,6 +2,7 @@ package io.github.norobb.longcut.ui.welcome
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -54,6 +55,7 @@ import io.github.norobb.longcut.ui.sign.Waiting
 import io.github.norobb.longcut.ui.settings.ListPage
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.Plate
+import io.github.norobb.longcut.ui.sign.speech
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -97,7 +99,7 @@ fun WishPage(m: AppModel) {
                         val now = System.currentTimeMillis() / 1000
                         around(m.core, it, now, m.zone(it).offsetAt(now))
                     }.orEmpty()
-                    val w = aiCall { on -> wish(account, words, near.map { Nearby(it.title(res), it.kind) }, on) }
+                    val w = aiCall { on -> wish(account, words, near.map { Nearby(it.title(res), it.kind) }, on = on) }
                     val place = w.destination?.let { d ->
                         val local = try { m.core.search(SearchReq(d, here, 1)).map { it.named(res) } } catch (_: CoreError) { emptyList() }
                         val web = if (m.settings.onlineSearch && needsOnline(d, local)) askOnline(d, here, lang, local).hits.firstOrNull()?.hit else null
@@ -157,6 +159,7 @@ fun WishContent(
                     words, { if (it.length <= 500) onWords(it) }, Modifier.fillMaxWidth(),
                     label = { Text(stringResource(R.string.ai_wish_label)) },
                     placeholder = { Text(stringResource(R.string.ai_wish_example)) },
+                    trailingIcon = speech { onWords(it.take(500)) },
                     minLines = 3,
                 )
                 Text(stringResource(R.string.ai_wish_sends, stringResource(service.title)), style = MaterialTheme.typography.bodyMedium, color = Sign.post)
@@ -229,7 +232,8 @@ internal fun AiWaiting(cancel: () -> Unit) {
         }
     }
     val spoken = stringResource(R.string.ai_waiting)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    // With large type the button goes below instead of breaking the words.
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         Waiting()
         // Vorgelesen wird nur, dass gewartet wird, nicht jede Sekunde.
         Text(stringResource(R.string.ai_waiting_s, seconds), Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, style = MaterialTheme.typography.titleMedium)

@@ -145,6 +145,8 @@ data class Session(
     val shared: Boolean = false,
     /** Metres at the start of [route] that only lead to the shared route. */
     val lead: Double = 0.0,
+    /** What was wished for this trip only; a reroute asks for it again. */
+    val likes: Set<Like> = emptySet(),
 ) {
     val walkedM get() = ((state?.walkedM ?: 0.0) - skippedM).coerceAtLeast(0.0)
 }

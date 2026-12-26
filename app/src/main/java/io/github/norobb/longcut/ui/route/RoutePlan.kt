@@ -81,6 +81,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.map.pushLines
@@ -181,7 +182,10 @@ fun PlanOverlay(m: AppModel, map: MapState) {
         val route = plan.route
         value = if (to?.id == null || route == null) null else closedOnArrival(m.core, to.id, route.durS, m.zone(to.at))
     }
-    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) }, pushShown = plan.route != null && m.pushShown === plan.route, likes = m.settings.likes, noMap = noMap, avoid = m.settings.avoid, favourite = favourite?.name)
+    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) }, pushShown = plan.route != null && m.pushShown === plan.route, likes = m.settings.likes, noMap = noMap, avoid = m.settings.avoid, favourite = favourite?.name,
+        wish = if (plan.received == null && (plan.to != null || plan.roundMin != null || plan.via.isNotEmpty())) {
+            { wholeSheet -> WayWishRow(m, plan, wholeSheet) }
+        } else null)
     plan.route?.takeIf { sharing }?.let { ShareSheet(it, plan.to?.name ?: stringResource(R.string.kind_round), { sharing = false }, profile = profile) }
 }
 
@@ -217,6 +221,8 @@ fun PlanContent(
     /** The name the destination is saved under. */
     favourite: String? = null,
     startAvoidOpen: Boolean = false,
+    /** The row for a wish about this way; it asks for the whole sheet while its field is open. */
+    wish: (@Composable (wholeSheet: (Boolean) -> Unit) -> Unit)? = null,
 ) {
     // Part of every way asked for, so it stands above them; a received trip cannot be changed.
     val options: @Composable () -> Unit = { if (plan.received == null) AvoidRow(avoid, profile, actions.avoid, startAvoidOpen) }
@@ -236,6 +242,10 @@ fun PlanContent(
         var panelW by remember { mutableIntStateOf(0) }
         // To see the highlighted part, the sheet has to get out of the way.
         LaunchedEffect(pushShown) { if (pushShown) expanded = false }
+        val asked: @Composable () -> Unit = {
+            options()
+            wish?.invoke { expanded = it }
+        }
         // The limit itself moves, so every frame is laid out whole and the pinned button never leaves the sheet.
         val target = if (expanded) maxHeight - with(density) { headerH.toDp() } - 8.dp else maxHeight * 0.55f
         val max = animateDpAsState(target, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "sheet")
@@ -277,7 +287,7 @@ fun PlanContent(
                     Column(Modifier.weight(1f).verticalScroll(scroll)) {
                         Header(plan, actions)
                         if (!pinned) StartButton(plan, profile, actions)
-                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap, favourite, options)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap, favourite, asked)
                     }
                     if (pinned) StartButton(plan, profile, actions)
                 }
@@ -321,7 +331,7 @@ fun PlanContent(
                 ) {
                     Handle(expanded) { expanded = it }
                     Column(Modifier.weight(1f, fill = false).nestedScroll(pull).verticalScroll(scroll)) {
-                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap, favourite, options)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap, favourite, asked)
                     }
                     StartButton(plan, profile, actions)
                 }
@@ -373,7 +383,8 @@ private fun Header(plan: Plan, actions: PlanActions) {
             }
             val note = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
             val (left, stops) = plan.via.indices.partition { it in plan.skipped }
-            if (stops.isNotEmpty()) Text(stringResource(R.string.route_stops, stops.joinToString { plan.via[it].name }), note, style = MaterialTheme.typography.bodyMedium)
+            // Two lines at most, or large type leaves no map; each stop is also a chip in the sheet.
+            if (stops.isNotEmpty()) Text(stringResource(R.string.route_stops, stops.joinToString { plan.via[it].name }), note, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             if (left.isNotEmpty()) Text(stringResource(R.string.route_skipped, left.joinToString { plan.via[it].name }), note, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
     }

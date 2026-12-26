@@ -30,7 +30,7 @@
     <string name="ai_save">Salva</string>
     <string name="ai_delete">Elimina chiave</string>
     <string name="ai_replaces">Longcut usa un servizio di IA alla volta. Salvando qui sostituisci l’altro.</string>
-    <string name="ai_openrouter_sends">Inviato: per un desiderio, il testo e nomi e tipi dei luoghi interessanti intorno alla partenza; per una descrizione, lunghezza, durata, dislivello, punteggio di bellezza, cosa costeggia il percorso e nomi dei luoghi lungo la via. Per una ricerca con l’IA, il testo e i nomi delle tue regioni e della località in cui sei. Niente coordinate né strade. OpenRouter dichiara di non registrare i messaggi per impostazione predefinita; cosa ne faccia chi ospita un modello gratuito dipende da lui.</string>
+    <string name="ai_openrouter_sends">Inviato: per un desiderio, il testo e nomi e tipi dei luoghi interessanti intorno alla partenza; per una descrizione, lunghezza, durata, dislivello, punteggio di bellezza, cosa costeggia il percorso e nomi dei luoghi lungo la via. Per una ricerca con l’IA, il testo e i nomi delle tue regioni e della località in cui sei. Per un desiderio su un percorso pianificato, nomi e tipi dei luoghi lungo la via. Niente coordinate né strade. OpenRouter dichiara di non registrare i messaggi per impostazione predefinita; cosa ne faccia chi ospita un modello gratuito dipende da lui.</string>
     <string name="ai_tomtom_sends">La verifica manda a TomTom la chiave e un punto fisso a Dénia, non la tua posizione. Col traffico in diretta, mentre guidi TomTom riceve la zona attorno al percorso.</string>
     <string name="ai_err_address">Questo indirizzo non funziona. Usa https.</string>
     <string name="ai_err_net">Il servizio non ha risposto. Controlla la connessione e riprova.</string>
@@ -62,10 +62,17 @@
     <string name="ai_wish_search">Cercalo tu</string>
     <string name="ai_wish_go">Prepara il percorso</string>
     <string name="ai_wish_round">Prepara un anello</string>
+    <string name="way_wish_ask">Come vuoi andare?</string>
+    <string name="way_wish_example">Meglio lungo il mare</string>
+    <string name="way_wish_sends">Va a %1$s: la tua frase e, per un percorso verso una destinazione, nomi e tipi dei luoghi lungo la via. Niente coordinate, ma i nomi fanno capire più o meno dove sei.</string>
+    <string name="way_wish_simple">Senza chiave IA funzionano solo desideri semplici: mare, bosco, centro storico, panorami, quiete, ombra.</string>
+    <string name="way_wish_nothing">Per questo percorso non cambia nulla.</string>
+    <string name="way_wish_no_sea">Nessun percorso lungo il mare a portata.</string>
+    <string name="speak">Parla</string>
     <string name="ai_describe">Descrivi questa via</string>
     <string name="ai_describe_sends">Manda al tuo servizio di IA numeri e nomi lungo la via, niente coordinate.</string>
     <string name="ai_describe_from">Scritto dal tuo servizio di IA. Può sbagliare.</string>
-    <string name="ai_sends">Inviato: per un desiderio, il testo e nomi e tipi dei luoghi interessanti intorno alla partenza; per una descrizione, lunghezza, durata, dislivello, punteggio di bellezza, cosa costeggia il percorso e nomi dei luoghi lungo la via. Per una ricerca con l’IA, il testo e i nomi delle tue regioni e della località in cui sei. Niente coordinate né strade. Cosa ne faccia il servizio è scritto nelle sue condizioni.</string>
+    <string name="ai_sends">Inviato: per un desiderio, il testo e nomi e tipi dei luoghi interessanti intorno alla partenza; per una descrizione, lunghezza, durata, dislivello, punteggio di bellezza, cosa costeggia il percorso e nomi dei luoghi lungo la via. Per una ricerca con l’IA, il testo e i nomi delle tue regioni e della località in cui sei. Per un desiderio su un percorso pianificato, nomi e tipi dei luoghi lungo la via. Niente coordinate né strade. Cosa ne faccia il servizio è scritto nelle sue condizioni.</string>
     <string-array name="ai_openrouter_steps">
         <item>Apri la pagina qui sotto e accedi o crea un account.</item>
         <item>Crea una nuova chiave e dalle un nome.</item>

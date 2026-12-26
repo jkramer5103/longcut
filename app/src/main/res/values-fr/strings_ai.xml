@@ -30,7 +30,7 @@
     <string name="ai_save">Enregistrer</string>
     <string name="ai_delete">Supprimer la clé</string>
     <string name="ai_replaces">Longcut utilise un seul service d’IA à la fois. Enregistrer ici remplace l’autre.</string>
-    <string name="ai_openrouter_sends">Envoyé : pour un souhait, votre texte et le nom et le type des sites autour du départ ; pour une description, longueur, durée, dénivelé, note de beauté, ce qui borde le chemin et les noms de lieux le long. Pour une recherche avec l’IA, votre texte et les noms de vos régions et de la commune où vous êtes. Ni coordonnées ni rues. OpenRouter indique ne pas journaliser les requêtes par défaut ; ce qu\'en fait l\'hébergeur d\'un modèle gratuit dépend de lui.</string>
+    <string name="ai_openrouter_sends">Envoyé : pour un souhait, votre texte et le nom et le type des sites autour du départ ; pour une description, longueur, durée, dénivelé, note de beauté, ce qui borde le chemin et les noms de lieux le long. Pour une recherche avec l’IA, votre texte et les noms de vos régions et de la commune où vous êtes. Pour un souhait sur un chemin prévu, le nom et le type des lieux le long. Ni coordonnées ni rues. OpenRouter indique ne pas journaliser les requêtes par défaut ; ce qu\'en fait l\'hébergeur d\'un modèle gratuit dépend de lui.</string>
     <string name="ai_tomtom_sends">Le test envoie à TomTom la clé et un point fixe à Dénia, pas ta position. Avec le trafic en direct, TomTom reçoit la zone autour de ton trajet quand tu conduis.</string>
     <string name="ai_err_address">Cette adresse ne marche pas. Utilise https.</string>
     <string name="ai_err_net">Le service n’a pas répondu. Vérifie ta connexion et réessaie.</string>
@@ -62,10 +62,17 @@
     <string name="ai_wish_search">Cherche-le toi-même</string>
     <string name="ai_wish_go">Préparer le trajet</string>
     <string name="ai_wish_round">Préparer une boucle</string>
+    <string name="way_wish_ask">Comment voulez-vous y aller ?</string>
+    <string name="way_wish_example">Plutôt le long de la mer</string>
+    <string name="way_wish_sends">Envoyé à %1$s : votre phrase et, pour un trajet vers une destination, le nom et le type des lieux le long. Pas de coordonnées, mais les noms indiquent à peu près où vous êtes.</string>
+    <string name="way_wish_simple">Sans clé d’IA, seuls les souhaits simples passent : mer, bois, vieille ville, panorama, calme, ombre.</string>
+    <string name="way_wish_nothing">Cela ne change rien à ce chemin.</string>
+    <string name="way_wish_no_sea">Aucun chemin en bord de mer à portée.</string>
+    <string name="speak">Parler</string>
     <string name="ai_describe">Décrire ce chemin</string>
     <string name="ai_describe_sends">Envoie des chiffres et des noms du trajet à ton service d’IA, aucune coordonnée.</string>
     <string name="ai_describe_from">Écrit par ton service d’IA. Il peut se tromper.</string>
-    <string name="ai_sends">Envoyé : pour un souhait, votre texte et le nom et le type des sites autour du départ ; pour une description, longueur, durée, dénivelé, note de beauté, ce qui borde le chemin et les noms de lieux le long. Pour une recherche avec l’IA, votre texte et les noms de vos régions et de la commune où vous êtes. Ni coordonnées ni rues. Les conditions du service précisent ce qu\'il en fait.</string>
+    <string name="ai_sends">Envoyé : pour un souhait, votre texte et le nom et le type des sites autour du départ ; pour une description, longueur, durée, dénivelé, note de beauté, ce qui borde le chemin et les noms de lieux le long. Pour une recherche avec l’IA, votre texte et les noms de vos régions et de la commune où vous êtes. Pour un souhait sur un chemin prévu, le nom et le type des lieux le long. Ni coordonnées ni rues. Les conditions du service précisent ce qu\'il en fait.</string>
     <string-array name="ai_openrouter_steps">
         <item>Ouvre la page ci-dessous et connecte-toi ou crée un compte.</item>
         <item>Crée une nouvelle clé et donne-lui un nom.</item>

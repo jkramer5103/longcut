@@ -23,6 +23,10 @@
             <action android:name="android.intent.action.INSTALL_PACKAGE" />
             <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
         </intent>
+        <!-- The microphone in the wish fields: the system's speech input, if there is one. -->
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <package android:name="moe.shizuku.privileged.api" />
         <package android:name="com.android.vending" />
     </queries>

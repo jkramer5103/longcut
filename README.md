@@ -172,6 +172,7 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 - Home, work and school. Save one by tapping the building.
 - Online search for what the region does not have, Spanish house numbers included.
 - Say in your own words what you want and an AI provider of your choice turns it into a route with way points. Your key.
+- On a planned way, type or say how you would like to go it, "rather along the sea". Simple wishes like sea, woods, old town, views, quiet and shade work without a key.
 - Search in whole sentences, typos and all: "where can I eat fish in Dénia tonight". The AI only reads the sentence, the places come from your map and online search. Your key.
 - The app looks for its own updates and installs them on a tap.
 - Satellite view from public orthophoto services.
@@ -937,7 +938,7 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | Streamed map | off | [OpenFreeMap](https://openfreemap.org) | Which map tiles you look at |
 | Satellite view | off | EOX, USGS, IGN (France and Spain), PDOK, GUGiK, ČÚZK, Hamburg LGV | Which map tiles you look at |
 | Traffic and closures, car only | off | Autobahn GmbH, DGT, NDW, NYC Open Data, TomTom with your key | Motorway numbers or, for TomTom, the area |
-| AI wish | your key | Gemini, OpenAI, Anthropic or your compatible service | Your sentence, names and kinds of places nearby. No coordinates |
+| AI wish | your key | Gemini, OpenAI, Anthropic or your compatible service | Your sentence, names and kinds of places nearby; for a wish about a planned way, of places along it, with roughly how far along and off it they lie. No coordinates |
 | AI search, by itself for a sentence or question, else on tap | your key | the same | Your search text, the names of your regions and of the town you are in, the app language. No coordinates or streets |
 | AI route description | your key | the same | Numbers, and names along the way. No coordinates, streets or destination |
 
