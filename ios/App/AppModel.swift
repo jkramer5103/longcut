@@ -231,6 +231,36 @@ final class AppModel {
         closePlaces()
         path = []
         move(.center(at, zoom: 12))
+        if !store.settings.welcomed {
+            behindWelcome = []
+            update { $0.welcomed = true }
+        }
+    }
+
+    // MARK: Welcome
+
+    /// The pages open when the welcome was asked for again.
+    @ObservationIgnored private var behindWelcome: [Page] = []
+
+    func replayWelcome() {
+        behindWelcome = path
+        path = []
+        update { $0.welcomed = false }
+    }
+
+    func endWelcome() {
+        update { $0.welcomed = true }
+        path = behindWelcome
+        behindWelcome = []
+    }
+
+    /// Real ways between two public points in Dénia, if that region is there; else nil.
+    func examples() async -> [Example]? {
+        let s = store.settings
+        let request = RouteReq(from: [38.8446, 0.1063], to: [38.8394, 0.1102], profile: s.profile, taste: s.taste,
+                               time: Int(Date().timeIntervalSince1970), avoid: s.avoiding(s.profile))
+        guard let answer = try? await core.route(request), !answer.routes.isEmpty else { return nil }
+        return answer.routes.map { Example(kind: $0.kind, durS: $0.durS, lenM: $0.lenM) }
     }
 
     private func reload() {

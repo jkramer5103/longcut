@@ -147,13 +147,16 @@ func paragraphs(_ text: String) -> [String] {
 
 /// The credit of a photo of the taste pairs (photos.json).
 struct PhotoCredit: Decodable {
+    /// Name of the picture file, and what it shows (names of `Feat`).
+    let image: String
+    let features: [String]
     let author: String
     let license: String
     let source: String
     let description: [String: String]
 
     enum CodingKeys: String, CodingKey {
-        case author, license, description
+        case image, features, author, license, description
         case source = "source_url"
     }
 

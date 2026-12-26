@@ -32,10 +32,21 @@ concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
 
+# Independent of each other, so they run at the same time.
 jobs:
-  app:
+  test:
+    name: Test ${{ matrix.look }}
     runs-on: macos-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Everything but the German walk, the logic tests too.
+          - look: light
+            tests: -skip-testing:LongcutUITests/WalkTests/testDarkGerman
+          - look: dark
+            tests: -only-testing:LongcutUITests/WalkTests/testDarkGerman
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
@@ -57,30 +68,40 @@ jobs:
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key)[] | select(.key | test("SimRuntime.iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid')
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
-          # One build, then one run per appearance: the simulator switches, not the app.
-          run() {
-            xcodebuild "$@" -project ios/Longcut.xcodeproj -scheme Longcut -destination "id=$id" \
-              -clonedSourcePackagesDirPath ~/spm -derivedDataPath ios/build/dd -parallel-testing-enabled NO \
-              2>&1 | tee -a ios/build/test.log | xcbeautify --renderer github-actions
-          }
-          run build-for-testing
-          xcrun simctl ui "$id" appearance light
-          run test-without-building -skip-testing:LongcutUITests/WalkTests/testDarkGerman -resultBundlePath ios/build/Light.xcresult
-          xcrun simctl ui "$id" appearance dark
-          run test-without-building -only-testing:LongcutUITests/WalkTests/testDarkGerman -resultBundlePath ios/build/Dark.xcresult
+          # The simulator switches, not the app.
+          xcrun simctl ui "$id" appearance ${{ matrix.look }}
+          xcodebuild test ${{ matrix.tests }} -resultBundlePath ios/build/Test.xcresult \
+            -project ios/Longcut.xcodeproj -scheme Longcut -destination "id=$id" \
+            -clonedSourcePackagesDirPath ~/spm -derivedDataPath ios/build/dd -parallel-testing-enabled NO \
+            2>&1 | tee ios/build/test.log | xcbeautify --renderer github-actions
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screenshots
+          name: screenshots-${{ matrix.look }}
           path: ios/build/shots
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: test-log
+          name: test-log-${{ matrix.look }}
           path: |
             ios/build/test.log
             ios/build/*.xcresult
+  ipa:
+    name: Unsigned IPA
+    runs-on: macos-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/cache@v6
+        with:
+          path: ~/spm
+          key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+      - name: Core, fixture and project
+        run: |
+          brew install xcodegen
+          ios/build.sh
       - name: Unsigned IPA
         run: |
           set -o pipefail

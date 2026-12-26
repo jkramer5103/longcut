@@ -9,6 +9,10 @@ struct RootView: View {
     @Environment(\.openURL) var openURL
     @Environment(\.scenePhase) var scenePhase
     @State private var map = MapState()
+    /// A link or region file that waits for the end of the welcome.
+    @State private var held: URL? = nil
+
+    private var welcomed: Bool { model.store.settings.welcomed }
 
     private var mode: Mode {
         model.guide.state != nil ? .guide : model.guide.finished != nil ? .arrived : model.plan != nil ? .plan : .browse
@@ -16,11 +20,11 @@ struct RootView: View {
 
     var body: some View {
         NavigationStack(path: $model.path) {
-            home
+            root
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Page.self) { page($0) }
         }
-        .modifier(UpdateAlert(updater: model.updater, free: mode == .browse))
+        .modifier(UpdateAlert(updater: model.updater, free: welcomed && mode == .browse))
         .task {
             model.location.start()
             model.home()
@@ -29,22 +33,22 @@ struct RootView: View {
         .onChange(of: scenePhase, initial: true) {
             if scenePhase == .active {
                 model.resume()
-                model.updateRegions()
-                model.checkUpdate(manual: false)
+                if welcomed { update() }
+            }
+        }
+        .onChange(of: welcomed) {
+            if !welcomed { return }
+            update()
+            if let url = held {
+                held = nil
+                open(url)
             }
         }
         // A `.longcut` file opened from the Files app, a trip link or a destination.
-        .onOpenURL { url in
-            if url.isFileURL && url.pathExtension.lowercased() == "longcut" {
-                model.open(.regions)
-                importRegionFile(model, url)
-            } else {
-                model.follow(url.absoluteString)
-            }
-        }
+        .onOpenURL { open($0) }
         // The web page of a trip link; iOS hands it over only to an app of a paid account.
         .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
-            if let url = activity.webpageURL { model.follow(url.absoluteString) }
+            if let url = activity.webpageURL { open(url) }
         }
         // Arrived: the map is free again.
         .onChange(of: model.guide.state == nil) { model.home() }
@@ -69,12 +73,33 @@ struct RootView: View {
         }
     }
 
+    private func open(_ url: URL) {
+        if !welcomed {
+            held = url
+        } else if url.isFileURL && url.pathExtension.lowercased() == "longcut" {
+            model.open(.regions)
+            importRegionFile(model, url)
+        } else {
+            model.follow(url.absoluteString)
+        }
+    }
+
+    /// New versions of the app and of the maps; not during the welcome, as on Android.
+    private func update() {
+        model.updateRegions()
+        model.checkUpdate(manual: false)
+    }
+
     private var replacing: Binding<Bool> {
         Binding(get: { model.incoming != nil }, set: { if !$0 { model.incoming = nil } })
     }
 
     private var asking: Binding<Bool> {
         Binding(get: { model.locationAsk == .denied }, set: { if !$0 { model.locationAsk = .none } })
+    }
+
+    @ViewBuilder private var root: some View {
+        if welcomed { home } else { WelcomePage(model: model) }
     }
 
     private var home: some View {
@@ -90,8 +115,8 @@ struct RootView: View {
                         satellite: model.store.settings.satellite, onlineMap: model.store.settings.onlineMap,
                         traffic: model.mapTrafficLines, cameras: model.mapCameras,
                         onMoved: { model.following = false },
-                        // The way to space; its page is not built yet.
-                        onSpace: {},
+                        // The way to space.
+                        onSpace: { if mode == .browse && model.path.isEmpty { model.open(.space) } },
                         inset: model.mapInset)
                     .ignoresSafeArea()
                 MapNotes(inset: model.mapInset, state: map)
@@ -159,7 +184,9 @@ struct RootView: View {
         case .report(let route): ReportPage(model: model, route: route)
         case .sources: SourcesPage(model: model)
         case .source(let name): SourcePage(name: name)
-        default: EmptyView()  // stage 8b: egg (the version row opens it) and space
+        case .egg: EggPage(model: model)
+        case .space: SpacePage(model: model, at: model.mapCenter ?? [0, 0])
+        case .home: EmptyView()
         }
     }
 }

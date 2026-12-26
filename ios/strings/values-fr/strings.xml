@@ -13,4 +13,6 @@
     <string name="settings_auto_update">Rechercher les mises à jour automatiquement</string>
     <string name="settings_auto_update_hint">Demande une fois par jour à GitHub s’il existe une version plus récente. Tu la récupères sur la page de la version.</string>
     <string name="update_open">Ouvrir la page de la version</string>
+    <string name="welcome_permission_body">Tu peux refuser et planifier quand même des itinéraires.</string>
+    <string name="welcome_location_reduced">Seule la position approximative est autorisée. Pour te guider, Longcut demande la position précise au départ.</string>
 </resources>

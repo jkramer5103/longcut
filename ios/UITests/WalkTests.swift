@@ -23,7 +23,10 @@ final class WalkTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launchEnvironment = ["LONGCUT_RESET": "1"]
         app.open(URL(string: "longcut://go/#\(code)")!)
-        allowLocation()
+        // A new app first says hello; the link waits for it.
+        let skip = app.buttons["welcome.skip"]
+        XCTAssert(skip.waitForExistence(timeout: 60), "no welcome")
+        skip.tap()
         XCTAssert(app.buttons["start"].waitForExistence(timeout: 60), "no received plan")
         sleep(6)
         shot(app, "light-en-9-shared")
@@ -35,11 +38,16 @@ final class WalkTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US"]
         app.launchEnvironment = ["LONGCUT_CATALOG": try catalog().absoluteString, "LONGCUT_RESET": "1"]
         app.launch()
-        allowLocation()
+        welcome(app, tag)
 
         let regions = app.buttons["regions"]
         XCTAssert(regions.waitForExistence(timeout: 60))
         shot(app, "\(tag)-1-empty")
+        // Who skipped the welcome is asked at the first locate.
+        if tag == "dark-de" {
+            app.buttons["locate"].tap()
+            allowLocation()
+        }
         regions.tap()
         app.buttons["catalog.load"].tap()
         let download = app.buttons["download.new-york"]
@@ -133,6 +141,7 @@ final class WalkTests: XCTestCase {
         app.launch()
         let rounds = app.buttons["round.menu"]
         XCTAssert(rounds.waitForExistence(timeout: 60))
+        XCTAssertFalse(app.buttons["welcome.next"].exists, "the welcome came again")
         sleep(3)
         rounds.tap()
         app.buttons["round.30"].tap()
@@ -157,6 +166,42 @@ final class WalkTests: XCTestCase {
         shot(app, "\(tag)-8-deleted-large-text")
 
         if tag == "light-en" { aiPages(app) }
+    }
+
+    /// The first start: in English through every step, in German skipped at once.
+    private func welcome(_ app: XCUIApplication, _ tag: String) {
+        let next = app.buttons["welcome.next"]
+        XCTAssert(next.waitForExistence(timeout: 60), "no welcome")
+        sleep(2)
+        shot(app, "\(tag)-0-welcome")
+        if tag == "dark-de" {
+            app.buttons["welcome.skip"].tap()
+            return
+        }
+        next.tap()
+        let pair = app.buttons["pair.left"]
+        XCTAssert(pair.waitForExistence(timeout: 20), "no picture pair")
+        sleep(1)
+        shot(app, "\(tag)-0b-pairs")
+        pair.tap()
+        XCTAssert(app.buttons["pair.right"].exists)
+        next.tap()  // practice
+        sleep(1)
+        next.tap()  // region
+        XCTAssert(app.buttons["catalog.load"].waitForExistence(timeout: 20), "no region step")
+        sleep(1)
+        shot(app, "\(tag)-0c-welcome-region")
+        next.tap()  // keys
+        sleep(1)
+        next.tap()  // location
+        // Allowed already when an earlier run left the permission behind.
+        let allow = app.buttons["welcome.location"]
+        if allow.waitForExistence(timeout: 5) {
+            for _ in 0..<3 where !allow.isHittable { app.swipeUp() }
+            allow.tap()
+            allowLocation()
+        }
+        next.tap()
     }
 
     /// The settings from the home screen; in English also the drive page and the sources.

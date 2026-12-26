@@ -13,4 +13,6 @@
     <string name="settings_auto_update">Automatisch op updates controleren</string>
     <string name="settings_auto_update_hint">Vraagt GitHub eens per dag of er een nieuwere versie is. Die haal je van de releasepagina.</string>
     <string name="update_open">Releasepagina openen</string>
+    <string name="welcome_permission_body">Je kunt weigeren en toch routes plannen.</string>
+    <string name="welcome_location_reduced">Alleen de locatie bij benadering is toegestaan. Om je te begeleiden vraagt Longcut bij de start om de exacte.</string>
 </resources>

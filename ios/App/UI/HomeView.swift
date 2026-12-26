@@ -196,6 +196,7 @@ struct HomeView: View {
                     }
                     .accessibilityIdentifier("satellite")
                     MapButton(icon: "ic_locate", label: "home_locate", tint: found == .found ? Sign.ink : Sign.post) { model.locate() }
+                        .accessibilityIdentifier("locate")
                 }
                 if !model.metas.isEmpty { roundMenu }
             }

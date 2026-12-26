@@ -6,6 +6,10 @@ struct LongcutApp: App {
     @State private var model: AppModel
 
     init() {
+        #if DEBUG
+        // Before the model reads anything.
+        if ProcessInfo.processInfo.environment["LONGCUT_RESET"] != nil { startAsNew() }
+        #endif
         let model = AppModel()
         _model = State(initialValue: model)
         CrashLog.shared.keep { model.crashFound() }
@@ -30,6 +34,18 @@ struct LongcutApp: App {
         }
     }
 }
+
+#if DEBUG
+/// For the UI tests: settings, walks, regions and the closed hint are gone, as after installing.
+private func startAsNew() {
+    let files = FileManager.default
+    let dir = URL.applicationSupportDirectory
+    for name in (try? files.contentsOfDirectory(atPath: dir.path)) ?? [] {
+        try? files.removeItem(at: dir.appending(path: name))
+    }
+    UserDefaults.standard.removeObject(forKey: "hint")
+}
+#endif
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     /// iOS woke the app because a region download has news. The session exists already: the model made it.

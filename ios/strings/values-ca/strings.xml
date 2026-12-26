@@ -13,4 +13,6 @@
     <string name="settings_auto_update">Cerca actualitzacions automàticament</string>
     <string name="settings_auto_update_hint">Pregunta a GitHub un cop al dia si hi ha una versió més nova. L’obtens a la pàgina de la versió.</string>
     <string name="update_open">Obre la pàgina de la versió</string>
+    <string name="welcome_permission_body">Pots dir que no i igualment planificar rutes.</string>
+    <string name="welcome_location_reduced">Només es permet la ubicació aproximada. Per guiar-te, Longcut demana la precisa en començar.</string>
 </resources>

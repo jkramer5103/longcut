@@ -13,4 +13,6 @@
     <string name="settings_auto_update">Check for updates automatically</string>
     <string name="settings_auto_update_hint">Asks GitHub once a day whether there is a newer version. You get it from the release page.</string>
     <string name="update_open">Open release page</string>
+    <string name="welcome_permission_body">You can say no and still plan routes.</string>
+    <string name="welcome_location_reduced">Only the approximate location is allowed. To guide you, Longcut asks for the precise one when you start.</string>
 </resources>

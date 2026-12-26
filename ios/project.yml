@@ -48,6 +48,10 @@ targets:
         buildPhase: resources
       - path: ../app/src/main/assets/photos.json
         buildPhase: resources
+      # The pictures of the welcome, the same files as on Android.
+      - path: ../app/src/main/res/drawable-nodpi
+        includes: ["taste_*.webp"]
+        buildPhase: resources
     dependencies:
       - package: MapLibre
       - framework: build/LongcutCore.xcframework

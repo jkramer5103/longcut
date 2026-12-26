@@ -2,7 +2,7 @@
 import SwiftUI
 import UIKit
 
-private let featKeys: [Int: String] = [
+let featKeys: [Int: String] = [
     Feat.sea: "settings_feat_sea", Feat.water: "settings_feat_water", Feat.green: "settings_feat_green",
     Feat.forest: "settings_feat_forest", Feat.historic: "settings_feat_historic", Feat.view: "settings_feat_view",
     Feat.quiet: "settings_feat_quiet", Feat.treeShade: "settings_feat_tree_shade", Feat.canyon: "settings_feat_canyon",
@@ -142,7 +142,7 @@ struct SettingsPage: View {
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         }
         LinkRow(icon: "ic_lock", title: text("ai_title")) { model.open(.keys) }
-        // Stage 8b: the row that repeats the welcome goes here.
+        LinkRow(icon: "ic_refresh", title: text("welcome_replay")) { model.replayWelcome() }
     }
 
     @ViewBuilder private var privacy: some View {

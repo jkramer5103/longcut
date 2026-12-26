@@ -26,10 +26,13 @@ final class Location: NSObject, CLLocationManagerDelegate {
         reduced = manager.accuracyAuthorization == .reducedAccuracy
     }
 
+    /// At app start: fixes if already allowed. The question itself waits for the welcome or a tap.
     func start() {
-        manager.requestWhenInUseAuthorization()
-        manager.startUpdatingLocation()
+        if allowed { manager.startUpdatingLocation() }
     }
+
+    /// The question of the welcome.
+    func ask() { manager.requestWhenInUseAuthorization() }
 
     /// Asks for what is missing: first the permission, then the precise position for this use.
     /// False if one still has no precise position afterwards.
@@ -56,7 +59,8 @@ final class Location: NSObject, CLLocationManagerDelegate {
     /// A position of the last two minutes, else the next one within 12 seconds.
     func position() async -> LatLon? {
         if reduced { _ = await askPrecise() }
-        if status == .denied || status == .restricted || reduced { return nil }
+        // Not asked yet: no fix would come.
+        if status == .notDetermined || status == .denied || status == .restricted || reduced { return nil }
         if let last, -last.timestamp.timeIntervalSinceNow < 120 { return at }
         let since = Date()
         // Standing still, no new fix comes by itself.

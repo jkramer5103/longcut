@@ -27,17 +27,9 @@ private func day(_ iso: String) -> String? {
 
 struct RegionsPage: View {
     let model: AppModel
-    @State private var doomed: RegionRow? = nil
     @State private var town = ""
-    @State private var picking = false
 
     private var store: RegionStore { model.regions }
-
-    private var rows: [RegionRow] {
-        regionRows(model.metas, sizeOf: { store.sizes[$0] ?? 0 }, offers: store.offers, loads: store.loads,
-                   at: model.location.at, country: Locale.current.region?.identifier ?? "",
-                   changed: { store.outdated($0) })
-    }
 
     /// The position, when neither a loaded region nor the catalogue covers it.
     private var missingHere: LatLon? {
@@ -48,11 +40,7 @@ struct RegionsPage: View {
 
     var body: some View {
         ListPage(title: text("region_title")) {
-            VStack(alignment: .leading, spacing: 16) {
-                regions
-                catalogue
-                importing
-            }
+            RegionList(model: model)
             PageHeader(title: text("region_missing"), inset: 4)
             missing
         }
@@ -60,6 +48,45 @@ struct RegionsPage: View {
             // Who has looked before sees what has been added since: the list is asked again on every visit.
             if store.catalog == .ok { store.refresh() }
             if town.isEmpty { town = model.openAsked.compactMap(\.q).first ?? "" }
+        }
+    }
+
+    private var missing: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField(text("region_missing_town"), text: $town)
+                .park()
+                .textInputAutocapitalization(.words)
+                .padding(14)
+                .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
+                .onChange(of: town) { if town.count > 80 { town = String(town.prefix(80)) } }
+                .accessibilityIdentifier("region.town")
+            Text(text("region_request_why")).park(.footnote).foregroundStyle(Sign.post.color)
+            AskButton(model: model, request: townRequest(town), label: "region_request")
+            if let here = missingHere { AskButton(model: model, request: placeRequest(here), label: "region_request_here") }
+        }
+        .padding(.horizontal, 4)
+    }
+}
+
+/// The regions, the catalogue and the import; also a step of the welcome.
+struct RegionList: View {
+    let model: AppModel
+    @State private var doomed: RegionRow? = nil
+    @State private var picking = false
+
+    private var store: RegionStore { model.regions }
+
+    private var rows: [RegionRow] {
+        regionRows(model.metas, sizeOf: { store.sizes[$0] ?? 0 }, offers: store.offers, loads: store.loads,
+                   at: model.location.at, country: Locale.current.region?.identifier ?? "",
+                   changed: { store.outdated($0) })
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            regions
+            catalogue
+            importing
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [UTType.data]) { (result: Result<URL, Error>) in
             if case .success(let url) = result { importRegionFile(model, url) }
@@ -142,22 +169,6 @@ struct RegionsPage: View {
                 Text(text(key)).park().foregroundStyle(Sign.rowan.color)
             }
         }
-    }
-
-    private var missing: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField(text("region_missing_town"), text: $town)
-                .park()
-                .textInputAutocapitalization(.words)
-                .padding(14)
-                .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
-                .onChange(of: town) { if town.count > 80 { town = String(town.prefix(80)) } }
-                .accessibilityIdentifier("region.town")
-            Text(text("region_request_why")).park(.footnote).foregroundStyle(Sign.post.color)
-            AskButton(model: model, request: townRequest(town), label: "region_request")
-            if let here = missingHere { AskButton(model: model, request: placeRequest(here), label: "region_request_here") }
-        }
-        .padding(.horizontal, 4)
     }
 }
 

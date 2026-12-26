@@ -306,9 +306,6 @@ final class RegionStore {
     nonisolated static let root: URL = {
         var url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("regions", isDirectory: true)
-        #if DEBUG
-        if ProcessInfo.processInfo.environment["LONGCUT_RESET"] != nil { try? FileManager.default.removeItem(at: url) }
-        #endif
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         #if canImport(Darwin)
         // Regions can be downloaded again: they do not belong in an iCloud backup.

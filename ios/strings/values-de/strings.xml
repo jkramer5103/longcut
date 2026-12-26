@@ -13,4 +13,6 @@
     <string name="settings_auto_update">Automatisch nach Updates suchen</string>
     <string name="settings_auto_update_hint">Fragt GitHub einmal am Tag, ob es eine neuere Version gibt. Du holst sie von der Release-Seite.</string>
     <string name="update_open">Release-Seite öffnen</string>
+    <string name="welcome_permission_body">Du kannst ablehnen und trotzdem Wege planen.</string>
+    <string name="welcome_location_reduced">Nur der ungefähre Standort ist erlaubt. Für die Führung fragt Longcut beim Start nach dem genauen.</string>
 </resources>

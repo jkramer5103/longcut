@@ -53291,6 +53291,71 @@
     }
    }
   },
+  "welcome_location_reduced": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Només es permet la ubicació aproximada. Per guiar-te, Longcut demana la precisa en començar."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Nur der ungefähre Standort ist erlaubt. Für die Führung fragt Longcut beim Start nach dem genauen."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Only the approximate location is allowed. To guide you, Longcut asks for the precise one when you start."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Solo se permite la ubicación aproximada. Para guiarte, Longcut pide la precisa al empezar."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Seule la position approximative est autorisée. Pour te guider, Longcut demande la position précise au départ."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "È consentita solo la posizione approssimativa. Per guidarti, Longcut chiede quella precisa alla partenza."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Alleen de locatie bij benadering is toegestaan. Om je te begeleiden vraagt Longcut bij de start om de exacte."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Dozwolona jest tylko przybliżona lokalizacja. Aby Cię prowadzić, Longcut na starcie poprosi o dokładną."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Só é permitida a localização aproximada. Para te guiar, o Longcut pede a precisa ao começar."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Yalnızca yaklaşık konuma izin verildi. Seni yönlendirmek için Longcut başlarken kesin konumu ister."
+     }
+    }
+   }
+  },
   "welcome_location_why": {
    "extractionState": "manual",
    "localizations": {
@@ -53687,61 +53752,61 @@
     "ca": {
      "stringUnit": {
       "state": "translated",
-      "value": "Pots dir que no a totes dues coses i planificar rutes igualment."
+      "value": "Pots dir que no i igualment planificar rutes."
      }
     },
     "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Du kannst beides ablehnen und trotzdem Wege planen."
+      "value": "Du kannst ablehnen und trotzdem Wege planen."
      }
     },
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "You can say no to both and still plan routes."
+      "value": "You can say no and still plan routes."
      }
     },
     "es": {
      "stringUnit": {
       "state": "translated",
-      "value": "Puedes rechazar ambos y seguir planificando rutas."
+      "value": "Puedes decir que no y aun así planificar rutas."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Tu peux dire non aux deux et préparer des trajets quand même."
+      "value": "Tu peux refuser et planifier quand même des itinéraires."
      }
     },
     "it": {
      "stringUnit": {
       "state": "translated",
-      "value": "Puoi dire di no a entrambi e preparare comunque percorsi."
+      "value": "Puoi dire di no e pianificare comunque i percorsi."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "translated",
-      "value": "Je kunt op allebei nee zeggen en toch routes plannen."
+      "value": "Je kunt weigeren en toch routes plannen."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "translated",
-      "value": "Możesz odmówić obu i nadal planować trasy."
+      "value": "Możesz odmówić i nadal planować trasy."
      }
     },
     "pt": {
      "stringUnit": {
       "state": "translated",
-      "value": "Podes dizer que não aos dois e planear percursos à mesma."
+      "value": "Podes recusar e planear percursos na mesma."
      }
     },
     "tr": {
      "stringUnit": {
       "state": "translated",
-      "value": "İkisine de hayır diyebilir, yine de rota planlayabilirsin."
+      "value": "Reddetsen de rota planlayabilirsin."
      }
     }
    }

@@ -40,6 +40,24 @@ final class ExtrasTests: XCTestCase {
         XCTAssertEqual(matchFavourites("o", all), [])
     }
 
+    func testEveryKindGetsATurn() {
+        XCTAssertEqual(roundRobin([[1, 2, 3], [4, 5], [6]], 5), [1, 4, 6, 2, 5])
+        XCTAssertTrue(roundRobin([[Int]](), 5).isEmpty)
+    }
+
+    func testTheMoonIsAlmostNineYearsAway() { XCTAssertEqual(walkingYears(384_400), 8.77, accuracy: 0.01) }
+
+    /// The middle of space goes Earth, Sun, galaxy and back to the Sun.
+    func testSpaceMovesItsMiddle() {
+        XCTAssertEqual(spaceCentre(SPACE_FROM).x, 0)
+        XCTAssertEqual(spaceCentre(12).x, SUN_X)
+        XCTAssertEqual(spaceCentre(18).x, GALAXY_X)
+        XCTAssertEqual(spaceCentre(22).x, SUN_X)
+        // The back of the globe lands on the rim.
+        let back = globePoint([0, 0], 0, 120)
+        XCTAssertEqual(hypot(back.x, back.y), 1, accuracy: 1e-9)
+    }
+
     func testPicturesAreCreditedWhereTheyLie() {
         let denia = imageryCredits([38.83, 0.09, 38.85, 0.11], 15)
         XCTAssertTrue(denia.contains { $0.contains("PNOA") })

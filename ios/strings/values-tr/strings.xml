@@ -13,4 +13,6 @@
     <string name="settings_auto_update">Güncellemeleri otomatik denetle</string>
     <string name="settings_auto_update_hint">Daha yeni bir sürüm olup olmadığını günde bir kez GitHub’a sorar. Sürümü yayın sayfasından alırsın.</string>
     <string name="update_open">Yayın sayfasını aç</string>
+    <string name="welcome_permission_body">Reddetsen de rota planlayabilirsin.</string>
+    <string name="welcome_location_reduced">Yalnızca yaklaşık konuma izin verildi. Seni yönlendirmek için Longcut başlarken kesin konumu ister.</string>
 </resources>
