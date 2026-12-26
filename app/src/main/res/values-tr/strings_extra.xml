@@ -70,6 +70,8 @@
     <string name="update_err_install">Android güncellemeyi yüklemedi.</string>
     <string name="settings_auto_update">Otomatik güncelle</string>
     <string name="settings_auto_update_hint">Günde bir kez GitHub\'a sorar ve yeni sürümleri Wi-Fi\'da indirir. Yükleme dokunuşunuzu bekler.</string>
+    <string name="settings_auto_regions">Haritaları güncel tut</string>
+    <string name="settings_auto_regions_hint">Günde bir kez GitHub\'a sorar ve bölgelerinizin daha yeni verilerini Wi-Fi\'da indirir; yönlendirme sırasında asla.</string>
     <string name="ai_wish_stops">Duraklar</string>
     <string name="ai_wish_remove_stop">%1$s kaldır</string>
     <string name="ai_waiting_s">Yanıt bekleniyor, %1$d sn</string>

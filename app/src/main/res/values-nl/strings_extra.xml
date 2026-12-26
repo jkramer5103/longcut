@@ -70,6 +70,8 @@
     <string name="update_err_install">Android heeft de update niet geïnstalleerd.</string>
     <string name="settings_auto_update">Automatisch bijwerken</string>
     <string name="settings_auto_update_hint">Vraagt GitHub eens per dag en downloadt nieuwe versies via wifi. Installeren gebeurt pas als je tikt.</string>
+    <string name="settings_auto_regions">Kaarten actueel houden</string>
+    <string name="settings_auto_regions_hint">Vraagt GitHub eens per dag en downloadt via wifi nieuwere gegevens voor je regio\'s, nooit tijdens de begeleiding.</string>
     <string name="ai_wish_stops">Tussenstops</string>
     <string name="ai_wish_remove_stop">%1$s verwijderen</string>
     <string name="ai_waiting_s">Wachten op antwoord, %1$d s</string>

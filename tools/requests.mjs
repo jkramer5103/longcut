@@ -1,6 +1,6 @@
 // The "Regions" workflow without the build: which requests from ntfy.sh become maps, and how finished maps get
 // into the release without touching the others.
-//   node tools/requests.mjs collect           IDS / PLACE (manual run), else the requests; writes the job matrix
+//   node tools/requests.mjs collect           IDS / PLACE (manual run, IDS=old: what is due), else the requests; writes the job matrix
 //   node tools/requests.mjs publish <dir>     uploads every built region below <dir>; PLAN is what collect wrote
 // Both need gh (GH_TOKEN, GH_REPO). EVERYTHING in a request is written by strangers.
 import { execFileSync } from 'node:child_process';
@@ -17,6 +17,9 @@ export const MAX_PER_DAY = 24;
 export const MAX_ASSETS = 800;
 /** Some of GitHub's machines are turned away by Geofabrik; the next run gets another one. */
 export const MAX_TRIES = 5;
+/** Every region is built anew after this time; the apps then load it by themselves. */
+export const MAX_AGE_DAYS = 30;
+export const MAX_DUE = 12;
 /** A place this far inside a region counts as covered. */
 export const EDGE_KM = 5;
 /** Half the side of a requested region. */
@@ -113,6 +116,13 @@ export function record(state, outcomes, builds, now) {
   for (const [id, r] of Object.entries(outcomes)) seen[id] = { t: now, r, tries: (seen[id]?.tries ?? 0) + (r === 'failed') };
   return { seen, builds: [...state.builds.filter((t) => now - t < KEEP_S), ...Array(builds).fill(now)] };
 }
+
+/** Ids of the regions whose map data is too old, the oldest first. */
+export const due = (regions, now) => regions
+  .filter((r) => now - Date.parse(r.osm_date) > MAX_AGE_DAYS * 86400e3)
+  .sort((a, b) => (a.osm_date < b.osm_date ? -1 : 1))
+  .slice(0, MAX_DUE)
+  .map((r) => r.id);
 
 const LANGUAGES = ['en', 'de', 'es', 'ca', 'fr', 'it', 'pt', 'nl', 'pl', 'tr'];
 const words = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
@@ -221,9 +231,13 @@ async function collect() {
 
   let items = [], outcomes = {};
   if (IDS.trim()) {
-    const ids = [...new Set(IDS.trim().split(/\s+/))];
-    if (!ids.every((id) => Object.hasOwn(own, id))) throw new Error('`ids` takes ids of packer/regions.json');
-    items = ids.map((id) => ({ id }));
+    const ids = IDS.trim() === 'old' ? due(catalog.regions, Date.now()) : [...new Set(IDS.trim().split(/\s+/))];
+    items = ids.map((id) => {
+      if (Object.hasOwn(own, id)) return { id };
+      const live = catalog.regions.find((r) => r.id === id);
+      if (!live) throw new Error('`ids` takes ids of the catalogue or of packer/regions.json');
+      return { id, def: { name: live.name, country: live.country, bbox: live.bbox } };
+    });
   } else if (PLACE.trim()) {
     const wanted = parsePlace(PLACE);
     const at = wanted && (wanted.at ?? await geocode(wanted.q));

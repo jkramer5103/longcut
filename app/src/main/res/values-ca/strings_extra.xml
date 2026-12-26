@@ -70,6 +70,8 @@
     <string name="update_err_install">Android no ha instal·lat l\'actualització.</string>
     <string name="settings_auto_update">Actualitza automàticament</string>
     <string name="settings_auto_update_hint">Consulta GitHub un cop al dia i baixa les versions noves amb wifi. S\'instal·len quan tu ho toquis.</string>
+    <string name="settings_auto_regions">Mantén els mapes al dia</string>
+    <string name="settings_auto_regions_hint">Consulta GitHub un cop al dia i baixa amb wifi dades més recents de les teves regions, mai durant el guiatge.</string>
     <string name="ai_wish_stops">Parades</string>
     <string name="ai_wish_remove_stop">Treu %1$s</string>
     <string name="ai_waiting_s">Esperant la resposta, %1$d s</string>

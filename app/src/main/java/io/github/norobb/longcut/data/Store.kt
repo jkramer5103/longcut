@@ -87,6 +87,7 @@ data class Settings(
     /** The line that says whole sentences need an AI key was closed. */
     val aiSearchHintClosed: Boolean = false,
     val autoUpdate: Boolean = true,
+    val autoRegions: Boolean = true,
     /** Which builds the updater offers: from CI, and debug ones. Null = the kind that is installed. */
     val ci: Boolean? = null,
     val debugApk: Boolean? = null,

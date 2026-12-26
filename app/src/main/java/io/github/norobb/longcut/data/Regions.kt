@@ -19,6 +19,7 @@ import java.net.URL
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.ZipInputStream
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -27,6 +28,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
@@ -67,6 +69,8 @@ data class RegionInfo(
     val size get() = files.sumOf { it.size }
     /** Diese App kann das Paket noch nicht lesen. */
     val tooNew get() = format > GRAPH_FORMAT
+    /** Whether this offer replaces an installed region of [date]; [changed]: a better search.bin may come with the same map date. */
+    fun newerThan(date: String, changed: (RegionInfo) -> Boolean) = !tooNew && (osmDate > date || osmDate == date && changed(this))
     fun covers(at: List<Double>) = bbox.size == 4 && at[0] in bbox[0]..bbox[2] && at[1] in bbox[1]..bbox[3]
     fun label(language: String = Locale.getDefault().language) = name[language] ?: name["en"] ?: name.values.firstOrNull() ?: id
 }
@@ -340,7 +344,10 @@ data class Load(val name: String, val done: Long, val total: Long, val running: 
 enum class Catalog { IDLE, LOADING, OK, OFFLINE, BROKEN, NEWER }
 
 /** Lebt am Prozess, damit ein Download das Verlassen der Seite übersteht. Aufrufe nur vom Main-Thread. */
-class RegionLoader(private val root: File, private val url: String = CATALOG_URL, private val reload: suspend () -> Unit) {
+class RegionLoader(
+    private val root: File, private val url: String = CATALOG_URL, private val main: CoroutineDispatcher = Dispatchers.Main,
+    private val reload: suspend () -> Unit,
+) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = HashMap<String, Job>()
 
@@ -357,9 +364,30 @@ class RegionLoader(private val root: File, private val url: String = CATALOG_URL
     var onChange: () -> Unit = {}
 
     /** Whether [offer] holds other files than the installed region: a better search.bin may come with the same map date. */
-    fun outdated(offer: RegionInfo): Boolean {
-        val have = runCatching { parseInfo(File(root, "${offer.id}/$INFO").readBytes()) }.getOrNull() ?: return false
-        return have.files.toSet() != offer.files.toSet()
+    fun outdated(offer: RegionInfo) = info(offer.id)?.let { it.files.toSet() != offer.files.toSet() } == true
+
+    private fun info(id: String) = runCatching { parseInfo(File(root, "$id/$INFO").readBytes()) }.getOrNull()
+
+    /**
+     * Brings the installed regions up to date, at most once a day; [stamp] remembers when. [hold] = not now: nothing starts,
+     * and what runs stops. A download that broke off goes on at the next call.
+     */
+    fun autoUpdate(stamp: File, hold: () -> Boolean) {
+        if (System.currentTimeMillis() - stamp.lastModified() in 0 until 24 * 3600_000L || catalog == Catalog.LOADING || hold()) return
+        scope.launch {
+            if (root.list().orEmpty().none { info(it) != null }) return@launch
+            offers = try { catalog(url) } catch (_: RegionException) { return@launch }
+            catalog = Catalog.OK
+            val started = withContext(main) {
+                offers.filter { o -> info(o.id)?.let { o.newerThan(it.osmDate, ::outdated) } == true }.onEach { start(it.id, hold) }.mapNotNull { jobs[it.id] to it.id }
+            }
+            started.forEach { (job, _) -> job?.join() }
+            // A damaged file would be loaded again at every start: that waits a day, like everything that worked.
+            if (started.none { (_, id) -> loads[id]?.let { it.error == null || it.error == LoadError.NET } == true }) {
+                stamp.delete()
+                stamp.createNewFile()
+            }
+        }
     }
 
     fun sizeOf(id: String) = File(root, id).listFiles().orEmpty().sumOf { it.length() }
@@ -383,7 +411,7 @@ class RegionLoader(private val root: File, private val url: String = CATALOG_URL
         }
     }
 
-    fun start(id: String) {
+    fun start(id: String, hold: () -> Boolean = { false }) {
         if (!validId(id) || loads[id]?.running == true) return
         val offer = offers.firstOrNull { it.id == id }
         val before = loads[id]
@@ -393,7 +421,7 @@ class RegionLoader(private val root: File, private val url: String = CATALOG_URL
             // Der alte Lauf darf nicht mehr in dieselbe Datei schreiben.
             previous?.join()
             try {
-                download(url, id, root, check = { ensureActive() }) { done, total ->
+                download(url, id, root, check = { ensureActive(); if (hold()) throw IOException("not now") }) { done, total ->
                     // Gesperrt, damit ein gleichzeitiges „Pausieren“ nicht überschrieben wird.
                     synchronized(loads) {
                         val l = loads[id]
@@ -403,7 +431,7 @@ class RegionLoader(private val root: File, private val url: String = CATALOG_URL
                 loads.remove(id)
                 changed()
             } catch (e: RegionException) {
-                synchronized(loads) { if (isActive) loads[id]?.let { loads[id] = it.copy(running = false, error = e.error) } }
+                synchronized(loads) { if (isActive) loads[id]?.let { loads[id] = it.copy(running = false, error = e.error.takeUnless { hold() }) } }
             }
         }
     }

@@ -2,7 +2,7 @@
 //   node --test tools/requests-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ASSETS, MAX_PER_DAY, MAX_PER_RUN, MAX_TRIES, boxAround, covered, findTown, merge, parseMessages, parsePlace, plan, record, request, sound, townIndex } from './requests.mjs';
+import { MAX_AGE_DAYS, MAX_ASSETS, MAX_DUE, MAX_PER_DAY, MAX_PER_RUN, MAX_TRIES, boxAround, covered, due, findTown, merge, parseMessages, parsePlace, plan, record, request, sound, townIndex } from './requests.mjs';
 
 const line = (id, message, event = 'message') => JSON.stringify({ id, event, message: typeof message === 'string' ? message : JSON.stringify(message) });
 const empty = { seen: {}, builds: [] };
@@ -116,6 +116,13 @@ test('a town is found by any of its names, the country decides between namesakes
   assert.deepEqual(findTown('Frankfurt (Main)', rows), [50.11, 8.68]);
   assert.equal(findTown('Nowhereville', rows), null);
   assert.equal(findTown('!!', rows), null);
+});
+
+test('old regions are due, the oldest first and not all at once', () => {
+  const now = Date.parse('2027-02-01');
+  const aged = (id, days) => ({ id, osm_date: new Date(now - days * 86400e3).toISOString().slice(0, 10) });
+  assert.deepEqual(due([aged('fresh', MAX_AGE_DAYS), aged('old', MAX_AGE_DAYS + 1), aged('older', 90)], now), ['older', 'old']);
+  assert.equal(due(Array.from({ length: 40 }, (_, i) => aged(`r${i}`, 60)), now).length, MAX_DUE);
 });
 
 test('publishing keeps the other regions', () => {

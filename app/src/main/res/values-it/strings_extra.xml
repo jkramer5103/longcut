@@ -70,6 +70,8 @@
     <string name="update_err_install">Android non ha installato l\'aggiornamento.</string>
     <string name="settings_auto_update">Aggiorna automaticamente</string>
     <string name="settings_auto_update_hint">Controlla GitHub una volta al giorno e scarica le nuove versioni in Wi-Fi. L\'installazione parte con un tuo tocco.</string>
+    <string name="settings_auto_regions">Mantieni aggiornate le mappe</string>
+    <string name="settings_auto_regions_hint">Controlla GitHub una volta al giorno e scarica in Wi-Fi dati più recenti per le tue regioni, mai durante la guida.</string>
     <string name="ai_wish_stops">Tappe</string>
     <string name="ai_wish_remove_stop">Rimuovi %1$s</string>
     <string name="ai_waiting_s">In attesa della risposta, %1$d s</string>

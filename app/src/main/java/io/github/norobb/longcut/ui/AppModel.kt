@@ -223,6 +223,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         maps = mapFiles(getApplication(), r)
         regions = r
     }
+    /** The map must let go of the old files, whichever page is open. */
+    fun updateRegions() = getApplication<App>().run {
+        regionLoader.onChange = { reloadRegions() }
+        updateRegions()
+    }
 
     /** Der Ort, dessen Gebäude gerade auf der Karte gewählt wird. */
     var picking by mutableStateOf<Spot?>(null)

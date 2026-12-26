@@ -70,6 +70,8 @@
     <string name="update_err_install">O Android não instalou a atualização.</string>
     <string name="settings_auto_update">Atualizar automaticamente</string>
     <string name="settings_auto_update_hint">Consulta o GitHub uma vez por dia e transfere versões novas em Wi-Fi. A instalação espera pelo seu toque.</string>
+    <string name="settings_auto_regions">Manter os mapas atualizados</string>
+    <string name="settings_auto_regions_hint">Consulta o GitHub uma vez por dia e transfere em Wi-Fi dados mais recentes das suas regiões, nunca durante a orientação.</string>
     <string name="ai_wish_stops">Paragens</string>
     <string name="ai_wish_remove_stop">Remover %1$s</string>
     <string name="ai_waiting_s">A aguardar a resposta, %1$d s</string>

@@ -174,7 +174,7 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 - Say in your own words what you want and an AI provider of your choice turns it into a route with way points. Your key.
 - On a planned way, type or say how you would like to go it, "rather along the sea". Simple wishes like sea, woods, old town, views, quiet and shade work without a key.
 - Search in whole sentences, typos and all: "where can I eat fish in Dénia tonight". The AI only reads the sentence, the places come from your map and online search. Your key.
-- The app looks for its own updates and installs them on a tap.
+- The app looks for its own updates and installs them on a tap. Newer map data for your regions comes by itself on Wi-Fi. Every region is built anew about once a month.
 - Satellite view from public orthophoto services.
 - Photos from Wikimedia Commons and open reviews from Mangrove on place pages.
 - Trip links, and a navigator in the browser that opens them.
@@ -931,7 +931,7 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | Online search, when the region has nothing fitting, and for the AI search | on | [Photon](https://photon.komoot.io) | What you typed or the AI made of it, the app language, your position or the named town rounded to 0.1° |
 | Spanish house numbers, part of online search | on | [CartoCiudad](https://www.cartociudad.es) | What you typed, sometimes with the town |
 | Photos and reviews, when a place page opens | on | [Wikimedia Commons](https://commons.wikimedia.org), [Mangrove](https://mangrove.reviews) | The place's coordinates |
-| Update check, at most daily at start | on | GitHub | An ordinary request |
+| Update check for the app and for your regions, at most daily at start; downloads on Wi-Fi | on | GitHub | Ordinary requests, among them for the regions you have |
 | Trip link | when you share it | Whoever you send it to | The route, its name and the way of travelling, start and end cut off if you like. It sits behind the `#`, which browsers do not send to the server |
 | Report a problem | when you send it | [ntfy.sh](https://ntfy.sh), from where [a workflow](.github/workflows/reports.yml) makes a public issue within a few hours; or GitHub, in your browser | What you wrote, app version, phone model, Android version, regions, the crash report if attached. Public, also while it waits on ntfy.sh. Shown to you first |
 | Region list and downloads | on request | GitHub | An ordinary request |

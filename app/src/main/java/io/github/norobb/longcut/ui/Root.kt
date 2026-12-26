@@ -109,7 +109,10 @@ fun Root(m: AppModel) {
 
     AskLocation(m)
     TripDialogs(m)
-    LaunchedEffect(Unit) { m.updater.check(manual = false, m.settings) }
+    LaunchedEffect(Unit) {
+        m.updater.check(manual = false, m.settings)
+        m.updateRegions()
+    }
     // The settings page shows the dialog itself; two would lie on top of each other.
     if (mode == Mode.BROWSE && m.pages.last() != Page.Settings) UpdateDialog(m.updater)
 

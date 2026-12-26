@@ -1,5 +1,6 @@
 # Builds regions and adds them to the release "regions" (docs/CATALOG.md).
 #   by hand:     `ids` of packer/regions.json, or `place` as "lat,lon" or a town
+#   every day:   `ids` "old": regions with data older than 30 days
 #   by itself:   requests from the app and the website, waiting on ntfy.sh for 12 hours. Everything in them is
 #                written by strangers: tools/requests.mjs passes on numbers only.
 name: Regions
@@ -7,11 +8,12 @@ on:
   workflow_dispatch:
     inputs:
       ids:
-        description: Region ids from packer/regions.json, separated by spaces
+        description: Region ids separated by spaces, or "old" for those with old data
       place:
         description: '… or a new region around "lat,lon" or a town'
   schedule:
     - cron: "3-59/10 * * * *"
+    - cron: "41 4 * * *"
 
 permissions:
   contents: read
@@ -38,7 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          IDS: ${{ inputs.ids }}
+          IDS: ${{ github.event.schedule == '41 4 * * *' && 'old' || inputs.ids }}
           PLACE: ${{ inputs.place }}
         run: node tools/requests.mjs collect
 
@@ -76,9 +78,10 @@ jobs:
           cargo build --release --locked -p longcut-packer
           export LONGCUT_BIN=$PWD/target/release
           id=$(jq -r .id <<<"$ITEM")
-          if [ "$id" = _new ]; then
+          # Not in packer/regions.json: a request, or one built earlier with the name it got then.
+          if jq -e '.def or .id == "_new"' <<<"$ITEM" >/dev/null; then
             export LONGCUT_REGIONS=$RUNNER_TEMP/request.json
-            jq '{_new: {bbox}}' <<<"$ITEM" >"$LONGCUT_REGIONS"
+            jq '{(.id): (.def // {bbox})}' <<<"$ITEM" >"$LONGCUT_REGIONS"
           fi
           tools/region.sh "$id" "$RUNNER_TEMP/out"
           dir=$(echo "$RUNNER_TEMP"/out/*)

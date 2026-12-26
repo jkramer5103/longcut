@@ -45,7 +45,7 @@ The IPA is **unsigned**; iOS does not run it as it is. These limits are Apple's 
 
 ## Missing compared with Android
 - Rerouting when you leave the way (it is only said and shown)
-- Resuming a download, downloads in the background, importing a `.longcut` file, asking for a new region
+- Resuming a download, downloads in the background, updating regions by itself, importing a `.longcut` file, asking for a new region
 - Via points, choosing a start other than your position, places around you and their pages
 - Own turn arrows (SF Symbols for now), highlights and their blazes, swinging plates, buildings in 3D
 - Miles and feet; the other eight languages

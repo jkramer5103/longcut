@@ -25,6 +25,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -185,6 +186,53 @@ class RegionsTest {
         Thread.sleep(200)
         assertEquals(emptyList<String>(), root.list()!!.toList())
         assertEquals(Catalog.IDLE, loader.catalog)
+    }
+
+    private fun eventually(what: () -> Boolean) {
+        val end = System.nanoTime() + 5_000_000_000
+        while (!what()) { assertTrue("in time", System.nanoTime() < end); Thread.sleep(5) }
+    }
+
+    @Test fun installedRegionsUpdateThemselvesOnceADay() {
+        val stamp = File(tmp.root, "checked")
+        val loader = RegionLoader(root, url, Dispatchers.Unconfined) {}
+        fun date() = parseInfo(File(root, "denia/region.json").readBytes()).osmDate
+        // Nothing installed: nothing is asked or loaded.
+        publish(graph)
+        loader.autoUpdate(stamp) { false }
+        Thread.sleep(200)
+        assertEquals(Catalog.IDLE, loader.catalog)
+        assertEquals(emptyList<String>(), root.list()!!.toList())
+
+        download(url, "denia", root)
+        publish(graphFile(300_000, { 3 }), "2026-12-24")
+        loader.autoUpdate(stamp) { true }
+        Thread.sleep(200)
+        assertEquals("2026-12-01", date())
+
+        // Leaving the Wi-Fi halfway stops it without a fault, and the day does not count.
+        var held = false
+        gate = CountDownLatch(1)
+        ranges.clear()
+        loader.autoUpdate(stamp) { held }
+        eventually { ranges.isNotEmpty() }
+        held = true
+        gate!!.countDown()
+        eventually { loader.loads["denia"]?.running == false }
+        Thread.sleep(200)
+        assertNull(loader.loads["denia"]!!.error)
+        assertEquals("2026-12-01", date())
+        assertFalse(stamp.exists())
+
+        loader.autoUpdate(stamp) { false }
+        eventually { stamp.exists() }
+        assertEquals("2026-12-24", date())
+        assertTrue(loader.loads.isEmpty())
+
+        publish(graph, "2026-12-25")
+        loader.autoUpdate(stamp) { false }
+        Thread.sleep(200)
+        assertEquals("2026-12-24", date())
     }
 
     private fun zip(vararg files: Pair<String, ByteArray>) = ByteArrayOutputStream().also { out ->

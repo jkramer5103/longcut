@@ -70,6 +70,8 @@
     <string name="update_err_install">Android n\'a pas installé la mise à jour.</string>
     <string name="settings_auto_update">Mettre à jour automatiquement</string>
     <string name="settings_auto_update_hint">Interroge GitHub une fois par jour et télécharge les nouvelles versions en Wi-Fi. L\'installation attend votre accord.</string>
+    <string name="settings_auto_regions">Garder les cartes à jour</string>
+    <string name="settings_auto_regions_hint">Interroge GitHub une fois par jour et télécharge en Wi-Fi des données plus récentes pour vos régions, jamais pendant le guidage.</string>
     <string name="ai_wish_stops">Étapes</string>
     <string name="ai_wish_remove_stop">Retirer %1$s</string>
     <string name="ai_waiting_s">En attente de la réponse, %1$d s</string>

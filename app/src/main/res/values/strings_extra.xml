@@ -70,6 +70,8 @@
     <string name="update_err_install">Android did not install the update.</string>
     <string name="settings_auto_update">Update automatically</string>
     <string name="settings_auto_update_hint">Asks GitHub once a day and downloads new versions on Wi-Fi. Installing needs your tap.</string>
+    <string name="settings_auto_regions">Keep maps up to date</string>
+    <string name="settings_auto_regions_hint">Asks GitHub once a day and downloads newer data for your regions on Wi-Fi, never during guidance.</string>
     <string name="ai_wish_stops">Stops</string>
     <string name="ai_wish_remove_stop">Remove %1$s</string>
     <string name="ai_waiting_s">Waiting for the answer, %1$d s</string>

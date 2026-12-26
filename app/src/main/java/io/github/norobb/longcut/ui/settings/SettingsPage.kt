@@ -193,6 +193,9 @@ fun SettingsContent(
         if (!BuildConfig.PLAY) item {
             SwitchRow(stringResource(R.string.settings_auto_update), settings.autoUpdate, { v -> onChange { it.copy(autoUpdate = v) } }, line, stringResource(R.string.settings_auto_update_hint))
         }
+        item {
+            SwitchRow(stringResource(R.string.settings_auto_regions), settings.autoRegions, { v -> onChange { it.copy(autoRegions = v) } }, line, stringResource(R.string.settings_auto_regions_hint))
+        }
 
         header { stringResource(R.string.settings_guidance) }
         item {

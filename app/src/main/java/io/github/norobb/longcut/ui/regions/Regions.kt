@@ -132,8 +132,7 @@ fun regionRows(
             date = have?.osmDate ?: offer?.osmDate.orEmpty(),
             size = if (have != null) sizeOf(id) else offer?.size ?: load?.total ?: 0,
             installed = have != null,
-            newer = have != null && offer != null && !offer.tooNew &&
-                (offer.osmDate > have.osmDate || offer.osmDate == have.osmDate && changed(offer)),
+            newer = have != null && offer?.newerThan(have.osmDate, changed) == true,
             needsApp = offer?.tooNew == true && (have == null || offer.osmDate > have.osmDate),
             load = load,
             here = at != null && box != null && at[0] in box[0]..box[2] && at[1] in box[1]..box[3],

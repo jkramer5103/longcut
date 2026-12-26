@@ -70,6 +70,8 @@
     <string name="update_err_install">Android hat das Update nicht installiert.</string>
     <string name="settings_auto_update">Automatisch aktualisieren</string>
     <string name="settings_auto_update_hint">Fragt einmal am Tag bei GitHub und lädt neue Versionen im WLAN. Installiert wird erst auf deinen Tipp.</string>
+    <string name="settings_auto_regions">Karten aktuell halten</string>
+    <string name="settings_auto_regions_hint">Fragt einmal am Tag bei GitHub und lädt neuere Daten für deine Regionen im WLAN, nie während einer Führung.</string>
     <string name="ai_wish_stops">Zwischenziele</string>
     <string name="ai_wish_remove_stop">%1$s entfernen</string>
     <string name="ai_waiting_s">Warte auf die Antwort, %1$d s</string>
