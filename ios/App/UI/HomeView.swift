@@ -1,4 +1,5 @@
-// Map screen: search on top, below it destination, profile and the route plates.
+// The controls over the map while nothing is planned, the twin of ui/home/HomeContent.kt and HomeOverlay.kt:
+// search and saved places on top, locate, round trips and the toolbar below.
 import SwiftUI
 
 extension Profile {
@@ -11,217 +12,204 @@ extension Profile {
     }
 }
 
+private let roundMinutes = [30, 60, 90]
+
 struct HomeView: View {
     @Bindable var model: AppModel
     let height: CGFloat
-    let regions: () -> Void
-    @State var platesHeight: CGFloat = 0
-    @FocusState var typing: Bool
+    @State private var menuOpen = false
+    @State private var dismissed: Set<Notice> = [.longPress]  // no long press on this map yet
+    @State private var bottomHeight: CGFloat = 0
+    @Environment(\.openURL) var openURL
 
     var body: some View {
-        VStack(spacing: 8) {
-            searchBar
-            if !model.query.isEmpty {
-                results
-                Spacer(minLength: 0)
-            } else {
-                Spacer(minLength: 0)
-                HStack {
-                    Spacer()
-                    MapButton(icon: "ic_locate", label: "home_locate") { model.locate() }
-                }
-                panel
+        ZStack(alignment: .top) {
+            if menuOpen {
+                Color.clear.contentShape(Rectangle()).onTapGesture { menuOpen = false }
             }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .task(id: model.query) { await model.search() }
-    }
-
-    private var searchBar: some View {
-        HStack(spacing: 8) {
-            HStack {
-                TextField(text("search_hint"), text: $model.query)
-                    .park()
-                    .focused($typing)
-                    .autocorrectionDisabled()
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("search")
-                if !model.query.isEmpty {
-                    IconTap(icon: "ic_close", label: "search_clear") { model.query = "" }
+            VStack(spacing: 8) {
+                // Always in this place, or the field would lose the keyboard at the first letter.
+                SearchBox(model: model)
+                if model.query.isEmpty {
+                    FitScroll(most: max(80, height - bottomHeight - 100)) { top }
+                    Spacer(minLength: 0)
+                    bottom.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
+                } else {
+                    Spacer(minLength: 0)
                 }
             }
-            .foregroundStyle(Sign.ink.color)
-            .padding(.leading, 14)
-            .frame(minHeight: 48)
-            .background {
-                RoundedRectangle(cornerRadius: 12).fill(Sign.sheet.color).hardShadow()
-            }
-            MapButton(icon: "ic_map", label: "home_regions", action: regions)
-                .accessibilityIdentifier("regions")
+            .frame(maxWidth: 600)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
         }
     }
 
-    @ViewBuilder private var results: some View {
-        if model.metas.isEmpty {
-            note("search_no_region")
-        } else if model.searched && model.hits.isEmpty {
-            note("search_none")
-        } else if !model.hits.isEmpty {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(model.hits.enumerated()), id: \.offset) { _, hit in
-                        Button {
-                            typing = false
-                            model.go(to: hit)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(hit.name).park(.headline, 700)
-                                let sub = [hit.area, hit.distM.map(distance) ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
-                                if !sub.isEmpty { Text(sub).park(.subheadline).foregroundStyle(Sign.post.color) }
-                            }
-                            .foregroundStyle(Sign.ink.color)
-                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 6)
-                            .contentShape(Rectangle())
-                        }
-                        .accessibilityIdentifier("hit")
-                        Divider()
-                    }
-                }
-            }
-            .scrollDismissesKeyboard(.immediately)
-            .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
-        }
-    }
-
-    private func note(_ key: String) -> some View {
-        Text(text(key))
-            .park()
-            .foregroundStyle(Sign.ink.color)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(14)
-            .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
-    }
-
-    private var panel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if model.metas.isEmpty {
-                Text(text("search_no_region")).park()
-                Button(action: regions) {
-                    Plate { Text(text("home_regions_show")).park(.title3, 750) }
-                }
-                .buttonStyle(PlateStyle())
-            } else {
-                if let to = model.destination {
-                    heading(to.name)
-                } else if model.roundMinutes != nil {
-                    heading(text("kind_round"))
-                }
-                profiles
-                if let problem = model.problem {
-                    Text(text(problem)).park().foregroundStyle(Sign.rowan.color)
-                }
-                if model.busy {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 56)
-                } else if !model.routes.isEmpty {
-                    // As high as the plates, scrolling only if they do not fit (large text).
-                    ScrollView {
-                        plates.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { platesHeight = $0 }
-                    }
-                    .scrollBounceBehavior(.basedOnSize)
-                    .frame(height: min(platesHeight, height * 0.45))
-                    Button { model.startGuide() } label: {
-                        Plate { Text(text(model.profile.go)).park(.title3, 750) }
-                    }
-                    .buttonStyle(PlateStyle())
-                    .accessibilityIdentifier("start")
-                } else if model.destination == nil {
-                    rounds
-                }
-            }
-        }
-        .foregroundStyle(Sign.ink.color)
-        .padding(14)
-        .frame(maxWidth: 520)
-        .background(Sign.ground.color, in: RoundedRectangle(cornerRadius: 20))
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.panelHeight = $0 }
-    }
-
-    private func heading(_ title: String) -> some View {
-        HStack {
-            Text(title).park(.title3, 750).lineLimit(2)
-            Spacer()
-            IconTap(icon: "ic_close", label: "close") { model.clear() }
-                .accessibilityIdentifier("clear")
-        }
-    }
-
-    private var profiles: some View {
-        let options = Profile.allCases.map { Option(value: $0, label: text($0.label), icon: $0.icon) }
-        return BoardPicker(options: options, selected: model.profile, iconsOnly: true) { model.profile = $0 }
-    }
-
-    private var rounds: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(text("home_round")).park(.headline, 600)
-            HStack(spacing: 8) {
-                ForEach([20, 30, 45, 60], id: \.self) { min in
-                    Button { model.round(minutes: min) } label: {
-                        Text(text("route_minutes_option", min))
-                            .park(.body, 700)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.6)
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                            .background(Sign.sheetHigh.color, in: RoundedRectangle(cornerRadius: 12))
-                    }
-                    .accessibilityIdentifier("round.\(min)")
-                }
-            }
-        }
-    }
-
-    private var plates: some View {
-        PostColumn {
-            ForEach(Array(model.routes.enumerated()), id: \.offset) { i, route in
-                let on = i == model.selected
-                Button { model.select(i) } label: {
-                    KindPlate(kind: route.kind, on: on) { RouteLines(route: route, warnings: on) }
-                }
-                .buttonStyle(PlateStyle())
-                .swingIn(i)
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("route.\(route.kind.rawValue)")
-            }
+    private var top: some View {
+        VStack(spacing: 12) {
+            spotRow
+            noticeBar
         }
         .padding(.bottom, 2)
     }
-}
 
-/// What a plate says about a route: time first, then the reasons from the route data.
-private struct RouteLines: View {
-    let route: Route
-    let warnings: Bool
+    // MARK: Saved places
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            // Side by side, or stacked when the text is large: the time never breaks.
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) { time; kind }
-                VStack(alignment: .leading, spacing: 0) { time; kind }
-            }
-            Text("\(distance(route.lenM))  ↑ \(height(route.upM))").park(.subheadline)
-            let why = route.why.prefix(2).map { text("route_why_\($0.k)", distance($0.m)) }.joined(separator: " · ")
-            if !why.isEmpty { Text(why).park(.subheadline, 600) }
-            if warnings {
-                ForEach(route.warn, id: \.self) { Text(text("route_warn_\($0.rawValue)")).park(.footnote) }
-            }
+    private var places: [(icon: String, name: String, hit: Hit)] {
+        var all: [(icon: String, name: String, hit: Hit)] = []
+        for spot in Spot.allCases {
+            if let hit = model.store.spots[spot] { all.append((icon: "ic_\(spot.rawValue)", name: text("spot_\(spot.rawValue)"), hit: hit)) }
         }
-        .multilineTextAlignment(.leading)
-        .fixedSize(horizontal: false, vertical: true)
+        all += model.store.favourites.map { (icon: "ic_place", name: $0.name, hit: $0) }
+        return all
     }
 
-    private var time: some View { Text(minutes(route.durS)).park(.title2, 800).monospacedDigit().lineLimit(1) }
-    private var kind: some View { Text(text(route.kind.label)).park(.headline, 600) }
+    @ViewBuilder private var spotRow: some View {
+        if !places.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Array(places.enumerated()), id: \.offset) { _, place in
+                        PlainButton(action: { model.goTo(place.hit) }) {
+                            Icon(place.icon, 22)
+                            Text(place.name)
+                        }
+                        .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Notice
+
+    private var found: Access {
+        let l = model.location
+        return access(fine: l.precise, coarse: l.allowed, blocked: l.status == .denied || l.status == .restricted,
+                      enabled: true, hasFix: l.last != nil)
+    }
+
+    @ViewBuilder private var noticeBar: some View {
+        if let n = notice(found, model.location.fix, model.metas, dismissed) {
+            if n == .searching {
+                HStack(spacing: 12) {
+                    Waiting()
+                    Text(text("home_searching")).park(.headline, 600)
+                }
+                .padding(14)
+                .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 14))
+            } else {
+                note(n)
+            }
+        }
+    }
+
+    private func words(_ n: Notice) -> (text: String, action: String?) {
+        switch n {
+        case .noRegion: (text("home_no_region"), "home_load_region")
+        case .ask: (text("home_ask"), "home_allow")
+        case .blocked: (text("home_blocked"), "home_app_settings")
+        case .approximate: (text("home_approximate"), "home_allow_precise")
+        case .off: (text("home_off"), "home_turn_on")
+        case .searching: (text("home_searching"), nil)
+        case .outside: (text("home_outside"), "home_regions_show")
+        case .inaccurate: (text("home_inaccurate", distance(model.location.fix?.acc ?? 0)), nil)
+        case .longPress: (text("home_long_press"), nil)
+        }
+    }
+
+    private func act(_ n: Notice) {
+        switch n {
+        case .noRegion, .outside: model.open(.regions)
+        case .blocked, .off:
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        default: model.locate()
+        }
+    }
+
+    private func note(_ n: Notice) -> some View {
+        let said = words(n)
+        return HStack(alignment: .top, spacing: 4) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(said.text).park()
+                if let action = said.action {
+                    PlainButton(filled: true, action: { act(n) }) { Text(text(action)) }
+                }
+            }
+            .padding(.top, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Without a region nothing works, this hint stays.
+            if n != .noRegion {
+                IconTap(icon: "ic_close", label: "close") { dismissed.insert(n) }
+            }
+        }
+        .foregroundStyle(Sign.ink.color)
+        .padding(.leading, 16)
+        .padding(.trailing, 4)
+        .padding(.bottom, 12)
+        .background {
+            RoundedRectangle(cornerRadius: 14).fill(Sign.sheet.color).hardShadow()
+        }
+    }
+
+    // MARK: Bottom
+
+    private var bottom: some View {
+        VStack(alignment: .trailing, spacing: 12) {
+            HStack(alignment: .bottom, spacing: 12) {
+                if !menuOpen {
+                    MapButton(icon: "ic_locate", label: "home_locate", tint: found == .found ? Sign.ink : Sign.post) { model.locate() }
+                }
+                if !model.metas.isEmpty { roundMenu }
+            }
+            toolBoard.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.mapInset = MapInset(bottom: $0 + 8) }
+        }
+    }
+
+    /// "Just head out": opened, the durations hang on the post as plates.
+    private var roundMenu: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            if menuOpen {
+                FitScroll(most: max(120, height - 220)) {
+                    PostColumn {
+                        ForEach(Array(roundMinutes.enumerated()), id: \.offset) { i, min in
+                            Button { round(min) } label: {
+                                Plate {
+                                    Icon("ic_clock")
+                                    Text(text("home_minutes", min)).park(.title3, 750)
+                                }
+                            }
+                            .buttonStyle(PlateStyle())
+                            .swingIn(i)
+                            .accessibilityIdentifier("round.\(min)")
+                        }
+                    }
+                }
+                .frame(maxWidth: 280)
+            }
+            PlainButton(filled: true, action: { menuOpen.toggle() }) {
+                Icon(menuOpen ? "ic_close" : "ic_loop", 26)
+                Text(text("home_round"))
+            }
+            .accessibilityValue(text(menuOpen ? "home_menu_open" : "home_menu_closed"))
+            .accessibilityIdentifier("round.menu")
+        }
+    }
+
+    private func round(_ min: Int) {
+        menuOpen = false
+        // Without a position there would only be "no position"; rather offer the way to it.
+        if found == .found || found == .searching { model.roundTrip(min) } else { model.locate() }
+    }
+
+    private var toolBoard: some View {
+        let options = Profile.allCases.map { Option(value: $0, label: text($0.label), icon: $0.icon) }
+        return HStack(spacing: 6) {
+            BoardPicker(options: options, selected: model.profile, iconsOnly: true) { model.profile = $0 }
+            IconTap(icon: "ic_map", label: "home_regions") { model.open(.regions) }
+                .accessibilityIdentifier("regions")
+        }
+        .padding(6)
+        .background {
+            RoundedRectangle(cornerRadius: 14).fill(Sign.sheet.color).hardShadow()
+        }
+    }
 }

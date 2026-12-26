@@ -51,6 +51,14 @@ final class WalkTests: XCTestCase {
         sleep(6)
         shot(app, "\(tag)-5-routes")
 
+        // Scenery along the way and climb, in the sheet pulled up.
+        app.buttons["sheet.handle"].tap()
+        let climb = app.descendants(matching: .any)["climb"].firstMatch
+        let sheet = app.scrollViews["plan.scroll"]
+        for _ in 0..<5 where !climb.isHittable { sheet.swipeUp() }
+        sleep(1)
+        shot(app, "\(tag)-5b-details")
+
         app.buttons["start"].tap()
         let turn = app.descendants(matching: .any)["turnPlate"].firstMatch
         XCTAssert(turn.waitForExistence(timeout: 20), "guidance did not start")
@@ -68,14 +76,17 @@ final class WalkTests: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
         app.launchEnvironment["LONGCUT_RESET"] = nil
         app.launch()
-        XCTAssert(app.buttons["round.30"].waitForExistence(timeout: 60))
+        let rounds = app.buttons["round.menu"]
+        XCTAssert(rounds.waitForExistence(timeout: 60))
         sleep(3)
+        rounds.tap()
         app.buttons["round.30"].tap()
         XCTAssert(app.buttons["route.round"].firstMatch.waitForExistence(timeout: 60), "no round trip")
         sleep(6)
         shot(app, "\(tag)-7-round-large-text")
 
         // Delete the region again: the app is as new.
+        app.buttons["clear"].tap()
         app.buttons["regions"].tap()
         app.buttons["delete.new-york"].tap()
         let word = language == "de" ? "Löschen" : "Delete"
@@ -83,7 +94,7 @@ final class WalkTests: XCTestCase {
         XCTAssert(app.descendants(matching: .any)["installed.new-york"].waitForNonExistence(timeout: 20), "region not deleted")
         app.buttons["close"].tap()
         // The core has let go of it: no round trip is offered any more.
-        XCTAssert(app.buttons["round.30"].waitForNonExistence(timeout: 20), "the core still holds the region")
+        XCTAssert(app.buttons["round.menu"].waitForNonExistence(timeout: 20), "the core still holds the region")
         sleep(3)
         shot(app, "\(tag)-8-deleted-large-text")
     }

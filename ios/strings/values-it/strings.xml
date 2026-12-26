@@ -7,4 +7,5 @@
     <string name="region_stop">Interrompi il download</string>
     <string name="welcome_location_denied">Non consentita. Scegli tu la partenza, o consentila dopo nelle impostazioni dell’iPhone. La guida richiede la posizione precisa.</string>
     <string name="welcome_notify_denied">Non consentite. Le svolte si vedono solo con l’app aperta. Puoi cambiarlo nelle impostazioni dell’iPhone.</string>
+    <string name="location_precise_why">La guida ha bisogno della tua posizione esatta per indicare in tempo la prossima svolta.</string>
 </resources>

@@ -7,4 +7,5 @@
     <string name="region_stop">Atura la baixada</string>
     <string name="welcome_location_denied">No permesa. Tria tu la sortida o permet-la després a la configuració de l’iPhone. El guiatge necessita ubicació precisa.</string>
     <string name="welcome_notify_denied">No permeses. Només veuràs els girs amb l’app oberta. Ho pots canviar a la configuració de l’iPhone.</string>
+    <string name="location_precise_why">El guiatge necessita la teva ubicació precisa per avisar del gir següent a temps.</string>
 </resources>

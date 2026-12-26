@@ -7,4 +7,5 @@
     <string name="region_stop">Zatrzymaj pobieranie</string>
     <string name="welcome_location_denied">Bez zgody. Wybierz start samodzielnie albo zezwól później w ustawieniach iPhone’a. Prowadzenie wymaga dokładnej lokalizacji.</string>
     <string name="welcome_notify_denied">Bez zgody. Skręty zobaczysz tylko przy otwartej aplikacji. Zmienisz to w ustawieniach iPhone’a.</string>
+    <string name="location_precise_why">Prowadzenie potrzebuje twojej dokładnej lokalizacji, aby na czas zapowiedzieć następny skręt.</string>
 </resources>

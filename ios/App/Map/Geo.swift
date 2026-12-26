@@ -1,0 +1,129 @@
+// Geometry on routes and the GeoJSON the map reads, the twin of map/Geo.kt.
+import Foundation
+
+/// Metres; for the short distances on a route the flat approximation is enough.
+func meters(_ a: LatLon, _ b: LatLon) -> Double {
+    hypot(a[0] - b[0], (a[1] - b[1]) * cos((a[0] + b[0]) / 2 * .pi / 180)) * 111_195
+}
+
+/// Running metres per point of the line.
+func running(_ line: [LatLon]) -> [Double] {
+    var at = [Double](repeating: 0, count: line.count)
+    for i in line.indices.dropFirst() { at[i] = at[i - 1] + meters(line[i - 1], line[i]) }
+    return at
+}
+
+/// Needs a line of two points or more.
+func pointAt(_ line: [LatLon], _ at: [Double], _ m: Double) -> LatLon {
+    let i = min(max(at.lastIndex { $0 <= m } ?? -1, 0), line.count - 2)
+    let len = at[i + 1] - at[i]
+    let t = len > 0 ? min(max((m - at[i]) / len, 0), 1) : 0
+    return [line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t]
+}
+
+/// A point on a line: `m` metres from its start, `off` metres away from what was asked.
+struct Near: Equatable {
+    let m: Double
+    let off: Double
+    let at: LatLon
+}
+
+/// The point of `line` nearest to `p` between `from` and `to` metres; between the points too, shared lines are sparse.
+func nearest(_ line: [LatLon], _ p: LatLon, from: Double = 0, to: Double = .greatestFiniteMagnitude) -> Near? {
+    if line.count < 2 { return line.first.map { Near(m: 0, off: meters(p, $0), at: $0) } }
+    let at = running(line)
+    let lo = min(max(from, 0), at[at.count - 1])
+    let hi = min(max(to, lo), at[at.count - 1])
+    let k = cos(p[0] * .pi / 180)
+    var best: Near? = nil
+    for i in 1..<line.count {
+        if at[i] < lo || at[i - 1] > hi { continue }
+        let ax = (line[i - 1][1] - p[1]) * k
+        let ay = line[i - 1][0] - p[0]
+        let dx = (line[i][1] - line[i - 1][1]) * k
+        let dy = line[i][0] - line[i - 1][0]
+        let sq = dx * dx + dy * dy
+        let f = sq > 0 ? min(max(-(ax * dx + ay * dy) / sq, 0), 1) : 0
+        let m = min(max(at[i - 1] + f * (at[i] - at[i - 1]), lo), hi)
+        let q = pointAt(line, at, m)
+        let off = meters(p, q)
+        if best == nil || off < best!.off { best = Near(m: m, off: off, at: q) }
+    }
+    return best
+}
+
+/// The piece between two metre marks.
+func cut(_ line: [LatLon], _ at: [Double], _ from: Double, _ to: Double) -> [LatLon] {
+    if line.count < 2 || to <= from { return [] }
+    let between = line.indices.filter { at[$0] > from && at[$0] < to }.map { line[$0] }
+    return [pointAt(line, at, from)] + between + [pointAt(line, at, to)]
+}
+
+/// A route on the map. `from`/`to` in metres: before it is walked already, after it not drawn yet.
+struct MapRoute: Equatable {
+    var route: Route
+    var selected: Bool
+    var from: Double = 0
+    var to: Double = .greatestFiniteMagnitude
+    var push = false
+}
+
+/// The stretches that have to be pushed, each as its own line.
+func pushLines(_ route: Route) -> [[LatLon]] {
+    route.segs.indices.compactMap { n -> [LatLon]? in
+        let s = route.segs[n]
+        let end = n + 1 < route.segs.count ? route.segs[n + 1].i : route.line.count - 1
+        guard s.push, s.i >= 0, s.i <= end, end < route.line.count else { return nil }
+        return Array(route.line[s.i...end])
+    }
+}
+
+private func geoFeature(_ type: String, _ coordinates: Any, _ properties: [String: Any]) -> [String: Any] {
+    ["type": "Feature", "properties": properties, "geometry": ["type": type, "coordinates": coordinates]]
+}
+
+private func lineFeature(_ line: [LatLon], _ properties: [String: Any]) -> [String: Any]? {
+    line.count < 2 ? nil : geoFeature("LineString", line.map { [$0[1], $0[0]] }, properties)
+}
+
+private func collection(_ features: [[String: Any]]) -> Data {
+    (try? JSONSerialization.data(withJSONObject: ["type": "FeatureCollection", "features": features] as [String: Any])) ?? Data()
+}
+
+/// The routes as the style reads them: the others as thin lines, the chosen one by section.
+func routesJson(_ routes: [MapRoute]) -> Data {
+    var features: [[String: Any]] = []
+    // The chosen one last, so that it lies on top.
+    for r in routes.filter({ !$0.selected }) + routes.filter({ $0.selected }) {
+        let line = r.route.line
+        if line.count < 2 { continue }
+        let at = running(line)
+        let end = min(at[at.count - 1], r.to)
+        if !r.selected {
+            if let f = lineFeature(cut(line, at, 0, end), ["role": "other"]) { features.append(f) }
+            continue
+        }
+        for (n, s) in r.route.segs.enumerated() {
+            let next = n + 1 < r.route.segs.count ? r.route.segs[n + 1].i : line.count - 1
+            guard s.i >= 0, s.i < line.count, next >= 0, next < line.count else { continue }
+            let a = max(at[s.i], r.from)
+            let b = min(at[next], end)
+            if let f = lineFeature(cut(line, at, a, b), ["role": "main", "b": s.beauty]) { features.append(f) }
+        }
+        if r.from > 0, let f = lineFeature(cut(line, at, 0, r.from), ["role": "done"]) { features.append(f) }
+        if r.push { features += pushLines(r.route).compactMap { lineFeature($0, ["role": "push"]) } }
+    }
+    return collection(features)
+}
+
+/// `pin` stands with its tip on the point, `poi` lies centred and carries a name.
+struct Mark: Equatable {
+    var at: LatLon
+    var icon: String
+    var name = ""
+    var pin = false
+}
+
+func marksJson(_ marks: [Mark]) -> Data {
+    collection(marks.map { geoFeature("Point", [$0.at[1], $0.at[0]], ["role": $0.pin ? "pin" : "poi", "icon": $0.icon, "name": $0.name]) })
+}

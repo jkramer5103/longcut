@@ -2,12 +2,13 @@
 import SwiftUI
 
 /// What the controls over the map are for.
-private enum Mode { case browse, guide }
+private enum Mode { case browse, plan, guide }
 
 struct RootView: View {
     @Bindable var model: AppModel
+    @Environment(\.openURL) var openURL
 
-    private var mode: Mode { model.guide == nil ? .browse : .guide }
+    private var mode: Mode { model.guide != nil ? .guide : model.plan != nil ? .plan : .browse }
 
     var body: some View {
         NavigationStack(path: $model.path) {
@@ -21,14 +22,26 @@ struct RootView: View {
         }
         // The first fix.
         .onChange(of: model.location.last != nil) { model.home() }
+        .alert(text("guide_needs_location"), isPresented: asking) {
+            Button(text("home_app_settings")) {
+                model.locationAsk = .none
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            Button(text("cancel"), role: .cancel) { model.locationAsk = .none }
+        }
+    }
+
+    private var asking: Binding<Bool> {
+        Binding(get: { model.locationAsk == .denied }, set: { if !$0 { model.locationAsk = .none } })
     }
 
     private var home: some View {
         GeometryReader { screen in
             ZStack {
-                MapView(regions: model.mapFiles, routes: model.drawn, camera: model.camera,
+                MapView(regions: model.mapFiles, routes: model.mapRoutes, marks: model.mapMarks,
+                        reveal: model.plan?.status == .ready, camera: model.camera,
                         following: model.guide != nil, showsUser: model.location.allowed && !model.mapFiles.isEmpty,
-                        inset: model.panelHeight)
+                        inset: model.mapInset)
                     .ignoresSafeArea()
                 controls(height: screen.size.height)
             }
@@ -38,10 +51,12 @@ struct RootView: View {
     @ViewBuilder private func controls(height: CGFloat) -> some View {
         switch mode {
         case .browse:
-            HomeView(model: model, height: height) { model.open(.regions) }
+            HomeView(model: model, height: height)
+        case .plan:
+            if let plan = model.plan { PlanView(model: model, plan: plan) }
         case .guide:
             if let guide = model.guide {
-                GuideView(guide: guide, panelHeight: $model.panelHeight) { model.stopGuide() }
+                GuideView(guide: guide, panelHeight: $model.mapInset.bottom) { model.stopGuide() }
             }
         }
     }

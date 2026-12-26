@@ -5,10 +5,17 @@ import Observation
 final class Location: NSObject, CLLocationManagerDelegate {
     private(set) var last: CLLocation?
     private(set) var status: CLAuthorizationStatus = .notDetermined
+    /// Only the approximate position is allowed.
+    private(set) var reduced = false
     var onFix: ((CLLocation) -> Void)?
     private let manager = CLLocationManager()
 
     var allowed: Bool { status == .authorizedWhenInUse || status == .authorizedAlways }
+    /// Allowed, and to the metre.
+    var precise: Bool { allowed && !reduced }
+    var fix: Fix? {
+        last.map { Fix(at: [$0.coordinate.latitude, $0.coordinate.longitude], acc: max($0.horizontalAccuracy, 0), t: Int($0.timestamp.timeIntervalSince1970 * 1000)) }
+    }
     var at: LatLon? { last.map { [$0.coordinate.latitude, $0.coordinate.longitude] } }
 
     override init() {
@@ -16,11 +23,51 @@ final class Location: NSObject, CLLocationManagerDelegate {
         manager.delegate = self
         manager.desiredAccuracy = kCLLocationAccuracyNearestTenMeters
         status = manager.authorizationStatus
+        reduced = manager.accuracyAuthorization == .reducedAccuracy
     }
 
     func start() {
         manager.requestWhenInUseAuthorization()
         manager.startUpdatingLocation()
+    }
+
+    /// Asks for what is missing: first the permission, then the precise position for this use.
+    /// False if one still has no precise position afterwards.
+    func askPrecise() async -> Bool {
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+            while manager.authorizationStatus == .notDetermined {
+                do { try await Task.sleep(for: .milliseconds(200)) } catch { return false }
+            }
+        }
+        status = manager.authorizationStatus
+        guard allowed else { return false }
+        if manager.accuracyAuthorization == .reducedAccuracy {
+            await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+                // The key of NSLocationTemporaryUsageDescriptionDictionary.
+                manager.requestTemporaryFullAccuracyAuthorization(withPurposeKey: "Guidance") { _ in done.resume() }
+            }
+        }
+        reduced = manager.accuracyAuthorization == .reducedAccuracy
+        if precise { manager.startUpdatingLocation() }
+        return precise
+    }
+
+    /// A position of the last two minutes, else the next one within 12 seconds.
+    func position() async -> LatLon? {
+        if reduced { _ = await askPrecise() }
+        if status == .denied || status == .restricted || reduced { return nil }
+        if let last, -last.timestamp.timeIntervalSinceNow < 120 { return at }
+        let since = Date()
+        // Standing still, no new fix comes by itself.
+        manager.stopUpdatingLocation()
+        manager.startUpdatingLocation()
+        for _ in 0..<48 {
+            do { try await Task.sleep(for: .milliseconds(250)) } catch { return nil }
+            if reduced { return nil }
+            if let last, last.timestamp > since.addingTimeInterval(-10) { return at }
+        }
+        return nil
     }
 
     /// Guidance goes on with the screen off; "while using" is enough for that.
@@ -43,8 +90,10 @@ final class Location: NSObject, CLLocationManagerDelegate {
 
     nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         let now = manager.authorizationStatus
+        let coarse = manager.accuracyAuthorization == .reducedAccuracy
         MainActor.assumeIsolated {
             status = now
+            reduced = coarse
             if allowed { self.manager.startUpdatingLocation() }
         }
     }

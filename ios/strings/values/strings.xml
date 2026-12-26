@@ -7,4 +7,5 @@
     <string name="region_stop">Stop download</string>
     <string name="welcome_location_denied">Not allowed. Pick your starting point yourself, or allow it later in the iPhone settings. Guidance needs precise location.</string>
     <string name="welcome_notify_denied">Not allowed. You will only see turns with the app open. You can change this in the iPhone settings.</string>
+    <string name="location_precise_why">Guidance needs your precise location to say the next turn in time.</string>
 </resources>

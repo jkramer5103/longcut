@@ -7,4 +7,5 @@
     <string name="region_stop">Parar a transferência</string>
     <string name="welcome_location_denied">Não permitida. Escolhe a partida, ou permite depois nas definições do iPhone. A navegação precisa da localização exata.</string>
     <string name="welcome_notify_denied">Não permitidas. Só verás as curvas com a app aberta. Podes mudar isto nas definições do iPhone.</string>
+    <string name="location_precise_why">A orientação precisa da tua localização exata para anunciar a próxima viragem a tempo.</string>
 </resources>

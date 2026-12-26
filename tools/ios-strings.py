@@ -20,6 +20,8 @@ INFO = {
     "NSLocationWhenInUseUsageDescription": "location_why",
     "NSMicrophoneUsageDescription": "mic_why",
     "NSSpeechRecognitionUsageDescription": "speech_why",
+    # A purpose key of NSLocationTemporaryUsageDescriptionDictionary (project.yml).
+    "Guidance": "location_precise_why",
 }
 PLACEHOLDER = re.compile(r"%(?:(\d+)\$)?([sd])")
 

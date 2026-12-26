@@ -1,6 +1,70 @@
 {
  "sourceLanguage": "en",
  "strings": {
+  "Guidance": {
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "El guiatge necessita la teva ubicació precisa per avisar del gir següent a temps."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Für die Führung braucht es deinen genauen Standort, damit die nächste Abzweigung rechtzeitig kommt."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Guidance needs your precise location to say the next turn in time."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "La guía necesita tu ubicación precisa para avisar del siguiente giro a tiempo."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Le guidage a besoin de ta position exacte pour annoncer le prochain virage à temps."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "La guida ha bisogno della tua posizione esatta per indicare in tempo la prossima svolta."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "De begeleiding heeft je exacte locatie nodig om de volgende afslag op tijd te noemen."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Prowadzenie potrzebuje twojej dokładnej lokalizacji, aby na czas zapowiedzieć następny skręt."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "A orientação precisa da tua localização exata para anunciar a próxima viragem a tempo."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Yol tarifinin bir sonraki dönüşü zamanında söyleyebilmesi için kesin konumun gerekiyor."
+     }
+    }
+   }
+  },
   "NSLocationWhenInUseUsageDescription": {
    "localizations": {
     "ca": {

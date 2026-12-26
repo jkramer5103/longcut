@@ -4,7 +4,7 @@ import Foundation
 
 private func e(_ x: Any...) -> [Any] { x }
 
-private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
+func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
     func channel(_ shift: UInt32) -> UInt32 {
         let x = Double(a >> shift & 255), y = Double(b >> shift & 255)
         return UInt32((x + (y - x) * t).rounded()) << shift
@@ -14,8 +14,9 @@ private func mix(_ a: UInt32, _ b: UInt32, _ t: Double) -> UInt32 {
 
 private func css(_ c: UInt32) -> String { String(format: "#%06X", c) }
 
-/// GeoJSON source that the view fills with the routes.
+/// GeoJSON sources that the view fills at run time.
 let routeSource = "routes"
+let placeSource = "places"
 
 enum MapStyle {
     static func json(dark: Bool, regions: [MapFiles]) -> String {
@@ -83,20 +84,35 @@ enum MapStyle {
             }
             return width
         }
-        func route(_ id: String, _ role: String, _ color: UInt32, _ width: Any) -> [String: Any] {
+        func route(_ id: String, _ role: String, _ color: UInt32, _ width: Any, _ opacity: Double = 1) -> [String: Any] {
             ["id": id, "type": "line", "source": routeSource, "filter": e("==", e("get", "role"), role),
-             "layout": ["line-cap": "round", "line-join": "round"], "paint": ["line-color": css(color), "line-width": width]]
+             "layout": ["line-cap": "round", "line-join": "round"],
+             "paint": ["line-color": css(color), "line-width": width, "line-opacity": opacity] as [String: Any]]
         }
         let routes: [[String: Any]] = [
-            route("r-other-edge", "other", land, zoom(11, 5, 15, 8)),
-            route("r-other", "other", post, zoom(11, 2, 15, 4)),
-            route("r-edge", "main", dark ? 0 : ink, beauty(4.5)),
+            route("r-other-edge", "other", land, zoom(11, 4.5, 15, 7.5, 18, 12), 0.9),
+            route("r-other", "other", post, zoom(11, 2, 15, 3.5, 18, 7)),
+            route("r-done", "done", moss, zoom(11, 2.5, 15, 5, 18, 9)),
+            route("r-edge", "main", ink, beauty(4.5)),
             route("r-main", "main", blaze, beauty(0)),
-            ["id": "r-to", "type": "circle", "source": routeSource, "filter": e("==", e("get", "role"), "to"),
-             "paint": ["circle-color": css(blaze), "circle-radius": 9, "circle-stroke-color": css(dark ? 0 : ink), "circle-stroke-width": 3]],
+            // Only while asked for: where one has to push.
+            route("r-push-edge", "push", land, zoom(11, 9, 15, 15, 18, 24)),
+            route("r-push", "push", Sign.rowan.hex(dark), zoom(11, 5, 15, 9, 18, 16)),
         ]
+        func mark(_ id: String, _ role: String, _ layout: [String: Any]) -> [String: Any] {
+            var l: [String: Any] = ["icon-image": e("get", "icon"), "icon-allow-overlap": true]
+            l.merge(layout) { $1 }
+            return ["id": id, "type": "symbol", "source": placeSource, "filter": e("==", e("get", "role"), role), "layout": l]
+        }
+        var poi = mark("m-poi", "poi", [
+            "text-field": e("get", "name"), "text-font": e("National Park Bold"), "text-size": 12, "text-anchor": "top",
+            "text-offset": e(0, 1.3), "text-optional": true, "text-max-width": 8,
+        ])
+        poi["paint"] = ["text-color": css(ink), "text-halo-color": css(land), "text-halo-width": 1.6] as [String: Any]
+        let pin = mark("m-pin", "pin", ["icon-anchor": "bottom", "icon-ignore-placement": true])
 
-        var sources: [String: Any] = [routeSource: ["type": "geojson", "data": ["type": "FeatureCollection", "features": [Any]()]]]
+        let empty: [String: Any] = ["type": "geojson", "data": ["type": "FeatureCollection", "features": [Any]()] as [String: Any]]
+        var sources: [String: Any] = [routeSource: empty, placeSource: empty]
         for r in regions {
             sources["map-\(r.id)"] = ["type": "vector", "url": "pmtiles://\(r.map.absoluteString)", "attribution": "© OpenStreetMap, Protomaps"]
             if let relief = r.relief {
@@ -124,28 +140,8 @@ enum MapStyle {
         layers += each(ways)
         layers += routes
         layers += each(names)
+        layers += [poi, pin]
         let style: [String: Any] = ["version": 8, "glyphs": "asset://fonts/{fontstack}/{range}.pbf", "sources": sources, "layers": layers]
         return String(decoding: (try? JSONSerialization.data(withJSONObject: style)) ?? Data(), as: UTF8.self)
-    }
-
-    /// The routes as the style reads them: the others as thin lines, the chosen one by section.
-    static func geojson(_ routes: [Route], selected: Int, to: LatLon?) -> Data {
-        func feature(_ type: String, _ coordinates: Any, _ properties: [String: Any]) -> [String: Any] {
-            ["type": "Feature", "properties": properties, "geometry": ["type": type, "coordinates": coordinates]]
-        }
-        func line(_ points: ArraySlice<LatLon>, _ properties: [String: Any]) -> [String: Any] {
-            feature("LineString", points.map { [$0[1], $0[0]] }, properties)
-        }
-        var features: [[String: Any]] = []
-        for (i, r) in routes.enumerated() where i != selected { features.append(line(r.line[...], ["role": "other"])) }
-        if routes.indices.contains(selected) {
-            let r = routes[selected]
-            for (n, s) in r.segs.enumerated() {
-                let end = n + 1 < r.segs.count ? r.segs[n + 1].i : r.line.count - 1
-                if end > s.i, end < r.line.count { features.append(line(r.line[s.i...end], ["role": "main", "b": s.beauty])) }
-            }
-        }
-        if let to { features.append(feature("Point", [to[1], to[0]], ["role": "to"])) }
-        return (try? JSONSerialization.data(withJSONObject: ["type": "FeatureCollection", "features": features])) ?? Data()
     }
 }

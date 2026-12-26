@@ -46,6 +46,8 @@ targets:
         UIAppFonts: [NationalPark.ttf]
         UIBackgroundModes: [location, audio]
         NSLocationWhenInUseUsageDescription: To plan from where you are and to guide you. Your location stays on your phone.
+        NSLocationTemporaryUsageDescriptionDictionary:
+          Guidance: Guidance needs your precise location to say the next turn in time.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
     settings:

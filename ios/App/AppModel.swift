@@ -1,6 +1,9 @@
-// What the screens show: region list, search, routes, guidance.
+// What the screens show and do: regions, search, the plan, guidance. The twin of ui/AppModel.kt.
 import Foundation
 import Observation
+
+/// Which end of the plan the search is looking for.
+enum Seek: Equatable { case start, destination }
 
 @MainActor @Observable
 final class AppModel {
@@ -13,36 +16,56 @@ final class AppModel {
     var profile: Profile {
         get { store.settings.profile }
         set {
-            var s = store.settings
-            s.profile = newValue
-            store.save(s)
-            plan()
+            update { $0.profile = newValue }
+            retry()
         }
+    }
+    func update(_ change: (inout Settings) -> Void) {
+        var s = store.settings
+        change(&s)
+        store.save(s)
     }
     /// Full pages over the map; empty = the map itself.
     var path: [Page] = []
     var pages: [Page] { [.home] + path }
     func open(_ page: Page) { if pages.last != page { path.append(page) } }
     func back() { if !path.isEmpty { path.removeLast() } }
+
     var query = ""
     private(set) var hits: [Hit] = []
     private(set) var searched = false
-    private(set) var destination: Hit?
-    private(set) var roundMinutes: Int?
-    private(set) var routes: [Route] = []
-    private(set) var selected = 0
-    private(set) var busy = false
-    /// A key of Localizable.xcstrings.
-    private(set) var problem: String?
-    private(set) var camera: CameraRequest?
-    /// The routes as the map draws them.
-    private(set) var drawn: Data = MapStyle.geojson([], selected: 0, to: nil)
-    private(set) var guide: Guide?
-    /// Of the panel at the bottom: the map keeps the route and its credit above it.
-    var panelHeight: CGFloat = 0
+    /// Set while the start or the destination of the plan is searched.
+    var seeking: Seek?
+
+    private(set) var plan: Plan?
+    /// The route whose stretches to push are highlighted; another route lets this lapse by itself.
+    private(set) var pushShown: Route?
     private var planning: Task<Void, Never>?
+    var locationAsk = LocationAsk.none
+
+    private(set) var camera: CameraRequest?
+    private var moves = 0
+    private(set) var guide: Guide?
+    private var guideTo: Hit?
+    /// What the controls cover: the plan keeps the route and the credit of the map clear of it.
+    var mapInset = MapInset()
 
     var mapFiles: [MapFiles] { regions.installed.compactMap(\.files) }
+
+    var mapRoutes: [MapRoute] {
+        if let guide { return [MapRoute(route: guide.route, selected: true, from: guide.view?.state.m ?? 0)] }
+        guard let plan else { return [] }
+        return plan.routes.enumerated().map { i, r in MapRoute(route: r, selected: i == plan.picked, push: r == pushShown) }
+    }
+
+    var mapMarks: [Mark] {
+        let shown = guide?.route ?? plan?.route
+        let to = guide != nil ? guideTo : plan?.to
+        var marks = (shown?.pois ?? []).map { Mark(at: $0.at, icon: "poi-\($0.kind)", name: $0.name) }
+        if let to { marks.append(Mark(at: to.at, icon: "pin", pin: true)) }
+        marks += (guide != nil ? [] : plan?.via ?? []).map { Mark(at: $0.at, icon: "poi-attraction", name: $0.name) }
+        return marks
+    }
 
     init() {
         // After RegionStore has tidied up.
@@ -52,12 +75,13 @@ final class AppModel {
     }
 
     private func move(_ to: MapMove) {
-        camera = CameraRequest(id: (camera?.id ?? 0) + 1, camera: to)
+        moves += 1
+        camera = CameraRequest(id: moves, camera: to)
     }
 
     /// The own position if a region holds it, else the first region.
     func home() {
-        guard routes.isEmpty, guide == nil else { return }
+        guard plan == nil, guide == nil else { return }
         if let at = location.at, metas.contains(where: { $0.covers(at) }) {
             move(.center(at, zoom: 14))
         } else if let b = metas.first?.bbox {
@@ -65,15 +89,23 @@ final class AppModel {
         }
     }
 
+    /// The step that gets the position, or the way to it.
     func locate() {
-        if let at = location.at { move(.center(at, zoom: 15)) } else { location.start() }
+        if let at = location.at, location.precise {
+            move(.center(at, zoom: 15))
+        } else {
+            Task { _ = await location.askPrecise() }
+        }
     }
 
     private func reload() {
         // Quick: the core only maps the files.
         metas = (try? core.reload()) ?? []
-        clear()
+        closePlan()
+        home()
     }
+
+    // MARK: Search
 
     func search() async {
         let q = query.trimmingCharacters(in: .whitespaces)
@@ -88,87 +120,200 @@ final class AppModel {
         searched = true
     }
 
-    func go(to hit: Hit) {
-        destination = hit
-        roundMinutes = nil
+    func endSearch() {
+        seeking = nil
         query = ""
         hits = []
-        plan()
     }
 
-    func round(minutes: Int) {
-        roundMinutes = minutes
-        destination = nil
-        plan()
+    /// A hit was tapped. nil = the own position, only offered for the start.
+    func take(_ hit: Hit?) {
+        let what = seeking
+        endSearch()
+        if what == .start {
+            startFrom(hit)
+        } else if let hit {
+            goTo(hit)
+        }
     }
 
-    func clear() {
-        destination = nil
-        roundMinutes = nil
-        plan()
-        home()
+    // MARK: Plan
+
+    func goTo(_ hit: Hit) {
+        // Ids only hold until the next map package.
+        var kept = hit
+        kept.id = nil
+        store.remember(kept)
+        compute(Plan(to: hit))
     }
 
-    func select(_ i: Int) {
-        selected = i
-        show()
+    func roundTrip(_ min: Int) { compute(Plan(roundMin: min)) }
+    private func change(_ make: (Plan) -> Plan) { if let plan { compute(make(plan)) } }
+    func otherRounds() { change { $0.otherRound() } }
+    func roundFor(_ min: Int) { change { $0.round(for: min) } }
+    func likeForTrip(_ like: Like) { change { $0.toggling(like) } }
+    func dropVia(_ i: Int) { change { $0.dropping(via: i) } }
+    func startFrom(_ hit: Hit?) { change { $0.starting(from: hit) } }
+    func arriveBy(_ unix: Int?) { change { $0.arriving(by: unix) } }
+    func retry() { change { $0 } }
+
+    func toggleAvoid(_ a: Avoid) {
+        update { $0.avoid.formSymmetricDifference([a]) }
+        retry()
     }
 
-    private func show() {
-        drawn = MapStyle.geojson(routes, selected: selected, to: destination?.at)
-        if routes.indices.contains(selected) { move(.fit(routes[selected].line)) }
+    func pick(_ i: Int) {
+        guard var p = plan, p.routes.indices.contains(i), i != p.picked else { return }
+        p.picked = i
+        plan = p
+        pushShown = nil
+        // Round trips lie elsewhere, ways to a destination share the view.
+        if p.roundMin != nil { showPlan() }
+    }
+
+    /// Highlight the stretches to push on the map, or the whole way again.
+    func showPush() {
+        pushShown = pushShown == plan?.route ? nil : plan?.route
+        showPlan()
+    }
+
+    func closePlan() {
+        planning?.cancel()
+        plan = nil
+        pushShown = nil
+        // The map stays where it is; a fitted route would be fitted again as the controls change.
+        camera = nil
+        endSearch()
+    }
+
+    func showPlan() {
+        guard let plan, let route = plan.route else { return }
+        let push = pushShown == route ? pushLines(route).flatMap { $0 } : []
+        var points: [LatLon]
+        if push.isEmpty {
+            points = plan.roundMin != nil ? route.line : plan.routes.flatMap(\.line)
+            if let to = plan.to?.at { points.append(to) }
+        } else {
+            // A short stretch alone would zoom to the paving stones: keep about 100 m around it.
+            points = push.flatMap { [[$0[0] - 0.001, $0[1] - 0.001], [$0[0] + 0.001, $0[1] + 0.001]] }
+        }
+        move(.fit(points))
     }
 
     /// Only the latest request counts.
-    private func plan() {
+    private func compute(_ p: Plan) {
         planning?.cancel()
-        routes = []
-        selected = 0
-        problem = nil
-        busy = false
-        show()
-        guard destination != nil || roundMinutes != nil else { return }
-        guard let from = location.at else {
-            problem = "route_no_location"
-            return
-        }
-        busy = true
-        let time = Int(Date().timeIntervalSince1970)
-        let to = destination?.at, minutes = roundMinutes, core = core
-        let settings = store.settings, profile = settings.profile
+        var fresh = p
+        fresh.status = .locating
+        fresh.routes = []
+        fresh.picked = 0
+        fresh.err = nil
+        fresh.skipped = []
+        plan = fresh
+        pushShown = nil
+        let core = core
         planning = Task {
+            let from: LatLon?
+            if let start = p.from?.at { from = start } else { from = await location.position() }
+            if Task.isCancelled { return }
+            var done = fresh
+            done.status = .failed
+            guard let from else {
+                plan = done
+                return
+            }
+            plan?.status = .loading
+            let now = Int(Date().timeIntervalSince1970)
+            let settings = store.settings
             do {
                 let answer: Routes
-                if let to {
-                    answer = try await core.route(RouteReq(from: from, to: to, profile: profile, taste: settings.taste, time: time,
-                                                           avoid: settings.avoiding(profile)))
+                if p.roundMin != nil {
+                    answer = try await core.round(p.roundRequest(from: from, settings: settings, now: now))
                 } else {
-                    let req = RoundReq(from: from, profile: profile, taste: settings.taste, time: time, durS: Double(minutes ?? 30) * 60,
-                                       seed: .random(in: 0..<10_000), avoid: settings.avoiding(profile))
-                    answer = try await core.round(req)
+                    answer = try await core.route(p.routeRequest(from: from, settings: settings, now: now))
                 }
                 if Task.isCancelled { return }
-                routes = answer.routes
-                show()
+                if answer.routes.isEmpty {
+                    done.err = .noRoute
+                } else {
+                    done.status = .ready
+                    done.routes = answer.routes
+                    done.skipped = answer.skippedVia
+                }
             } catch {
                 if Task.isCancelled { return }
-                let err = (error as? CoreError)?.err ?? .internal
-                problem = err == .noRoute && to == nil ? "route_err_round" : err.textKey
+                done.err = (error as? CoreError)?.err ?? .internal
             }
-            busy = false
+            plan = done
+            showPlan()
         }
     }
 
-    func startGuide() {
-        guard routes.indices.contains(selected),
-              let started = Guide(core: core, location: location, route: routes[selected], profile: profile) else { return }
-        move(.center(location.at ?? routes[selected].line[0], zoom: 17))
+    func sunset(_ at: LatLon) async -> Int? {
+        (try? await core.sun(at, time: Int(Date().timeIntervalSince1970)))?.sunset
+    }
+
+    // MARK: Wish
+
+    /// The AI service's reading of a wish and the stops it chose; nil until a key can be set up.
+    var wayAI: ((_ words: String, _ plan: Plan) async throws -> (wish: Wish, stops: [Hit]))? = nil
+
+    /// A wish in words about the planned way. Returns the string key of what to say, nil when it counts.
+    func wishWay(_ words: String) async -> String? {
+        guard let asked = plan else { return nil }
+        var stops: [Hit] = []
+        var ai: (() async throws -> Wish)? = nil
+        if let wayAI {
+            ai = {
+                let answer = try await wayAI(words, asked)
+                stops = answer.stops
+                return answer.wish
+            }
+        }
+        do {
+            let wish = try await understandWay(words, appLanguage, ai)
+            // Another way has been planned meanwhile: the answer is not about it.
+            guard let now = plan, now.to == asked.to, now.from == asked.from else { return nil }
+            guard let wish else { return "way_wish_simple" }
+            if wish.likes.isEmpty && stops.isEmpty && wish.profile == nil && wish.minutes == nil { return "way_wish_nothing" }
+            if let profile = wish.profile { update { $0.profile = profile } }
+            compute(now.wished(likes: wish.likes, via: stops, minutes: wish.minutes, now: Int(Date().timeIntervalSince1970)))
+            return nil
+        } catch {
+            return (error as? AiError)?.textKey ?? "way_wish_nothing"
+        }
+    }
+
+    // MARK: Guidance
+
+    /// Guidance needs the precise position; asks for it first.
+    func start() {
+        guard let plan, let route = plan.route else { return }
+        guard location.precise else {
+            if locationAsk == .waiting { return }
+            locationAsk = .waiting
+            Task {
+                if await location.askPrecise() {
+                    locationAsk = .none
+                    start()
+                } else {
+                    locationAsk = .denied
+                }
+            }
+            return
+        }
+        guard let started = Guide(core: core, location: location, route: route, profile: profile) else { return }
+        guideTo = plan.to
         guide = started
+        closePlan()
+        mapInset = MapInset()
+        move(.center(location.at ?? route.line[0], zoom: 17))
     }
 
     func stopGuide() {
         guide?.stop()
         guide = nil
-        clear()
+        guideTo = nil
+        home()
     }
 }
