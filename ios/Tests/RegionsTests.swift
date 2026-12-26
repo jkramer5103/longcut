@@ -108,7 +108,7 @@ final class RegionsTests: XCTestCase {
     private let url = URL(string: "https://example.org/release/catalog.json")!
     private var base = URL(fileURLWithPath: "/")
     private var root = URL(fileURLWithPath: "/")
-    private let hash: FileHash = { digest(try Data(contentsOf: $0)) }
+    private let hashing: FileHash = { digest(try Data(contentsOf: $0)) }
     private let noInflate: Inflate = { _, _ in throw LoadError.corrupt }
 
     override func setUp() async throws {
@@ -136,7 +136,7 @@ final class RegionsTests: XCTestCase {
     }
 
     private func download(_ id: String = "denia", free: @escaping FreeSpace = systemFree) async throws {
-        try await downloadRegion(url, id, root, fetch: release.fetch, transport: release, hash: hash, free: free)
+        try await downloadRegion(url, id, root, fetch: release.fetch, transport: release, hash: hashing, free: free)
     }
 
     private func failure(_ f: () async throws -> Void) async -> LoadError? {
@@ -152,7 +152,7 @@ final class RegionsTests: XCTestCase {
     private func names(_ dir: URL) -> [String] { (try? FileManager.default.contentsOfDirectory(atPath: dir.path))?.sorted() ?? [] }
 
     private func store() -> RegionStore {
-        RegionStore(dir: root, url: url, fetch: release.fetch, transport: release, hash: hash, inflate: noInflate)
+        RegionStore(dir: root, url: url, fetch: release.fetch, transport: release, hash: hashing, inflate: noInflate)
     }
 
     private func eventually(_ what: () -> Bool) async throws {
@@ -328,7 +328,7 @@ final class RegionsTests: XCTestCase {
     private func imported(_ files: [(String, Data)]?) throws -> String {
         let file = base.appendingPathComponent("in.longcut")
         try (files.map(zip) ?? Data("kein zip".utf8)).write(to: file)
-        return try importRegion(file, root, inflate: noInflate, hash: hash)
+        return try importRegion(file, root, inflate: noInflate, hash: hashing)
     }
 
     func testImportsOnlyCleanArchives() async throws {
