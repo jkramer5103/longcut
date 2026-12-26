@@ -1,7 +1,7 @@
-//! Regionen packen und ansehen.
-//!   longcut-packer graph --region <id> --data <dir> --out <dir>   schreibt <out>/graph.bin
+//! Pack and inspect regions.
+//!   longcut-packer graph --region <id> --data <dir> --out <dir>   writes <out>/graph.bin
 //!   longcut-packer stats <graph.bin>
-//!   longcut-packer geojson <graph.bin> --bbox S,W,N,O             Kanten und Punkte nach stdout
+//!   longcut-packer geojson <graph.bin> --bbox S,W,N,E             edges and points to stdout
 
 use serde_json::{Map, Value, json};
 use std::{collections::BTreeMap, error::Error, path::{Path, PathBuf}, time::Instant};
@@ -16,16 +16,16 @@ type Res<T> = Result<T, Box<dyn Error>>;
 
 fn main() -> Res<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).map(String::as_str).ok_or(format!("{k} fehlt"));
+    let opt = |k: &str| args.iter().position(|a| a == k).and_then(|i| args.get(i + 1)).map(String::as_str).ok_or(format!("{k} missing"));
     match args.first().map(String::as_str) {
         Some("graph") => pack(opt("--region")?, Path::new(opt("--data")?), Path::new(opt("--out")?)),
-        Some("stats") => stats(Path::new(args.get(1).ok_or("Datei fehlt")?)),
-        Some("geojson") => geojson(Path::new(args.get(1).ok_or("Datei fehlt")?), opt("--bbox")?),
-        _ => Err("Aufruf: graph | stats | geojson (siehe Kopf von packer/src/main.rs)".into()),
+        Some("stats") => stats(Path::new(args.get(1).ok_or("file missing")?)),
+        Some("geojson") => geojson(Path::new(args.get(1).ok_or("file missing")?), opt("--bbox")?),
+        _ => Err("usage: graph | stats | geojson (see the head of packer/src/main.rs)".into()),
     }
 }
 
-/// Quellenangaben nach docs/research/data.md; die vollen Texte stehen in NOTICE.
+/// Attributions per docs/research/data.md; the full texts are in NOTICE.
 const ATTRIBUTION: [&str; 5] = [
     "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
     "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
@@ -37,21 +37,21 @@ const ATTRIBUTION: [&str; 5] = [
 fn pack(id: &str, data: &Path, out: &Path) -> Res<()> {
     let t = Instant::now();
     let all: Value = serde_json::from_str(include_str!("../regions.json"))?;
-    let r = all.get(id).ok_or(format!("unbekannte Region {id}"))?;
+    let r = all.get(id).ok_or(format!("unknown region {id}"))?;
     let bbox: [f64; 4] = serde_json::from_value(r["bbox"].clone())?;
     let country = r["country"].as_str().ok_or("country")?;
     let land = Land::from_iso(country);
     let names: Vec<String> = serde_json::from_value(r["osm"].clone())?;
     let files: Vec<PathBuf> = names.iter().map(|n| data.join(format!("osm/{n}.osm.pbf"))).collect();
 
-    // Die Umgebung reicht 10 km über den Zuschnitt hinaus. Endet die Küste dort, liefe das Meer übers Land.
+    // The surroundings reach 10 km beyond the crop. If the coast ends there, the sea would run over the land.
     let coast = data.join("osm/coast.osm.pbf");
     let around: Vec<PathBuf> = files.iter().cloned().chain(coast.exists().then_some(coast)).collect();
     let env = Env::new(bbox, &around, data)?;
     let model = Model::load(&PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../ml/model.json")))?;
-    eprintln!("Umgebung geladen, {:.0?}", t.elapsed());
+    eprintln!("surroundings loaded, {:.0?}", t.elapsed());
     let o = Osm::read(&files, bbox, |t| graph::wants_node(t) || pois::wants(t), |t| graph::wants_way(t) || pois::wants(t), |t| graph::wants_rel(t) || pois::wants(t))?;
-    eprintln!("OSM gelesen, {:.0?}", t.elapsed());
+    eprintln!("OSM read, {:.0?}", t.elapsed());
     let mut raw = graph::build(&o, bbox, land, &env, &model);
     raw.meta = Meta {
         id: id.into(),
@@ -63,25 +63,25 @@ fn pack(id: &str, data: &Path, out: &Path) -> Res<()> {
     };
     pois::find(&o, &mut raw);
     raw.cameras = pois::cameras(&o, bbox);
-    eprintln!("Graph fertig, {:.0?}", t.elapsed());
+    eprintln!("graph done, {:.0?}", t.elapsed());
 
     std::fs::create_dir_all(out)?;
     let (tmp, file) = (out.join("graph.bin.tmp"), out.join("graph.bin"));
     raw.write(&tmp)?;
-    // Erst prüfen, dann in einem Schritt ersetzen.
+    // Check first, then replace in one step.
     Graph::open(&tmp)?;
     std::fs::rename(&tmp, &file)?;
     stats(&file)
 }
 
-/// Ältester Stand der Auszüge als JJJJ-MM-TT.
+/// Oldest state of the extracts as YYYY-MM-DD.
 fn osm_date(files: &[PathBuf]) -> Res<String> {
     let mut oldest = i64::MAX;
     for f in files {
-        let head = osmpbf::BlobReader::from_path(f)?.next().ok_or("leere OSM-Datei")??.to_headerblock()?;
-        oldest = oldest.min(head.osmosis_replication_timestamp().ok_or("OSM-Datei ohne Datum")?);
+        let head = osmpbf::BlobReader::from_path(f)?.next().ok_or("empty OSM file")??.to_headerblock()?;
+        oldest = oldest.min(head.osmosis_replication_timestamp().ok_or("OSM file without a date")?);
     }
-    // Bürgerliches Datum aus Tagen seit 1970 (Howard Hinnant, civil_from_days).
+    // Civil date from days since 1970 (Howard Hinnant, civil_from_days).
     let z = oldest.div_euclid(86400) + 719_468;
     let doe = z.rem_euclid(146_097);
     let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
@@ -94,12 +94,12 @@ fn osm_date(files: &[PathBuf]) -> Res<String> {
 fn stats(file: &Path) -> Res<()> {
     let g = Graph::open(file)?;
     println!("{} ({}, {}), OSM {}", g.meta.name, g.meta.id, g.meta.country, g.meta.osm_date);
-    println!("{:.1} MB, {} Knoten, {} Kanten, {} Punkte", std::fs::metadata(file)?.len() as f64 / 1e6, g.nodes().len(), g.edges().len(), g.pois().len());
+    println!("{:.1} MB, {} nodes, {} edges, {} points", std::fs::metadata(file)?.len() as f64 / 1e6, g.nodes().len(), g.edges().len(), g.pois().len());
     let km = |f: &dyn Fn(&Edge) -> bool| g.edges().iter().filter(|e| f(e)).map(|e| e.len_dm as f64 / 1e4).sum::<f64>();
     let ctx = |p, t| Ctx::new(p, Taste::default(), t, [0.0, 0.0]);
     let (foot, bike, scooter, later, car) = (ctx(Profile::Foot, 0), ctx(Profile::Bike, 0), ctx(Profile::Scooter, 0), ctx(Profile::Scooter, flag::SCOOTER_CUTOFF), ctx(Profile::Car, 0));
     let rides = |c: &Ctx, e: &Edge| [false, true].iter().any(|&r| c.allowed(e, r) && !c.pushes(e, r));
-    println!("\nKlasse            Kanten       km    Fuß km    Rad km  E-Scooter  ab 2027  schieben   Auto km");
+    println!("\nClass              edges       km   foot km   bike km  e-scooter    2027+      push    car km");
     let row = |name: &str, only: &dyn Fn(&Edge) -> bool| {
         let n = g.edges().iter().filter(|e| only(e)).count();
         let c = |f: &dyn Fn(&Edge) -> bool| km(&|e| only(e) && f(e));
@@ -108,22 +108,22 @@ fn stats(file: &Path) -> Res<()> {
     for c in 0..=17 {
         row(&format!("{:?}", Class::from_u8(c)), &|e| e.class == c);
     }
-    row("gesamt", &|_| true);
+    row("total", &|_| true);
     println!();
     for (n, f) in FLAGS {
         println!("{n:14} {:8.1} km", km(&|e| e.has(f)));
     }
     println!("sac_scale >= 3 {:8.1} km", km(&|e| e.sac >= 3));
-    println!("Anstieg {:.1} m je km (beide Richtungen)", g.edges().iter().map(|e| (e.up_dm as f64 + e.down_dm as f64) / 10.0).sum::<f64>() / km(&|_| true));
+    println!("climb {:.1} m per km (both directions)", g.edges().iter().map(|e| (e.up_dm as f64 + e.down_dm as f64) / 10.0).sum::<f64>() / km(&|_| true));
     let mut kinds: BTreeMap<String, usize> = BTreeMap::new();
     for p in g.pois() {
         *kinds.entry(format!("{:?}", PoiKind::ALL[p.kind as usize])).or_default() += 1;
     }
-    println!("Punkte: {kinds:?}");
-    println!("Abbiegeverbote {}, Blitzer {}, Wegweiser {}", g.bans().len(), g.cameras().len(), g.signs().len());
+    println!("points: {kinds:?}");
+    println!("turn restrictions {}, speed cameras {}, signposts {}", g.bans().len(), g.cameras().len(), g.signs().len());
     let mut top: Vec<_> = g.pois().iter().collect();
     top.sort_by_key(|p| std::cmp::Reverse(p.rank));
-    println!("Wichtigste: {}", top.iter().take(25).map(|p| format!("{} {}", g.string(p.name), p.rank)).collect::<Vec<_>>().join(", "));
+    println!("most important: {}", top.iter().take(25).map(|p| format!("{} {}", g.string(p.name), p.rank)).collect::<Vec<_>>().join(", "));
     Ok(())
 }
 
@@ -152,7 +152,7 @@ const FLAGS: [(&str, u32); 19] = [
 fn geojson(file: &Path, bbox: &str) -> Res<()> {
     let g = Graph::open(file)?;
     let b: Vec<f64> = bbox.split(',').map(str::parse).collect::<Result<_, _>>()?;
-    let [s, w, n, e] = b[..] else { return Err("--bbox S,W,N,O".into()) };
+    let [s, w, n, e] = b[..] else { return Err("--bbox S,W,N,E".into()) };
     let ll = |p: &Node| [p.lon as f64 * 1e-7, p.lat as f64 * 1e-7];
     let inside = |p: &Node| (w..=e).contains(&ll(p)[0]) && (s..=n).contains(&ll(p)[1]);
     let bits = |a: u16| [('F', access::FOOT), ('B', access::BIKE), ('S', access::SCOOTER), ('P', access::PUSH), ('C', access::CAR), ('D', access::CAR_DEST)].iter().filter(|x| a & x.1 != 0).map(|x| x.0).collect::<String>();

@@ -1,4 +1,4 @@
-//! Lokales Metergitter: Geometrien hineinmalen, GeoTIFFs abtasten, Summen über Quadrate.
+//! Local meter grid: paint geometries into it, sample GeoTIFFs, sum over squares.
 
 use crate::osm::Bbox;
 use rayon::prelude::*;
@@ -9,14 +9,14 @@ use longcut_core::format::Node;
 
 const M_PER_DEG: f64 = 111_195.0;
 
-/// Gitter mit quadratischen Zellen; Zeile 0 liegt im Süden.
+/// Grid with square cells; row 0 is in the south.
 #[derive(Clone, Copy)]
 pub struct Grid {
     pub w: usize,
     pub h: usize,
     south: f64,
     west: f64,
-    /// Zellen je Grad.
+    /// Cells per degree.
     kx: f64,
     ky: f64,
 }
@@ -37,14 +37,14 @@ impl Grid {
             ky,
         }
     }
-    /// Gleiche Fläche, `n`-fach feiner.
+    /// Same area, `n` times finer.
     pub fn finer(&self, n: usize) -> Grid {
         Grid { w: self.w * n, h: self.h * n, kx: self.kx * n as f64, ky: self.ky * n as f64, ..*self }
     }
     pub fn xy(&self, p: Node) -> Xy {
         (((p.lon as f64 * 1e-7 - self.west) * self.kx) as f32, ((p.lat as f64 * 1e-7 - self.south) * self.ky) as f32)
     }
-    /// Breite und Länge der Stelle (x, y).
+    /// Latitude and longitude of the spot (x, y).
     pub fn latlon(&self, x: f64, y: f64) -> (f64, f64) {
         (self.south + y / self.ky, self.west + x / self.kx)
     }
@@ -52,8 +52,8 @@ impl Grid {
         (x >= 0.0 && y >= 0.0 && x < self.w as f32 && y < self.h as f32).then(|| y as usize * self.w + x as usize)
     }
 
-    /// Füllt Ringe nach der Gerade-Ungerade-Regel: `f(erste, letzte+1)` je Zeilenstück als Zellnummern.
-    /// Löcher brauchen deshalb keine Sonderbehandlung.
+    /// Fills rings by the even-odd rule: `f(first, last+1)` per row piece as cell numbers.
+    /// Holes therefore need no special handling.
     pub fn fill(&self, rings: &[Vec<Xy>], mut f: impl FnMut(usize, usize)) {
         let ys = rings.iter().flatten().map(|p| p.1);
         let lo = ys.clone().fold(f32::MAX, f32::min).max(0.0) as usize;
@@ -85,7 +85,7 @@ impl Grid {
         }
     }
 
-    /// Läuft eine Linie in halben Zellen ab: `f(Zelle, Länge in Zellen)`.
+    /// Walks a line in half cells: `f(cell, length in cells)`.
     pub fn line(&self, pts: &[Xy], mut f: impl FnMut(usize, f32)) {
         for s in pts.windows(2) {
             let (dx, dy) = (s[1].0 - s[0].0, s[1].1 - s[0].1);
@@ -100,13 +100,13 @@ impl Grid {
         }
     }
 
-    /// Meer aus Küstenlinien (Wasser liegt in OSM rechts der Linie). Jede von der Küste umschlossene
-    /// Fläche wird Meer oder Land, je nachdem, welche Seite sie häufiger berührt.
+    /// Sea from coastlines (in OSM water is to the right of the line). Every area enclosed by the coast
+    /// becomes sea or land, depending on which side touches it more often.
     pub fn sea(&self, coast: &[Vec<Xy>]) -> Vec<bool> {
         const NONE: u32 = u32::MAX;
         const WALL: u32 = u32::MAX - 1;
         let mut area = vec![NONE; self.w * self.h];
-        // Auch die Nachbarzelle sperren, sonst schlüpft die Füllung an Ecken durch.
+        // Block the neighbor cell too, else the fill slips through at corners.
         for l in coast {
             let mut before = None;
             self.line(l, |c, _| {
@@ -164,7 +164,7 @@ impl Grid {
         area.iter().map(|&a| a < WALL && votes[a as usize] > 0).collect()
     }
 
-    /// Bilinear zwischen den Zellmitten.
+    /// Bilinear between the cell centers.
     pub fn sample(&self, v: &[f32], x: f32, y: f32) -> f32 {
         let x = (x - 0.5).clamp(0.0, self.w as f32 - 1.001);
         let y = (y - 0.5).clamp(0.0, self.h as f32 - 1.001);
@@ -172,7 +172,7 @@ impl Grid {
         (v[i] * (1.0 - fx) + v[i + 1] * fx) * (1.0 - fy) + (v[i + self.w] * (1.0 - fx) + v[i + self.w + 1] * fx) * fy
     }
 
-    /// Tastet alle GeoTIFFs eines Ordners ab; Zellen ohne Kachel bleiben 0. `smooth` = bilinear.
+    /// Samples all GeoTIFFs of a folder; cells without a tile stay 0. `smooth` = bilinear.
     pub fn load(&self, dir: &Path, smooth: bool) -> Result<Vec<f32>, Box<dyn Error>> {
         let mut out = vec![0.0; self.w * self.h];
         let mut files: Vec<_> = std::fs::read_dir(dir)?.map(|e| e.map(|e| e.path())).collect::<Result<_, _>>()?;
@@ -191,7 +191,7 @@ impl Grid {
         let scale = d.get_tag_f64_vec(Tag::ModelPixelScaleTag)?;
         let tie = d.get_tag_f64_vec(Tag::ModelTiepointTag)?;
         let palette = d.get_tag_u32(Tag::PhotometricInterpretation)? == 3;
-        // Pixelgröße über 0,5 kann nur Meter sein (Web-Mercator), sonst Grad.
+        // A pixel size above 0.5 can only be meters (Web Mercator), else degrees.
         let mercator = scale[0] > 0.5;
         let r = 6_378_137.0;
         let px = |lon: f64| ((if mercator { lon.to_radians() * r } else { lon }) - tie[3]) / scale[0];
@@ -211,7 +211,7 @@ impl Grid {
         for cy in y0 / ch..=(y1 - 1) / ch {
             for cx in x0 / cw..=(x1 - 1) / cw {
                 let i = (cy * across + cx) as u32;
-                // `tiff` lehnt Farbpaletten (WorldCover) ab, obwohl die Klassennummern reichen.
+                // `tiff` rejects color palettes (WorldCover), although the class numbers are enough.
                 let (row, data) = if palette {
                     let mut raw = vec![0; d.get_tag_u64_vec(Tag::TileByteCounts)?[i as usize] as usize];
                     file.seek(SeekFrom::Start(d.get_tag_u64_vec(Tag::TileOffsets)?[i as usize]))?;
@@ -233,7 +233,7 @@ impl Grid {
                 match &data {
                     DecodingResult::U8(v) => put(&|k| v[k] as f32, v.len()),
                     DecodingResult::F32(v) => put(&|k| v[k], v.len()),
-                    _ => return Err("unerwarteter Pixeltyp".into()),
+                    _ => return Err("unexpected pixel type".into()),
                 }
             }
         }
@@ -263,7 +263,7 @@ impl Grid {
     }
 }
 
-/// Integralbild. Rechnet modulo 2³²; das Ergebnis stimmt, solange eine Einzelsumme hineinpasst.
+/// Summed-area table. Computes modulo 2³²; the result is right as long as a single sum fits.
 pub struct Sums {
     w: usize,
     h: usize,
@@ -289,18 +289,18 @@ impl Sums {
         }
         Sums { w: g.w, h: g.h, s }
     }
-    /// Summe über das Quadrat mit `r` Zellen Rand um die Zelle (x, y).
+    /// Sum over the square with `r` cells of margin around cell (x, y).
     pub fn sum(&self, x: usize, y: usize, r: usize) -> u32 {
         let (x0, y0) = (x.saturating_sub(r).min(self.w), y.saturating_sub(r).min(self.h));
         let (x1, y1) = ((x + r + 1).min(self.w), (y + r + 1).min(self.h));
         let at = |x: usize, y: usize| self.s[y * (self.w + 1) + x];
         at(x1, y1).wrapping_sub(at(x0, y1)).wrapping_sub(at(x1, y0)).wrapping_add(at(x0, y0))
     }
-    /// Mittel über dasselbe Quadrat.
+    /// Mean over the same square.
     pub fn mean(&self, x: usize, y: usize, r: usize) -> f32 {
         self.sum(x, y, r) as f32 / ((2 * r + 1) * (2 * r + 1)) as f32
     }
-    /// Kleinster Rand bis `max`, in dem etwas liegt, sonst `max`.
+    /// Smallest margin up to `max` that contains something, else `max`.
     pub fn nearest(&self, x: usize, y: usize, max: usize) -> usize {
         let (mut lo, mut hi) = (0, max);
         while lo < hi {
@@ -349,7 +349,7 @@ mod tests {
     #[test]
     fn sea_is_right_of_coast() {
         let g = grid(20);
-        // Küste läuft nach Norden: Land links (West), Meer rechts; davor eine Insel gegen den Uhrzeigersinn.
+        // The coast runs north: land left (west), sea right; an island off it, counterclockwise.
         let sea = g.sea(&[vec![(8.0, -1.0), (8.3, 21.0)], vec![(12.0, 8.0), (17.0, 8.0), (17.0, 13.0), (12.0, 13.0), (12.0, 8.0)]]);
         assert!(!sea[10 * 20 + 3] && sea[3 * 20 + 14] && sea[10 * 20 + 10] && !sea[10 * 20 + 14]);
         assert!(g.sea(&[]).iter().all(|s| !s));

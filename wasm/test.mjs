@@ -55,4 +55,4 @@ for (let i = 0; i < fixture.requests.length; i++) {
   }
   measurements.push(elapsed.toFixed(3));
 }
-console.log(`Vergleich OK: regions, route, search; Wasm ${bytes.length} Byte; call ms ${measurements.join(', ')}`);
+console.log(`comparison OK: regions, route, search; Wasm ${bytes.length} bytes; call ms ${measurements.join(', ')}`);

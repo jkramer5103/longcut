@@ -1,5 +1,5 @@
-"""Vergleicht Konstante, Regel, lineares Modell und Gradient Boosting auf räumlich getrennten Blöcken
-und schreibt das Endmodell. Aufruf: train.py [--final]"""
+"""Compares constant, rule, linear model and gradient boosting on spatially separated blocks
+and writes the final model. Usage: train.py [--final]"""
 import json, sys
 import lightgbm as lgb
 import numpy as np
@@ -16,10 +16,10 @@ city = x[:, X.index("built_600")] > 0.12
 km = np.c_[pos[:, 0] * 111.2, pos[:, 1] * 111.2 * np.cos(np.radians(54.5))]
 block = np.unique((km // 100).astype(int), axis=0, return_inverse=True)[1].ravel()
 fold = np.random.default_rng(1).permutation(block.max() + 1)[block] % 5
-AREAS = dict(Schottland=pos[:, 0] > 55.4, Wales=(pos[:, 1] < -3) & (pos[:, 0] < 53.5) & (pos[:, 0] > 51.35),
-             Suedwest=(pos[:, 1] < -2.4) & (pos[:, 0] < 51.3), Suedost=(pos[:, 1] > -1) & (pos[:, 0] < 52.2))
+AREAS = dict(Scotland=pos[:, 0] > 55.4, Wales=(pos[:, 1] < -3) & (pos[:, 0] < 53.5) & (pos[:, 0] > 51.35),
+             Southwest=(pos[:, 1] < -2.4) & (pos[:, 0] < 51.3), Southeast=(pos[:, 1] > -1) & (pos[:, 0] < 52.2))
 
-# Vorzeichen, die überall gelten sollen; ohne sie lernt das Modell britische Eigenheiten.
+# Signs that shall hold everywhere; without them the model learns British quirks.
 UP = "water_150 water_600 beach_150 beach_600 sea_view sea_600 cliff_600 viewpoint_300 historic_150 historic_600 ped_150 tree_150 tree_600 relief drop".split()
 DOWN = "ugly_150 ugly_600 noise_db power_300 built_600".split()
 MONO = [(c in UP) - (c in DOWN) for c in X]
@@ -48,30 +48,30 @@ def scores(p, m):
 
 
 def line(name, p, m):
-    print(f"{name:34s} | {scores(p, m)} | Stadt {scores(p, m & city)}", flush=True)
+    print(f"{name:34s} | {scores(p, m)} | city {scores(p, m & city)}", flush=True)
 
 
-# Gewicht nach Stimmenzahl: Streuung des Bildmittels = Restfehler + Bewerterstreuung / Stimmen.
+# Weight by number of votes: variance of the image mean = residual error + rater variance / votes.
 noise = var.mean()
 weight = 1 / (1.0 + noise / k)
 
 if __name__ == "__main__" and "--final" not in sys.argv:
     err = var / k
-    for tag, m in [("alle", y > 0), ("Stadt", city)]:
+    for tag, m in [("all", y > 0), ("city", city)]:
         rel = 1 - err[m].mean() / y[m].var()
-        print(f"{tag}: {m.sum()} Fotos, Mittel {y[m].mean():.2f}, Streuung {y[m].std():.2f}, Bewerterstreuung {var[m].mean()**.5:.2f}, "
-              f"Decke R² {rel:.3f}, Decke Korrelation {rel**.5:.3f}")
-    print(f"{len(set(block))} Blöcke\n{'':34s} | Spearman R² MAE")
-    out = {name: np.zeros(len(y)) for name in ["Konstante", "Regel (linear skaliert)", "Linear", "Boosting ohne Gewicht", "Boosting ohne Vorzeichen", "Boosting"]}
+        print(f"{tag}: {m.sum()} photos, mean {y[m].mean():.2f}, spread {y[m].std():.2f}, rater spread {var[m].mean()**.5:.2f}, "
+              f"ceiling R² {rel:.3f}, ceiling correlation {rel**.5:.3f}")
+    print(f"{len(set(block))} blocks\n{'':34s} | Spearman R² MAE")
+    out = {name: np.zeros(len(y)) for name in ["Constant", "Rule (linearly scaled)", "Linear", "Boosting without weight", "Boosting without signs", "Boosting"]}
     for i in range(5):
         a, b = fold != i, fold == i
         w = weight[a]
-        out["Konstante"][b] = y[a].mean()
+        out["Constant"][b] = y[a].mean()
         s, c = np.polyfit(rule(f[a]), y[a], 1)
-        out["Regel (linear skaliert)"][b] = rule(f[b]) * s + c
+        out["Rule (linearly scaled)"][b] = rule(f[b]) * s + c
         out["Linear"][b] = linear(x[a], y[a], w)(x[b])
-        out["Boosting ohne Gewicht"][b] = boost(x[a], y[a], None).predict(x[b])
-        out["Boosting ohne Vorzeichen"][b] = boost(x[a], y[a], w, mono=False).predict(x[b])
+        out["Boosting without weight"][b] = boost(x[a], y[a], None).predict(x[b])
+        out["Boosting without signs"][b] = boost(x[a], y[a], w, mono=False).predict(x[b])
         out["Boosting"][b] = boost(x[a], y[a], w).predict(x[b])
     for name, p in out.items():
         line(name, p, y > 0)
@@ -79,16 +79,16 @@ if __name__ == "__main__" and "--final" not in sys.argv:
     for area, b in AREAS.items():
         a = ~b
         s, c = np.polyfit(rule(f[a]), y[a], 1)
-        for name, p in [("Regel", rule(f) * s + c), ("Linear", linear(x[a], y[a], weight[a])(x)), ("Boosting", boost(x[a], y[a], weight[a]).predict(x))]:
-            line(f"ohne {area}: {name} ({b.sum()})", p, b)
+        for name, p in [("Rule", rule(f) * s + c), ("Linear", linear(x[a], y[a], weight[a])(x)), ("Boosting", boost(x[a], y[a], weight[a]).predict(x))]:
+            line(f"without {area}: {name} ({b.sum()})", p, b)
 
 if __name__ == "__main__" and "--final" in sys.argv:
     trees = boost(x, y, weight)
-    # Kennlinie und Mischung an den Wegen der Startregionen, nicht an den britischen Fotos.
+    # Curve and mix on the ways of the starting regions, not on the British photos.
     parts = [load(f"{WORK}/{r}.f32")[1:3] for r in ("denia", "hamburg")]
     wx, wf = (np.concatenate(a) for a in zip(*parts))
     pred = trees.predict(wx)
-    # Fotos kennen den Charakter der Gegend, die Regel den einzelnen Weg (Lärm, Hässliches): gleiche Streuung für beide.
+    # Photos know the character of the area, the rule the single way (noise, ugliness): same spread for both.
     mid, share = pred.mean(), rule(wf).std() / pred.std()
     raw = lambda a, b: rule(b) + (trees.predict(a) - mid) * share
     q = np.linspace(0, 1, 21)
@@ -103,7 +103,7 @@ if __name__ == "__main__" and "--final" in sys.argv:
         leaf = "leaf_value" in n
         feature.append(-1 if leaf else n["split_feature"])
         v = np.float32(n["leaf_value"] if leaf else n["threshold"])
-        # Der Kern vergleicht in f32: abrunden, damit x <= Schwelle dasselbe ergibt.
+        # The core compares in f32: round down so that x <= threshold gives the same.
         if not leaf and float(v) > n["threshold"]:
             v = np.nextafter(v, np.float32(-np.inf))
         value.append(float(v)); left.append(0); right.append(0)
@@ -121,4 +121,4 @@ if __name__ == "__main__" and "--final" in sys.argv:
     out = np.clip(np.interp(r, *zip(*curve)), 0, 255)
     json.dump([[list(map(float, a)), [int(round(v * 255)) for v in b], float(c), int(round(d))] for a, b, c, d in zip(wx[pick], wf[pick], r, out)],
               open(f"{HERE}/points.json", "w"), separators=(",", ":"))
-    print(f"{len(roots)} Bäume, {len(feature)} Knoten, Mitte {mid:.2f}, Gewicht {share:.4f}")
+    print(f"{len(roots)} trees, {len(feature)} nodes, middle {mid:.2f}, weight {share:.4f}")

@@ -1,11 +1,11 @@
-//! Schönster Weg innerhalb eines Zeitbudgets auf einem kleinen, dichten Teilgraphen.
+//! Most scenic way within a time budget on a small, dense subgraph.
 //!
-//! Das ist das ressourcenbeschränkte Kürzeste-Wege-Problem (NP-schwer). Vorgehen:
-//! 1. Ohne Budget suchen. Passt das Ergebnis, ist es optimal.
-//! 2. Lagrange-Relaxation (LARAC): Preis `mu` je Sekunde so wählen, dass das Budget gerade greift.
-//!    Liefert einen gültigen Weg und eine untere Schranke.
-//! 3. Lücke schließen: Label-Suche mit Pareto-Dominanz und den Schranken aus 1 und 2.
-//!    Läuft sie durch, ist das Ergebnis beweisbar optimal; sonst wird die Restlücke gemeldet.
+//! This is the resource-constrained shortest path problem (NP-hard). Approach:
+//! 1. Search without budget. If the result fits, it is optimal.
+//! 2. Lagrangian relaxation (LARAC): choose the price `mu` per second so that the budget just bites.
+//!    Gives a valid way and a lower bound.
+//! 3. Close the gap: label search with Pareto dominance and the bounds from 1 and 2.
+//!    If it runs to the end, the result is provably optimal; else the remaining gap is reported.
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -17,11 +17,11 @@ pub struct Arc {
     pub t: f32,
     pub safe: f32,
     pub pain: f32,
-    /// Halbkanten-Kennung des Aufrufers.
+    /// Half-edge id of the caller.
     pub id: u32,
 }
 
-/// Gerichteter Teilgraph in beide Richtungen verkettet.
+/// Directed subgraph, linked in both directions.
 #[derive(Debug)]
 pub struct Sub {
     pub arcs: Vec<Arc>,
@@ -74,18 +74,18 @@ impl PartialOrd for Item {
     }
 }
 
-/// Ergebnis einer Suche: Abstand je Knoten und benutzter Bogen dorthin.
+/// Result of a search: distance per node and the arc used to get there.
 pub struct Tree {
     pub dist: Vec<f64>,
     pub via: Vec<u32>,
 }
 
-/// Weg als Bogennummern.
+/// Way as arc numbers.
 pub type Path = Vec<u32>;
 
 pub struct Solved {
     pub path: Path,
-    /// Bewiesene relative Lücke zum Optimum.
+    /// Proven relative gap to the optimum.
     pub gap: f64,
 }
 
@@ -96,7 +96,7 @@ impl Sub {
         Sub { arcs, fwd, bwd, n }
     }
 
-    /// Dijkstra; `back` sucht rückwärts (Abstand *zu* `src`), `stop` beendet beim Erreichen.
+    /// Dijkstra; `back` searches backwards (distance *to* `src`), `stop` ends on reaching it.
     pub fn tree(&self, src: u32, back: bool, stop: u32, w: impl Fn(&Arc) -> f64) -> Tree {
         let mut dist = vec![f64::INFINITY; self.n];
         let mut via = vec![NONE; self.n];
@@ -125,7 +125,7 @@ impl Sub {
         Tree { dist, via }
     }
 
-    /// Weg von der Wurzel zu `n` (vorwärts gesucht) bzw. von `n` zur Wurzel (rückwärts).
+    /// Way from the root to `n` (searched forward) or from `n` to the root (backward).
     pub fn path(&self, t: &Tree, n: u32, back: bool) -> Option<Path> {
         if !t.dist[n as usize].is_finite() {
             return None;
@@ -146,12 +146,12 @@ impl Sub {
         p.iter().map(|&i| w(&self.arcs[i as usize])).sum()
     }
 
-    /// Minimiert `Σ (pain + lambda·t)` unter `Σ t ≤ budget`. `labels` begrenzt Schritt 3.
+    /// Minimizes `Σ (pain + lambda·t)` subject to `Σ t ≤ budget`. `labels` limits step 3.
     pub fn constrained(&self, s: u32, e: u32, lambda: f64, budget: f64, labels: usize) -> Option<Solved> {
         let budget = budget + 1e-6;
         let cost = |a: &Arc| a.pain as f64 + lambda * a.t as f64;
         let time = |a: &Arc| a.t as f64;
-        // Rückwärts, damit die Abstände zugleich Schranken für Schritt 3 sind.
+        // Backwards, so the distances are also bounds for step 3.
         let best = self.tree(e, true, NONE, cost);
         let free = self.path(&best, s, true)?;
         if self.sum(&free, time) <= budget {
@@ -177,14 +177,14 @@ impl Sub {
             low = f64::max(low, value - mu * budget);
             dual = Some(tree);
             if value >= ck + mu * tk - 1e-7 * ck.abs() {
-                break; // beide Seiten gleich gut: mu ist optimal
+                break; // both sides equally good: mu is optimal
             }
             if self.sum(&p, time) <= budget { ok = p } else { over = p }
         }
         let mut up = self.sum(&ok, cost);
         let Some(dual) = dual else { return Some(Solved { path: ok, gap: 0.0 }) };
 
-        // Schritt 3: Labels nach unterer Schranke geordnet, dominierte und aussichtslose verworfen.
+        // Step 3: labels ordered by lower bound, dominated and hopeless ones dropped.
         struct Label {
             c: f64,
             t: f64,
@@ -215,7 +215,7 @@ impl Sub {
                 (up, low, done) = (c, c, Some(li));
                 break;
             }
-            // Seit dem Einreihen kann ein besseres Label dazugekommen sein.
+            // A better label may have arrived since this one was queued.
             if front[node as usize].iter().any(|&(c2, t2)| c2 <= c && t2 <= t && (c2, t2) != (c, t)) {
                 continue;
             }
@@ -237,7 +237,7 @@ impl Sub {
             }
         }
         if !cut && done.is_none() {
-            low = up; // alles abgesucht, nichts Besseres
+            low = up; // everything searched, nothing better
         }
         if let Some(mut li) = done {
             ok.clear();
@@ -270,7 +270,7 @@ mod tests {
         })
     }
 
-    /// Vollständige Suche über alle einfachen Wege.
+    /// Exhaustive search over all simple ways.
     fn brute(g: &Sub, at: u32, e: u32, lambda: f64, left: f64, seen: &mut Vec<u32>) -> f64 {
         if at == e {
             return 0.0;
@@ -294,11 +294,11 @@ mod tests {
             let e = g.n as u32 - 1;
             let want = brute(&g, 0, e, lambda, budget, &mut vec![]);
             match g.constrained(0, e, lambda, budget, 1_000_000) {
-                None => prop_assert!(want.is_infinite(), "Weg übersehen: {want}"),
+                None => prop_assert!(want.is_infinite(), "way missed: {want}"),
                 Some(r) => {
                     let got = g.sum(&r.path, |a| a.pain as f64 + lambda * a.t as f64);
-                    prop_assert!(g.sum(&r.path, |a| a.t as f64) <= budget + 1e-3, "Budget überschritten");
-                    prop_assert!((got - want).abs() < 1e-3, "{got} statt {want}");
+                    prop_assert!(g.sum(&r.path, |a| a.t as f64) <= budget + 1e-3, "budget exceeded");
+                    prop_assert!((got - want).abs() < 1e-3, "{got} instead of {want}");
                     prop_assert!(r.gap < 1e-6);
                     let mut at = 0;
                     for &i in &r.path { prop_assert_eq!(g.arcs[i as usize].from, at); at = g.arcs[i as usize].to; }
@@ -307,7 +307,7 @@ mod tests {
             }
         }
 
-        /// Mit knapper Label-Grenze darf der Weg schlechter sein, aber nie schlechter als gemeldet.
+        /// With a tight label limit the way may be worse, but never worse than reported.
         #[test]
         fn gap_is_honest(g in graph(), budget in 1f64..250.0, labels in 1usize..6) {
             let e = g.n as u32 - 1;
@@ -315,7 +315,7 @@ mod tests {
             if let Some(r) = g.constrained(0, e, 0.1, budget, labels) {
                 let got = g.sum(&r.path, |a| a.pain as f64 + 0.1 * a.t as f64);
                 prop_assert!(g.sum(&r.path, |a| a.t as f64) <= budget + 1e-3);
-                prop_assert!(got * (1.0 - r.gap) <= want + 1e-3, "{got} Lücke {} aber Optimum {want}", r.gap);
+                prop_assert!(got * (1.0 - r.gap) <= want + 1e-3, "{got} gap {} but optimum {want}", r.gap);
             }
         }
     }

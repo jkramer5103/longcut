@@ -1,4 +1,4 @@
-//! Liest OSM-Auszüge auf einen Ausschnitt begrenzt. Mehrere Dateien dürfen sich überlappen.
+//! Reads OSM extracts limited to a bounding box. Several files may overlap.
 
 use osmpbf::{BlobDecode, BlobReader, Element, RelMemberType};
 use rayon::prelude::*;
@@ -12,38 +12,38 @@ pub fn tag<'a>(tags: &'a Tags, key: &str) -> Option<&'a str> {
     tags.iter().find(|t| &*t.0 == key).map(|t| &*t.1)
 }
 
-/// Süd, West, Nord, Ost in Grad.
+/// South, west, north, east in degrees.
 pub type Bbox = [f64; 4];
 
 pub struct Way {
     pub id: i64,
     pub tags: Tags,
-    /// Knoten-IDs; Knoten außerhalb des Ausschnitts fehlen in `Osm::coord`.
+    /// Node IDs; nodes outside the box are missing from `Osm::coord`.
     pub refs: Vec<i64>,
 }
 
 pub struct Rel {
     pub id: i64,
     pub tags: Tags,
-    /// Weg-ID und Rolle.
+    /// Way ID and role.
     pub ways: Vec<(i64, Box<str>)>,
-    /// Knoten-ID und Rolle.
+    /// Node ID and role.
     pub nodes: Vec<(i64, Box<str>)>,
 }
 
 #[derive(Default)]
 pub struct Osm {
-    /// Nach ID sortiert.
+    /// Sorted by ID.
     ids: Vec<i64>,
     pos: Vec<Node>,
     pub nodes: Vec<(i64, Node, Tags)>,
-    /// Nach ID sortiert, ohne Doppelte.
+    /// Sorted by ID, without duplicates.
     pub ways: Vec<Way>,
     pub rels: Vec<Rel>,
 }
 
 impl Osm {
-    /// Fügt einen Knoten an; IDs müssen aufsteigend kommen.
+    /// Appends a node; IDs have to come in ascending order.
     #[cfg(test)]
     pub(crate) fn push_node(&mut self, id: i64, at: Node, tags: &[(&str, &str)]) {
         self.ids.push(id);
@@ -59,8 +59,8 @@ impl Osm {
         self.ways.binary_search_by_key(&id, |w| w.id).ok().map(|i| &self.ways[i])
     }
 
-    /// `node`/`way`/`rel` entscheiden anhand der Tags, was gebraucht wird. Wege, die Teil einer
-    /// gewünschten Relation sind, bleiben auch ohne passende Tags erhalten.
+    /// `node`/`way`/`rel` decide from the tags what is needed. Ways that are part of a wanted relation
+    /// are kept even without matching tags.
     pub fn read(
         files: &[PathBuf],
         bbox: Bbox,
@@ -124,7 +124,7 @@ fn own<'a>(tags: impl Iterator<Item = (&'a str, &'a str)>) -> Tags {
     tags.map(|(k, v)| (k.into(), v.into())).collect()
 }
 
-/// Wendet `f` parallel auf alle Elemente aller Dateien an.
+/// Applies `f` in parallel to all elements of all files.
 fn each<T: Send>(
     files: &[PathBuf],
     f: impl Fn(Element, &mut Vec<T>) + Sync,

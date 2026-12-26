@@ -1,4 +1,4 @@
-//! Baut `search.bin` aus OSM: Orte, Straßen mit Hausnummern, Plätze und Punkte nach Kategorie.
+//! Builds `search.bin` from OSM: places, streets with house numbers, squares and points by category.
 
 use crate::osm::{Bbox, Osm, Tags, tag};
 use rayon::prelude::*;
@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use longcut_core::format::{self, Node};
 use longcut_core::search::{Entry, House, Info, NONE, Raw, WHEELCHAIR, house_number, index_words, is_core, kind, words};
 
-/// Gemeinden am Rand reichen über den Ausschnitt hinaus; ihre Grenzen müssen geschlossen sein.
+/// Municipalities at the edge reach beyond the extract; their boundaries must be closed.
 const PAD: f64 = 0.12;
 const NAMES: &[&str] = &[
     "name", "name:de", "name:en", "name:es", "name:ca", "name:val", "official_name", "alt_name", "old_name",
@@ -18,14 +18,14 @@ const ROADS: &[&str] = &[
     "pedestrian", "service", "track", "path", "footway", "cycleway", "bridleway", "steps", "road", "busway",
 ];
 
-/// Kategorie, Grundbedeutung und ob der Punkt auch ohne Namen nützlich ist.
+/// Category, base importance and whether the point is useful even without a name.
 fn classify(t: &Tags) -> Option<(&'static str, u8, bool)> {
     let is = |k: &str, v: &str| tag(t, k).is_some_and(|x| x.split(';').any(|x| x == v));
     let any = |k: &str, vs: &[&str]| vs.iter().any(|v| is(k, v));
     if tag(t, "access").is_some_and(|a| a == "private") && !any("leisure", &["marina", "golf_course"]) {
         return None;
     }
-    // Namenlose Parkplätze nur, wenn jeder hin darf; Buchten am Fahrbahnrand sind keine Ziele.
+    // Unnamed parking lots only if anyone may use them; bays at the curb are no destinations.
     let parking = is("amenity", "parking");
     if parking && tag(t, "name").is_none()
         && (any("access", &["no", "permit", "residents", "customers", "delivery"]) || any("parking", &["street_side", "lane"]))
@@ -132,7 +132,7 @@ fn classify(t: &Tags) -> Option<(&'static str, u8, bool)> {
     })
 }
 
-/// Bedeutung eines Orts aus Art und Einwohnerzahl.
+/// Importance of a place from type and population.
 fn place_rank(t: &Tags) -> Option<u8> {
     let base = match tag(t, "place")? {
         "city" => 245,
@@ -150,7 +150,7 @@ fn place_rank(t: &Tags) -> Option<u8> {
     Some(base + (people.max(1.0).log10() * 1.6) as u8)
 }
 
-/// OSM-Schlüssel, deren Wert als Art eines Orts taugt, in dieser Reihenfolge.
+/// OSM keys whose value serves as the type of a place, in this order.
 const SUBS: &[&str] = &[
     "amenity", "shop", "tourism", "leisure", "office", "craft", "healthcare", "historic", "natural", "man_made",
     "railway", "public_transport", "highway", "aeroway", "waterway", "boundary", "landuse", "place",
@@ -171,7 +171,7 @@ impl Detail {
         let first = |keys: &[&str]| {
             keys.iter().filter_map(|k| tag(t, k)).map(str::trim).find(|v| !v.is_empty()).unwrap_or("")
         };
-        // Mehrere Nummern oder Adressen: die erste genügt.
+        // Several numbers or addresses: the first is enough.
         let one = |keys: &[&str]| first(keys).split(';').next().unwrap_or("").trim().to_string();
         let short = |s: &str, max: usize| if s.len() > max { String::new() } else { s.to_string() };
         let sub = SUBS.iter().find_map(|k| tag(t, k).map(|v| format!("{k}={}", v.split(';').next().unwrap_or(v))));
@@ -189,14 +189,14 @@ impl Detail {
             sub: sub.unwrap_or_default(),
             addr: short(&addr, 200),
             brand: short(first(&["brand"]), 100),
-            // Abgeschnitten wäre falsch, also lieber keine.
+            // Truncated would be wrong, so rather none.
             hours: short(first(&["opening_hours"]), 255),
             phone: short(&one(&["phone", "contact:phone"]), 40),
             web,
             wheelchair: WHEELCHAIR.iter().position(|w| *w == first(&["wheelchair"])).unwrap_or(0) as u8,
         }
     }
-    /// Ergänzt Lücken aus dem Doppel (Punkt und Gebäude desselben Ladens).
+    /// Fills gaps from the duplicate (point and building of the same shop).
     fn fill(&mut self, other: &Detail) {
         if self.sub != other.sub {
             return;
@@ -224,12 +224,12 @@ fn names(t: &Tags) -> Vec<&str> {
 struct Area {
     level: u8,
     entry: u32,
-    /// Süd, West, Nord, Ost.
+    /// South, west, north, east.
     bbox: [i32; 4],
     edges: Vec<(Node, Node)>,
 }
 impl Area {
-    /// Gerade-ungerade-Regel; die Reihenfolge der Grenzstücke ist dabei egal.
+    /// Even-odd rule; the order of the boundary pieces does not matter here.
     fn contains(&self, p: Node) -> bool {
         let [s, w, n, e] = self.bbox;
         if p.lat < s || p.lat > n || p.lon < w || p.lon > e {
@@ -249,7 +249,7 @@ fn metres(a: Node, b: Node) -> f64 {
     let x = (a.lon as f64 - b.lon as f64) * k * (a.lat as f64 / 1e7).to_radians().cos();
     x.hypot((a.lat as f64 - b.lat as f64) * k)
 }
-/// Rasterzelle von rund 220 × 130–170 m für die Nachbarschaftssuche.
+/// Grid cell of about 220 × 130–170 m for the neighborhood search.
 fn cell(p: Node) -> (i32, i32) {
     (p.lat.div_euclid(20_000), p.lon.div_euclid(20_000))
 }
@@ -257,7 +257,7 @@ fn around(c: (i32, i32)) -> impl Iterator<Item = (i32, i32)> {
     (-1..=1).flat_map(move |y| (-1..=1).map(move |x| (c.0 + y, c.1 + x)))
 }
 
-/// Vereinigt alles, was Punkte in benachbarten Zellen hat; liefert je Teil die Gruppennummer.
+/// Unites everything that has points in neighboring cells; returns the group number per part.
 fn cluster(parts: &[&[Node]]) -> Vec<usize> {
     let mut root: Vec<usize> = (0..parts.len()).collect();
     fn find(r: &mut [usize], mut i: usize) -> usize {
@@ -282,7 +282,7 @@ fn cluster(parts: &[&[Node]]) -> Vec<usize> {
     (0..parts.len()).map(|i| find(&mut root, i)).collect()
 }
 
-/// Name ohne Gattungs- und Füllwörter: „Calle del Mar“ = „Carrer de la Mar“.
+/// Name without generic and filler words: "Calle del Mar" = "Carrer de la Mar".
 fn key(name: &str) -> String {
     let all = words(name);
     let core: Vec<&str> = all.iter().filter(|w| is_core(w)).map(|w| &**w).collect();
@@ -290,7 +290,7 @@ fn key(name: &str) -> String {
 }
 
 fn house_numbers(s: &str) -> Vec<(u16, u8)> {
-    // „12-14“, „12;14“, „7 A“
+    // "12-14", "12;14", "7 A"
     let s: String = s.to_lowercase().chars().filter(|c| !c.is_whitespace()).collect();
     s.split([';', ',', '-', '/', '+', '–']).filter_map(house_number).filter(|n| n.0 > 0).collect()
 }
@@ -362,7 +362,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     let inside = |p: Node| p.lat >= s && p.lat <= n && p.lon >= w && p.lon <= e;
     let mut b = Builder::default();
 
-    // 1. Orte: Knoten, dann Grenzen, denen sie zugeordnet werden.
+    // 1. Places: nodes, then boundaries they are assigned to.
     let mut places: Vec<Place> = vec![];
     for (_, at, t) in &osm.nodes {
         if let (Some(rank), true) = (place_rank(t), inside(*at)) {
@@ -385,7 +385,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         }
         let level: u8 = tag(&r.tags, "admin_level").and_then(|l| l.parse().ok()).unwrap_or(0);
         let own = names(&r.tags);
-        // Hamburg ist zugleich Land (4); Neuwerk liegt außerhalb, daher dort offene Ränder dulden.
+        // Hamburg is also a state (4); Neuwerk lies outside, so tolerate open edges there.
         if edges.is_empty() || own.is_empty() || (!whole && !(level == 4 && own[0] == "Hamburg")) || (level == 4 && own[0] != "Hamburg") {
             continue;
         }
@@ -403,7 +403,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
             Some(p) => p.entry,
             None if inside(mid) => b.push(kind("place"), if level == 8 { 180 } else { 150 }, mid, &own),
             None => {
-                // Nur als Zusatz („… Gemeinde“) nötig, der Mittelpunkt liegt außerhalb.
+                // Only needed as an addition ("… municipality"), the center lies outside.
                 b.push(kind("place"), 100, mid, &own)
             }
         };
@@ -427,7 +427,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     for (i, p) in places.iter().enumerate().filter(|(_, p)| p.rank >= 100) {
         place_cells.entry(big(p.at)).or_default().push(i);
     }
-    // Feinster Ort: Stadtteilgrenze, sonst nächster Ortsteil-Knoten derselben Gemeinde.
+    // Finest place: quarter boundary, else the nearest district node of the same municipality.
     let place_of = |p: Node| -> u32 {
         let within = areas.iter().filter(|a| a.contains(p)).max_by_key(|a| a.level);
         if let Some(a) = within.filter(|a| a.level > 8) {
@@ -439,14 +439,14 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
             .flatten()
             .map(|&i| &places[i])
             .filter(|q| q.municipality == town || town == NONE)
-            // Größere Orte reichen weiter: Kern einer Gemeinde bis rund 2,5 km, Siedlung 700 m.
+            // Larger places reach farther: core of a municipality up to about 2.5 km, settlement 700 m.
             .map(|q| (metres(p, q.at) / if q.rank >= 175 { 2500.0 } else if q.rank >= 135 { 1200.0 } else { 700.0 }, q.entry))
             .filter(|(d, _)| *d <= 1.0)
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map_or(town, |(_, e)| e)
     };
 
-    // 2. Straßen: gleichnamige Stücke derselben Gemeinde, die sich nahe kommen, werden eins.
+    // 2. Streets: pieces of the same name in the same municipality that come close become one.
     struct Piece<'a> { names: Vec<&'a str>, line: Vec<Node>, class: usize, town: u32 }
     let pieces: Vec<Piece> = osm
         .ways
@@ -534,7 +534,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         }
         streets.extend(merged.into_values());
     }
-    // 3. Hausnummern an die nächste gleichnamige Straße; sonst entsteht sie aus den Adressen selbst.
+    // 3. House numbers to the nearest street of the same name; else it arises from the addresses themselves.
     let mut by_key: HashMap<String, Vec<usize>> = HashMap::new();
     for (i, s) in streets.iter().enumerate() {
         let mut keys: Vec<String> = s.names.iter().map(|n| key(n)).collect();
@@ -576,7 +576,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         streets.extend(merged.into_values());
     }
     eprintln!(
-        "{} Straßen aus {} Stücken, {} Adressen ({guessed} interpoliert, {orphans} ohne passende Straße)",
+        "{} streets from {} pieces, {} addresses ({guessed} interpolated, {orphans} without a matching street)",
         streets.len(), pieces.len(), addresses.len()
     );
 
@@ -596,7 +596,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         b.out.houses.extend(s.houses.iter().map(|(p, (num, sfx))| House { lat: p.lat, lon: p.lon, num: *num, sfx: *sfx, _pad: 0 }));
     }
 
-    // 4. Kategorien und benannte Punkte.
+    // 4. Categories and named points.
     struct Spot<'a> { at: Node, kind: u8, rank: u8, names: Vec<&'a str>, place: u32, detail: Detail }
     let spot = |at: Node, t: &'_ Tags, size: f64| -> Option<(Node, u8, u8)> {
         let (k, base, unnamed) = classify(t).filter(|_| inside(at))?;
@@ -606,7 +606,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         let fame = if tag(t, "wikipedia").is_some() { 60 } else if tag(t, "wikidata").is_some() { 30 } else { 0 };
         let named = if tag(t, "name").is_some() { 10 } else { 0 };
         let big = ((size / 100.0).max(1.0).log2() * 8.0).min(40.0) as u16;
-        // Filialen haben Wikidata über die Marke, nicht über den Ort.
+        // Branches have Wikidata through the brand, not through the location.
         let fame = if tag(t, "brand").is_some() { 0 } else { fame };
         Some((at, kind(k), (base as u16 + fame + named + big).min(230) as u8))
     };
@@ -636,7 +636,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         let (at, kind, rank) = spot(rel_point(r)?, &r.tags, extent(&line))?;
         Some(Spot { at, kind, rank, names: all_names(&r.tags), place: place_of(at), detail: Detail::of(&r.tags) })
     }));
-    // Wichtigste zuerst; dieselbe Sache als Punkt und Fläche oder je Bahnsteig nur einmal.
+    // Most important first; the same thing as point and area, or per platform, only once.
     found.sort_by(|a, b| b.rank.cmp(&a.rank).then((a.at.lat, a.at.lon, a.kind).cmp(&(b.at.lat, b.at.lon, b.kind))));
     let mut seen: HashMap<(u8, String), Vec<(Node, usize)>> = HashMap::new();
     let mut kept: Vec<(&Spot, Detail)> = vec![];
@@ -649,7 +649,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         };
         let at = seen.entry((f.kind, words(name).join(" "))).or_default();
         if let Some(&(_, first)) = at.iter().find(|p| metres(p.0, f.at) < near) {
-            // Namenlose Nachbarn sind eher zwei Dinge als eines.
+            // Unnamed neighbors are more likely two things than one.
             if !name.is_empty() {
                 kept[first].1.fill(&f.detail);
             }
@@ -675,7 +675,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         b.out.infos.push(info);
     }
 
-    // 5. Anzeige des Orts: „Ottensen, Hamburg“.
+    // 5. Display of the place: "Ottensen, Hamburg".
     for i in 0..b.out.entries.len() {
         let e = b.out.entries[i];
         let own = b.raw_name(i as u32).to_string();
@@ -685,7 +685,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
             chain.push(b.raw_name(p).into());
             p = b.out.entries[p as usize].place;
         }
-        // Bezirke zwischen Stadtteil und Stadt weglassen.
+        // Leave out boroughs between quarter and city.
         if chain.len() > 2 {
             chain.drain(1..chain.len() - 1);
         }
@@ -693,7 +693,7 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         chain.retain(|c| *c != own);
         b.out.entries[i].area = b.string(&chain.join(", "));
     }
-    eprintln!("{} Orte, {} Grenzen, {total} Punkte (vor dem Zusammenfassen), {} Einträge, {} Wörter",
+    eprintln!("{} places, {} boundaries, {total} points (before merging), {} entries, {} words",
         places.len(), areas.len(), b.out.entries.len(), b.out.words.len());
     b.out.strings = std::mem::take(&mut b.raw.strings);
     Ok(b.out.to_bytes())
@@ -703,11 +703,11 @@ impl Builder {
     fn raw_name(&self, entry: u32) -> &str {
         let (s, at) = (&self.raw.strings, self.out.entries[entry as usize].name as usize);
         let len = u16::from_le_bytes([s[at], s[at + 1]]) as usize;
-        std::str::from_utf8(&s[at + 2..at + 2 + len]).expect("aus &str entstanden")
+        std::str::from_utf8(&s[at + 2..at + 2 + len]).expect("made from &str")
     }
 }
 
-/// Mitte der Hülle; liegt sie außerhalb der Fläche, der nächste Randpunkt.
+/// Center of the envelope; if it lies outside the area, the nearest edge point.
 fn middle(line: &[Node]) -> Option<Node> {
     let first = *line.first()?;
     let (mut lo, mut hi) = (first, first);
@@ -726,10 +726,10 @@ fn middle_of_street(points: &[Node]) -> Node {
         lat: (points.iter().map(|p| p.lat as i64).sum::<i64>() / n) as i32,
         lon: (points.iter().map(|p| p.lon as i64).sum::<i64>() / n) as i32,
     };
-    *points.iter().min_by(|a, b| metres(**a, mid).total_cmp(&metres(**b, mid))).expect("Straßen haben Punkte")
+    *points.iter().min_by(|a, b| metres(**a, mid).total_cmp(&metres(**b, mid))).expect("streets have points")
 }
 
-/// Punkte im Abstand von höchstens 30 m, für „nächste Straße“.
+/// Points at most 30 m apart, for "nearest street".
 fn sample(line: &[Node], out: &mut Vec<Node>) {
     out.push(line[0]);
     let mut rest = 0.0;
@@ -767,7 +767,7 @@ mod tests {
 
     #[test]
     fn same_name_far_apart_stays_two_streets() {
-        // Kette aus drei Stücken, dann eines 5 km weiter.
+        // Chain of three pieces, then one 5 km farther on.
         let lines = [vec![n(0, 0), n(0, 9000)], vec![n(0, 40_000), n(0, 50_000)], vec![n(0, 9000), n(0, 40_000)], vec![n(500_000, 0)]];
         let parts: Vec<&[Node]> = lines.iter().map(|l| &l[..]).collect();
         let c = cluster(&parts);

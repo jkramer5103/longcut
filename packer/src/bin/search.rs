@@ -1,8 +1,8 @@
-//! Suchindex bauen, abfragen und bewerten.
-//!   search build <S,W,N,O> <ausgabe> <pbf>…
+//! Build, query and rate the search index.
+//!   search build <S,W,N,E> <out> <pbf>…
 //!   search query <search.bin> <lat,lon> <text>
-//!   search eval <hamburg|denia> <search.bin>   Prüfliste, automatische Tippfehler, Antwortzeiten
-//!   search call <regionenordner> <json>        Anfrage an die Engine, wie die App sie stellt
+//!   search eval <hamburg|denia> <search.bin>   check list, automatic typos, response times
+//!   search call <regions dir> <json>           request to the engine the way the app makes it
 
 use std::{error::Error, path::Path, time::Instant};
 use longcut_core::api::{Hit, LatLon, Open, PlacesReq, SearchReq};
@@ -10,19 +10,19 @@ use longcut_core::search::Search;
 
 fn numbers<const N: usize>(s: &str) -> Result<[f64; N], Box<dyn Error>> {
     let v: Vec<f64> = s.split(',').map(str::parse).collect::<Result<_, _>>()?;
-    v.try_into().map_err(|_| format!("{N} Zahlen erwartet: {s}").into())
+    v.try_into().map_err(|_| format!("expected {N} numbers: {s}").into())
 }
 
 fn show(h: &Hit) -> String {
     format!("{} [{}] {} ({:.5}, {:.5}) {:.0} m", h.name, h.kind, h.area, h.at[0], h.at[1], h.dist_m.unwrap_or(-1.0))
 }
 
-/// Rang (ab 1) des erwarteten Treffers unter den ersten 10.
+/// Rank (from 1) of the expected hit among the first 10.
 fn check_list(s: &Search, near: LatLon, list: &str) {
     let norm = |t: &str| longcut_core::search::words(t).join(" ");
     let (mut n, mut first, mut third) = (0, 0, 0);
     for line in list.lines().map(str::trim).filter(|l| !l.is_empty()) {
-        let [q, kind, name, area] = line.split('|').map(str::trim).collect::<Vec<_>>()[..] else { panic!("Zeile: {line}") };
+        let [q, kind, name, area] = line.split('|').map(str::trim).collect::<Vec<_>>()[..] else { panic!("line: {line}") };
         let hits = s.find(&SearchReq { q: q.into(), near: Some(near), limit: 10 });
         let ok = |h: &Hit| {
             (kind.is_empty() || kind.split(',').any(|k| k == h.kind))
@@ -34,14 +34,14 @@ fn check_list(s: &Search, near: LatLon, list: &str) {
         first += (rank == Some(1)) as u32;
         third += rank.is_some_and(|r| r <= 3) as u32;
         if rank.is_none_or(|r| r > 3) {
-            println!("Platz {rank:?}: {line}");
+            println!("rank {rank:?}: {line}");
             hits.iter().take(3).for_each(|h| println!("      {}", show(h)));
         }
     }
-    println!("Prüfliste: {n} Anfragen, Platz 1: {first}, unter den ersten 3: {third}");
+    println!("check list: {n} requests, rank 1: {first}, among the first 3: {third}");
 }
 
-/// Wie viele der echten Öffnungszeiten der Auswerter versteht (an einem Montag ohne Feiertag).
+/// How many of the real opening hours the evaluator understands (on a Monday without a holiday).
 fn check_hours(s: &Search) {
     let all: Vec<_> = (0..s.entries().len()).filter_map(|i| s.place(i, Some(1_797_249_600), 3600, "DE")).collect();
     let with: Vec<_> = all.iter().filter(|p| !p.opening_hours.is_empty()).collect();
@@ -50,7 +50,7 @@ fn check_hours(s: &Search) {
         *unknown.entry(&p.opening_hours).or_default() += 1;
     }
     println!(
-        "{} Orte, {} mit Öffnungszeiten, davon unbekannt {}",
+        "{} places, {} with opening hours, of those unknown {}",
         all.len(), with.len(), unknown.values().sum::<u32>()
     );
     let mut top: Vec<_> = unknown.into_iter().collect();
@@ -58,7 +58,7 @@ fn check_hours(s: &Search) {
     top.iter().take(15).for_each(|(spec, n)| println!("   {n} × {spec}"));
 }
 
-/// Zufällige Einträge der Datei selbst, mit ihrem Namen, einem Tippfehler oder halb getippt gesucht.
+/// Random entries of the file itself, searched by their name, with a typo or half typed.
 fn check_random(s: &Search, near: LatLon) {
     let mut seed = 1u64;
     let mut rnd = |n: usize| {
@@ -66,15 +66,15 @@ fn check_random(s: &Search, near: LatLon) {
         (seed >> 33) as usize % n
     };
     let all: Vec<Hit> = (0..s.entries().len()).map(|i| s.entry(i)).filter(|h| h.name.chars().count() >= 5).collect();
-    for mode in ["genau", "Tippfehler", "drei Viertel getippt"] {
+    for mode in ["exact", "typo", "three quarters typed"] {
         let (mut ok, mut ms) = (0, vec![]);
         const N: usize = 500;
         for _ in 0..N {
             let want = &all[rnd(all.len())];
             let mut c: Vec<char> = want.name.chars().collect();
             match mode {
-                "genau" => {}
-                "Tippfehler" => {
+                "exact" => {}
+                "typo" => {
                     let i = 1 + rnd(c.len() - 2);
                     match rnd(4) {
                         0 => c.swap(i, i + 1),
@@ -86,18 +86,18 @@ fn check_random(s: &Search, near: LatLon) {
                 _ => c.truncate(c.len() * 3 / 4),
             }
             let town = want.area.rsplit(", ").next().unwrap_or("");
-            let q = if mode == "drei Viertel getippt" { c.iter().collect() } else { format!("{} {town}", c.iter().collect::<String>()) };
+            let q = if mode == "three quarters typed" { c.iter().collect() } else { format!("{} {town}", c.iter().collect::<String>()) };
             let t = Instant::now();
             let hits = s.find(&SearchReq { q, near: Some(near), limit: 10 });
             ms.push(t.elapsed().as_secs_f64() * 1e3);
-            // Gleichnamiges (Filialen, Haltestellen) gilt als gefunden.
+            // Entries of the same name (branches, stops) count as found.
             let found = hits.iter().take(3).any(|h| h.name == want.name);
             ok += found as usize;
-            if !found && mode != "drei Viertel getippt" && ok % 5 == 0 {
-                println!("   fehlt: {} … {} | statt dessen {:?}", c.iter().collect::<String>(), show(want), hits.first().map(show));
+            if !found && mode != "three quarters typed" && ok % 5 == 0 {
+                println!("   missing: {} … {} | instead {:?}", c.iter().collect::<String>(), show(want), hits.first().map(show));
             }
         }
-        println!("{mode}: {ok} von {N} unter den ersten 3; {}", times(ms));
+        println!("{mode}: {ok} of {N} among the first 3; {}", times(ms));
     }
     let mut ms = vec![];
     for q in ["Jungfernstieg 7", "Carrer Marqués de Campo 12", "Rathausmarkt Hamburg", "playa de la marineta", "supermakt"] {
@@ -108,25 +108,25 @@ fn check_random(s: &Search, near: LatLon) {
             ms.push(t.elapsed().as_secs_f64() * 1e3);
         }
     }
-    println!("je Tastendruck: {}", times(ms));
-    // Orte: ohne Filter, eine Kategorie, „jetzt offen“ und der schlechteste Fall (offen, aber nichts passt).
-    for (what, cat, open_at) in [("alle", "", None), ("cafe", "cafe", None), ("jetzt offen", "", Some(1_797_249_600)), ("nachts offen", "", Some(1_797_213_600))] {
+    println!("per keystroke: {}", times(ms));
+    // Places: without filter, one category, "open now" and the worst case (open, but nothing fits).
+    for (what, cat, open_at) in [("all", "", None), ("cafe", "cafe", None), ("open now", "", Some(1_797_249_600)), ("open at night", "", Some(1_797_213_600))] {
         let ms = (0..20).map(|i| {
             let req = PlacesReq { at: [near[0] + i as f64 * 1e-3, near[1]], cat: cat.into(), open_at, tz_s: 3600, ..PlacesReq::default() };
             let t = Instant::now();
             std::hint::black_box(s.places(&req, "DE"));
             t.elapsed().as_secs_f64() * 1e3
         }).collect();
-        println!("Orte ({what}): {}", times(ms));
+        println!("places ({what}): {}", times(ms));
     }
     let t = Instant::now();
     (0..50).for_each(|i| drop(std::hint::black_box(s.reverse([near[0] + i as f64 * 1e-4, near[1]]))));
-    println!("rückwärts: {:.1} ms im Mittel", t.elapsed().as_secs_f64() * 20.0);
+    println!("reverse: {:.1} ms on average", t.elapsed().as_secs_f64() * 20.0);
 }
 
 fn times(mut ms: Vec<f64>) -> String {
     ms.sort_by(f64::total_cmp);
-    format!("Median {:.1} ms, 95 % {:.1} ms, höchstens {:.1} ms", ms[ms.len() / 2], ms[ms.len() * 95 / 100], ms[ms.len() - 1])
+    format!("median {:.1} ms, 95 % {:.1} ms, at most {:.1} ms", ms[ms.len() / 2], ms[ms.len() * 95 / 100], ms[ms.len() - 1])
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -138,7 +138,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let bytes = longcut_packer::search::build(&files, numbers(bbox)?)?;
             std::fs::write(format!("{out}.tmp"), &bytes)?;
             std::fs::rename(format!("{out}.tmp"), out)?;
-            println!("{out}: {} Byte in {:.1} s", bytes.len(), t.elapsed().as_secs_f64());
+            println!("{out}: {} bytes in {:.1} s", bytes.len(), t.elapsed().as_secs_f64());
         }
         ["query", file, near, ref text @ ..] => {
             let s = Search::open(Path::new(file))?;
@@ -148,22 +148,22 @@ fn main() -> Result<(), Box<dyn Error>> {
             let hits = s.find(&req);
             println!("{:.1} ms", t.elapsed().as_secs_f64() * 1e3);
             hits.iter().for_each(|h| println!("  {}", show(h)));
-            println!("rückwärts: {:?}", s.reverse(near).as_ref().map(show));
+            println!("reverse: {:?}", s.reverse(near).as_ref().map(show));
         }
         ["eval", region, file] => {
             let s = Search::open(Path::new(file))?;
             let (near, list, fresh, second) = match region {
                 "hamburg" => ([53.5511, 9.9937], HAMBURG, HAMBURG_FRESH, HAMBURG_CHECK),
                 "denia" => ([38.8408, 0.1057], DENIA, DENIA_FRESH, DENIA_CHECK),
-                _ => return Err("unbekannte Region".into()),
+                _ => return Err("unknown region".into()),
             };
             let streets: Vec<bool> = s.entries().windows(2).filter(|e| e[0].kind == 1).map(|e| e[1].houses > e[0].houses).collect();
-            println!("{} von {} Straßen haben Hausnummern", streets.iter().filter(|h| **h).count(), streets.len());
+            println!("{} of {} streets have house numbers", streets.iter().filter(|h| **h).count(), streets.len());
             check_hours(&s);
             check_list(&s, near, list);
-            println!("Frische Anfragen:");
+            println!("fresh requests:");
             check_list(&s, near, fresh);
-            println!("Zweite Runde:");
+            println!("second round:");
             check_list(&s, near, second);
             check_random(&s, near);
         }
@@ -175,12 +175,12 @@ fn main() -> Result<(), Box<dyn Error>> {
                 println!("{:.1} ms {}", t.elapsed().as_secs_f64() * 1e3, String::from_utf8_lossy(&answer));
             }
         }
-        _ => return Err("search build|query|eval|call …, siehe Quelltext".into()),
+        _ => return Err("search build|query|eval|call …, see the source".into()),
     }
     Ok(())
 }
 
-/// Anfrage | erlaubte Arten | Name enthält | Ort enthält. Nur öffentliche Orte.
+/// Request | allowed kinds | name contains | place contains. Public places only.
 const HAMBURG: &str = "
     Jungfernstieg | street,station,stop | Jungfernstieg | Hamburg
     Jungfernstieg 7 | address | Jungfernstieg 7 | Hamburg
@@ -316,7 +316,7 @@ const HAMBURG: &str = "
     bus stop | stop | |
 ";
 
-/// Bezugspunkt ist die Altstadt von Dénia.
+/// Reference point is the old town of Dénia.
 const DENIA: &str = "
     Dénia | place,station | Dénia |
     denia | place,station | Dénia |
@@ -466,7 +466,7 @@ const DENIA: &str = "
     tourist info | tourist_info | | Dénia
 ";
 
-/// Vor dem ersten Lauf aufgeschrieben, danach nicht mehr geändert.
+/// Written down before the first run, not changed since.
 const HAMBURG_FRESH: &str = "
     Rindermarkthalle | market,shop,mall | Rindermarkthalle |
     tankstelle altona | fuel | | Altona
@@ -513,7 +513,7 @@ const DENIA_FRESH: &str = "
     oficina de correos | post | |
 ";
 
-/// Zweite Runde nach den Verbesserungen, ebenfalls vor ihrem ersten Lauf aufgeschrieben.
+/// Second round after the improvements, also written down before its first run.
 const HAMBURG_CHECK: &str = "
     optiker wandsbek | shop | | Wandsbek
     blumenladen altona | shop | | Altona

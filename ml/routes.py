@@ -1,5 +1,5 @@
-"""Unabhängige Prüfung: Liegen ausgeschilderte Wander-/Radrouten auf höher bewerteten Wegen als
-Nachbarwege gleicher Klasse im selben 1-km-Quadrat? 0,5 = Zufall."""
+"""Independent check: do signposted hiking and cycling routes lie on higher rated ways than
+neighboring ways of the same class in the same 1 km square? 0.5 = chance."""
 import pickle, sys
 from collections import defaultdict
 import numpy as np
@@ -24,7 +24,7 @@ def strata(region):
 
 
 def auc(score, groups):
-    """Paarweise Trefferquote, Quadrate gleich gewichtet nach Wurzel der Paarzahl; dazu 95-%-Bereich über Quadrate."""
+    """Pairwise hit rate, squares weighted by the root of the pair count; plus the 95 % range over squares."""
     cells = defaultdict(lambda: [0.0, 0.0])
     for (cell, _), (no, yes) in groups.items():
         a, b = score[yes][:, None], score[no][None]

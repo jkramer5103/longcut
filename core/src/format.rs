@@ -1,5 +1,5 @@
-//! Regionsdatei `graph.bin`: Abschnitte fester Datensätze, per mmap ohne Einlesen nutzbar.
-//! Little-endian; Handy (arm64) und Server (arm64/x86_64) sind beide little-endian.
+//! Region file `graph.bin`: sections of fixed records, usable via mmap without reading them in.
+//! Little-endian; phone (arm64) and server (arm64/x86_64) are both little-endian.
 
 use bytemuck::{Pod, Zeroable};
 use std::{io, path::Path};
@@ -8,7 +8,7 @@ use std::{fs::File, io::Write};
 
 pub const MAGIC: [u8; 8] = *b"LONGCUT\x02";
 
-/// Kreuzung oder Endpunkt. Koordinaten in 1e-7 Grad.
+/// Junction or end point. Coordinates in 1e-7 degrees.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Node {
@@ -16,7 +16,7 @@ pub struct Node {
     pub lon: i32,
 }
 
-/// Halbkante: Ziel und Kantennummer; `REV` gesetzt = Kante wird von b nach a benutzt.
+/// Half-edge: target and edge number; `REV` set = edge is used from b to a.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Half {
@@ -25,30 +25,30 @@ pub struct Half {
 }
 pub const REV: u32 = 1 << 31;
 
-/// Schönheitsmerkmale je Kante, jeweils 0..=255. Reihenfolge = Index in `Edge::f`.
+/// Beauty features per edge, 0..=255 each. Order = index into `Edge::f`.
 pub mod feat {
-    /// Meer in Sichtweite oder direkt daneben (Sichtlinie über Höhenmodell geprüft).
+    /// Sea in sight or right next to it (line of sight checked against the elevation model).
     pub const SEA: usize = 0;
-    /// Fluss, See, Kanal nah am Weg.
+    /// River, lake, canal close to the way.
     pub const WATER: usize = 1;
-    /// Parks, Gärten, Wiesen, Straßenbäume.
+    /// Parks, gardens, meadows, street trees.
     pub const GREEN: usize = 2;
     pub const FOREST: usize = 3;
-    /// Altstadt, historische Bauten, Plätze, Fußgängerzonen.
+    /// Old town, historic buildings, squares, pedestrian zones.
     pub const HISTORIC: usize = 4;
-    /// Weitblick (freie Sichtweite und sichtbares Relief).
+    /// Far views (open line of sight and visible relief).
     pub const VIEW: usize = 5;
-    /// 255 = sehr ruhig, 0 = direkt an einer Hauptstraße.
+    /// 255 = very quiet, 0 = right on a main road.
     pub const QUIET: usize = 6;
-    /// Beschattung durch Bäume.
+    /// Shading by trees.
     pub const TREE_SHADE: usize = 7;
-    /// Verhältnis Bauhöhe zu Straßenbreite; 128 = 1:1.
+    /// Ratio of building height to street width; 128 = 1:1.
     pub const CANYON: usize = 8;
-    /// Belebt: Läden, Gastronomie, Haltestellen.
+    /// Lively: shops, restaurants, transit stops.
     pub const LIVELY: usize = 9;
-    /// Entfernung zur nächsten Bebauung; 255 = 1 km oder mehr.
+    /// Distance to the nearest buildings; 255 = 1 km or more.
     pub const REMOTE: usize = 10;
-    /// Industrie, Parkplätze, Gewerbe, Baustellen.
+    /// Industry, parking lots, commerce, construction sites.
     pub const UGLY: usize = 11;
     pub const COUNT: usize = 12;
     pub const NAMES: [&str; COUNT] = [
@@ -57,18 +57,18 @@ pub mod feat {
     ];
 }
 
-/// Zugangs-Bits einer Richtung. In `Edge::access` liegt b→a jeweils `BACK` Bit höher als a→b.
+/// Access bits of one direction. In `Edge::access`, b→a sits `BACK` bits above a→b.
 pub mod access {
     pub const FOOT: u16 = 1;
-    /// Fahren erlaubt.
+    /// Riding allowed.
     pub const BIKE: u16 = 2;
-    /// Fahren mit E-Scooter erlaubt (Regeln des Landes der Region schon eingerechnet).
+    /// Riding an e-scooter allowed (rules of the region's country already factored in).
     pub const SCOOTER: u16 = 4;
-    /// Nur schiebend erlaubt (Rad und E-Scooter), z. B. Fußgängerzone, Gehweg, Gegenrichtung.
+    /// Only by pushing (bike and e-scooter), e.g. pedestrian zone, sidewalk, opposite direction.
     pub const PUSH: u16 = 8;
-    /// Auto darf durchfahren.
+    /// Cars may drive through.
     pub const CAR: u16 = 1 << 8;
-    /// Auto nur, wenn Start oder Ziel dort liegen (privat, Anlieger, Zufahrt).
+    /// Cars only if start or destination are there (private, residents, driveway).
     pub const CAR_DEST: u16 = 1 << 9;
     pub const CARS: u16 = CAR | CAR_DEST;
     pub const BACK: u32 = 4;
@@ -77,38 +77,38 @@ pub mod access {
 
 pub mod flag {
     pub const LIT: u32 = 1;
-    /// `lit` war in OSM ausdrücklich gesetzt (ja oder nein).
+    /// `lit` was set explicitly in OSM (yes or no).
     pub const LIT_KNOWN: u32 = 1 << 1;
     pub const STEPS: u32 = 1 << 2;
     pub const TUNNEL: u32 = 1 << 3;
     pub const BRIDGE: u32 = 1 << 4;
-    /// Schnelle oder große Straße ohne Geh-/Radweg.
+    /// Fast or large road without sidewalk or cycleway.
     pub const DANGER_FOOT: u32 = 1 << 5;
     pub const DANGER_BIKE: u32 = 1 << 6;
-    /// Nur für Anlieger: höchstens am Anfang oder Ende benutzen.
+    /// Destination traffic only: use at most at the start or end.
     pub const DESTINATION: u32 = 1 << 7;
     pub const ROUNDABOUT: u32 = 1 << 8;
     pub const CROSSING: u32 = 1 << 9;
-    /// Gehsteig/Radweg als eigene Linie neben einer Straße.
+    /// Sidewalk/cycleway as its own line next to a road.
     pub const SIDEPATH: u32 = 1 << 10;
     pub const FERRY: u32 = 1 << 11;
-    /// Am Ende b bzw. a dieser Kante steht eine Ampel.
+    /// There is a traffic light at end b or a of this edge.
     pub const SIGNAL_B: u32 = 1 << 12;
     pub const SIGNAL_A: u32 = 1 << 13;
-    /// Strandpromenade, Uferweg, `highway=pedestrian` am Wasser.
+    /// Beach promenade, waterfront path, `highway=pedestrian` by the water.
     pub const PROMENADE: u32 = 1 << 14;
-    /// Ab `SCOOTER_CUTOFF` darf der E-Scooter hier überall fahren, wo `BIKE` gesetzt ist (Deutschland).
+    /// From `SCOOTER_CUTOFF` on the e-scooter may ride here wherever `BIKE` is set (Germany).
     pub const SCOOTER_LATER: u32 = 1 << 15;
     pub const TOLL: u32 = 1 << 16;
-    /// Auffahrt, Ausfahrt oder Verbindung einer Autobahn.
+    /// Motorway on-ramp, off-ramp or link.
     pub const MOTORWAY_LINK: u32 = 1 << 17;
-    /// `Edge::speed` ist eine Landesvorgabe, kein eingetragenes Limit.
+    /// `Edge::speed` is a national default, not a tagged limit.
     pub const SPEED_ASSUMED: u32 = 1 << 18;
-    /// 2027-03-01 00:00 MEZ: neue StVO-Regeln für Elektrokleinstfahrzeuge (docs/research/rules.md).
+    /// 2027-03-01 00:00 CET: new road traffic rules for small electric vehicles (docs/research/rules.md).
     pub const SCOOTER_CUTOFF: i64 = 1_803_855_600;
 }
 
-/// `Edge::speed`: keine Begrenzung (deutsche Autobahn).
+/// `Edge::speed`: no limit (German motorway).
 pub const NO_LIMIT: u8 = 255;
 
 #[repr(u8)]
@@ -135,8 +135,8 @@ pub enum Class {
 }
 impl Class {
     pub fn from_u8(v: u8) -> Class {
-        assert!(v <= 17, "unbekannte Wegklasse {v}");
-        // SAFETY: repr(u8), lückenlos 0..=17, oben geprüft.
+        assert!(v <= 17, "unknown way class {v}");
+        // SAFETY: repr(u8), gapless 0..=17, checked above.
         unsafe { std::mem::transmute(v) }
     }
 }
@@ -152,16 +152,16 @@ pub enum Surface {
     Sand = 5,
 }
 
-/// Wegstück zwischen zwei Kreuzungen. 48 Byte.
+/// Piece of way between two junctions. 48 bytes.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Edge {
     pub a: u32,
     pub b: u32,
     pub len_dm: u32,
-    /// Start in `geom` (Zwischenpunkte ohne a und b); Ende = `geom` der nächsten Kante.
+    /// Start in `geom` (intermediate points without a and b); end = `geom` of the next edge.
     pub geom: u32,
-    /// Byte-Offset in `strings`, 0 = kein Name.
+    /// Byte offset into `strings`, 0 = no name.
     pub name: u32,
     pub flags: u32,
     pub up_dm: u16,
@@ -169,11 +169,11 @@ pub struct Edge {
     pub access: u16,
     pub class: u8,
     pub surface: u8,
-    /// `sac_scale` 0 = keine Angabe, 1 = hiking … 6 = difficult_alpine_hiking.
+    /// `sac_scale` 0 = not given, 1 = hiking … 6 = difficult_alpine_hiking.
     pub sac: u8,
-    /// Schönheit aus dem Modell, 0..=255, schon auf die Region übertragen.
+    /// Beauty from the model, 0..=255, already transferred to the region.
     pub beauty: u8,
-    /// Tempolimit fürs Auto in km/h, a→b und b→a; 0 = kein Autoweg (oder Fähre), `NO_LIMIT` = frei.
+    /// Speed limit for cars in km/h, a→b and b→a; 0 = no car way (or ferry), `NO_LIMIT` = unlimited.
     pub speed: [u8; 2],
     pub f: [u8; feat::COUNT],
 }
@@ -182,14 +182,14 @@ impl Edge {
     pub fn has(&self, flag: u32) -> bool {
         self.flags & flag != 0
     }
-    /// Zugangs-Bits in Fahrtrichtung.
+    /// Access bits in the direction of travel.
     pub fn access(&self, rev: bool) -> u16 {
         self.access >> (if rev { access::BACK } else { 0 }) & access::DIR
     }
 }
 
-/// Abbiegeverbot: Wer über Halbkante `from` am Knoten `via` ankommt, darf nicht in `to` weiter.
-/// Halbkanten wie `Half::edge` (Kante, mit `REV` für b→a). Nach (`from`, `to`) sortiert.
+/// Turn restriction: arriving over half-edge `from` at node `via`, you may not go on into `to`.
+/// Half-edges like `Half::edge` (edge, with `REV` for b→a). Sorted by (`from`, `to`).
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Ban {
@@ -198,29 +198,29 @@ pub struct Ban {
     pub to: u32,
 }
 
-/// Art eines Blitzers, `Camera::kind`.
+/// Kind of speed camera, `Camera::kind`.
 pub mod camera {
     pub const FIXED: u8 = 0;
     pub const RED_LIGHT: u8 = 1;
-    /// Beginn einer Abschnittskontrolle.
+    /// Start of an average speed check.
     pub const SECTION: u8 = 2;
     pub const ANY_DIR: u16 = u16::MAX;
 }
 
-/// Fester Blitzer, nach `lat` sortiert.
+/// Fixed speed camera, sorted by `lat`.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Camera {
     pub lat: i32,
     pub lon: i32,
-    /// Fahrtrichtung des überwachten Verkehrs in Grad, `camera::ANY_DIR` = unbekannt.
+    /// Direction of travel of the monitored traffic in degrees, `camera::ANY_DIR` = unknown.
     pub dir: u16,
-    /// km/h, 0 = unbekannt.
+    /// km/h, 0 = unknown.
     pub speed: u8,
     pub kind: u8,
 }
 
-/// Wegweiser an einer Halbkante (Ausfahrtnummer, Ziele), nach `half` sortiert.
+/// Signpost on a half-edge (exit number, destinations), sorted by `half`.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Sign {
@@ -258,7 +258,7 @@ impl PoiKind {
     };
 }
 
-/// Sehenswertes oder Nützliches am Weg, nach `lat` sortiert.
+/// Sights or useful things along the way, sorted by `lat`.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Poi {
@@ -266,28 +266,28 @@ pub struct Poi {
     pub lon: i32,
     pub name: u32,
     pub kind: u8,
-    /// Bedeutung 0..=255 (Wikidata, Wikipedia, Anzahl Merkmale).
+    /// Importance 0..=255 (Wikidata, Wikipedia, number of tags).
     pub rank: u8,
     pub _pad: u16,
 }
 
-/// Angaben zur Region als JSON im Abschnitt `meta`.
+/// Region data as JSON in the `meta` section.
 #[derive(serde::Serialize, serde::Deserialize, Clone, Debug, Default)]
 pub struct Meta {
     pub id: String,
     pub name: String,
-    /// ISO-Land; bestimmt die E-Scooter-Regeln, die beim Packen galten.
+    /// ISO country; decides the e-scooter rules in force at packing time.
     pub country: String,
-    /// Süd, West, Nord, Ost in Grad.
+    /// South, west, north, east in degrees.
     pub bbox: [f64; 4],
-    /// Stand der OSM-Daten, JJJJ-MM-TT.
+    /// Date of the OSM data, YYYY-MM-DD.
     pub osm_date: String,
     pub attribution: Vec<String>,
 }
 
-/// Abschnitte in fester Reihenfolge; der Dateikopf enthält je Offset und Länge in Byte.
+/// Sections in fixed order; the file header holds offset and length in bytes for each.
 #[derive(Clone, Copy)]
-#[allow(dead_code)] // Namen nur als Index
+#[allow(dead_code)] // names only used as index
 enum Sec {
     Meta,
     Nodes,
@@ -304,18 +304,18 @@ enum Sec {
 const SECS: usize = 11;
 const HEAD: usize = 8 + SECS * 16;
 
-/// Daten im Speicher, so wie der Packer sie schreibt und Tests sie bauen.
+/// Data in memory, the way the packer writes it and tests build it.
 #[derive(Default, Clone, Debug)]
 pub struct Raw {
     pub meta: Meta,
     pub nodes: Vec<Node>,
-    /// `first[n]..first[n+1]` sind die Halbkanten von Knoten n.
+    /// `first[n]..first[n+1]` are the half-edges of node n.
     pub first: Vec<u32>,
     pub halves: Vec<Half>,
-    /// Eine Kante mehr als vorhanden: der letzte Eintrag begrenzt nur `geom`.
+    /// One edge more than exist: the last entry only bounds `geom`.
     pub edges: Vec<Edge>,
     pub geom: Vec<Node>,
-    /// Texte: u16-Länge (LE) + UTF-8. Offset 0 ist reserviert (leer).
+    /// Texts: u16 length (LE) + UTF-8. Offset 0 is reserved (empty).
     pub strings: Vec<u8>,
     pub pois: Vec<Poi>,
     pub bans: Vec<Ban>,
@@ -324,7 +324,7 @@ pub struct Raw {
 }
 
 impl Raw {
-    /// Baut `first`/`halves` aus den Kanten (ohne Abschluss-Eintrag) und hängt diesen an.
+    /// Builds `first`/`halves` from the edges (without the closing entry) and appends that one.
     pub fn link(&mut self) {
         let n = self.nodes.len();
         let mut first = vec![0u32; n + 1];
@@ -367,7 +367,7 @@ impl Raw {
     }
 
     pub fn to_bytes(&self) -> Vec<u8> {
-        let meta = serde_json::to_vec(&self.meta).expect("Meta ist immer serialisierbar");
+        let meta = serde_json::to_vec(&self.meta).expect("meta always serializes");
         let secs: [&[u8]; SECS] = [
             &meta,
             bytemuck::cast_slice(&self.nodes),
@@ -404,7 +404,7 @@ impl Raw {
         #[cfg(target_arch = "wasm32")]
         {
             let _ = path;
-            Err(io::Error::new(io::ErrorKind::Unsupported, "Dateizugriff auf wasm32 nicht verfügbar"))
+            Err(io::Error::new(io::ErrorKind::Unsupported, "file access is not available on wasm32"))
         }
     }
 }
@@ -424,7 +424,7 @@ impl Bytes {
     }
 }
 
-/// Geöffnete Region.
+/// Opened region.
 pub struct Graph {
     data: Bytes,
     secs: [(usize, usize); SECS],
@@ -436,18 +436,18 @@ impl Graph {
         #[cfg(not(target_arch = "wasm32"))]
         {
         let file = File::open(path)?;
-        // SAFETY: Regionsdateien werden nur als Ganzes ersetzt (umbenannt), nie im Betrieb verändert.
+        // SAFETY: region files are only replaced as a whole (renamed), never changed while in use.
         let map = unsafe { memmap2::Mmap::map(&file)? };
         Self::from(Bytes::Map(map))
         }
         #[cfg(target_arch = "wasm32")]
         {
             let _ = path;
-            Err(io::Error::new(io::ErrorKind::Unsupported, "Dateizugriff auf wasm32 nicht verfügbar"))
+            Err(io::Error::new(io::ErrorKind::Unsupported, "file access is not available on wasm32"))
         }
     }
 
-    /// Lädt eine Region aus Bytes. Die Kopie richtet alle POD-Abschnitte auf 8 Byte aus.
+    /// Loads a region from bytes. The copy aligns all POD sections to 8 bytes.
     pub fn from_bytes(bytes: &[u8]) -> io::Result<Graph> {
         let mut v = vec![0u64; bytes.len().div_ceil(8)];
         bytemuck::cast_slice_mut(&mut v)[..bytes.len()].copy_from_slice(bytes);
@@ -455,50 +455,50 @@ impl Graph {
     }
 
     pub fn from_raw(raw: &Raw) -> Graph {
-        Self::from_bytes(&raw.to_bytes()).expect("selbst erzeugte Daten sind gültig")
+        Self::from_bytes(&raw.to_bytes()).expect("self-generated data is valid")
     }
 
-    /// Prüft alles, worauf sich spätere Zugriffe verlassen: eine beschädigte Datei wird hier abgelehnt.
+    /// Checks everything later accesses rely on: a damaged file is rejected here.
     fn from(data: Bytes) -> io::Result<Graph> {
-        let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, format!("Regionsdatei: {m}"));
+        let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, format!("region file: {m}"));
         let b = data.get();
         if b.len() < HEAD || b[..8] != MAGIC {
-            return Err(bad("falscher Kopf oder andere Version"));
+            return Err(bad("wrong header or other version"));
         }
         let mut secs = [(0, 0); SECS];
         let sizes = [1, 8, 4, 8, size_of::<Edge>(), 8, 1, size_of::<Poi>(), size_of::<Ban>(), size_of::<Camera>(), size_of::<Sign>()];
         for (i, s) in secs.iter_mut().enumerate() {
             let num = |at: usize| u64::from_le_bytes(b[at..at + 8].try_into().unwrap()) as usize;
             let (off, len) = (num(8 + i * 16), num(16 + i * 16));
-            let end = off.checked_add(len).ok_or_else(|| bad("Abschnitt zu groß"))?;
+            let end = off.checked_add(len).ok_or_else(|| bad("section too large"))?;
             if off % 8 != 0 || end > b.len() || len % sizes[i] != 0 {
-                return Err(bad("Abschnitt außerhalb der Datei"));
+                return Err(bad("section outside the file"));
             }
             *s = (off, end);
         }
-        let meta = serde_json::from_slice(&b[secs[0].0..secs[0].1]).map_err(|_| bad("Meta"))?;
+        let meta = serde_json::from_slice(&b[secs[0].0..secs[0].1]).map_err(|_| bad("meta"))?;
         let g = Graph { data, secs, meta };
         let (n, m) = (g.nodes().len(), g.edges_raw().len());
         let first = g.sec::<u32>(Sec::First);
         if m == 0 || first.len() != n + 1 || first[0] != 0 || first[n] as usize != g.halves().len() {
-            return Err(bad("Verknüpfung"));
+            return Err(bad("links"));
         }
         if !first.is_sorted() || g.halves().iter().any(|h| h.to as usize >= n || (h.edge & !REV) as usize >= m - 1) {
-            return Err(bad("Halbkanten"));
+            return Err(bad("half-edges"));
         }
         let e = g.edges_raw();
         if e[..m - 1].iter().any(|e| e.a as usize >= n || e.b as usize >= n || e.class > 17)
             || !e.is_sorted_by_key(|e| e.geom)
             || e[m - 1].geom as usize != g.geom_all().len()
         {
-            return Err(bad("Kanten"));
+            return Err(bad("edges"));
         }
         let half = |h: u32| ((h & !REV) as usize) < m - 1;
         if g.bans().iter().any(|b| !half(b.from) || !half(b.to) || b.via as usize >= n) || !g.bans().is_sorted_by_key(|b| (b.from, b.to)) {
-            return Err(bad("Abbiegeverbote"));
+            return Err(bad("turn restrictions"));
         }
         if !g.cameras().is_sorted_by_key(|c| c.lat) || g.signs().iter().any(|s| !half(s.half)) || !g.signs().is_sorted_by_key(|s| s.half) {
-            return Err(bad("Schilder"));
+            return Err(bad("signs"));
         }
         Ok(g)
     }
@@ -546,12 +546,12 @@ impl Graph {
         let first = self.sec::<u32>(Sec::First);
         &self.halves()[first[n as usize] as usize..first[n as usize + 1] as usize]
     }
-    /// Zwischenpunkte einer Kante von a nach b, ohne a und b.
+    /// Intermediate points of an edge from a to b, without a and b.
     pub fn geom(&self, edge: u32) -> &[Node] {
         let e = &self.edges_raw()[edge as usize..edge as usize + 2];
         &self.geom_all()[e[0].geom as usize..e[1].geom as usize]
     }
-    /// Alle Punkte einer Kante einschließlich a und b, in Laufrichtung.
+    /// All points of an edge including a and b, in travel direction.
     pub fn line(&self, edge: u32, rev: bool) -> Vec<Node> {
         let e = self.edges()[edge as usize];
         let mut v = vec![self.nodes()[e.a as usize]];
@@ -619,7 +619,7 @@ mod tests {
         };
         assert!(open(&good).is_ok());
         for cut in 0..good.len() {
-            // Abschneiden darf nie in Panik enden.
+            // Truncating must never end in a panic.
             let _ = open(&good[..cut]);
         }
         for i in 0..good.len() {

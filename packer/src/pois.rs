@@ -1,4 +1,4 @@
-//! Sehenswertes und Nützliches als Punkte, mit Bedeutung und ohne Dubletten.
+//! Sights and useful things as points, with importance and without duplicates.
 
 use crate::access::kmh;
 use crate::graph::rings;
@@ -12,7 +12,7 @@ pub fn wants(t: &Tags) -> bool {
     kind(t).is_some()
 }
 
-/// Art und Grundbedeutung.
+/// Kind and base importance.
 fn kind(t: &Tags) -> Option<(PoiKind, u8)> {
     use PoiKind::*;
     let v = |k| tag(t, k).unwrap_or("");
@@ -41,7 +41,7 @@ fn kind(t: &Tags) -> Option<(PoiKind, u8)> {
     let found = found.or(match v("historic") {
         "castle" | "fort" | "archaeological_site" | "city_gate" | "citywalls" | "aqueduct" | "tower" | "monastery" | "ruins" => by(Historic, 70),
         "monument" | "ship" | "manor" | "windmill" | "watermill" | "church" => by(Historic, 60),
-        // Stolpersteine gibt es zu Tausenden, sie würden alles andere verdrängen.
+        // There are thousands of Stolpersteine, they would crowd out everything else.
         "memorial" if v("memorial").contains("stolperstein") => None,
         "memorial" | "building" | "wayside_cross" | "wayside_shrine" | "boundary_stone" | "milestone" if named => by(Historic, 15),
         _ => None,
@@ -66,7 +66,7 @@ fn kind(t: &Tags) -> Option<(PoiKind, u8)> {
     })
 }
 
-/// Bedeutung: fremde Belege zählen mehr als die Art, die Größe nur bei Flächen.
+/// Importance: outside evidence counts more than the kind, size only for areas.
 fn rank(t: &Tags, base: u8, area_m2: f64) -> u8 {
     let has = |k: &str| t.iter().any(|(q, _)| &**q == k || q.starts_with(k) && q.as_bytes().get(k.len()) == Some(&b':'));
     let mut r = base as f64;
@@ -89,14 +89,14 @@ fn rank(t: &Tags, base: u8, area_m2: f64) -> u8 {
 
 struct Found {
     at: Node,
-    /// Umriss, falls eine Fläche.
+    /// Outline, if an area.
     ring: Vec<Node>,
     kind: PoiKind,
     rank: u8,
     name: String,
 }
 
-/// Fläche in m² und Schwerpunkt.
+/// Area in m² and centroid.
 fn centroid(r: &[Node]) -> (f64, Node) {
     let o = r[0];
     let k = (o.lat as f64 * 1e-7).to_radians().cos();
@@ -130,7 +130,7 @@ pub fn find(o: &Osm, raw: &mut Raw) {
     for w in &o.ways {
         let pts: Vec<Node> = w.refs.iter().filter_map(|&i| o.coord(i)).collect();
         let closed = w.refs.first() == w.refs.last() && pts.len() > 3;
-        // Mauern und Wälle sind Linien: ihre Mitte zählt.
+        // Walls and ramparts are lines: their middle counts.
         if let Some(&mid) = pts.get(pts.len() / 2) {
             add(&w.tags, if closed { pts } else { vec![] }, Some(mid));
         }
@@ -152,9 +152,9 @@ pub fn find(o: &Osm, raw: &mut Raw) {
     let [s, w, n, e] = raw.meta.bbox.map(|v| (v * 1e7) as i32);
     all.retain(|f| f.at.lat >= s && f.at.lat <= n && f.at.lon >= w && f.at.lon <= e);
 
-    // Dubletten: gleicher Name (oder beide ohne Namen, gleiche Art) in der Nähe; der wichtigere Eintrag bleibt.
+    // Duplicates: same name (or both unnamed, same kind) nearby; the more important entry stays.
     all.sort_by(|a, b| b.rank.cmp(&a.rank).then(a.at.lat.cmp(&b.at.lat)).then(a.at.lon.cmp(&b.at.lon)));
-    let cell = |p: Node| (p.lat.div_euclid(30_000), p.lon.div_euclid(45_000)); // etwa 300 m
+    let cell = |p: Node| (p.lat.div_euclid(30_000), p.lon.div_euclid(45_000)); // about 300 m
     let mut kept: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
     let mut out: Vec<usize> = vec![];
     for (i, f) in all.iter().enumerate() {
@@ -178,7 +178,7 @@ pub fn find(o: &Osm, raw: &mut Raw) {
     }
 }
 
-/// Straßenrichtung an einem Knoten, in Speicherreihenfolge des Wegs.
+/// Direction of the road at a node, in the way's storage order.
 fn along(o: &Osm, wanted: &HashSet<i64>) -> HashMap<i64, f32> {
     let mut out = HashMap::new();
     for w in o.ways.iter().filter(|w| tag(&w.tags, "highway").is_some()) {
@@ -194,7 +194,7 @@ fn along(o: &Osm, wanted: &HashSet<i64>) -> HashMap<i64, f32> {
     out
 }
 
-/// Feste Blitzer aus `enforcement`-Relationen und `highway=speed_camera`, nach `lat` sortiert.
+/// Fixed speed cameras from `enforcement` relations and `highway=speed_camera`, sorted by `lat`.
 pub fn cameras(o: &Osm, bbox: Bbox) -> Vec<Camera> {
     let rels: Vec<&Rel> = o.rels.iter().filter(|r| tag(&r.tags, "type") == Some("enforcement")).collect();
     let single: Vec<(i64, &Tags)> = o.nodes.iter().filter(|n| tag(&n.2, "highway") == Some("speed_camera")).map(|n| (n.0, &n.2)).collect();
@@ -207,7 +207,7 @@ pub fn cameras(o: &Osm, bbox: Bbox) -> Vec<Camera> {
     let mut out: Vec<Camera> = vec![];
     let mut add = |id: i64, dir: u16, speed: u8, kind: u8, from_rel: bool| {
         let Some(p) = o.coord(id).filter(|p| p.lat >= s && p.lat <= n && p.lon >= w && p.lon <= e) else { return };
-        // Dasselbe Gerät steht oft zweimal in den Daten: als Punkt und in der Relation.
+        // The same device is often in the data twice: as a point and in the relation.
         let twin = out.iter().any(|c| {
             dist(deg(p), deg(Node { lat: c.lat, lon: c.lon })) < 30.0
                 && (!from_rel || c.kind == kind && (c.dir == dir || c.dir != camera::ANY_DIR && dir != camera::ANY_DIR && off(c.dir as f32, dir as f32) < 45.0))
@@ -231,7 +231,7 @@ pub fn cameras(o: &Osm, bbox: Bbox) -> Vec<Camera> {
         let role = |name: &str| r.nodes.iter().filter(|n| &*n.1 == name).map(|n| n.0).collect::<Vec<_>>();
         let (from, to, device) = (role("from"), role("to"), role("device"));
         used.extend(device.iter().copied());
-        // Die Abschnittskontrolle warnt an ihrem Anfang.
+        // The average speed check warns at its start.
         let at = match kind {
             camera::SECTION if !from.is_empty() => from.clone(),
             _ if device.is_empty() => to.clone(),
@@ -240,11 +240,11 @@ pub fn cameras(o: &Osm, bbox: Bbox) -> Vec<Camera> {
         for id in at {
             let target = to.first().copied().unwrap_or(id);
             let dir = from.first().and_then(|&f| {
-                // Steht der Punkt selbst auf `from`, zeigt nur `to` die Richtung.
+                // If the point itself is on `from`, only `to` shows the direction.
                 let (a, b) = (o.coord(f)?, o.coord(target)?);
                 (a != b).then(|| {
                     let line = bearing(a, b);
-                    // Die Luftlinie sagt nur, welche Richtung der Straße gemeint ist.
+                    // The straight line only says which direction of the road is meant.
                     let road = roads.get(&id).or_else(|| roads.get(&target));
                     degrees(road.map_or(line, |&d| if off(d, line) > 90.0 { (d + 180.0) % 360.0 } else { d }))
                 })
@@ -253,7 +253,7 @@ pub fn cameras(o: &Osm, bbox: Bbox) -> Vec<Camera> {
         }
     }
     for (id, t) in single.into_iter().filter(|c| !used.contains(&c.0)) {
-        // Gradangaben meinen die Blickrichtung der Kamera und sagen nichts über den überwachten Verkehr.
+        // Degrees mean the camera's viewing direction and say nothing about the monitored traffic.
         let dir = match (tag(t, "direction"), roads.get(&id)) {
             (Some("forward"), Some(&d)) => degrees(d),
             (Some("backward"), Some(&d)) => degrees(d + 180.0),
@@ -265,11 +265,11 @@ pub fn cameras(o: &Osm, bbox: Bbox) -> Vec<Camera> {
     out
 }
 
-/// Begehbare Kanten im Raster.
+/// Walkable edges as a grid.
 struct Near {
     cells: HashMap<(i32, i32), Vec<(Node, Node)>>,
 }
-const CELL: i32 = 10_000; // etwa 110 m
+const CELL: i32 = 10_000; // about 110 m
 
 impl Near {
     fn new(raw: &Raw) -> Near {
@@ -298,13 +298,13 @@ impl Near {
             .fold(f64::INFINITY, f64::min)
     }
 
-    /// Schwerpunkt, wenn ein Weg dort vorbeiführt; sonst der Randpunkt, der einem Weg am nächsten liegt.
+    /// Centroid if a way passes there; else the edge point closest to a way.
     fn edge_point(&self, ring: &[Node], mid: Node) -> Node {
         if self.off(mid) <= 50.0 {
             return mid;
         }
         let best = ring.iter().map(|&p| (self.off(p), dist(deg(p), deg(mid)), p)).min_by(|a, b| {
-            // Auf 10 m gleich nah: der zur Mitte nähere Punkt.
+            // Equally close within 10 m: the point nearer to the middle.
             ((a.0 / 10.0).floor()).total_cmp(&(b.0 / 10.0).floor()).then(a.1.total_cmp(&b.1))
         });
         best.filter(|b| b.0.is_finite()).map_or(mid, |b| b.2)
@@ -327,7 +327,7 @@ mod tests {
     fn cameras_know_their_direction() {
         let mut o = Osm::default();
         let at = |lat, lon| Node { lat, lon };
-        // Straße West → Ost auf 53,5°; Gerät 1 steht daneben, 4 auf der Straße.
+        // Road west → east at 53.5°; device 1 stands beside it, 4 on the road.
         o.push_node(1, at(535_000_500, 100_002_000), &[]);
         o.push_node(2, at(535_000_000, 99_990_000), &[]);
         o.push_node(3, at(535_000_000, 100_000_000), &[]);
@@ -338,7 +338,7 @@ mod tests {
         let member = |id, role: &str| (id, role.into());
         o.rels.push(Rel { id: 9, tags: tags(&[("type", "enforcement"), ("enforcement", "maxspeed"), ("maxspeed", "70")]), ways: vec![], nodes: vec![member(2, "from"), member(1, "device"), member(3, "to")] });
         let c = cameras(&o, [53.0, 9.0, 54.0, 11.0]);
-        // Der doppelte Punkt 5 neben Gerät 1 fällt weg.
+        // The duplicate point 5 next to device 1 is dropped.
         assert_eq!(c.iter().map(|c| (c.dir, c.speed, c.kind)).collect::<Vec<_>>(), [(270, 50, camera::FIXED), (90, 70, camera::FIXED)]);
     }
 

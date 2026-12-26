@@ -1,4 +1,4 @@
-//! Zugang, Wegart und Gefahr eines Wegs aus seinen OSM-Tags. Umsetzung von docs/research/rules.md, Abschnitt 3.
+//! Access, way class and danger of a way from its OSM tags. Implements docs/research/rules.md, section 3.
 
 use crate::osm::{Tags, tag};
 use longcut_core::format::{Class, NO_LIMIT, Surface, access, flag};
@@ -15,21 +15,21 @@ pub enum Land {
     Tr,
     At,
     Ch,
-    /// Unbekannt: E-Scooter nur schiebend, vorsichtige Tempolimits.
+    /// Unknown: e-scooter by pushing only, cautious speed limits.
     Other,
 }
 
-/// Gesetzliche Tempolimits fürs Auto ohne Schild, km/h.
+/// Statutory speed limits for cars without a sign, km/h.
 pub struct Speeds {
     pub urban: u8,
     pub rural: u8,
-    /// Kraftfahrstraße.
+    /// Expressway (motorroad).
     pub motorroad: u8,
     pub motorway: u8,
     pub living: u8,
 }
 
-/// Schrittgeschwindigkeit.
+/// Walking pace.
 const WALK: u8 = 7;
 
 impl Land {
@@ -50,8 +50,8 @@ impl Land {
         }
     }
 
-    /// Aus https://wiki.openstreetmap.org/wiki/Default_speed_limits (mit Gesetzesnachweisen), geprüft 2026-12-25.
-    /// Fehlt dort ein Wert (Kraftfahrstraße, verkehrsberuhigter Bereich), gilt der niedrigere Nachbarwert.
+    /// From https://wiki.openstreetmap.org/wiki/Default_speed_limits (with legal sources), checked 2026-12-25.
+    /// Where a value is missing there (expressway, living street), the lower neighboring value applies.
     pub fn speeds(self) -> Speeds {
         let s = |urban, rural, motorroad, motorway, living| Speeds { urban, rural, motorroad, motorway, living };
         match self {
@@ -70,16 +70,16 @@ impl Land {
     }
 }
 
-/// Gebiete, in denen ein Weg liegt (Bits von `Place`).
+/// Areas a way lies in (bits of `Place`).
 pub mod place {
     pub const URBAN: u16 = 1;
-    /// Parks und Wald zählen nur im Land Hamburg (GrAnlV, LWaldG).
+    /// Parks and forest only count in the state of Hamburg (GrAnlV, LWaldG).
     pub const PARK: u16 = 2;
     pub const FOREST: u16 = 4;
     pub const MONTGO: u16 = 8;
     pub const BEACH: u16 = 16;
     pub const MILITARY: u16 = 32;
-    /// Hafen, Baustelle, Steinbruch: Betriebswege dort sind nicht öffentlich.
+    /// Port, construction site, quarry: service roads there are not public.
     pub const PREMISES: u16 = 64;
     pub const INDUSTRIAL: u16 = 128;
     pub const PLAYGROUND: u16 = 256;
@@ -92,11 +92,11 @@ pub struct Rules {
     pub surface: Surface,
     pub sac: u8,
     pub flags: u32,
-    /// Tempolimit fürs Auto je Richtung.
+    /// Speed limit for cars per direction.
     pub speed: [u8; 2],
 }
 
-/// Wert eines Zugangsschlüssels, vom strengsten zum freiesten.
+/// Value of an access key, from the strictest to the freest.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum V {
     No,
@@ -114,11 +114,11 @@ fn value(s: &str) -> V {
         "use_sidepath" => V::Sidepath,
         _ => V::No,
     };
-    // `destination;agricultural` erlaubt beides; ein ausdrückliches `no` in der Liste gewinnt.
+    // `destination;agricultural` allows both; an explicit `no` in the list wins.
     if s.split(';').any(|v| v.trim() == "no") { V::No } else { s.split(';').map(one).max().unwrap_or(V::No) }
 }
 
-/// Strengster Wert aus `*:conditional`. Bedingungen zu Gewicht, Maßen und Gefahrgut betreffen uns nie.
+/// Strictest value from `*:conditional`. Conditions on weight, dimensions and hazardous goods never concern us.
 fn conditional(s: &str) -> Option<V> {
     let mut depth = 0;
     s.split(|c| {
@@ -131,7 +131,7 @@ fn conditional(s: &str) -> Option<V> {
     .min()
 }
 
-/// Wie weit ein Fahrzeug darf.
+/// How far a vehicle may go.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 enum Go {
     No,
@@ -139,19 +139,19 @@ enum Go {
     Ride,
 }
 
-/// Randanlage einer Straße (Gehweg oder Radweg).
+/// Edge facility of a road (sidewalk or cycleway).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {
     Unknown,
     None,
-    /// Als eigene Linie eingetragen.
+    /// Mapped as its own line.
     Separate,
     Own,
 }
 
 struct Way<'a> {
     tags: &'a Tags,
-    /// Aus `traffic_sign` abgeleitete Tags; gelten, wo nichts Ausdrückliches steht.
+    /// Tags derived from `traffic_sign`; apply where nothing explicit is given.
     sign: Vec<(&'static str, &'static str)>,
     land: Land,
     at: u16,
@@ -160,7 +160,7 @@ struct Way<'a> {
     name: String,
 }
 
-/// Schlüssel des Profils, der entschieden hat.
+/// Key of the profile that decided.
 type Hit<'k> = Option<(&'k str, V)>;
 
 impl<'a> Way<'a> {
@@ -179,8 +179,8 @@ impl<'a> Way<'a> {
         self.at & bit != 0
     }
 
-    /// Genauester Schlüssel zuerst, je Schlüssel die Richtung zuerst. Zweiter Wert: Verschärfung
-    /// durch Bedingungen, die wir nicht auswerten.
+    /// Most specific key first, per key the direction first. Second value: tightening
+    /// by conditions we do not evaluate.
     fn pick<'k>(&self, keys: &[&'k str], back: bool) -> (Hit<'k>, Hit<'k>) {
         let mut cap: Hit = None;
         for &k in keys {
@@ -208,7 +208,7 @@ impl<'a> Way<'a> {
             _ => None,
         }
     }
-    /// Spuren je Richtung.
+    /// Lanes per direction.
     fn lanes(&self) -> Option<u32> {
         let n: u32 = self.get("lanes")?.parse().ok()?;
         Some(if self.is("oneway", &["yes", "-1"]) { n } else { n.div_ceil(2) })
@@ -249,7 +249,7 @@ impl<'a> Way<'a> {
         self.get("tunnel").is_some_and(|v| !matches!(v, "no" | "building_passage" | "culvert"))
     }
 
-    /// Betretbar? Zweiter Wert: nur für Anlieger.
+    /// Walkable? Second value: destination traffic only.
     fn foot(&self, back: bool) -> (bool, bool) {
         let one_way = match self.get("conveying").or_else(|| self.get("oneway:foot")) {
             Some("forward" | "yes") if self.get("conveying") != Some("yes") => back,
@@ -283,7 +283,7 @@ impl<'a> Way<'a> {
         }
     }
 
-    /// Einbahnregel: Ist `back` für das Rad die verbotene Richtung? Zweiter Wert: nur für das Rad geöffnet.
+    /// One-way rule: is `back` the forbidden direction for bikes? Second value: opened for bikes only.
     fn against(&self, back: bool) -> (bool, bool) {
         let turn = |v: &str| match v {
             "yes" | "true" | "1" => Some(back),
@@ -337,16 +337,16 @@ impl<'a> Way<'a> {
             Class::Trunk if self.cycleway() != Side::Own && !self.sidewalk_cycling() => Go::No,
             Class::Bridleway | Class::Corridor => Go::No,
             Class::Pedestrian | Class::Steps => push,
-            // In Hamburger Parks und Wäldern darf auf Wegen gefahren werden, ein Gehsteig ist keiner davon.
+            // In Hamburg parks and forests you may ride on paths, a sidewalk is not one of them.
             Class::Footway if self.at & (place::PARK | place::FOREST) != 0 && self.get("footway").is_none() => Go::Ride,
             Class::Footway => if via_verda(&self.name) && self.land == Land::Es { Go::Ride } else { push },
-            // Ein nur für Fußgänger beschilderter Pfad ist ein Gehweg.
+            // A path signed for pedestrians only is a footway.
             Class::Path if self.is("foot", &["designated", "official"]) => push,
             _ => Go::Ride,
         }
     }
 
-    /// E-Scooter. `later` = deutsche Regeln ab 2027-03-01.
+    /// E-scooter. `later` = German rules from 2027-03-01.
     fn scooter(&self, back: bool, foot: bool, bike: Go, later: bool) -> Go {
         let push = if foot { Go::Push } else { Go::No };
         if !matches!(self.land, Land::De | Land::Es) {
@@ -363,7 +363,7 @@ impl<'a> Way<'a> {
                 V::No => Go::No,
             };
         }
-        // Schlüssel fürs Rad gelten mit; `access=no` öffnet auch `bicycle=yes` nicht.
+        // Keys for bikes apply too; `access=no` is not opened even by `bicycle=yes`.
         let shut = |keys| {
             let (hit, cap) = self.pick(keys, back);
             [hit, cap].into_iter().flatten().map(|h| h.1).min().unwrap_or(V::Yes)
@@ -389,7 +389,7 @@ impl<'a> Way<'a> {
         if vehicle < V::Dest && !(later && opened) {
             return push;
         }
-        // Z. 260 gilt heute auch für E-Scooter, auch mit „Anlieger frei“.
+        // Sign 260 today also applies to e-scooters, even with the "residents free" plate.
         if !later && motor < V::Yes && (road(self.class) || self.class == Track) && !signed && !self.cycle_street() {
             return push;
         }
@@ -399,7 +399,7 @@ impl<'a> Way<'a> {
             Footway | Pedestrian => if later && opened { Go::Ride } else { push },
             Bridleway | Steps | Corridor => Go::No,
             Trunk if self.cycleway() != Side::Own => Go::No,
-            // Ein vorhandener Radweg muss heute benutzt werden.
+            // Today an existing cycleway must be used.
             c if road(c) && !later && self.cycleway() == Side::Separate => push,
             _ => bike,
         }
@@ -417,7 +417,7 @@ impl<'a> Way<'a> {
             return push;
         }
         let signed = self.is("bicycle", &["designated", "official"]);
-        // Wo langsam gefahren wird, darf auch der E-Scooter; `ref` steht für überörtliche Straßen und Ortsdurchfahrten.
+        // Where driving is slow, the e-scooter may go too; `ref` marks through roads between places and inside them.
         let calm = self.urban && self.get("ref").is_none() && !self.tunnel();
         let slow = self.speed().is_some_and(|s| s <= 30);
         let ok = match self.class {
@@ -433,33 +433,33 @@ impl<'a> Way<'a> {
             _ => false,
         };
         let own_track = !self.urban && road(self.class) && ["cycleway", "cycleway:both", "cycleway:left", "cycleway:right"].iter().any(|k| self.is(k, &["track"]));
-        // Auf dem Gehsteig neben einer zu schnellen Straße bleibt Schieben erlaubt; ohne das zerfällt jeder Ort in Inseln.
+        // Pushing stays allowed on the sidewalk next to a road that is too fast; else every town breaks into islands.
         let walk = self.urban && road(self.class) && self.sidewalk() == Side::Own;
         if ok || own_track { bike } else if walk { push } else { Go::No }
     }
 
-    /// Darf das Auto in dieser Richtung? `Some(true)`: nur, wenn Start oder Ziel dort liegen.
+    /// May cars go in this direction? `Some(true)`: only if start or destination lie there.
     fn car(&self, back: bool) -> Option<bool> {
         use Class::*;
         let public = matches!(self.class, Motorway | Trunk | Primary | Secondary | Tertiary | Unclassified | Residential | LivingStreet | Service);
         if !public && !matches!(self.class, Track | Pedestrian) || self.is("service", &["emergency_access"]) || self.against_car(back) {
             return None;
         }
-        // Gesperrtes Gelände: nur große Straßen oder ausdrücklich fürs Auto freigegeben.
+        // Closed premises: only major roads or ways explicitly opened for cars.
         let through = matches!(self.class, Motorway | Trunk | Primary | Secondary | Tertiary);
         let opened = ["motorcar", "motor_vehicle", "vehicle", "access"].iter().any(|k| self.get(k).is_some_and(|v| value(v) >= V::Yes));
         if !opened && !through && (self.on(place::MILITARY) || self.on(place::PREMISES) && matches!(self.class, Service | Track)) {
             return None;
         }
         let keys = ["motorcar", "motor_vehicle", "vehicle", "access"];
-        // Privat heißt fürs Auto: hinein, wer dort hin will, aber nie hindurch.
+        // For cars private means: in for whoever wants to get there, but never through.
         let drive = |v: &str| if v.split(';').any(|v| v.trim() == "private") && value(v) == V::No && !v.contains("no") { V::Dest } else { value(v) };
         let hit = keys.iter().find_map(|&k| {
             let dir = format!("{k}:{}", if back { "backward" } else { "forward" });
             self.get(&dir).or_else(|| self.get(k)).map(|v| (k, drive(v)))
         });
         let mut may = match hit {
-            // `access=yes` allein macht aus einem Feldweg keine Autostraße.
+            // `access=yes` alone does not turn a dirt track into a car road.
             Some(("access", _)) if !public => V::No,
             Some((_, v)) => v,
             None if public => V::Yes,
@@ -478,20 +478,20 @@ impl<'a> Way<'a> {
         Some(ends_only)
     }
 
-    /// Einbahn fürs Auto: Ist `back` die verbotene Richtung?
+    /// One-way for cars: is `back` the forbidden direction?
     fn against_car(&self, back: bool) -> bool {
         let implied = self.is("junction", &["roundabout", "circular"]) || self.class == Class::Motorway;
         match ["oneway:motorcar", "oneway:motor_vehicle", "oneway:vehicle", "oneway"].iter().find_map(|k| self.get(k)) {
             Some("yes" | "true" | "1") => back,
             Some("-1" | "reverse") => !back,
             Some("no" | "alternating") => false,
-            // `reversible` und Unbekanntes: gar nicht befahren.
+            // `reversible` and unknown values: do not drive at all.
             Some(_) => true,
             None => implied && back,
         }
     }
 
-    /// Tempolimit fürs Auto und ob es nur die Landesvorgabe ist.
+    /// Speed limit for cars and whether it is only the national default.
     fn limit(&self, back: bool, surface: Surface) -> (u8, bool) {
         let table = self.land.speeds();
         // `DE:urban`, `DE:zone30`, `ES:zone:20`, `DE:rural` …
@@ -519,7 +519,7 @@ impl<'a> Way<'a> {
             return (v, false);
         }
         let v = match self.class {
-            // Spanien: Stadtautobahn 80.
+            // Spain: urban motorway 80.
             Class::Motorway if self.land == Land::Es && self.urban => 80,
             Class::Motorway => table.motorway,
             _ if self.is("motorroad", &["yes"]) => table.motorroad,
@@ -533,7 +533,7 @@ impl<'a> Way<'a> {
         (v, true)
     }
 
-    /// Schnelle oder große Straße ohne eigenen Platz für das Profil.
+    /// Fast or large road without space of its own for the profile.
     fn danger(&self, side: Side, foot: bool) -> bool {
         use Class::*;
         let big = matches!(self.class, Tertiary | Secondary | Primary | Trunk);
@@ -551,7 +551,7 @@ impl<'a> Way<'a> {
             return true;
         }
         if !big {
-            // Untergeordnete Straßen sind meist leer; gefährlich nur, wenn sie ausgebaut und schnell sind.
+            // Minor roads are mostly empty; dangerous only if they are built up and fast.
             return tagged.is_some_and(|s| s >= 70) && (self.lanes().is_some() || self.get("ref").is_some());
         }
         if !self.urban {
@@ -568,7 +568,7 @@ impl<'a> Way<'a> {
     }
 }
 
-/// Fahrbahn für den allgemeinen Verkehr.
+/// Carriageway for general traffic.
 pub fn road(c: Class) -> bool {
     use Class::*;
     matches!(c, Residential | Unclassified | Tertiary | Secondary | Primary | Trunk | Service | LivingStreet | Motorway)
@@ -578,14 +578,14 @@ pub fn via_verda(name: &str) -> bool {
     ["via verda", "vía verde", "via verde", "camí natural", "camino natural"].iter().any(|n| name.contains(n))
 }
 
-/// Name einer Strand- oder Uferpromenade (klein geschrieben).
+/// Name of a beach or waterfront promenade (lower case).
 pub fn promenade(name: &str) -> bool {
     ["passeig marítim", "paseo marítimo", "passeig de la mar", "marineta cas", "promenade", "strandweg", "elbuferweg", "uferweg", "paseo del mar"]
         .iter()
         .any(|n| name.contains(n))
 }
 
-/// Verkehrszeichen auf Tags übersetzt (nur die, die Zugang regeln).
+/// Traffic signs translated to tags (only those that regulate access).
 fn signs(tags: &Tags) -> Vec<(&'static str, &'static str)> {
     let Some(s) = tag(tags, "traffic_sign") else { return vec![] };
     let codes: Vec<&str> = s.split([',', ';']).map(|c| c.trim().trim_start_matches("DE:").split(['[', ' ']).next().unwrap_or("")).collect();
@@ -625,7 +625,7 @@ fn signs(tags: &Tags) -> Vec<(&'static str, &'static str)> {
     v
 }
 
-/// Zahl aus einem `maxspeed`-Wert in km/h.
+/// Number from a `maxspeed` value in km/h.
 pub fn kmh(v: &str) -> Option<u32> {
     let digits: String = v.chars().skip_while(|c| !c.is_ascii_digit()).take_while(char::is_ascii_digit).collect();
     let n = digits.parse::<u32>().ok()?;
@@ -652,7 +652,7 @@ fn class(highway: &str) -> Option<Class> {
         "bridleway" => Bridleway,
         "corridor" => Corridor,
         "motorway" | "motorway_link" => Motorway,
-        // Baustelle, geplant, Busspur, Klettersteig …
+        // Construction site, proposed, bus guideway, via ferrata …
         _ => return None,
     })
 }
@@ -703,7 +703,7 @@ fn sac(tags: &Tags) -> u8 {
         Some("alpine_hiking") => 4,
         Some("demanding_alpine_hiking") => 5,
         Some("difficult_alpine_hiking") => 6,
-        // Unbekanntes wie die erste gesperrte Stufe behandeln.
+        // Treat unknown values like the first blocked level.
         Some(_) => 3,
     };
     let climb = ["ladder", "rungs", "assisted_trail", "safety_rope"].iter().any(|k| tag(tags, k).is_some_and(|v| v != "no"));
@@ -711,7 +711,7 @@ fn sac(tags: &Tags) -> u8 {
     if climb || lost { s.max(3) } else { s }
 }
 
-/// `None` = für kein Profil nutzbar.
+/// `None` = usable for no profile.
 pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
     let class = if tag(tags, "man_made") == Some("pier") && tag(tags, "highway").is_none() { Class::Footway } else { class(tag(tags, "highway")?)? };
     let name = tag(tags, "name").unwrap_or("").to_lowercase();
@@ -719,11 +719,11 @@ pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
     if w.is("tidal", &["yes"]) || ["disused", "abandoned"].iter().any(|k| w.is(k, &["yes"])) || w.is("service", &["private", "privatweg"]) {
         return None;
     }
-    // Auf fremdem Gelände nur, was ausdrücklich freigegeben ist.
+    // On someone else's premises only what is explicitly opened.
     let opened = ["access", "foot", "bicycle"].iter().any(|k| w.get(k).is_some_and(|v| value(v) >= V::Dest));
     let through = matches!(class, Class::Tertiary | Class::Secondary | Class::Primary | Class::Trunk);
     let sealed = !opened && (w.on(place::MILITARY) && !through || w.on(place::PREMISES) && matches!(class, Class::Service | Class::Track | Class::Path));
-    // Autobahn und Kraftfahrstraße: nur Autos.
+    // Motorway and expressway: cars only.
     let motor_only = class == Class::Motorway || w.is("motorroad", &["yes"]);
     let surface_of = surface(tags, class);
 
@@ -741,7 +741,7 @@ pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
             continue;
         }
         let (foot, d1) = w.foot(back);
-        // Schieben geht, wo man in dieser oder der Gegenrichtung zu Fuß gehen darf.
+        // Pushing works where you may walk in this direction or the opposite one.
         let (bike, d2) = w.bike(back, foot);
         let scooter = w.scooter(back, foot, bike, false);
         let mut b = 0;
@@ -791,22 +791,22 @@ pub fn rules(tags: &Tags, land: Land, at: u16) -> Option<Rules> {
     set(w.danger(w.sidewalk(), true), flag::DANGER_FOOT);
     let cycle = if w.sidewalk_cycling() { Side::Own } else { w.cycleway() };
     set(w.danger(cycle, false), flag::DANGER_BIKE);
-    // Beschilderter Radweg, in OSM oft `highway=path`: so breit und eben wie ein `cycleway`.
+    // Signed cycleway, in OSM often `highway=path`: as wide and even as a `cycleway`.
     let shown = if class == Class::Path && w.is("bicycle", &["designated"]) { Class::Cycleway } else { class };
     Some(Rules { access: bits, class: shown, surface: surface(tags, shown), sac: sac(tags), flags, speed })
 }
 
-/// Ausflugsschiff statt Verbindung?
+/// Excursion boat instead of a connection?
 pub fn tour(tags: &Tags) -> bool {
     let name = tag(tags, "name").unwrap_or("").to_lowercase();
     ["rundfahrt", "kreuzfahrt", "shuttle", "circle"].iter().any(|n| name.contains(n))
 }
 
-/// Fähre: nur öffentliche Überfahrten, keine Rundfahrten für Gäste.
+/// Ferry: only public crossings, no sightseeing tours for guests.
 pub fn ferry(tags: &Tags) -> Option<Rules> {
     let v = |k| tag(tags, k);
     let public = v("foot").or(v("access")) == Some("yes");
-    // Autos nur, wo es ausdrücklich steht.
+    // Cars only where it is explicitly stated.
     let car = v("motorcar").or(v("motor_vehicle")).or(v("vehicle")) == Some("yes");
     if tour(tags) || !(public || car) || ["abandoned", "disused"].iter().any(|k| v(k) == Some("yes")) {
         return None;
@@ -817,15 +817,15 @@ pub fn ferry(tags: &Tags) -> Option<Rules> {
     Some(Rules { access: one | one << access::BACK, class: Class::Ferry, surface: Surface::Paved, sac: 0, flags: flag::FERRY | flag::LIT, speed: [0; 2] })
 }
 
-/// Bits, die an einem Knoten nicht vorbeikommen (Tor, Zaun, Drehkreuz).
+/// Bits that cannot get past a node (gate, fence, turnstile).
 pub fn barrier(tags: &Tags) -> u16 {
     const WHEELS: u16 = access::BIKE | access::SCOOTER | access::PUSH;
     const ALL: u16 = access::FOOT | WHEELS;
     let Some(b) = tag(tags, "barrier").or_else(|| tag(tags, "entrance").or_else(|| tag(tags, "door")).map(|_| "door")) else { return 0 };
-    // Fürs Auto hält alles auf, was nicht üblicherweise offen oder zum Durchfahren gebaut ist.
+    // Everything stops cars that is not usually open or built to drive through.
     let open = tag(tags, "barrier").is_none() || matches!(b, "gate" | "lift_gate" | "toll_booth" | "border_control" | "cattle_grid" | "sally_port" | "height_restrictor" | "kerb" | "entrance" | "no");
     let base = match b {
-        // Durchgehende Hindernisse, an denen in OSM ein Weg nur versehentlich weiterläuft.
+        // Continuous obstacles where a way in OSM only runs on by mistake.
         "wall" | "fence" | "hedge" | "ditch" | "retaining_wall" | "city_wall" | "guard_rail" => ALL,
         "full-height_turnstile" => ALL,
         "stile" | "turnstile" => WHEELS,
@@ -851,7 +851,7 @@ pub fn barrier(tags: &Tags) -> u16 {
         Some(_) => access::BIKE | access::SCOOTER,
         None => base & (access::BIKE | access::SCOOTER),
     };
-    // Schieben zählt an einem Tor wie Gehen, außer es ist baulich zu eng.
+    // At a gate pushing counts like walking, unless it is physically too narrow.
     let push = if ride != 0 && (foot != 0 || base == WHEELS) { access::PUSH } else { 0 };
     let car = match ["motorcar", "motor_vehicle", "vehicle", "access"].iter().find_map(|k| get(k)) {
         Some(v) if v >= V::Dest => 0,
@@ -870,7 +870,7 @@ mod tests {
     fn tags(s: &str) -> Tags {
         s.split_whitespace().map(|t| t.split_once('=').unwrap()).map(|(k, v)| (k.into(), if k == "name" { v.replace('_', " ") } else { v.into() }.into())).collect()
     }
-    /// Ergebnis hin (und zurück): F Fuß, B Rad, S E-Scooter, P schieben, L E-Scooter ab 2027-03-01, D Anlieger.
+    /// Result forth (and back): F foot, B bike, S e-scooter, P push, L e-scooter from 2027-03-01, D destination only.
     fn both(t: &Tags, land: Land, at: u16) -> [String; 2] {
         let walk = access::FOOT | access::BIKE | access::SCOOTER | access::PUSH;
         let Some(r) = rules(t, land, at).filter(|r| r.access & (walk | walk << access::BACK) != 0) else { return ["-".into(), "-".into()] };
@@ -896,7 +896,7 @@ mod tests {
     }
     use Land::{De, Es};
 
-    /// rules.md 3.2, jede Zeile
+    /// rules.md 3.2, every row
     #[test]
     fn defaults() {
         check(&[
@@ -956,7 +956,7 @@ mod tests {
         ]);
     }
 
-    /// rules.md 3.3, jede Zeile
+    /// rules.md 3.3, every row
     #[test]
     fn overrides() {
         check(&[
@@ -1015,7 +1015,7 @@ mod tests {
             ("highway=track traffic_sign=DE:250", De, 0, "FP"),
             ("highway=service traffic_sign=DE:250,1020-30", De, 0, "FBSD"),
             ("highway=path traffic_sign=DE:254", De, 0, "FP"),
-            // Unbekanntes und Bedingtes: der strengere Wert
+            // Unknown and conditional: the stricter value
             ("highway=service access=quark", De, 0, "-"),
             ("highway=service access=agricultural;destination", De, 0, "FBSD"),
             ("highway=pedestrian bicycle:conditional=yes@(20:00-10:00)", De, 0, "FP"),
@@ -1038,7 +1038,7 @@ mod tests {
         assert_eq!(t("highway=steps conveying=forward", De), ["FP", ""]);
     }
 
-    /// rules.md 3.4 und gesperrte Flächen
+    /// rules.md 3.4 and closed areas
     #[test]
     fn areas() {
         check(&[
@@ -1128,7 +1128,7 @@ mod tests {
         }
     }
 
-    /// Fürs Auto: C frei, c nur an den Enden, dahinter das Limit (`?` = Landesvorgabe), hin und zurück.
+    /// For cars: C free, c only at the ends, then the limit (`?` = national default), forth and back.
     #[test]
     fn cars() {
         let car = |t: &str, land, at| {
@@ -1142,7 +1142,7 @@ mod tests {
         };
         for (t, land, at, want) in [
             ("highway=motorway", De, 0, ["C255?", "-"]),
-            // Ohne `oneway` gelten auch Rampen als Einbahn: lieber ein Umweg als ein Geisterfahrer.
+            // Without `oneway` ramps count as one-way too: better a detour than a wrong-way driver.
             ("highway=motorway_link maxspeed=60", De, 0, ["C60", "-"]),
             ("highway=primary motorroad=yes", De, 0, ["C100?", "C100?"]),
             ("highway=secondary", De, 0, ["C100?", "C100?"]),
@@ -1173,7 +1173,7 @@ mod tests {
         ] {
             assert_eq!(car(t, land, at), want, "{t} {land:?}");
         }
-        // Außerhalb der bekannten Länder bleibt der E-Scooter beim Schieben.
+        // Outside the known countries the e-scooter stays with pushing.
         assert_eq!(rules(&tags("highway=residential small_electric_vehicle=yes"), Land::Other, URBAN).unwrap().access & access::DIR, access::FOOT | access::BIKE | access::PUSH | access::CAR);
         assert_eq!(ferry(&tags("route=ferry motorcar=yes")).unwrap().access & access::DIR, access::CAR);
     }

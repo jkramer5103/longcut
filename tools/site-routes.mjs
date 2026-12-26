@@ -1,12 +1,12 @@
-// Rechnet die Startrouten der Website mit dem gebauten Kern vor und prüft dabei die Daten.
-//   node tools/site-routes.mjs <region> <web-Ordner>
+// Precomputes the website's starting routes with the built core and checks the data while doing so.
+//   node tools/site-routes.mjs <region> <web dir>
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { createEngine } from '../web/js/engine.js';
 import { at } from '../web/js/time.js';
 
 const [id, web] = process.argv.slice(2);
-// Alles öffentliche Orte.
+// All public places.
 const SITES = {
   'new-york': {
     tz: 'America/New_York',
@@ -33,7 +33,7 @@ const meta = engine.call('regions')[0];
 const date = new Date().toISOString().slice(0, 10);
 const when = (h) => at(date, h, site.tz);
 
-// Manhattans Mitte hat kein Meer, das Hudson-Ufer schon. Sonst stimmen die Küstendaten nicht.
+// Midtown Manhattan has no sea, the Hudson shore does. Else the coast data is wrong.
 if (id === 'new-york') {
   const sea = (from, to) => engine.call('route', { from, to, profile: 'foot', time: when(12) }).routes[0].why.some((w) => w.k === 'sea');
   assert(!sea([40.75270, -73.97720], [40.75800, -73.98550]), 'sea in Midtown');

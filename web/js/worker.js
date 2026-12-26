@@ -1,4 +1,4 @@
-// Der Kern rechnet bis zu Sekunden, deshalb nie im Hauptthread.
+// The core computes for up to seconds, so never on the main thread.
 import { createEngine } from './engine.js';
 
 const base = new URL('../', import.meta.url);

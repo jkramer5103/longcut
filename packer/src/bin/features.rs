@@ -1,6 +1,6 @@
-//! Merkmale für eine Punktliste: Trainingsdaten und Prüfpunkte.
-//! `features <süd,west,nord,ost> <rohdaten> <punkte.tsv: nr breite länge> <ziel.f32> <pbf…>`
-//! Ziel: je Punkt f32 [nr, X…, Merkmale…, Bodenhöhe]. Große Ausschnitte werden gekachelt.
+//! Features for a list of points: training data and check points.
+//! `features <south,west,north,east> <raw data> <points.tsv: no lat lon> <target.f32> <pbf…>`
+//! Target: per point f32 [no, X…, features…, ground height]. Large boxes are tiled.
 
 use rayon::prelude::*;
 use std::{error::Error, io::Write, path::Path, time::Instant};
@@ -10,7 +10,7 @@ use longcut_packer::features::{Env, Shapes};
 fn main() -> Result<(), Box<dyn Error>> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let [s, w, n, e] = a[0].split(',').map(str::parse).collect::<Result<Vec<f64>, _>>()?[..] else {
-        return Err("Ausschnitt: süd,west,nord,ost".into());
+        return Err("bbox: south,west,north,east".into());
     };
     let mut pts: Vec<(f32, f64, f64)> = vec![];
     for l in std::fs::read_to_string(&a[2])?.lines() {
@@ -46,7 +46,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         for v in found.iter().flatten() {
             out.write_all(&v.to_le_bytes())?;
         }
-        eprintln!("Kachel {y:.2},{x:.2}: {} Punkte, Aufbau bis {built:?}, fertig {:?}", here.len(), t.elapsed());
+        eprintln!("tile {y:.2},{x:.2}: {} points, built by {built:?}, done {:?}", here.len(), t.elapsed());
     }
     Ok(())
 }

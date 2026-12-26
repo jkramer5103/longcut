@@ -11,21 +11,21 @@ const FEATURES = 12;
 
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* privates Fenster */ } },
+  set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } },
 };
 
 let lang = store.get('lang') === 'de' ? 'de' : 'en';
 let t = texts[lang];
 let data = null;          // routes.json
-let view = null;          // was gerade auf Schildern und Karte steht
-let core = null;          // { ms, bytes } sobald der Rechenkern steht
+let view = null;          // what is currently on the plates and the map
+let core = null;          // { ms, bytes } once the compute core is up
 let coreError = null;
 let request = 0;
 let busy = false;
-let again = false;        // während der Kern rechnet, hat sich die Frage geändert
+let again = false;        // the question changed while the core was computing
 const state = { kind: 'scenic', profile: 'foot', hour: 12, from: null, to: null };
 
-// ---- Sprache ----
+// ---- Language ----
 
 function setLang(next) {
   lang = next;
@@ -45,14 +45,14 @@ function setLang(next) {
   $(`input[name=lang][value=${lang}]`).checked = true;
 }
 
-// ---- Zahlen und Sätze ----
+// ---- Numbers and sentences ----
 
 const num = (v, digits = 0) => v.toLocaleString(lang, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const dist = (m) => (m < 950 ? `${num(Math.round(m / 10) * 10)} m` : `${num(m / 1000, 1)} km`);
 const mins = (s) => `${num(Math.max(1, Math.round(s / 60)))} min`;
 const reason = (w) => (t.why[w.k] ? t.why[w.k](dist(w.m)) : null);
 
-/** Fehlt eine Art, ist sie derselbe Weg wie die nächstschönere (der Kern streicht Doppelte). */
+/** A missing kind is the same way as the next more scenic one (the core drops duplicates). */
 function pick(routes, kind) {
   for (let i = KINDS.indexOf(kind); i >= 0; i--) {
     const r = routes.find((x) => x.kind === KINDS[i]);
@@ -61,7 +61,7 @@ function pick(routes, kind) {
   return routes[0];
 }
 
-// ---- Daten holen ----
+// ---- Fetching data ----
 
 const taste = () => {
   const v = Array(FEATURES).fill(0);
@@ -74,7 +74,7 @@ const nearestHour = () => data.hours.reduce((a, b) => (Math.abs(b - state.hour) 
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 
-/** Bekannte Orte heißen wie auf den Knöpfen, der Rest wie die nächste Adresse. */
+/** Known places are named as on the buttons, the rest after the nearest address. */
 const nameOf = (p, fallback) => [data.from, data.to, ...data.places].find((x) => same(x.at, p))?.name ?? (fallback || t.pin);
 
 function update() {
@@ -85,7 +85,7 @@ function update() {
     const hour = preset[state.hour] ? state.hour : nearestHour();
     show({ routes: preset[hour], sun: data.sun[hour], from: data.from.name, to: data.to.name, ms: null });
   } else if (core) {
-    // Immer nur eine Anfrage unterwegs, sonst kommt beim Ziehen nie eine Antwort an.
+    // Only ever one request on the way, else no answer arrives while dragging.
     if (busy) { again = true; return; }
     busy = true;
     status();
@@ -116,7 +116,7 @@ worker.onmessage = ({ data: msg }) => {
 };
 worker.onerror = (ev) => { coreError = ev.message || 'worker'; status(); };
 
-// ---- Anzeige ----
+// ---- Display ----
 
 let post = null, main = null, walkMap = null, hourMap = null, hourLine = null, ends = null;
 
@@ -176,13 +176,13 @@ function render() {
   status();
 }
 
-// ---- Mitgehen ----
+// ---- Walking along ----
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const say = { get t() { return t; }, dist, num, mins, bounds, to: '' };
 const walk = createWalk(say);
 
-// ---- Tageszeit ----
+// ---- Time of day ----
 
 const clockText = () => `${String(state.hour).padStart(2, '0')}:00`;
 
@@ -254,7 +254,7 @@ async function start() {
     ends[end].set(p);
     update();
   };
-  // Beim Ziehen steht die Marke schon am Finger, nur der Weg muss nach.
+  // While dragging the marker is already under the finger, only the route has to catch up.
   const drag = (end) => (p) => { state[end] = p; update(); };
   ends = { from: marker(main.map, 'from', state.from, move('from'), drag('from')), to: marker(main.map, 'to', state.to, move('to'), drag('to')) };
   ends.from.el.setAttribute('aria-label', t.startMark);
@@ -277,11 +277,11 @@ async function start() {
     places.append(b);
   }
   main.show(view.routes, pick(view.routes, state.kind).kind);
-  // Der Kern kann vor der Karte fertig gewesen sein.
+  // The core may have finished before the map.
   places.hidden = !core;
   status();
 
-  // Die unteren Karten erst, wenn sie bald zu sehen sind.
+  // The lower maps only once they are about to come into view.
   const soon = (el, make) => {
     const near = new IntersectionObserver(([entry]) => {
       if (!entry.isIntersecting) return;

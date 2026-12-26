@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Vergleicht unsere direkte Route mit Valhalla auf denselben Zufallspaaren (Ergebnis: docs/ROUTING-VERGLEICH.md).
+"""Compares our direct route with Valhalla on the same random pairs.
 
-compare-valhalla.py <graph.bin> <route-Programm> <Valhalla-URL> [--n 200] [--seed 1] [--out fälle.json]
-Das Programm entsteht mit: cargo build --release -p longcut-core --example route
+compare-valhalla.py <graph.bin> <route program> <Valhalla URL> [--n 200] [--seed 1] [--out cases.json]
+Build the program with: cargo build --release -p longcut-core --example route
 """
 import argparse, collections, json, math, random, struct, subprocess, urllib.error, urllib.request
 
@@ -11,7 +11,7 @@ ap.add_argument("graph"); ap.add_argument("program"); ap.add_argument("url")
 ap.add_argument("--n", type=int, default=200); ap.add_argument("--seed", type=int, default=1); ap.add_argument("--out")
 arg = ap.parse_args()
 
-# Aufbau wie core/src/format.rs
+# Layout as in core/src/format.rs
 data = open(arg.graph, "rb").read()
 sec = [struct.unpack_from("<QQ", data, 8 + 16 * i) for i in range(8)]
 part = lambda i, f: memoryview(data)[sec[i][0]:sec[i][0] + sec[i][1]].cast(f)
@@ -19,7 +19,7 @@ nodes, geom = part(1, "i"), part(5, "i")
 EDGE = struct.Struct("<IIIIIHHBBBBH")
 SIZE = 44
 FOOT, BIKE, PUSH = 1, 2, 8
-FLAGS = {4: "Treppe", 32: "Gefahr Fuß", 64: "Gefahr Rad", 128: "Anlieger", 2048: "Fähre"}
+FLAGS = {4: "stairs", 32: "danger foot", 64: "danger bike", 128: "destination only", 2048: "ferry"}
 
 
 def dist(a, b):
@@ -45,7 +45,7 @@ grid = collections.defaultdict(list)
 
 
 def index():
-    """Unsere Kantenstücke im Raster: Punkte, Zugang hin, Kennzeichen."""
+    """Our edge pieces in a grid: points, access forth, flags."""
     base, count = sec[4][0], sec[4][1] // SIZE - 1
     for i in range(count):
         a, b, _, g0, _, _, _, _, _, acc, sac, fl = EDGE.unpack_from(data, base + i * SIZE)
@@ -58,7 +58,7 @@ def index():
 
 
 def explain(line, bike):
-    """Meter der fremden Route danach, was unser Graph an der Stelle erlaubt."""
+    """Meters of the other route by what our graph allows at that spot."""
     out = collections.Counter()
     for a, b in zip(line, line[1:]):
         total = dist(a, b)
@@ -84,11 +84,11 @@ def explain(line, bike):
                             good = bits & (BIKE if bike else FOOT)
                             near.append((0 if good else 1 if bike and bits & PUSH else 2, fl))
             if not near:
-                what = "Weg fehlt oder gesperrt"
+                what = "way missing or closed"
             else:
                 g, fl = min(near)
                 marks = [n for f, n in FLAGS.items() if fl & f and not (f == 32 and bike or f == 64 and not bike)]
-                what = ["frei", "nur schieben", "für Profil gesperrt"][g] + ("/" + marks[0] if marks and g == 0 else "")
+                what = ["open", "push only", "closed for profile"][g] + ("/" + marks[0] if marks and g == 0 else "")
             out[what] += total / steps
     return {k: round(v) for k, v in out.most_common() if v >= 20}
 
@@ -113,7 +113,7 @@ def decode(s):
 
 
 def valhalla(a, b, costing):
-    # Tempo wie in core/src/cost.rs, sonst Voreinstellungen.
+    # Speeds as in core/src/cost.rs, else defaults.
     opt = {"pedestrian": {"walking_speed": 4.86}, "bicycle": {"bicycle_type": "Hybrid", "cycling_speed": 18}}[costing]
     body = {"locations": [{"lat": p[0], "lon": p[1]} for p in (a, b)], "costing": costing, "costing_options": {costing: opt}, "directions_type": "none"}
     try:
@@ -129,7 +129,7 @@ todo = [next(gen) for _ in range(arg.n)]
 index()
 cases = []
 for profile, costing in (("foot", "pedestrian"), ("bike", "bicycle")):
-    # Sommermittag: keine Nachtaufschläge
+    # Summer noon: no night surcharges
     reqs = "".join(json.dumps({"from": a, "to": b, "profile": profile, "time": 1781517600, "only": "direct"}) + "\n" for a, b in todo)
     ours = [json.loads(l) for l in subprocess.run([arg.program, arg.graph], input=reqs, capture_output=True, text=True, check=True).stdout.splitlines()]
     rm, rs, ms, note = [], [], [], collections.Counter()
@@ -137,7 +137,7 @@ for profile, costing in (("foot", "pedestrian"), ("bike", "bicycle")):
         v = valhalla(a, b, costing)
         c = {"profile": profile, "from": a, "to": b, "air": round(dist(a, b))}
         if "err" in o or "err" in v:
-            note[f"wir: {o.get('err', 'ok')} / Valhalla: {v.get('err', 'ok')}"] += 1
+            note[f"us: {o.get('err', 'ok')} / Valhalla: {v.get('err', 'ok')}"] += 1
             if "err" in o:
                 cases.append(c | {"err": o["err"], "theirs": v.get("m"), "why": explain(v["line"], profile == "bike") if "line" in v else None})
             continue
@@ -148,10 +148,10 @@ for profile, costing in (("foot", "pedestrian"), ("bike", "bicycle")):
             cases.append(c | {"ratio": round(rm[-1], 3), "time_ratio": round(rs[-1], 3), "ours": round(r["len_m"]), "theirs": round(v["m"]), "warn": r["warn"],
                               "why": explain(v["line"], profile == "bike"), "push": round(sum(s["len_m"] for s in r["segs"] if s["push"]))})
     q = lambda v: "  ".join(f"{sorted(v)[min(len(v) - 1, int(p * len(v)))]:.3f}" for p in (0.05, 0.25, 0.5, 0.75, 0.95))
-    print(f"{profile}: {len(rm)} von {arg.n} Paaren verglichen, Ausfälle {dict(note)}")
-    print(f"  Quantile 5/25/50/75/95 %   Länge {q(rm)}   Dauer {q(rs)}")
-    print(f"  Länge innerhalb 5 %: {sum(abs(x - 1) <= 0.05 for x in rm) / len(rm):.0%}, 15 %: {sum(abs(x - 1) <= 0.15 for x in rm) / len(rm):.0%}; Rechenzeit Median/Max {sorted(ms)[len(ms) // 2]:.0f}/{max(ms):.0f} ms")
-print(f"{len(cases)} Fälle über 15 % oder ohne Route")
+    print(f"{profile}: {len(rm)} of {arg.n} pairs compared, failures {dict(note)}")
+    print(f"  quantiles 5/25/50/75/95 %   length {q(rm)}   duration {q(rs)}")
+    print(f"  length within 5 %: {sum(abs(x - 1) <= 0.05 for x in rm) / len(rm):.0%}, 15 %: {sum(abs(x - 1) <= 0.15 for x in rm) / len(rm):.0%}; compute time median/max {sorted(ms)[len(ms) // 2]:.0f}/{max(ms):.0f} ms")
+print(f"{len(cases)} cases over 15 % or without a route")
 for c in sorted(cases, key=lambda c: -abs(c.get("ratio", 9) - 1)):
     print(json.dumps(c, ensure_ascii=False))
 if arg.out:

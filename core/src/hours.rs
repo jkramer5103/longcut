@@ -1,7 +1,7 @@
-//! `opening_hours` aus OSM, offline ausgewertet. Verstanden werden die häufigen Formen; alles andere
-//! ergibt „unbekannt“, nie eine Vermutung.
+//! `opening_hours` from OSM, evaluated offline. The common forms are understood; everything else
+//! gives "unknown", never a guess.
 //!
-//! Zeiten sind Ortszeit: Unix-Sekunden plus der Versatz aus der Anfrage, ab hier in Minuten seit 1970.
+//! Times are local: Unix seconds plus the offset from the request, from here on in minutes since 1970.
 
 use crate::api::Open;
 
@@ -9,16 +9,16 @@ const DAY: i64 = 1440;
 
 #[derive(Default, Debug)]
 struct Rule {
-    /// Zeiträume als Monat·100 + Tag, leer = das ganze Jahr.
+    /// Periods as month·100 + day, empty = the whole year.
     dates: Vec<(u16, u16)>,
-    /// Einzelne Tage sind genannt: gilt auch an Feiertagen.
+    /// Single days are named: also applies on public holidays.
     dated: bool,
-    /// Bit 0 = Montag.
+    /// Bit 0 = Monday.
     days: u8,
     holiday: bool,
-    /// Minuten ab Mitternacht, Ende bis 48:00; leer = geschlossen.
+    /// Minutes after midnight, end up to 48:00; empty = closed.
     spans: Vec<(u16, u16)>,
-    /// Mit Komma angehängt: ergänzt, statt zu ersetzen.
+    /// Appended with a comma: adds instead of replacing.
     add: bool,
 }
 
@@ -59,7 +59,7 @@ fn lex(s: &str) -> Option<Vec<Tok>> {
                 out.push(Tok::Time(n * 60 + m));
                 i = k;
             } else {
-                // Jahreszahlen und alles über 31 verstehen wir nicht.
+                // Year numbers and anything above 31 we do not understand.
                 if n == 0 || n > 31 {
                     return None;
                 }
@@ -104,7 +104,7 @@ fn parse(spec: &str) -> Option<Vec<Rule>> {
     let (mut i, mut add, mut rules) = (0, false, vec![]);
     while i < t.len() {
         let mut r = Rule { add, ..Rule::default() };
-        // „Jun 15-Sep 15“, „Apr-Oct“, „Dec 24-31“, „Jan 01,Dec 25“
+        // "Jun 15-Sep 15", "Apr-Oct", "Dec 24-31", "Jan 01,Dec 25"
         while let Some(Tok::Month(m)) = at(i) {
             i += 1;
             let mut range = (m * 100 + 1, m * 100 + 31);
@@ -193,7 +193,7 @@ fn parse(spec: &str) -> Option<Vec<Rule>> {
     (!rules.is_empty()).then_some(rules)
 }
 
-/// Tage seit 1970 → (Jahr, Monat, Tag), proleptisch gregorianisch.
+/// Days since 1970 → (year, month, day), proleptic Gregorian.
 fn civil(z: i64) -> (i64, u16, u16) {
     let z = z + 719_468;
     let era = z.div_euclid(146_097);
@@ -206,7 +206,7 @@ fn civil(z: i64) -> (i64, u16, u16) {
     (yoe + era * 400 + i64::from(month <= 2), month, day)
 }
 
-/// Ostersonntag als Monat und Tag (gregorianisch).
+/// Easter Sunday as month and day (Gregorian).
 fn easter(y: i64) -> (u16, u16) {
     let (a, b, c) = (y % 19, y / 100, y % 100);
     let h = (19 * a + b - b / 4 - (b - (b + 8) / 25 + 1) / 3 + 15) % 30;
@@ -215,12 +215,12 @@ fn easter(y: i64) -> (u16, u16) {
     ((n / 31) as u16, (n % 31 + 1) as u16)
 }
 
-/// shortcut: nur die landesweiten Tage und die üblichen der beiden Startregionen (Hamburg, València);
-/// Ortsfeste fehlen. Mehr erst mit einem Feiertagsverzeichnis je Region im Paket.
+/// shortcut: only the nationwide days and the usual ones of the two starting regions (Hamburg, València);
+/// local festivals are missing. More only with a holiday list per region in the package.
 fn holiday(day: i64, country: &str) -> bool {
     let (y, m, d) = civil(day);
     let (em, ed) = easter(y);
-    // Tage seit Ostersonntag, gezählt über das Jahr des Tages.
+    // Days since Easter Sunday, counted over the year of the day.
     let since = (0..=60).chain(-3..0).find(|k| {
         let (_, mm, dd) = civil(day - k);
         (mm, dd) == (em, ed)
@@ -238,9 +238,9 @@ fn holiday(day: i64, country: &str) -> bool {
         }
 }
 
-/// Öffnungsintervalle eines Tags in Minuten seit 1970; `None` = unbekannt.
+/// Opening intervals of one day in minutes since 1970; `None` = unknown.
 fn day(rules: &[Rule], day: i64, country: &str) -> Option<Vec<(i64, i64)>> {
-    // Ohne Feiertagskalender ist eine Feiertagsregel nicht anwendbar.
+    // Without a holiday calendar a holiday rule cannot be applied.
     if !matches!(country, "DE" | "ES") && rules.iter().any(|r| r.holiday && r.spans != [(0, DAY as u16)]) {
         return None;
     }
@@ -255,7 +255,7 @@ fn day(rules: &[Rule], day: i64, country: &str) -> Option<Vec<(i64, i64)>> {
         if !r.dates.is_empty() && !r.dates.iter().any(in_range) {
             continue;
         }
-        // An Feiertagen zählt nur, was sie ausdrücklich meint.
+        // On holidays only what explicitly means them counts.
         let on_weekday = r.days & (1 << weekday) != 0;
         let fits = if special { r.holiday || r.dated && on_weekday } else { on_weekday };
         if !fits {
@@ -274,13 +274,13 @@ fn day(rules: &[Rule], day: i64, country: &str) -> Option<Vec<(i64, i64)>> {
     Some(out.iter().map(|&(a, b)| (base + i64::from(a), base + i64::from(b))).collect())
 }
 
-/// Stand zur Zeit `unix` und nächster Wechsel als Ortszeit `JJJJ-MM-TTThh:mm`.
+/// State at time `unix` and next change as local time `YYYY-MM-DDThh:mm`.
 pub fn status(spec: &str, unix: i64, tz_s: i32, country: &str) -> (Open, Option<String>) {
     const UNKNOWN: (Open, Option<String>) = (Open::Unknown, None);
     let Some(rules) = parse(spec) else { return UNKNOWN };
     let now = unix.saturating_add(i64::from(tz_s)).div_euclid(60);
     let today = now.div_euclid(DAY);
-    // Gestern wegen der Nächte, danach gut eine Woche für den nächsten Wechsel.
+    // Yesterday because of the nights, then a good week for the next change.
     let days: Vec<_> = (today - 1..=today + 8).map(|d| day(&rules, d, country)).collect();
     let mut spans: Vec<(i64, i64)> = days.iter().flatten().flatten().copied().collect();
     spans.sort_unstable();
@@ -292,8 +292,8 @@ pub fn status(spec: &str, unix: i64, tz_s: i32, country: &str) -> (Open, Option<
         }
     }
     let open = merged.iter().find(|s| s.0 <= now && now < s.1);
-    // Ist heute unbekannt, zählt nur eine Nacht von gestern; ist gestern unbekannt, sind die
-    // frühen Stunden offen, solange heute nichts sagt.
+    // If today is unknown, only a night from yesterday counts; if yesterday is unknown, the
+    // early hours are open as long as today says nothing.
     if open.is_none() && (days[1].is_none() || days[0].is_none() && now - today * DAY < 6 * 60) {
         return UNKNOWN;
     }
@@ -301,7 +301,7 @@ pub fn status(spec: &str, unix: i64, tz_s: i32, country: &str) -> (Open, Option<
         Some(s) => Some(s.1).filter(|end| *end < (today + 8) * DAY),
         None => merged.iter().map(|s| s.0).find(|start| *start > now),
     };
-    // Ein unbekannter Tag dazwischen (oder genau am Wechsel) macht den Zeitpunkt wertlos.
+    // An unknown day in between (or right at the change) makes the time worthless.
     let change = change.filter(|c| (today + 1..=c.div_euclid(DAY)).all(|d| days[(d - today + 1) as usize].is_some()));
     let text = change.map(|c| {
         let (y, m, d) = civil(c.div_euclid(DAY));
@@ -315,7 +315,7 @@ pub fn status(spec: &str, unix: i64, tz_s: i32, country: &str) -> (Open, Option<
 mod tests {
     use super::*;
 
-    /// Ortszeit als Unix-Sekunden bei Versatz 0.
+    /// Local time as Unix seconds at offset 0.
     fn at(y: i64, m: u16, d: u16, h: i64, min: i64) -> i64 {
         let day = (-1000..40_000).find(|z| civil(*z) == (y, m, d)).unwrap();
         day * 86400 + h * 3600 + min * 60
@@ -333,7 +333,7 @@ mod tests {
         assert_eq!(civil(0), (1970, 1, 1));
         assert_eq!(civil(20_812), (2026, 12, 25));
         assert_eq!((easter(2026), easter(2027), easter(2038)), ((4, 5), (3, 28), (4, 25)));
-        // Karfreitag, Ostermontag, Himmelfahrt 2026.
+        // Good Friday, Easter Monday, Ascension 2026.
         for (m, d) in [(4, 3), (4, 6), (5, 14), (5, 25)] {
             assert!(holiday(at(2026, m, d, 0, 0) / 86400, "DE"), "{m}-{d}");
         }
@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn common_forms() {
-        // 2026-12-21 ist ein Montag.
+        // 2026-12-21 is a Monday.
         let mo = |h, m| at(2026, 12, 14, h, m);
         let week = "Mo-Fr 09:00-18:00";
         check(week, mo(8, 59), C, "2026-12-14T09:00");
@@ -367,7 +367,7 @@ mod tests {
         check(bar, at(2026, 12, 20, 1, 0), O, "2026-12-20T02:00");
         check(bar, at(2026, 12, 20, 3, 0), C, "");
         check("Mo-Su 18:00-26:00", at(2026, 12, 15, 1, 30), O, "2026-12-15T02:00");
-        // Ruhetag danach lässt die Nacht von gestern stehen.
+        // A closing day afterwards leaves yesterday's night standing.
         check("Mo-Su 20:00-03:00; Tu off", at(2026, 12, 15, 1, 0), O, "2026-12-15T03:00");
     }
 
@@ -380,7 +380,7 @@ mod tests {
         check("Nov-Feb Sa,Su 11:00-16:00", at(2026, 1, 10, 12, 0), O, "2026-01-10T16:00");
         check("Mo-Sa 10:00-20:00; Dec 24 10:00-14:00; Dec 25 off", at(2026, 12, 24, 15, 0), C, "");
         check("Mo-Sa 10:00-20:00; Dec 25 off", at(2026, 12, 25, 12, 0), C, "");
-        // Der 26.12. ist ein Samstag: die Werktagsregel zum Datum gilt da nicht.
+        // December 26 is a Saturday: the weekday rule for the date does not apply then.
         check("Mo-Sa 10:00-20:00; Dec 24-31 Mo-Fr 10:00-14:00", at(2026, 12, 26, 12, 0), U, "");
     }
 
@@ -392,9 +392,9 @@ mod tests {
         check("Mo-Sa 09:00-20:00; Su,PH 10:00-13:00", xmas, O, "2026-12-25T13:00");
         check("24/7", xmas, O, "");
         check("24/7; PH off", xmas, C, "2026-12-27T00:00");
-        // Am Vortag: der Wechsel hinter dem unbekannten Tag wird nicht behauptet.
+        // On the day before: the change behind the unknown day is not claimed.
         check("Mo-Sa 09:00-20:00", at(2026, 12, 24, 21, 0), C, "");
-        // In einem Land ohne Kalender ist jede Feiertagsregel unbekannt.
+        // In a country without a calendar every holiday rule is unknown.
         assert_eq!(status("Mo-Fr 09:00-17:00; PH off", at(2026, 7, 6, 12, 0), 0, "US").0, U);
     }
 
@@ -415,7 +415,7 @@ mod tests {
         ] {
             let got = status(s, at(2026, 12, 14, 12, 0), 0, "DE");
             if s == "Mo-Fr 09:00-18:00," {
-                assert_eq!(got.0, O, "Komma am Ende");
+                assert_eq!(got.0, O, "trailing comma");
             } else {
                 assert_eq!(got, (U, None), "{s}");
             }

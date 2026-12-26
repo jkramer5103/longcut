@@ -1,8 +1,8 @@
-//! Bereitet fertige Regionsordner für das GitHub-Release vor.
-//!   release region <id> <ordner>            schreibt NOTICE und region.json
-//!   release catalog <ausgabe> <ordner>…     catalog.json und jede Datei unter ihrem Namen im Release
-//!   release check <catalog.json> <wurzel>   vergleicht Katalog, Regionsordner und Release-Dateien
-//! Das Format steht in docs/CATALOG.md, die App liest es in data/Regions.kt.
+//! Prepares finished region folders for the GitHub release.
+//!   release region <id> <dir>               writes NOTICE and region.json
+//!   release catalog <outdir> <dir>…       catalog.json and every file under its name in the release
+//!   release check <catalog.json> <root>     compares catalog, region folders and release files
+//! The format is in docs/CATALOG.md, the app reads it in data/Regions.kt.
 
 use longcut_core::format::MAGIC;
 use serde::{Deserialize, Serialize};
@@ -12,7 +12,7 @@ use std::{collections::BTreeMap, env, error::Error, fs, io, io::Read, path::Path
 type Res<T> = Result<T, Box<dyn Error>>;
 type Names = BTreeMap<String, String>;
 
-/// Grenze für eine Datei in einem GitHub-Release.
+/// Limit for one file in a GitHub release.
 const MAX_ASSET: u64 = 2_000_000_000;
 
 #[derive(Deserialize)]
@@ -29,7 +29,7 @@ struct FileInfo {
     sha256: String,
 }
 
-/// `region.json` im Ordner; ein Katalogeintrag ist dasselbe mit Gesamtgröße und Release-Namen.
+/// `region.json` in the folder; a catalog entry is the same with total size and release names.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 struct Region {
     id: String,
@@ -37,7 +37,7 @@ struct Region {
     country: String,
     bbox: [f64; 4],
     osm_date: String,
-    /// Fassung von graph.bin.
+    /// Version of graph.bin.
     format: u8,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     size: Option<u64>,
@@ -50,7 +50,7 @@ struct Catalog {
     regions: Vec<Region>,
 }
 
-/// Geländequellen je Region (mapterhorn.com/attribution); wer eine Region ergänzt, muss sie hier nennen.
+/// Terrain sources per region (mapterhorn.com/attribution); whoever adds a region has to name them here.
 fn terrain(id: &str) -> Res<&'static str> {
     Ok(match id {
         "denia" | "barcelona" => "Terrain: MDT02 / MDT05, Instituto Geográfico Nacional, CC-BY 4.0 scne.es\n",
@@ -67,7 +67,7 @@ fn terrain(id: &str) -> Res<&'static str> {
         "krakow" => "Terrain: Head Office of Geodesy and Cartography (GUGiK), Numeryczny Model Terenu\n",
         "paris" => "Terrain: Institut national de l'information géographique et forestière (IGN), RGE ALTI and LiDAR HD, Licence Ouverte 2.0\n",
         "edinburgh" => "Terrain: Scottish Government, LiDAR for Scotland, Open Government Licence v3.0\n",
-        // Hier deckt keine Landesquelle die Region, das Relief stammt allein aus GLO-30 (oben genannt).
+        // No national source covers the region here, the relief comes from GLO-30 alone (named above).
         "istanbul" | "cinque-terre" => "Terrain: Copernicus GLO-30, see above\n",
         _ => return Err(format!("no terrain credits for region {id}").into()),
     })
@@ -131,7 +131,7 @@ fn read<T: for<'a> Deserialize<'a>>(path: &Path) -> Res<T> {
     )?)
 }
 
-/// Dieselbe Erlaubnis wie in der App: `map-` bzw. `relief-`, dann nur Ziffern und Striche.
+/// The same permission as in the app: `map-` or `relief-`, then only digits and dashes.
 fn dated(name: &str, prefix: &str) -> bool {
     name.strip_prefix(prefix)
         .and_then(|n| n.strip_suffix(".pmtiles"))
@@ -190,7 +190,7 @@ fn region(id: &str, dir: &Path, osm_date: &str) -> Res<()> {
     json(&dir.join("region.json"), &info)
 }
 
-/// So sieht der Eintrag zu einem Regionsordner aus: Dateien heißen im Release `<id>-<name>`.
+/// The entry for a region folder looks like this: files are called `<id>-<name>` in the release.
 fn entry(info: Region) -> Region {
     let size = Some(info.files.iter().map(|f| f.size).sum());
     let files = info
@@ -227,7 +227,7 @@ fn catalog(out: &Path, dirs: &[String]) -> Res<()> {
             }
             let asset = out.join(format!("{}-{}", info.id, f.name));
             let _ = fs::remove_file(&asset);
-            // Verknüpfen spart die Kopie; über Dateisystemgrenzen geht das nicht.
+            // Linking saves the copy; it does not work across file systems.
             if fs::hard_link(dir.join(&f.name), &asset).is_err() {
                 fs::copy(dir.join(&f.name), &asset)?;
             }
@@ -302,12 +302,12 @@ fn main() {
 mod tests {
     use super::*;
 
-    /// Ändert eine Datei, prüft den Fehlschlag und stellt sie wieder her.
+    /// Changes a file, checks the failure and restores it.
     fn broken(path: &Path, change: impl FnOnce(&mut Vec<u8>), test: impl Fn() -> bool) {
         let good = fs::read(path).unwrap();
         let mut bad = good.clone();
         change(&mut bad);
-        // Erst löschen: die Release-Datei ist ein harter Link auf dieselben Daten.
+        // Delete first: the release file is a hard link to the same data.
         fs::remove_file(path).unwrap();
         fs::write(path, bad).unwrap();
         assert!(!test(), "{}", path.display());

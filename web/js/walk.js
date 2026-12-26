@@ -1,11 +1,11 @@
-// „Geh beide Wege“: ein Regler über die Zeit, darunter das Profil, daneben Karte und Abbiegeschild.
+// "Walk both ways": a slider over time, below it the profile, beside it the map and turn plate.
 import { morpher, side } from './turn.js';
 
 const $ = (s) => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const PLAY_MS = 40000;
 
-/** Meter vom Start bis zu jedem Punkt der Linie. */
+/** Meters from the start to every point of the line. */
 export function measure(line) {
   const sum = [0];
   for (let i = 1; i < line.length; i++) {
@@ -16,7 +16,7 @@ export function measure(line) {
   return sum;
 }
 
-/** Ort, Richtung und Schönheit nach dem Anteil `f` (0..1) der Strecke. */
+/** Place, direction and beauty at share `f` (0..1) of the distance. */
 export function along(route, sum, f) {
   const d = Math.max(0, Math.min(f, 1)) * sum.at(-1);
   let i = 1;
@@ -28,7 +28,7 @@ export function along(route, sum, f) {
   return { at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], bearing, beauty: seg?.beauty ?? 0 };
 }
 
-/** Abbiegungen, die eine Ansage wert sind. */
+/** Turns worth an announcement. */
 export function turnsOf(steps) {
   let before = 0;
   return steps.filter((s) => {
@@ -88,7 +88,7 @@ export function createWalk(say) {
     dots.there.setLngLat([there.at[1], there.at[0]]);
     dots.there.getElement().hidden = other === route;
     if (moved && follow.checked) {
-      // Kürzester Drehsinn, gedämpft, damit die Karte nicht bei jedem Knick springt.
+      // Shortest way to rotate, damped, so the map does not jump at every bend.
       heading += (((here.bearing - heading + 540) % 360) - 180) * (reduced.matches ? 1 : 0.12);
       map.map.jumpTo({ center: [here.at[1], here.at[0]], bearing: heading, pitch: 55, zoom: 16.4 });
     }
@@ -134,13 +134,13 @@ export function createWalk(say) {
     b.addEventListener('click', () => {
       if (!route) return;
       const done = Math.min((f * Math.max(route.dur_s, other.dur_s)) / route.dur_s, 1) * route.len_m;
-      // Kurz vor die Abzweigung, damit das Schild sie noch ankündigt.
+      // Just before the turn-off, so the plate still announces it.
       const marks = turns.map((s) => Math.max(0, s.m - 20));
       const to = b.dataset.step > 0 ? marks.find((m) => m > done + 1) ?? route.len_m : marks.findLast((m) => m < done - 1) ?? 0;
       set(((to / route.len_m) * route.dur_s) / Math.max(route.dur_s, other.dur_s));
     });
   }
-  // Ohne Bewegung kein Abspielen, der Regler reicht.
+  // Without motion no playback, the slider is enough.
   const calm = () => { play.hidden = reduced.matches; if (reduced.matches) { stop(); follow.checked = false; overview(); } };
   reduced.addEventListener('change', calm);
 

@@ -1,4 +1,4 @@
-// Texte, die erst zur Laufzeit entstehen. Feste Texte stehen im HTML (`data-de`).
+// Texts that only arise at runtime. Fixed texts are in the HTML (`data-de`).
 export const texts = {
   en: {
     title: 'Longcut, navigation that takes the long way',

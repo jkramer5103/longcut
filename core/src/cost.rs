@@ -1,33 +1,33 @@
-//! Zeit und „Unlust“ je Wegstück. Die Unlust enthält Schönheit, Sicherheit und Tageszeit.
+//! Time and "dislike" per piece of way. Dislike covers beauty, safety and time of day.
 
 use crate::api::{Profile, Taste};
 use crate::format::{Class, Edge, NO_LIMIT, Surface, access, feat, flag};
 use crate::sun;
 
-/// Alles, was für eine Anfrage feststeht.
+/// Everything that is fixed for one request.
 #[derive(Clone, Debug)]
 pub struct Ctx {
     pub profile: Profile,
     pub taste: Taste,
     pub night: bool,
-    /// Neue deutsche E-Scooter-Regeln gelten schon.
+    /// The new German e-scooter rules already apply.
     pub scooter_later: bool,
-    /// 0 = Schatten egal, 1 = volle Hitze (Sonne hoch am Himmel).
+    /// 0 = shade does not matter, 1 = full heat (sun high in the sky).
     pub heat: f32,
-    /// 0..=1 rund um den Sonnenuntergang.
+    /// 0..=1 around sunset.
     pub golden: f32,
     pub sun_az: f32,
     pub sun_alt: f32,
 }
 
-/// Kosten in einer Richtung.
+/// Cost in one direction.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Cost {
-    /// Echte Dauer in Sekunden.
+    /// Real duration in seconds.
     pub t: f32,
-    /// Dauer mit Sicherheitsaufschlag; danach sucht „Direkt“.
+    /// Duration with a safety surcharge; "Direct" searches by this.
     pub safe: f32,
-    /// Unlust in Sekunden: `t · (1 − Schönheit)` plus Aufschläge.
+    /// Dislike in seconds: `t · (1 − beauty)` plus surcharges.
     pub pain: f32,
 }
 
@@ -40,7 +40,7 @@ impl Ctx {
             taste,
             night: alt < -4.0,
             scooter_later: unix >= flag::SCOOTER_CUTOFF,
-            // Die Sonnenhöhe ersetzt das Wetter: über 35° steht sie hier nur im Sommerhalbjahr.
+            // The sun's altitude stands in for the weather: here it is only above 35° in the summer half year.
             heat: ((alt as f32 - 35.0) / 20.0).clamp(0.0, 1.0),
             golden: if later < alt { (1.0 - (alt as f32 - 3.0).abs() / 8.0).max(0.0) } else { 0.0 },
             sun_az: az as f32,
@@ -52,7 +52,7 @@ impl Ctx {
         a & access::SCOOTER != 0 || self.scooter_later && e.has(flag::SCOOTER_LATER) && a & access::BIKE != 0
     }
 
-    /// Nur schiebend möglich?
+    /// Only possible by pushing?
     pub fn pushes(&self, e: &Edge, rev: bool) -> bool {
         let a = e.access(rev);
         match self.profile {
@@ -64,37 +64,37 @@ impl Ctx {
 
     pub fn allowed(&self, e: &Edge, rev: bool) -> bool {
         let a = e.access(rev);
-        // Ab `demanding_mountain_hiking` braucht es Trittsicherheit: nie vorschlagen.
+        // From `demanding_mountain_hiking` on you need to be sure-footed: never suggest it.
         e.sac <= 2
             && match self.profile {
                 Profile::Foot => a & access::FOOT != 0,
                 Profile::Bike => a & (access::BIKE | access::PUSH) != 0,
-                // Wo Fahren verboten ist, darf man den Roller dort schieben, wo man gehen darf.
+                // Where riding is forbidden, the scooter may be pushed wherever one may walk.
                 Profile::Scooter => a & (access::PUSH | access::FOOT) != 0 || self.scooter(e, a),
-                // `CAR_DEST` nur nahe Start oder Ziel; das entscheidet die Suche.
+                // `CAR_DEST` only near start or destination; the search decides that.
                 Profile::Car => a & access::CARS != 0,
             }
     }
 
-    /// Gefährliche Straße für die Art, wie man hier unterwegs ist: Schieben ist Gehen.
+    /// Dangerous road for the way you are travelling here: pushing is walking.
     pub fn danger(&self, e: &Edge, push: bool) -> bool {
         self.profile != Profile::Car && e.has(if self.profile == Profile::Foot || push { flag::DANGER_FOOT } else { flag::DANGER_BIKE })
     }
 
-    /// Schatten 0..=1 bei aktuellem Sonnenstand; `bearing` ist die Wegrichtung in Grad.
+    /// Shade 0..=1 at the current sun position; `bearing` is the direction of the way in degrees.
     pub fn shade(&self, e: &Edge, bearing: f32) -> f32 {
         let tree = e.f[feat::TREE_SHADE] as f32 / 255.0;
         if self.sun_alt <= 0.0 {
             return 1.0;
         }
-        // Schattenlänge quer zur Straße, gemessen in Straßenbreiten.
+        // Shadow length across the street, measured in street widths.
         let ratio = e.f[feat::CANYON] as f32 / 128.0;
         let across = (self.sun_az - bearing).to_radians().sin().abs();
         let house = (ratio * across / self.sun_alt.to_radians().tan()).min(1.0);
         tree.max(house)
     }
 
-    /// Persönliche Schönheit 0..=1.
+    /// Personal beauty 0..=1.
     pub fn beauty(&self, e: &Edge, bearing: f32) -> f32 {
         let f = |i: usize| e.f[i] as f32 / 255.0;
         let mut s = e.beauty as f32 / 255.0;
@@ -103,8 +103,8 @@ impl Ctx {
                 s += 0.35 * w * f(i);
             }
         }
-        // Direkt am Wasser zu gehen ist mehr wert, als das Modell aus Straßenfotos kennt; Lärm nimmt es wieder.
-        // Eine Überfahrt zählt nur als hübsch, sonst wäre die Fähre der schönste Spaziergang.
+        // Walking right by the water is worth more than the model knows from street photos; noise takes it away again.
+        // A crossing only counts as pretty, else the ferry would be the most beautiful walk.
         if e.has(flag::FERRY) {
             return 0.5;
         }
@@ -115,7 +115,7 @@ impl Ctx {
         }
         s += self.golden * 0.25 * f(feat::VIEW).max(f(feat::SEA));
         if self.night {
-            // Landschaft ist kaum zu sehen; Licht und Leben zählen.
+            // Hardly any landscape to see; light and life count.
             s = 0.35 * s + 0.2 * f(feat::LIVELY) + 0.15 * f(feat::HISTORIC) + if e.has(flag::LIT) { 0.2 } else { 0.0 };
         }
         s.clamp(0.0, 1.0)
@@ -128,7 +128,7 @@ impl Ctx {
         let push = self.pushes(e, rev);
         let t = self.seconds(e, rev, push);
         let car = self.profile == Profile::Car;
-        let mut extra = 0.0; // Aufschlag, gilt für alle Routenarten
+        let mut extra = 0.0; // Surcharge, applies to all kinds of route
         if self.danger(e, push) {
             extra += 6.0;
         }
@@ -136,10 +136,10 @@ impl Ctx {
             extra += 1.0;
         }
         if push {
-            // Der Roller wird oft weit geschoben, weil Fahren verboten ist: ein fahrbarer Umweg soll dann öfter gewinnen.
+            // The scooter is often pushed far because riding is forbidden: a rideable detour should then win more often.
             extra += if self.profile == Profile::Scooter { 1.0 } else { 0.3 };
         }
-        // Fahrplan und Fahrkarte kennt die App nicht: nur übersetzen, wenn es an Land viel weiter wäre.
+        // The app knows neither timetable nor ticket: take a ferry only if it would be much farther by land.
         if e.class == Class::Ferry as u8 {
             extra += 3.0;
         }
@@ -151,7 +151,7 @@ impl Ctx {
             let wild = matches!(Class::from_u8(e.class), Class::Path | Class::Track | Class::Bridleway | Class::Steps);
             extra += if wild && remote > 50 || e.sac > 0 { 12.0 } else if remote > 50 { 2.0 } else { 0.6 };
         }
-        // Wohnstraßen und Zufahrten sind für Autos kein Schleichweg.
+        // Residential streets and driveways are no shortcut for cars.
         if car {
             extra += match Class::from_u8(e.class) {
                 Class::Residential => 1.0,
@@ -160,9 +160,9 @@ impl Ctx {
                 _ => 0.0,
             };
         }
-        // Quadratisch: Ein sehr schöner Weg darf ein Mehrfaches eines mittelmäßigen dauern.
+        // Squared: a very beautiful way may take several times as long as a mediocre one.
         let mut pain = (1.0 - self.beauty(e, bearing)).powi(2);
-        // Ein ausdrücklicher Wunsch („ans Meer“) macht Wege ohne das Gewünschte teurer, nicht nur solche damit schöner.
+        // An explicit wish ("to the sea") makes ways without it more expensive, not only ways with it more beautiful.
         let wish = |i: usize| (self.taste.0[i] - 0.5).max(0.0) * 2.0;
         let want = (0..feat::COUNT).map(wish).fold(0.0, f32::max);
         if want > 0.0 {
@@ -173,14 +173,14 @@ impl Ctx {
             pain += 0.1;
         }
         let mut cost = Cost { t, safe: t * (1.0 + extra), pain: t * (pain + extra) };
-        // Schön fahren heißt Landstraße: Autobahn und Schnellstraße lohnen nur, wenn die Zeit drängt.
+        // Scenic driving means country roads: motorway and trunk road only pay off when time is short.
         if car && matches!(Class::from_u8(e.class), Class::Motorway | Class::Trunk) {
             cost.pain += 0.4 * t;
         }
         Some(cost)
     }
 
-    /// Nur die Dauer; schneller als `cost`, wenn die Schönheit egal ist.
+    /// Only the duration; faster than `cost` when beauty does not matter.
     pub fn time(&self, e: &Edge, rev: bool) -> Option<f32> {
         self.allowed(e, rev).then(|| self.seconds(e, rev, self.pushes(e, rev)))
     }
@@ -201,7 +201,7 @@ impl Ctx {
         if self.profile == Profile::Foot || push {
             let v = if e.has(flag::STEPS) { 0.75 } else if s(Surface::Sand) { 0.95 } else if s(Surface::Ground) || s(Surface::Gravel) { 1.25 } else { 1.35 };
             let v = if push { v * if e.has(flag::STEPS) { 0.5 } else { 0.85 } } else { v };
-            // Naismith/Langmuir: 6 s je Höhenmeter hinauf, steil hinab ebenfalls langsamer.
+            // Naismith/Langmuir: 6 s per meter of climb, steep descents are slower too.
             let steep = if down > 0.12 * m { 3.0 * (down - 0.12 * m) } else { 0.0 };
             return m / v + 6.0 * up + steep + wait;
         }
@@ -218,7 +218,7 @@ impl Ctx {
     }
 }
 
-/// Fahrzeit im Auto: knapp unter dem Limit, je Straßenart so, wie man dort wirklich vorankommt.
+/// Travel time by car: just below the limit, per road type the way you really get on there.
 fn drive(e: &Edge, rev: bool, m: f32) -> f32 {
     let limit = match e.speed[rev as usize] {
         0 => 30.0,
@@ -249,14 +249,14 @@ fn drive(e: &Edge, rev: bool, m: f32) -> f32 {
     m * 3.6 / v.max(5.0)
 }
 
-/// Richtung von a nach b in Grad.
+/// Direction from a to b in degrees.
 pub fn bearing(a: crate::format::Node, b: crate::format::Node) -> f32 {
     let k = (a.lat as f64 * 1e-7).to_radians().cos();
     let (dy, dx) = ((b.lat - a.lat) as f64, (b.lon as f64 - a.lon as f64) * k);
     dx.atan2(dy).to_degrees().rem_euclid(360.0) as f32
 }
 
-/// Entfernung in Metern (ebene Näherung, für Regionen genau genug).
+/// Distance in meters (flat approximation, accurate enough for regions).
 pub fn dist(a: [f64; 2], b: [f64; 2]) -> f64 {
     let k = ((a[0] + b[0]) / 2.0).to_radians().cos();
     let (dy, dx) = ((a[0] - b[0]) * 111_195.0, (a[1] - b[1]) * 111_195.0 * k);

@@ -1,5 +1,5 @@
-// Karte im Fingerpost-Stil, abgeleitet aus app/.../map/MapStyle.kt.
-// MapLibre und PMTiles liegen als klassische Skripte in vendor/.
+// Map in fingerpost style, derived from app/.../map/MapStyle.kt.
+// MapLibre and PMTiles are classic scripts in vendor/.
 const maplibre = window.maplibregl;
 const protocol = new window.pmtiles.Protocol();
 // Tiles fetched ahead stay in memory, so a dead spot does not blank the map.
@@ -46,14 +46,14 @@ function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
     id, type: 'line', source: 'routes', filter: ['==', ['get', 'role'], role],
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width },
   });
-  // Der gelbe Kern wächst mit der Schönheit, wie in der App.
+  // The yellow core grows with the beauty, as in the app.
   const beauty = (plus) => ['interpolate', ['linear'], ['zoom'],
     ...[[11, 0.6], [15, 1], [18, 1.8]].flatMap(([z, k]) => [z, ['*', k, ['+', plus, ['interpolate', ['linear'], ['get', 'b'], 20, 0, 45, 2.5, 80, 7]]]])];
   const small = ['all', kind('minor_road', 'other'), ['!', ['in', ['coalesce', ['get', 'kind_detail'], ''], ['literal', ['service', 'alley', 'driveway', 'parking_aisle']]]]];
 
   const spec = {
     version: 8,
-    // Keine Glyphendateien: die leere Antwort lässt MapLibre die Zeichen selbst rendern.
+    // No glyph files: the empty response makes MapLibre render the characters itself.
     glyphs: 'local://{fontstack}/{range}',
     sources: {
       map: { type: 'vector', url: 'pmtiles://' + url(tiles ?? ''), attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, Protomaps' },
@@ -128,7 +128,7 @@ export function bounds(points) {
   return b;
 }
 
-/** Karte, die sofort steht und bei Farbschema- oder Sprachwechsel ihren Stil neu lädt. */
+/** Map that is there at once and reloads its style when the color scheme or language changes. */
 export function createMap(el, { view, box, lang, interactive = true, locale, onSelect, extrude = false, tiles, cooperative = interactive }) {
   const [s, w, n, e] = box ?? [];
   const map = new maplibre.Map({
@@ -154,14 +154,14 @@ export function createMap(el, { view, box, lang, interactive = true, locale, onS
   return { map, show(routes, selected) { data = routeData(routes, selected); put(); }, restyle, setTiles };
 }
 
-/** Laufender Punkt ohne Bedienung. */
+/** Moving dot without controls. */
 export function dot(map, cls, at) {
   const el = document.createElement('div');
   el.className = cls;
   return new maplibre.Marker({ element: el }).setLngLat([at[1], at[0]]).addTo(map);
 }
 
-/** Ziehbare Marke; per Tastatur mit den Pfeiltasten verschiebbar (WCAG 2.5.7). */
+/** Draggable marker; can be moved with the arrow keys (WCAG 2.5.7). */
 export function marker(map, kind, at, onMove, onDrag) {
   const el = document.createElement('button');
   el.type = 'button';

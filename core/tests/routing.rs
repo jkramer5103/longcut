@@ -1,4 +1,4 @@
-//! Eigenschaften der fertigen Routen auf zufälligen kleinen Städten.
+//! Properties of the finished routes on random small towns.
 
 use proptest::prelude::*;
 use longcut_core::api::{Err, Kind, Profile, RoundReq, Route, RouteReq, Taste, Turn, Warn};
@@ -10,7 +10,7 @@ const N: i32 = 9;
 const LAT: i32 = 535_500_000;
 const LON: i32 = 99_900_000;
 
-/// Straßenraster mit Lücken, Einbahnen, Sperren, Treppen, Abbiegeverboten und zufälligen Merkmalen.
+/// Street grid with gaps, one-ways, barriers, stairs, turn restrictions and random features.
 fn city(bits: &[u32]) -> Raw {
     let mut r = Raw { meta: Meta { id: "test".into(), bbox: [53.5, 9.9, 53.7, 10.1], ..Meta::default() }, ..Raw::default() };
     for y in 0..N {
@@ -91,7 +91,7 @@ fn deg(n: Node) -> [f64; 2] {
     [n.lat as f64 * 1e-7, n.lon as f64 * 1e-7]
 }
 
-/// Halbkante, auf der das Linienstück p→q liegt. Im Raster ist sie eindeutig.
+/// Half-edge the line piece p→q lies on. In the grid it is unambiguous.
 fn under(g: &Graph, p: [f64; 2], q: [f64; 2]) -> Option<u32> {
     g.edges().iter().enumerate().find_map(|(i, _)| {
         let l = g.line(i as u32, false);
@@ -102,38 +102,38 @@ fn under(g: &Graph, p: [f64; 2], q: [f64; 2]) -> Option<u32> {
     })
 }
 
-/// Halbkanten der Route der Reihe nach.
+/// Half-edges of the route in order.
 fn halves(g: &Graph, line: &[[f64; 2]]) -> Vec<u32> {
     let mut out: Vec<u32> = line.windows(2).filter(|w| dist(w[0], w[1]) > 0.5).filter_map(|w| under(g, w[0], w[1])).collect();
     out.dedup();
     out
 }
 
-/// Kein verbotenes Abbiegen, kein Wenden außer am Ende einer Sackgasse, Anliegerwege nur an den Enden.
+/// No forbidden turn, no U-turn except at the end of a dead end, destination-only ways only at the ends.
 fn car_rules(g: &Graph, line: &[[f64; 2]]) -> Result<(), String> {
     let path = halves(g, line);
     let edge = |h: u32| &g.edges()[(h & !REV) as usize];
     for w in path.windows(2) {
         if g.banned(w[0], w[1]) {
-            return Err(format!("verbotenes Abbiegen {w:?}"));
+            return Err(format!("forbidden turn {w:?}"));
         }
         if w[1] == w[0] ^ REV {
             let e = edge(w[0]);
             let via = if w[0] & REV != 0 { e.a } else { e.b };
             let other = g.out(via).iter().any(|x| x.edge != w[1] && edge(x.edge).sac <= 2 && edge(x.edge).access(x.edge & REV != 0) & access::CAR != 0);
             if other {
-                return Err(format!("Wenden mitten im Netz {w:?}"));
+                return Err(format!("U-turn in the middle of the network {w:?}"));
             }
         }
     }
     let only = |h: &u32| edge(*h).access(*h & REV != 0) & access::CAR == 0;
     let head = path.iter().position(|h| !only(h)).unwrap_or(path.len());
     let tail = path.iter().rposition(|h| !only(h)).map_or(path.len(), |i| i + 1);
-    // Zwischen dem ersten und letzten freien Stück höchstens noch Anliegerwege, die zu einem Ende gehören.
+    // Between the first and last unrestricted piece at most destination-only ways that belong to one end.
     let ends: Vec<u32> = path[..head].iter().chain(&path[tail.max(head)..]).chain(path.first()).chain(path.last()).map(|h| h & !REV).collect();
-    // Freie Straßen außerhalb des größten Netzes gehören zum Anliegerbereich dahinter.
+    // Unrestricted roads outside the largest network belong to the destination-only area behind them.
     let free = |j: u32| (edge(j).access(false) | edge(j).access(true)) & access::CAR != 0;
-    // Größtes Netz, in dem man frei hin und zurück kommt.
+    // Largest network in which you can freely get there and back.
     let reach = |from: u32, back: bool| {
         let mut net = vec![from];
         let mut k = 0;
@@ -171,7 +171,7 @@ fn car_rules(g: &Graph, line: &[[f64; 2]]) -> Result<(), String> {
         ends.iter().any(|e| seen.contains(e))
     };
     match path.iter().find(|h| only(h) && !near(**h)) {
-        Some(h) => Err(format!("Anliegerweg {h} mitten in der Route")),
+        Some(h) => Err(format!("destination-only way {h} in the middle of the route")),
         None => Ok(()),
     }
 }
@@ -180,8 +180,8 @@ fn spot() -> impl Strategy<Value = [f64; 2]> {
     (0.0..1.0f64, 0.0..1.0f64).prop_map(|(y, x)| [53.55 + y * 0.0096, 9.99 + x * 0.016])
 }
 
-/// Prüft eine Route gegen den Graphen: jeder Punkt liegt auf einer für das Profil erlaubten Kante.
-/// Gefahren wird nur, wo Fahren erlaubt ist; geschoben nur, wo Schieben (beim Roller auch Gehen) erlaubt ist.
+/// Checks a route against the graph: every point lies on an edge allowed for the profile.
+/// Riding only where riding is allowed; pushing only where pushing (for the scooter also walking) is allowed.
 fn on_allowed(g: &Graph, p: Profile, route: &Route) -> bool {
     route.line.windows(2).enumerate().filter(|(_, w)| dist(w[0], w[1]) > 0.5).all(|(k, w)| {
         let push = route.segs.iter().take_while(|s| s.i as usize <= k).last().is_some_and(|s| s.push);
@@ -228,7 +228,7 @@ proptest! {
         prop_assert!(!out.routes.is_empty());
         let direct = r.route(&RouteReq { only: Some(Kind::Direct), ..req.clone() }).unwrap().routes.remove(0);
         for x in &out.routes {
-            prop_assert!(on_allowed(&r.g, prof, x), "{:?} benutzt gesperrten Weg", x.kind);
+            prop_assert!(on_allowed(&r.g, prof, x), "{:?} uses a closed way", x.kind);
             if prof == Profile::Car {
                 prop_assert_eq!(car_rules(&r.g, &x.line), Ok(()), "{:?}", x.kind);
             }
@@ -237,9 +237,9 @@ proptest! {
                 _ => direct.dur_s * 1.6 + 900.0,
             };
             prop_assert!(x.kind == Kind::Direct || x.dur_s <= cap + 1.0, "{} > {cap}", x.dur_s);
-            // Länge stimmt mit der Linie überein, Abschnitte und Schritte sind geordnet.
+            // Length matches the line, sections and steps are ordered.
             let len: f64 = x.line.windows(2).map(|w| dist(w[0], w[1])).sum();
-            prop_assert!((len - x.len_m).abs() < 2.0 + 0.01 * len, "{len} statt {}", x.len_m);
+            prop_assert!((len - x.len_m).abs() < 2.0 + 0.01 * len, "{len} instead of {}", x.len_m);
             prop_assert_eq!(x.segs[0].i, 0);
             prop_assert!(x.segs.windows(2).all(|s| s[0].i <= s[1].i));
             prop_assert!((x.segs.iter().map(|s| s.dur_s as f64).sum::<f64>() - x.dur_s).abs() < 1.0);
@@ -256,12 +256,12 @@ proptest! {
         profile in prop_oneof![Just(Profile::Foot), Just(Profile::Car), Just(Profile::Scooter)],
     ) {
         let r = Region::new(Graph::from_raw(&city(&bits)), 1_000_000);
-        // Im Auto ist das Raster in wenigen Minuten durchfahren.
+        // By car the grid is crossed in a few minutes.
         let dur = if profile == Profile::Car { dur / 4.0 } else { dur }.max(300.0);
         let req = RoundReq { from, profile, dur_s: dur, seed, time: 1_782_040_000, ..RoundReq::default() };
         if let Ok(out) = r.round(&req) {
             for x in out.routes {
-                prop_assert!((x.dur_s - dur).abs() <= 0.21 * dur, "{} statt {dur}", x.dur_s);
+                prop_assert!((x.dur_s - dur).abs() <= 0.21 * dur, "{} instead of {dur}", x.dur_s);
                 prop_assert!(dist(x.line[0], *x.line.last().unwrap()) < 1.0);
                 prop_assert!(on_allowed(&r.g, profile, &x));
                 if profile == Profile::Car {
@@ -272,7 +272,7 @@ proptest! {
     }
 }
 
-/// Schutz davor, dass die Tests oben nur Fehlschläge sehen.
+/// Guards against the tests above only ever seeing failures.
 #[test]
 fn most_requests_find_a_way() {
     for (profile, round_s, want) in [(Profile::Foot, 1500.0, (70, 30, 50)), (Profile::Car, 400.0, (40, 15, 40))] {
@@ -287,13 +287,13 @@ fn most_requests_find_a_way() {
             }
             rounds += usize::from(r.round(&RoundReq { from: [53.5545, 9.997], profile, dur_s: round_s, time: 1_782_040_000, ..RoundReq::default() }).is_ok());
         }
-        println!("{profile:?}: {routes} Routen, {kinds} mit Auswahl, {rounds} Rundwege von 100");
+        println!("{profile:?}: {routes} routes, {kinds} with a choice, {rounds} round trips of 100");
         assert!(routes > want.0 && kinds > want.1 && rounds > want.2, "{profile:?}: {routes} {kinds} {rounds}");
     }
 }
 
-/// Der Prüfstein aus dem Auftrag: Start und Ziel liegen an einer Straße, zwei Querwege führen zur Promenade.
-/// Die kürzeste Summe bliebe auf der Straße; „Schönste“ muss ans Meer.
+/// The touchstone from the brief: start and destination lie on one road, two cross streets lead to the promenade.
+/// The smallest sum would stay on the road; "most scenic" has to go to the sea.
 #[test]
 fn scenic_goes_to_the_sea() {
     let at = |y: i32, x: i32| Node { lat: 388_400_000 + y * 18_000, lon: 1_100_000 + x * 23_000 };
@@ -321,7 +321,7 @@ fn scenic_goes_to_the_sea() {
     assert!(out[0].dur_s > direct.dur_s && out[0].beauty > direct.beauty + 20.0);
 }
 
-/// Knoten in Metern (x nach Osten, y nach Norden) und Wege dazwischen: (a, b, hin, zurück, Flags).
+/// Nodes in meters (x to the east, y to the north) and ways between them: (a, b, forth, back, flags).
 fn town(nodes: &[(f64, f64)], ways: &[(u32, u32, u16, u16, u32)]) -> Region {
     let mut r = Raw { meta: Meta { id: "test".into(), bbox: [53.5, 9.9, 53.7, 10.1], ..Meta::default() }, ..Raw::default() };
     r.nodes = nodes.iter().map(|&(x, y)| deg_node(at(x, y))).collect();
@@ -348,7 +348,7 @@ fn turns(x: &Route) -> Vec<Turn> {
     x.steps.iter().map(|s| s.turn).collect()
 }
 
-/// Wo Fahren verboten ist, wird der Roller geschoben, mit denselben Warnungen wie zu Fuß. Wo man nicht gehen darf, gar nicht.
+/// Where riding is forbidden the scooter is pushed, with the same warnings as on foot. Where walking is forbidden, not at all.
 #[test]
 fn scooter_is_pushed_only_where_walking_is_allowed() {
     let nodes = [(0.0, 0.0), (200.0, 0.0), (400.0, 0.0), (600.0, 0.0)];
@@ -359,14 +359,14 @@ fn scooter_is_pushed_only_where_walking_is_allowed() {
     assert!((pushed - 200.0).abs() < 2.0, "{pushed}");
     assert!(turns(&x).contains(&Turn::Push) && turns(&x).contains(&Turn::Ride), "{:?}", turns(&x));
     assert!(on_allowed(&r.g, Profile::Scooter, &x));
-    // Das Rad bleibt, wie es war: ohne `PUSH` kein Durchkommen.
+    // The bike stays as it was: without `PUSH` there is no way through.
     assert_eq!(direct(&r, Profile::Bike, at(0.0, 0.0), at(600.0, 0.0), &[]).unwrap_err(), Err::NoRoute);
-    // Weder Fahren noch Gehen: kein Weg.
+    // Neither riding nor walking: no way.
     let r = town(&nodes, &[(0, 1, ALL, ALL, 0), (1, 2, access::CAR | access::BIKE, access::CAR | access::BIKE, 0), (2, 3, ALL, ALL, 0)]);
     assert_eq!(direct(&r, Profile::Scooter, at(0.0, 0.0), at(600.0, 0.0), &[]).unwrap_err(), Err::NoRoute);
 }
 
-/// Ein fahrbarer Umweg gewinnt gegen ein langes Schiebestück, auch wenn er ein Mehrfaches so weit ist.
+/// A rideable detour beats a long stretch of pushing, even if it is several times as far.
 #[test]
 fn scooter_prefers_riding_around() {
     let nodes = [(0.0, 0.0), (200.0, 0.0), (0.0, 200.0), (200.0, 200.0)];
@@ -377,7 +377,7 @@ fn scooter_prefers_riding_around() {
     assert!(direct(&r, Profile::Foot, from, to, &[]).unwrap().0.len_m < 250.0);
 }
 
-/// Hauptstraße A–B–C, bei B eine Stichstraße nach Norden.
+/// Main road A–B–C, at B a dead-end street to the north.
 fn stub() -> Region {
     town(&[(0.0, 0.0), (200.0, 0.0), (400.0, 0.0), (200.0, 200.0)], &[(0, 1, ALL, ALL, 0), (1, 2, ALL, ALL, 0), (1, 3, ALL, ALL, 0)])
 }
@@ -386,13 +386,13 @@ fn stub() -> Region {
 fn via_is_one_continuous_route() {
     let r = stub();
     for profile in [Profile::Foot, Profile::Bike, Profile::Scooter, Profile::Car] {
-        // Hin und zurück in der Stichstraße, gewendet mitten auf der Kante.
+        // There and back in the dead-end street, turning around in the middle of the edge.
         let (x, skipped) = direct(&r, profile, at(0.0, 0.0), at(400.0, 0.0), &[at(200.0, 100.0)]).unwrap();
         assert!(skipped.is_empty());
         assert!((x.len_m - 600.0).abs() < 3.0, "{profile:?}: {}", x.len_m);
         assert_eq!(turns(&x), [Turn::Depart, Turn::Left, Turn::UTurn, Turn::Left, Turn::Arrive], "{profile:?}");
         assert!(x.line.iter().any(|&p| dist(p, at(200.0, 100.0)) < 1.0));
-        // Ein Zwischenziel auf dem Weg ändert nichts.
+        // A via point on the way changes nothing.
         let plain = direct(&r, profile, at(0.0, 0.0), at(400.0, 0.0), &[]).unwrap().0;
         let (through, _) = direct(&r, profile, at(0.0, 0.0), at(400.0, 0.0), &[at(100.0, 0.0)]).unwrap();
         assert_eq!(turns(&through), turns(&plain), "{profile:?}");
@@ -405,7 +405,7 @@ fn round_trip_over_vias_in_order() {
     let r = stub();
     let (home, north, east) = (at(0.0, 0.0), at(200.0, 200.0), at(400.0, 0.0));
     assert_eq!(direct(&r, Profile::Foot, home, home, &[]).unwrap_err(), Err::TooClose);
-    // Auch doppelte Zwischenziele und eines am Start stören nicht.
+    // Duplicate via points and one at the start do no harm either.
     let (x, skipped) = direct(&r, Profile::Foot, home, home, &[home, north, north, east]).unwrap();
     assert!(skipped.is_empty());
     assert!((x.len_m - 1200.0).abs() < 5.0, "{}", x.len_m);
@@ -415,7 +415,7 @@ fn round_trip_over_vias_in_order() {
     assert_eq!(x.steps.iter().filter(|s| matches!(s.turn, Turn::Depart | Turn::Arrive)).count(), 2);
 }
 
-/// Zu weit weg, auf einer Insel oder in einer Falle: ausgelassen und gemeldet.
+/// Too far away, on an island or in a trap: skipped and reported.
 #[test]
 fn unreachable_vias_are_skipped() {
     let one_way = access::FOOT | access::CAR;
@@ -430,9 +430,9 @@ fn unreachable_vias_are_skipped() {
     let (x, skipped) = direct(&r, Profile::Foot, from, to, &[far, trap, island]).unwrap();
     assert_eq!(skipped, [0, 2]);
     assert!(x.len_m > 790.0, "{}", x.len_m);
-    // Bleibt von der Rundfahrt nichts übrig, gibt es keine Route.
+    // If nothing is left of the round trip, there is no route.
     assert_eq!(direct(&r, Profile::Foot, from, from, &[far]).unwrap_err(), Err::NoRoute);
-    // Zweimal derselbe unerreichbare Fleck: beide gelten als ausgelassen.
+    // The same unreachable spot twice: both count as skipped.
     let (_, skipped) = direct(&r, Profile::Car, from, to, &[trap, trap]).unwrap();
     assert_eq!(skipped, [0, 1]);
     assert_eq!(direct(&r, Profile::Foot, from, to, &[from; 11]).unwrap_err(), Err::BadRequest);
@@ -441,7 +441,7 @@ fn unreachable_vias_are_skipped() {
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(300))]
 
-    /// Zwischenziele: erlaubte Wege, eine durchgehende Route, Budget für die ganze Fahrt, der Reihe nach vorbei.
+    /// Via points: allowed ways, one continuous route, budget for the whole trip, passed in order.
     #[test]
     fn vias_are_visited_legally_and_in_budget(
         bits in prop::collection::vec(any::<u32>(), 200),
@@ -462,28 +462,28 @@ proptest! {
         let direct = r.route(&RouteReq { only: Some(Kind::Direct), ..req.clone() }).unwrap().routes.remove(0);
         let ctx = Ctx::new(profile, Default::default(), req.time, from);
         for x in &out.routes {
-            prop_assert!(on_allowed(&r.g, profile, x), "{:?} benutzt gesperrten Weg", x.kind);
+            prop_assert!(on_allowed(&r.g, profile, x), "{:?} uses a closed way", x.kind);
             let cap = match max_s {
                 Some(m) if m >= direct.dur_s => m,
                 _ => direct.dur_s * 1.6 + 900.0,
             };
             prop_assert!(x.kind == Kind::Direct || x.dur_s <= cap + 1.0, "{} > {cap}", x.dur_s);
             let len: f64 = x.line.windows(2).map(|w| dist(w[0], w[1])).sum();
-            prop_assert!((len - x.len_m).abs() < 2.0 + 0.01 * len, "{len} statt {}", x.len_m);
-            prop_assert!(x.line.windows(2).all(|w| dist(w[0], w[1]) < 250.0), "Sprung in der Linie");
+            prop_assert!((len - x.len_m).abs() < 2.0 + 0.01 * len, "{len} instead of {}", x.len_m);
+            prop_assert!(x.line.windows(2).all(|w| dist(w[0], w[1]) < 250.0), "jump in the line");
             prop_assert!((x.segs.iter().map(|s| s.dur_s as f64).sum::<f64>() - x.dur_s).abs() < 1.0);
             prop_assert_eq!(x.steps.iter().filter(|s| matches!(s.turn, Turn::Depart | Turn::Arrive)).count(), 2);
             prop_assert!(x.steps.windows(2).all(|s| s[0].m <= s[1].m && s[0].i <= s[1].i));
             let mut k = 0;
             for (i, v) in via.iter().enumerate().filter(|(i, _)| !out.skipped_via.contains(&(*i as u32))) {
                 let at = r.snap(*v, &ctx, 500.0, None).unwrap().at;
-                // Näher als 10 m am vorigen Halt gilt als besucht.
+                // Closer than 10 m to the previous stop counts as visited.
                 let near = x.line.windows(2).skip(k).position(|w| longcut_core::route::project(at, w[0], w[1]).1 < 10.0);
-                prop_assert!(near.is_some(), "Zwischenziel {i} fehlt");
+                prop_assert!(near.is_some(), "via point {i} missing");
                 k += near.unwrap_or(0);
             }
         }
-        // Die kürzeste Route ist genau die Summe ihrer Abschnitte, mit den Abbiegeregeln darin.
+        // The shortest route is exactly the sum of its sections, turn rules included.
         if out.skipped_via.is_empty() {
             let mut stops = vec![from];
             stops.extend(&via);
@@ -494,7 +494,7 @@ proptest! {
             }).collect();
             if let Ok(legs) = legs {
                 let sum: f64 = legs.iter().map(|l| l.len_m).sum();
-                prop_assert!((sum - direct.len_m).abs() < 1.0 + 20.0 * via.len() as f64, "{sum} statt {}", direct.len_m);
+                prop_assert!((sum - direct.len_m).abs() < 1.0 + 20.0 * via.len() as f64, "{sum} instead of {}", direct.len_m);
             }
         }
     }

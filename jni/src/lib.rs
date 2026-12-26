@@ -1,4 +1,4 @@
-//! JNI-Hülle für `io.github.norobb.longcut.core.Native`. Der Vertrag steht in docs/ARCHITECTURE.md.
+//! JNI shell for `io.github.norobb.longcut.core.Native`. The contract is in docs/ARCHITECTURE.md.
 
 use jni::JNIEnv;
 use jni::objects::{JByteArray, JClass, JString};
@@ -7,11 +7,11 @@ use longcut_core::engine::Engine;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// Mehr Knoten schafft das Handy nicht in vertretbarer Zeit; dann hilft der Server.
+/// More nodes the phone cannot manage in reasonable time; then the server helps.
 const MAX_NODES: usize = 1_500_000;
 
-/// Offene Engines nach Nummer. Java kann jede Zahl schicken: unbekannte und schon geschlossene
-/// Handles treffen so ins Leere statt in fremden Speicher. Nummern werden nie wieder vergeben.
+/// Open engines by number. Java can send any number: unknown and already closed
+/// handles then hit nothing instead of foreign memory. Numbers are never handed out again.
 static OPEN: Mutex<(jlong, BTreeMap<jlong, Arc<Engine>>)> = Mutex::new((0, BTreeMap::new()));
 
 fn open_engines() -> MutexGuard<'static, (jlong, BTreeMap<jlong, Arc<Engine>>)> {
@@ -24,7 +24,7 @@ fn register(e: Engine) -> jlong {
     open.1.insert(handle, Arc::new(e));
     handle
 }
-/// Die Kopie hält die Engine am Leben, falls währenddessen `close` kommt.
+/// The copy keeps the engine alive if `close` arrives in the meantime.
 fn engine(handle: jlong) -> Option<Arc<Engine>> {
     open_engines().1.get(&handle).cloned()
 }
@@ -49,7 +49,7 @@ pub extern "system" fn Java_io_github_norobb_longcut_core_Native_call(env: JNIEn
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_github_norobb_longcut_core_Native_close(_: JNIEnv, _: JClass, handle: jlong) {
-    // Erst die Sperre lösen, dann freigeben.
+    // Release the lock first, then free.
     let gone = open_engines().1.remove(&handle);
     drop(gone);
 }
@@ -64,7 +64,7 @@ mod tests {
         for h in [0, 1 + a, -1, jlong::MAX, jlong::MIN] {
             assert!(engine(h).is_none(), "{h}");
         }
-        let held = engine(a).expect("gerade geöffnet");
+        let held = engine(a).expect("just opened");
         open_engines().1.remove(&a);
         assert!(engine(a).is_none() && register(Engine::new(1)) != a);
         assert!(!held.call(br#"{"m":"regions"}"#).is_empty());

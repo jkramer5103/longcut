@@ -22,7 +22,7 @@ unsafe fn input<'a>(ptr: *const u8, len: usize) -> &'a [u8] {
     }
 }
 
-/// Reserviert einen Puffer im linearen Speicher für JavaScript.
+/// Reserves a buffer in linear memory for JavaScript.
 #[unsafe(no_mangle)]
 pub extern "C" fn alloc(len: usize) -> *mut u8 {
     let Ok(layout) = Layout::array::<u8>(len.max(1)) else {
@@ -35,19 +35,19 @@ pub extern "C" fn alloc(len: usize) -> *mut u8 {
     ptr
 }
 
-/// Gibt einen mit `alloc` oder `call` reservierten Puffer frei.
+/// Frees a buffer reserved with `alloc` or `call`.
 #[cfg(target_arch = "wasm32")]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn free(ptr: *mut u8, len: usize) {
     if !ptr.is_null() {
-        // SAFETY: Der Aufrufer übergibt genau Zeiger und Länge eines ausgegebenen Puffers.
+        // SAFETY: the caller passes exactly the pointer and length of a buffer that was handed out.
         if let Ok(layout) = Layout::array::<u8>(len.max(1)) {
             unsafe { raw_dealloc(ptr, layout) };
         }
     }
 }
 
-/// Prüft und lädt eine Region. Rückgabe 0 bei Erfolg, sonst -1.
+/// Checks and loads a region. Returns 0 on success, else -1.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn add_region(
     id_ptr: *const u8,
@@ -68,7 +68,7 @@ pub unsafe extern "C" fn add_region(
     engine().add_region(id, graph, search).map_or(-1, |_| 0)
 }
 
-/// Ruft die JSON-Schnittstelle auf. Rückgabe: Länge in den oberen 32, Zeiger in den unteren 32 Bit.
+/// Calls the JSON interface. Returns: length in the upper 32, pointer in the lower 32 bits.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn call(req_ptr: *const u8, req_len: usize) -> u64 {
     let out = engine().call(unsafe { input(req_ptr, req_len) });

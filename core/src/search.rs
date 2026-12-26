@@ -1,5 +1,5 @@
-//! Offline-Suche: `search.bin` per mmap. Ein FST bildet normalisierte Wörter auf Trefferlisten ab;
-//! je Suchwort entsteht eine dichte Punktetabelle über alle Einträge (rund 100 000, unter 1 ms).
+//! Offline search: `search.bin` via mmap. An FST maps normalized words to hit lists;
+//! each query word yields a dense score table over all entries (about 100 000, under 1 ms).
 
 use crate::api::{Hit, LatLon, Open, Place, PlacesReq, SearchReq};
 use crate::format::Node;
@@ -12,13 +12,13 @@ use std::{io, path::Path, sync::LazyLock};
 use std::fs::File;
 
 pub const MAGIC: [u8; 8] = *b"LCFIND\0\x02";
-/// `Entry::place` ohne übergeordneten Ort.
+/// `Entry::place` without a parent place.
 pub const NONE: u32 = u32::MAX;
-/// Kennzeichnet in Trefferlisten eine Kategorie statt eines Eintrags.
+/// Marks a category instead of an entry in hit lists.
 pub const KIND: u32 = 1 << 31;
 
-/// Kategorie und die Wörter (en de es ca fr it pt nl pl tr), unter denen sie gesucht wird. Ein `_`
-/// verbindet, was nur zusammen gilt („gare_routiere“). Index = `Entry::kind`.
+/// Category and the words (en de es ca fr it pt nl pl tr) it is searched by. A `_`
+/// joins what only counts together ("gare_routiere"). Index = `Entry::kind`.
 pub const KINDS: &[(&str, &str)] = &[
     ("place", ""),
     ("street", ""),
@@ -101,7 +101,7 @@ pub const KINDS: &[(&str, &str)] = &[
     ("poi", ""),
 ];
 
-/// Mehrwortbegriffe aus `KINDS` in Normalform, die längsten zuerst.
+/// Multi-word terms from `KINDS` in normal form, longest first.
 static PHRASES: LazyLock<Vec<(Vec<String>, usize)>> = LazyLock::new(|| {
     let mut v: Vec<_> = KINDS
         .iter()
@@ -113,10 +113,10 @@ static PHRASES: LazyLock<Vec<(Vec<String>, usize)>> = LazyLock::new(|| {
 });
 
 pub fn kind(name: &str) -> u8 {
-    KINDS.iter().position(|k| k.0 == name).unwrap_or_else(|| panic!("Kategorie {name} fehlt")) as u8
+    KINDS.iter().position(|k| k.0 == name).unwrap_or_else(|| panic!("category {name} missing")) as u8
 }
 
-/// Häufige Arten, die keine eigene Kategorie haben, und wie man nach ihnen fragt (OSM-Wert zuerst).
+/// Common trades without a category of their own, and how people ask for them (OSM value first).
 const TRADES: &[(&str, &str)] = &[
     ("shop=books", "buchhandlung buchladen bucher bookshop bookstore libreria llibreria librairie livraria boekhandel ksiegarnia kitapci"),
     ("shop=hairdresser", "friseur frisor hairdresser barber peluqueria perruqueria coiffeur parrucchiere cabeleireiro kapper fryzjer kuafor berber"),
@@ -134,7 +134,7 @@ const TRADES: &[(&str, &str)] = &[
     ("shop=laundry", "waschsalon wascherei laundry laundromat lavanderia bugaderia laverie lavandaria wasserette pralnia camasirhane"),
     ("amenity=veterinary", "tierarzt veterinary vet veterinario veterinari veterinaire dierenarts weterynarz veteriner"),
 ];
-/// Wort in Normalform → OSM-Werte.
+/// Word in normal form → OSM values.
 static TRADE: LazyLock<HashMap<String, Vec<&str>>> = LazyLock::new(|| {
     let mut map: HashMap<String, Vec<&str>> = HashMap::new();
     for (tag, names) in TRADES {
@@ -145,8 +145,8 @@ static TRADE: LazyLock<HashMap<String, Vec<&str>>> = LazyLock::new(|| {
     map
 });
 
-/// Gleichwertige Wörter in Namen. Der Packer legt jeden Namen unter allen Formen ab.
-/// Die ersten `TYPES` Gruppen sind Gattungswörter und zählen beim Vergleich wenig.
+/// Equivalent words in names. The packer files every name under all forms.
+/// The first `TYPES` groups are generic words and count little when comparing.
 pub const SAME: &[&str] = &[
     "carrer calle c cl street",
     "avinguda avenida avda av avd avenue",
@@ -159,7 +159,7 @@ pub const SAME: &[&str] = &[
     "partida pda ptda",
     "passatge pasaje ptge pje",
     "travessera travessia travesia trv",
-    // ab hier normale Wörter
+    // normal words from here on
     "sant san santo sankt st saint",
     "santa sta",
     "hbf hauptbahnhof",
@@ -195,7 +195,7 @@ pub const SAME: &[&str] = &[
 const TYPES: usize = 11;
 const TYPE_WEIGHT: f32 = 0.35;
 
-/// Füllwörter: müssen nicht vorkommen.
+/// Filler words: need not occur.
 const STOP: &str = "de del della la el els l d les los las lo dels en i y e a al s u der die das den dem des am an im in \
     zu zum zur und the of at to und auf bei vom von nahe nah nahes near nearby me cerca mi prop nr no n num numero \
     hausnummer nachste nachster nachstes nearest";
@@ -203,23 +203,23 @@ const STOP: &str = "de del della la el els l d les los las lo dels en i y e a al
 fn is_stop(w: &str) -> bool {
     STOP.split_ascii_whitespace().any(|s| s == w)
 }
-/// Normalform → Nummer der Gruppe in `SAME`.
+/// Normal form → number of the group in `SAME`.
 static GROUP: LazyLock<HashMap<String, usize>> =
     LazyLock::new(|| SAME.iter().enumerate().flat_map(|(i, g)| words(g).into_iter().map(move |w| (w, i))).collect());
 fn is_type(w: &str) -> bool {
     GROUP.get(w).is_some_and(|g| *g < TYPES)
 }
-/// Zählt beim Vergleich voll.
+/// Counts fully when comparing.
 pub fn is_core(w: &str) -> bool {
     !is_stop(w) && !is_type(w)
 }
 
-/// Zerlegt in vergleichbare Wörter: klein, ohne Akzente, `ß`=`ss`, `ü`=`ue`=`u`, `…straße`=`…str`.
-/// Der Anfang eines Worts ergibt immer den Anfang seiner Normalform (nötig beim Tippen).
+/// Splits into comparable words: lower case, no accents, `ß`=`ss`, `ü`=`ue`=`u`, `…straße`=`…str`.
+/// The start of a word always gives the start of its normal form (needed while typing).
 pub fn words(s: &str) -> Vec<String> {
     let mut out = vec![String::new()];
     for c in s.chars().flat_map(char::to_lowercase) {
-        let w = out.last_mut().expect("nie leer");
+        let w = out.last_mut().expect("never empty");
         let base = match c {
             'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => 'a',
             'ç' | 'ć' | 'č' => 'c',
@@ -250,7 +250,7 @@ pub fn words(s: &str) -> Vec<String> {
     }
     out.retain(|w| !w.is_empty());
     for w in &mut out {
-        // Mit den häufigsten Tippfehlern: die Endung ist lang und käme sonst auf drei Fehler.
+        // With the most common typos: the ending is long and would else add up to three errors.
         for end in ["strasse", "strase", "strsse", "srtasse", "stasse", "strass", "stras", "stra"] {
             if w.ends_with(end) {
                 w.truncate(w.len() - end.len());
@@ -262,7 +262,7 @@ pub fn words(s: &str) -> Vec<String> {
     out
 }
 
-/// Alle Wörter, unter denen ein Name gefunden wird.
+/// All words a name is found by.
 pub fn index_words(name: &str) -> Vec<String> {
     let mut out = words(name);
     for w in out.clone() {
@@ -278,7 +278,7 @@ pub fn index_words(name: &str) -> Vec<String> {
     out
 }
 
-/// Hausnummer mit Buchstabe (0 = keiner): `7`, `7a`.
+/// House number with letter (0 = none): `7`, `7a`.
 pub fn house_number(w: &str) -> Option<(u16, u8)> {
     let digits = w.trim_end_matches(|c: char| c.is_ascii_lowercase());
     let sfx = &w.as_bytes()[digits.len()..];
@@ -288,14 +288,14 @@ pub fn house_number(w: &str) -> Option<(u16, u8)> {
     Some((digits.parse().ok()?, sfx.first().copied().unwrap_or(0)))
 }
 
-/// „38.8408, 0.1057“, „38,8408; 0,1057“, „38°50'27"N 0°6'20"E“ → [Breite, Länge]. `O` heißt Ost.
-/// Jede Hälfte braucht Nachkommastellen, ein Gradzeichen oder eine Himmelsrichtung: „Calle 5 10“ ist kein Punkt.
+/// "38.8408, 0.1057", "38,8408; 0,1057", "38°50'27"N 0°6'20"E" → [latitude, longitude]. `O` means east.
+/// Each half needs decimals, a degree sign or a compass direction: "Calle 5 10" is not a point.
 pub fn coordinate(q: &str) -> Option<LatLon> {
     if q.len() > 80 {
         return None;
     }
     let q = q.trim().trim_end_matches('.');
-    // Mit einem Punkt im Text trennen Kommas, ohne sind sie Dezimalzeichen.
+    // With a dot in the text commas separate, without one they are decimal marks.
     let dot = q.contains('.');
     let s: Vec<char> = q
         .replace("''", "\"")
@@ -340,7 +340,7 @@ pub fn coordinate(q: &str) -> Option<LatLon> {
         *i += 1;
         Some(c)
     };
-    // Eine Hälfte: (Grad, Himmelsrichtung).
+    // One half: (degrees, compass direction).
     let half = |i: &mut usize| -> Option<(f64, Option<char>)> {
         skip(i, true);
         let mut dir = side(i);
@@ -386,7 +386,7 @@ pub fn coordinate(q: &str) -> Option<LatLon> {
     (lat.abs() <= 90.0 && lon.abs() <= 180.0).then_some([lat, lon])
 }
 
-/// Von „12-14“ zählt die erste Hausnummer.
+/// Of "12-14" the first house number counts.
 fn drop_range(q: &str) -> String {
     let mut parts = q.split(['-', '–']);
     let mut out = parts.next().unwrap_or_default().to_string();
@@ -403,7 +403,7 @@ fn drop_range(q: &str) -> String {
     out
 }
 
-/// „10 D“, „10/D“ → „10d“; „10 bis“ und „10bis“ → „10“ (einen solchen Zusatz kennen die Daten nicht).
+/// "10 D", "10/D" → "10d"; "10 bis" and "10bis" → "10" (the data has no such suffix).
 fn join_numbers(q: &mut Vec<String>) {
     let mut i = 0;
     while i < q.len() {
@@ -428,18 +428,18 @@ fn join_numbers(q: &mut Vec<String>) {
 pub struct Entry {
     pub lat: i32,
     pub lon: i32,
-    /// Offsets in `strings`, 0 = leer.
+    /// Offsets into `strings`, 0 = empty.
     pub name: u32,
     pub area: u32,
-    /// Eintrag des umgebenden Orts, `NONE` = keiner.
+    /// Entry of the surrounding place, `NONE` = none.
     pub place: u32,
-    /// Beginn in `points` und `houses`; das Ende ist der Beginn beim nächsten Eintrag.
+    /// Start in `points` and `houses`; the end is the start at the next entry.
     pub points: u32,
     pub houses: u32,
     pub kind: u8,
-    /// Bedeutung 0..=255.
+    /// Importance 0..=255.
     pub rank: u8,
-    /// Zahl der Wörter, die für einen vollständigen Treffer nötig sind.
+    /// Number of words needed for a full match.
     pub words: u8,
     pub _pad: u8,
 }
@@ -450,12 +450,12 @@ pub struct House {
     pub lat: i32,
     pub lon: i32,
     pub num: u16,
-    /// ASCII-Buchstabe oder 0.
+    /// ASCII letter or 0.
     pub sfx: u8,
     pub _pad: u8,
 }
 
-/// Einzelheiten eines Orts, aufsteigend nach `entry`. Texte sind Offsets in `strings`.
+/// Details of a place, ascending by `entry`. Texts are offsets into `strings`.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Debug, Default, PartialEq)]
 pub struct Info {
@@ -466,7 +466,7 @@ pub struct Info {
     pub hours: u32,
     pub phone: u32,
     pub web: u32,
-    /// 0 unbekannt, sonst Index in `WHEELCHAIR`.
+    /// 0 unknown, else index into `WHEELCHAIR`.
     pub wheelchair: u8,
     pub _pad: [u8; 3],
 }
@@ -475,16 +475,16 @@ pub const WHEELCHAIR: [&str; 4] = ["", "yes", "limited", "no"];
 const SECS: usize = 7;
 const HEAD: usize = 8 + SECS * 16;
 
-/// Inhalt im Speicher, so wie der Packer ihn schreibt.
+/// Content in memory, the way the packer writes it.
 #[derive(Default)]
 pub struct Raw {
-    /// Ohne Abschluss-Eintrag; `points`/`houses` aufsteigend.
+    /// Without a closing entry; `points`/`houses` ascending.
     pub entries: Vec<Entry>,
-    /// Punkte entlang der Straßen, höchstens rund 30 m auseinander.
+    /// Points along the streets, at most about 30 m apart.
     pub points: Vec<Node>,
-    /// Je Straße nach Nummer sortiert.
+    /// Sorted by number per street.
     pub houses: Vec<House>,
-    /// u16-Länge + UTF-8, Offset 0 reserviert (wie `format::Raw::strings`).
+    /// u16 length + UTF-8, offset 0 reserved (as `format::Raw::strings`).
     pub strings: Vec<u8>,
     pub words: BTreeMap<String, Vec<u32>>,
     pub infos: Vec<Info>,
@@ -505,10 +505,10 @@ impl Raw {
         for (w, list) in &mut words {
             list.sort_unstable();
             list.dedup();
-            map.insert(w, (posts.len() as u64) << 32 | list.len() as u64).expect("BTreeMap ist sortiert");
+            map.insert(w, (posts.len() as u64) << 32 | list.len() as u64).expect("BTreeMap is sorted");
             posts.extend(&*list);
         }
-        let map = map.into_inner().expect("Schreiben in den Speicher");
+        let map = map.into_inner().expect("writing to memory");
         let secs: [&[u8]; SECS] = [
             &map,
             bytemuck::cast_slice(&posts),
@@ -554,14 +554,14 @@ impl SearchBytes {
     }
 }
 
-/// Punkte je Suchwort.
+/// Points per query word.
 struct Scores {
     name: Vec<f32>,
     kind: [f32; KINDS.len()],
-    /// Einträge, deren OSM-Art das Wort meint; leer, wenn es keine nennt.
+    /// Entries whose OSM kind the word means; empty if it names none.
     trade: Vec<bool>,
     weight: f32,
-    /// Muss nicht vorkommen (Füllwort, Zahl).
+    /// Need not occur (filler word, number).
     optional: bool,
 }
 
@@ -569,18 +569,18 @@ impl Search {
     pub fn open(path: &Path) -> io::Result<Search> {
         #[cfg(not(target_arch = "wasm32"))]
         {
-        // SAFETY: Regionsdateien werden nur als Ganzes ersetzt (umbenannt), nie im Betrieb verändert.
+        // SAFETY: region files are only replaced as a whole (renamed), never changed while in use.
         let data = unsafe { memmap2::Mmap::map(&File::open(path)?)? };
         Self::from(SearchBytes::Map(data))
         }
         #[cfg(target_arch = "wasm32")]
         {
             let _ = path;
-            Err(io::Error::new(io::ErrorKind::Unsupported, "Dateizugriff auf wasm32 nicht verfügbar"))
+            Err(io::Error::new(io::ErrorKind::Unsupported, "file access is not available on wasm32"))
         }
     }
 
-    /// Lädt eine Suchdatei aus Bytes und richtet POD-Abschnitte sicher aus.
+    /// Loads a search file from bytes and aligns the POD sections safely.
     pub fn from_bytes(bytes: &[u8]) -> io::Result<Search> {
         let mut data = vec![0u64; bytes.len().div_ceil(8)];
         bytemuck::cast_slice_mut(&mut data)[..bytes.len()].copy_from_slice(bytes);
@@ -591,22 +591,22 @@ impl Search {
         let bad = |m: &str| io::Error::new(io::ErrorKind::InvalidData, format!("Suchdatei: {m}"));
         let bytes = data.get();
         if bytes.len() < HEAD || bytes[..8] != MAGIC {
-            return Err(bad("falscher Kopf oder andere Version"));
+            return Err(bad("wrong header or other version"));
         }
         let mut secs = [(0, 0); SECS];
         let sizes = [1, 4, size_of::<Entry>(), 8, size_of::<House>(), 1, size_of::<Info>()];
         for (i, s) in secs.iter_mut().enumerate() {
-            let num = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().expect("8 Byte")) as usize;
+            let num = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().expect("8 bytes")) as usize;
             let (off, len) = (num(8 + i * 16), num(16 + i * 16));
-            let end = off.checked_add(len).ok_or_else(|| bad("Abschnitt zu groß"))?;
+            let end = off.checked_add(len).ok_or_else(|| bad("section too large"))?;
             if off % 8 != 0 || end > bytes.len() || len % sizes[i] != 0 {
-                return Err(bad("Abschnitt außerhalb der Datei"));
+                return Err(bad("section outside the file"));
             }
             *s = (off, end);
         }
         let s = Search { data, secs };
-        // Die Prüfsumme schützt vor Abstürzen beim Durchlaufen eines beschädigten FST.
-        s.map().and_then(|m| m.as_fst().verify()).map_err(|_| bad("Wortliste"))?;
+        // The checksum protects against crashes while walking a damaged FST.
+        s.map().and_then(|m| m.as_fst().verify()).map_err(|_| bad("word list"))?;
         let e = s.entries_raw();
         if e.is_empty()
             || !e.is_sorted_by_key(|e| e.points)
@@ -615,11 +615,11 @@ impl Search {
             || e[e.len() - 1].houses as usize != s.houses().len()
             || e.iter().any(|e| e.kind as usize >= KINDS.len())
         {
-            return Err(bad("Einträge"));
+            return Err(bad("entries"));
         }
         let i = s.infos();
         if !i.is_sorted_by_key(|i| i.entry) || i.last().is_some_and(|i| i.entry as usize >= e.len() - 1) {
-            return Err(bad("Einzelheiten"));
+            return Err(bad("details"));
         }
         Ok(s)
     }
@@ -664,7 +664,7 @@ impl Search {
         s.get(at + 2..at + 2 + len).and_then(|b| std::str::from_utf8(b).ok()).unwrap_or("")
     }
 
-    /// Alle Wörter der Datei, die zu `q` passen, mit Güte 0..=1.
+    /// All words of the file that match `q`, with quality 0..=1.
     fn lookup(&self, q: &str, last: bool, fuzzy: bool, mut each: impl FnMut(&[u32], f32)) {
         let Ok(map) = self.map() else { return };
         let mut hit = |v: u64, score: f32| {
@@ -675,7 +675,7 @@ impl Search {
         };
         let exact = map.get(q);
         if let Some(v) = exact {
-            // Ein einzelner Buchstabe ist fast immer ein angefangenes Wort.
+            // A single letter is almost always a word just begun.
             hit(v, if last && q.len() == 1 { 0.75 } else { 1.0 });
         }
         let mut s = map.search(fst::automaton::Str::new(q).starts_with()).into_stream();
@@ -691,7 +691,7 @@ impl Search {
             _ if exact.is_some() => 1,
             _ => 2,
         };
-        // „Ohlsdorfer Friedhof“ heißt in den Daten „Friedhof Ohlsdorf“.
+        // "Ohlsdorfer Friedhof" is called "Friedhof Ohlsdorf" in the data.
         if let Some(v) = q.strip_suffix("er").filter(|w| w.len() > 4).and_then(|w| map.get(w)) {
             hit(v, 0.9);
         }
@@ -713,7 +713,7 @@ impl Search {
         q.truncate(10);
         join_numbers(&mut q);
         let only_numbers = q.iter().all(|w| house_number(w).is_some());
-        // Die Hausnummer steht hinter der Straße oder (englisch) davor.
+        // The house number stands after the street or (English) before it.
         let numbers: Vec<(u16, u8)> = if only_numbers { vec![] } else { q.iter().filter_map(|w| house_number(w)).collect() };
         let postcode = |w: &str| w.len() == 5 && w.bytes().all(|b| b.is_ascii_digit());
         if q.len() > 1 {
@@ -732,7 +732,7 @@ impl Search {
             let len = phrase.map_or(1, |p| p.0.len());
             let mut s = self.score(&q, i, only_numbers, all_stop);
             if let Some((p, _)) = phrase {
-                // Als Name zählt der Begriff nur, wenn jedes seiner Wörter passt.
+                // The term counts as a name only if each of its words matches.
                 for j in i + 1..i + len {
                     let other = self.score(&q, j, only_numbers, all_stop);
                     s.name.iter_mut().zip(other.name).for_each(|(a, b)| *a = a.min(b));
@@ -745,14 +745,14 @@ impl Search {
             scores.push(s);
             i += len;
         }
-        // Bei einer Adresse schließt ein Gattungswort, das im Namen fehlt („Camí“, „Calle“), die Straße nicht aus.
+        // For an address, a generic word the name lacks ("Camí", "Calle") does not rule out the street.
         if !numbers.is_empty() && scores.iter().any(|s| !s.optional && s.weight == 1.0) {
             scores.iter_mut().filter(|s| s.weight == TYPE_WEIGHT).for_each(|s| s.optional = true);
         }
 
         let need = scores.iter().filter(|s| !s.optional).count();
         let mut best = self.collect(req, &scores, need);
-        // Wenige Volltreffer: was bis auf ein Wort passt, folgt darunter.
+        // Few full matches: what fits except for one word follows below.
         if best.len() < 3 && need > 1 {
             let full: Vec<usize> = best.iter().map(|b| b.1).collect();
             let more = self.collect(req, &scores, need - 1);
@@ -760,12 +760,12 @@ impl Search {
         }
 
         let ground = |k: u8| ["street", "square"].contains(&KINDS[k as usize].0);
-        // Die Hausnummer hebt nur eine Straße, die auch sonst fast so gut passt wie die beste:
-        // Fehlt die Nummer in der richtigen, darf keine andere mit dieser Nummer vor sie.
+        // The house number only lifts a street that otherwise fits almost as well as the best:
+        // if the right one lacks the number, no other one with that number may come before it.
         let first = best.iter().filter(|b| ground(entries[b.1].kind)).max_by(|a, b| a.0.total_cmp(&b.0));
         let top = first.map_or(f32::MIN, |b| b.0);
         let any = best.iter().map(|b| b.0).fold(f32::MIN, f32::max);
-        // Steht die Zahl im Namen dieser Straße („Carrer 24“), ist sie nirgends eine Hausnummer.
+        // If the number is in this street's name ("Carrer 24"), it is a house number nowhere.
         let taken = first.map_or_else(Vec::new, |b| words(self.string(entries[b.1].name)));
         let mut hits: Vec<(f32, Hit)> = vec![];
         for &(score, i, partial) in &best {
@@ -773,7 +773,7 @@ impl Search {
             let mut hit = self.hit(e, req.near);
             hit.partial = partial;
             hit.id = self.info(i).map(|_| i.to_string());
-            // Zahlen aus dem Namen („Carrer 9 d'Octubre“) sind keine Hausnummer.
+            // Numbers from the name ("Carrer 9 d'Octubre") are not house numbers.
             let named = words(&hit.name);
             let free = |n: &&(u16, u8)| !named.contains(&n.0.to_string()) && !taken.contains(&n.0.to_string());
             let Some(&(num, sfx)) = numbers.iter().find(free) else {
@@ -783,7 +783,7 @@ impl Search {
             let list = self.houses_of(i);
             let near = list.iter().min_by_key(|h| {
                 let parity = if h.num % 2 == num % 2 { 0 } else { 5 };
-                // Gleicher Zusatz, sonst ohne, sonst der nächste Buchstabe.
+                // Same suffix, else none, else the next letter.
                 let other = if h.sfx == sfx { 0 } else if h.sfx == 0 { 1 } else { 2 + u16::from(h.sfx.abs_diff(sfx)) };
                 (h.num.abs_diff(num) as u32 * 2 + if h.num == num { 0 } else { parity }, other)
             });
@@ -796,14 +796,14 @@ impl Search {
             match near.filter(|h| h.num == num) {
                 Some(h) if h.sfx == sfx => hits.push((score + 0.5 * strong, address(h, &hit))),
                 same => {
-                    // Erst dieselbe Nummer mit anderem Zusatz, dann die Straße selbst.
+                    // First the same number with another suffix, then the street itself.
                     if let Some(h) = same {
                         hits.push((score + 0.4 * strong, Hit { missing: Some(label(num, sfx)), ..address(h, &hit) }));
                     }
                     if !list.is_empty() || ground(e.kind) {
                         hit.missing = Some(label(num, sfx));
                     }
-                    // Wer eine Adresse sucht, meint eher die Straße als das gleichnamige Café daneben.
+                    // Whoever looks for an address means the street rather than the café of the same name next to it.
                     let lift = if same.is_some() { 0.39 * strong } else if ground(e.kind) && !list.is_empty() && score >= any - 0.1 { 0.2 } else { 0.0 };
                     hits.push((score + lift, hit));
                 }
@@ -816,7 +816,7 @@ impl Search {
             let ground = |h: &Hit| ["street", "square", "place"].contains(&h.kind.as_str());
             let same = |o: &Hit| o.name == h.name && !h.name.is_empty() && dist(o.at, h.at) < 400.0
                 && (o.kind == h.kind || ground(o) && ground(&h));
-            // Ein anderes Stück derselben Straße hat die Nummer: dann fehlt sie nicht.
+            // Another piece of the same street has the number: then it is not missing.
             let found = |o: &Hit| h.missing.as_ref().is_some_and(|n| o.name == format!("{} {n}", h.name) && dist(o.at, h.at) < 400.0);
             if !out.iter().any(|o| same(o) || found(o)) {
                 out.push(h);
@@ -828,7 +828,7 @@ impl Search {
         out
     }
 
-    /// Punkte des Suchworts `q[i]` für jeden Eintrag und jede Kategorie.
+    /// Points of query word `q[i]` for every entry and every category.
     fn score(&self, q: &[String], i: usize, only_numbers: bool, all_stop: bool) -> Scores {
         let w = &q[i];
         let last = i + 1 == q.len();
@@ -849,7 +849,7 @@ impl Search {
             }
         };
         self.lookup(w, last && !number, !s.optional, &mut add);
-        // „Rathaus Markt“ findet auch „Rathausmarkt“.
+        // "Rathaus Markt" also finds "Rathausmarkt".
         for (j, last) in [(i.wrapping_sub(1), last), (i, i + 2 == q.len())] {
             if let Some([a, b]) = q.get(j..j.wrapping_add(2)) {
                 self.lookup(&format!("{a}{b}"), last, false, |list, v| add(list, v * 0.95));
@@ -866,7 +866,7 @@ impl Search {
         s
     }
 
-    /// Beste Einträge, bei denen mindestens `need` Pflichtwörter passen.
+    /// Best entries where at least `need` required words match.
     fn collect(&self, req: &SearchReq, scores: &[Scores], need: usize) -> Vec<(f32, usize, bool)> {
         let entries = self.entries();
         let specific = scores.iter().any(|s| s.weight == 1.0);
@@ -891,7 +891,7 @@ impl Search {
                 if s.name[i] > 0.0 && s.weight == 1.0 {
                     own += 1.0;
                 }
-                // Stadtteil vor gleichnamigem Bezirk.
+                // Quarter before the borough of the same name.
                 let mut p = e.place;
                 for share in [0.85, 0.65, 0.6, 0.55] {
                     let Some(up) = entries.get(p as usize) else { break };
@@ -902,7 +902,7 @@ impl Search {
                 text += v * s.weight;
                 found += (v > 0.0 && !s.optional) as usize;
             }
-            // Nur Ort und Gattung genügen nicht, sonst träfe „Calle Diana“ jede Straße im Viertel Diana.
+            // Place and generic word alone are not enough, else "Calle Diana" would hit every street in the Diana quarter.
             if found < need || (own == 0.0 && !by_kind && specific) {
                 continue;
             }
@@ -938,12 +938,12 @@ impl Search {
         }
     }
 
-    /// Orte nach Abstand zu `req.at`, höchstens `req.limit`. Die Kennung ist der Eintrag allein;
-    /// die Engine setzt die Region davor.
+    /// Places by distance from `req.at`, at most `req.limit`. The id is the entry alone;
+    /// the engine puts the region in front.
     pub fn places(&self, req: &PlacesReq, country: &str) -> Vec<Place> {
         let limit = if req.limit == 0 { 50 } else { req.limit.min(200) as usize };
         let entries = self.entries();
-        // Ein Kategorienname meint nur die Kategorie: `shop=fuel` ist keine Tankstelle.
+        // A category name means only the category: `shop=fuel` is not a filling station.
         let category = KINDS.iter().position(|k| k.0 == req.cat);
         let mut found: Vec<(f64, &Info)> = self
             .infos()
@@ -980,7 +980,7 @@ impl Search {
         let e = &self.entries()[i.entry as usize];
         let spec = self.string(i.hours);
         let (open, next) = time.map(|t| hours::status(spec, t, tz_s, country)).map_or((None, None), |(o, n)| (Some(o), n));
-        // Die Datei kommt aus dem Netz; die App öffnet, was hier steht.
+        // The file comes from the network; the app opens what stands here.
         let web = Some(self.string(i.web)).filter(|w| w.starts_with("https://") || w.starts_with("http://"));
         Place {
             id: i.entry.to_string(),
@@ -1006,10 +1006,10 @@ impl Search {
         &self.houses()[e[i].houses as usize..e[i + 1].houses as usize]
     }
 
-    /// Nächste Adresse (bis 50 m), sonst nächste Straße (bis 300 m). `at` ist der Punkt des
-    /// Treffers, `dist_m` sein Abstand zu `at`.
+    /// Nearest address (within 50 m), else nearest street (within 300 m). `at` is the point of the
+    /// hit, `dist_m` its distance to `at`.
     pub fn reverse(&self, at: LatLon) -> Option<Hit> {
-        // Linear über alle Punkte: wenige Millisekunden, kommt nur beim langen Drücken vor.
+        // Linear over all points: a few milliseconds, only happens on a long press.
         let (lat, lon, k) = (at[0] * 1e7, at[1] * 1e7, at[0].to_radians().cos());
         let d2 = |a: i32, o: i32| {
             let (y, x) = (a as f64 - lat, (o as f64 - lon) * k);
@@ -1045,19 +1045,19 @@ fn label(num: u16, sfx: u8) -> String {
 fn deg(lat: i32, lon: i32) -> LatLon {
     [lat as f64 / 1e7, lon as f64 / 1e7]
 }
-/// Meter, ebene Näherung; genau genug innerhalb einer Region.
+/// Meters, flat approximation; accurate enough within one region.
 fn dist(a: LatLon, b: LatLon) -> f64 {
     let k = 111_195.0;
     let x = (a[1] - b[1]) * k * ((a[0] + b[0]) / 2.0).to_radians().cos();
     x.hypot((a[0] - b[0]) * k)
 }
 
-/// Tippfehler-Automat mit Zeilen der Distanzmatrix als Zustand. Anders als `fst::Levenshtein`
-/// zählen vertauschte Nachbarn als ein Fehler, und der teure Aufbau eines DFA je Tastendruck entfällt.
+/// Typo automaton with rows of the distance matrix as state. Unlike `fst::Levenshtein`,
+/// swapped neighbors count as one error, and there is no costly DFA build per keystroke.
 struct Typo<'a> {
     q: &'a [u8],
     max: u8,
-    /// Auch Wörter, die nur mit etwas Ähnlichem beginnen.
+    /// Also words that only begin with something similar.
     prefix: bool,
 }
 const LEN: usize = 32;
@@ -1066,7 +1066,7 @@ struct Row {
     row: [u8; LEN],
     before: [u8; LEN],
     last: u8,
-    /// Kleinster Abstand zu einem Anfang des bisherigen Worts.
+    /// Smallest distance to a prefix of the word so far.
     best: u8,
 }
 impl Row {
@@ -1104,7 +1104,7 @@ impl Automaton for Typo<'_> {
 mod tests {
     use super::*;
 
-    /// Kleine Stadt: Ort, Straße mit Hausnummern, Strand und Café.
+    /// Small town: place, street with house numbers, beach and café.
     fn raw() -> Raw {
         let mut f = crate::format::Raw::default();
         let mut raw = Raw::default();
@@ -1139,7 +1139,7 @@ mod tests {
         raw
     }
 
-    /// Straßen ohne Ort drumherum: (Name, Länge in 1e-7°, Hausnummern).
+    /// Streets without a place around them: (name, length in 1e-7°, house numbers).
     fn streets(list: &[(&str, i32, &[(u16, u8)])]) -> Search {
         let mut f = crate::format::Raw::default();
         let mut raw = Raw::default();
@@ -1159,7 +1159,7 @@ mod tests {
         Search::from_bytes(&raw.to_bytes()).unwrap()
     }
 
-    /// Name, Art, fehlende Hausnummer.
+    /// Name, kind, missing house number.
     type Row = (String, String, Option<String>);
 
     fn all(s: &Search, q: &str) -> Vec<Row> {
@@ -1208,13 +1208,13 @@ mod tests {
         for q in ["sender exemple 10", "sender exemple 10 bis", "sender exemple 10bis", "sender exemple 10-12", "10 sender exemple"] {
             assert_eq!(all(&s, q), [hit("Sender Exemple 10", None)], "{q}");
         }
-        // Zusatz fehlt: erst ohne Zusatz, dann die Straße, die nach der Nummer fragt.
+        // Suffix missing: first without suffix, then the street asking for the number.
         for q in ["sender exemple 10d", "Cami Sender Exemple 10 D"] {
             assert_eq!(all(&s, q), [hit("Sender Exemple 10", Some("10d")), hit("Sender Exemple", Some("10d"))], "{q}");
         }
         assert_eq!(all(&s, "sender exemple 99"), [hit("Sender Exemple", Some("99"))]);
         assert_eq!(all(&s, "Camí sender exemple"), [hit("Sender Exemple", None)]);
-        // Eine Zahl im Namen ist keine Hausnummer.
+        // A number in the name is not a house number.
         assert_eq!(all(&s, "carrer 9 d'octubre")[0], ("Carrer 9 d'Octubre".into(), "street".into(), None));
         assert_eq!(all(&s, "carrer 9 d'octubre 5")[0].0, "Carrer 9 d'Octubre 5");
         let s = streets(&[("Sector Carrer 24", 0, &[]), ("Sector Carrer 4", 10_000, &[(24, 0)])]);
@@ -1240,7 +1240,7 @@ mod tests {
             ("Sender del Exemple", 100_000, &[(2, 0)]),
             ("Avinguda del Exemple Nou", 0, &[(10, 0)]),
             ("Camí del Port", 0, &[(10, 0)]),
-            // Gleichnamig und weit weg, mit der Nummer.
+            // Same name and far away, with the number.
             ("Sender del Exemple", 5_000_000, &[(10, 0)]),
         ]);
         let got = all(&s, "Cami Sender del Exemple 10");
@@ -1268,7 +1268,7 @@ mod tests {
             assert_eq!(words(q), ["monckebergstr"], "{q}");
         }
         assert_eq!(words("C/ d'en Col·legi"), ["c", "d", "en", "collegi"]);
-        // Beim Tippen bleibt jeder Anfang ein Anfang.
+        // While typing, every prefix stays a prefix.
         let full = "Übergroße Schlüsselstraße Puerto";
         for (i, _) in full.char_indices() {
             let (a, b) = (words(&full[..i]), words(full));
@@ -1281,7 +1281,7 @@ mod tests {
     #[test]
     fn category_words() {
         let s = Search::from_bytes(&raw().to_bytes()).unwrap();
-        // Ladenart ohne eigene Kategorie.
+        // Shop type without a category of its own.
         let mut shop = raw();
         let mut f = crate::format::Raw { strings: std::mem::take(&mut shop.strings), ..Default::default() };
         shop.infos[1].sub = f.add_string("shop=books");
@@ -1297,7 +1297,7 @@ mod tests {
                 assert_eq!(first(&s, q).1, kind, "{q}");
             }
         }
-        // Ein Teil eines Begriffs allein ist keine Kategorie.
+        // A part of a term alone is not a category.
         assert!(PHRASES.iter().any(|p| p.0 == ["gare", "routiere"]));
         for q in ["salon", "point", "de vue"] {
             assert!(s.find(&SearchReq { q: q.into(), near: None, limit: 5 }).is_empty(), "{q}");
@@ -1346,7 +1346,7 @@ mod tests {
         assert_eq!(names(req("", None)), ["Café Müller", "Platja de les Marines"]);
         assert_eq!(names(req("cafe", None)), ["Café Müller"]);
         assert_eq!(names(req("amenity=cafe", None)), ["Café Müller"]);
-        // 2026-12-14 12:00 und 20:00 UTC; ohne Zeiten ist nie „sicher offen“.
+        // 2026-12-14 12:00 and 20:00 UTC; without hours it is never "certainly open".
         assert_eq!(names(req("", Some(1_797_249_600))), ["Café Müller"]);
         assert!(names(req("", Some(1_797_278_400))).is_empty());
         let mut r = req("", None);

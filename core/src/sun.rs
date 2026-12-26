@@ -1,6 +1,6 @@
-//! Sonnenstand offline (NOAA-Näherung, Fehler unter 0,1° für 1950–2050).
+//! Sun position offline (NOAA approximation, error below 0.1° for 1950–2050).
 
-/// Azimut (0 = Nord, 90 = Ost) und Höhe über dem Horizont in Grad, mit Refraktion am Horizont.
+/// Azimuth (0 = north, 90 = east) and altitude above the horizon in degrees, with refraction at the horizon.
 pub fn position(unix: i64, lat: f64, lon: f64) -> (f64, f64) {
     let c = (unix as f64 / 86400.0 + 2440587.5 - 2451545.0) / 36525.0;
     let l0 = (280.46646 + c * (36000.76983 + c * 0.0003032)).rem_euclid(360.0);
@@ -28,13 +28,13 @@ pub fn position(unix: i64, lat: f64, lon: f64) -> (f64, f64) {
     (az.rem_euclid(360.0), alt + refraction)
 }
 
-/// Nächster Sonnenuntergang nach `unix`, falls innerhalb von 24 h einer stattfindet.
+/// Next sunset after `unix`, if one happens within 24 h.
 pub fn next_sunset(unix: i64, lat: f64, lon: f64) -> Option<i64> {
-    // Weit außerhalb jedes Kalenders liefe die Suche über den Zahlenbereich.
+    // Far outside any calendar the search would run past the number range.
     if unix.unsigned_abs() > 1 << 40 {
         return None;
     }
-    let up = |t: i64| position(t, lat, lon).1 > -0.27; // Oberrand der Sonne, Refraktion schon enthalten
+    let up = |t: i64| position(t, lat, lon).1 > -0.27; // Upper edge of the sun, refraction already included
     let mut t = (unix..unix + 86400).step_by(600).find(|&t| up(t) && !up(t + 600))?;
     let mut step = 300;
     while step > 0 {
@@ -52,14 +52,14 @@ mod tests {
 
     #[test]
     fn known_positions() {
-        // Tagundnachtgleiche 2026-03-20 14:46 UTC: Deklination 0, am Äquator bei lon 0 steht die Sonne im Westen.
+        // Equinox 2026-03-20 14:46 UTC: declination 0, at the equator at lon 0 the sun is in the west.
         let (az, alt) = position(1_773_992_760 + 12 * 3600 - 45_960, 0.0, 0.0);
         assert!(alt > -90.0 && (0.0..360.0).contains(&az));
-        // Sommersonnenwende 2026-06-21, wahrer Mittag in Hamburg: Höhe = 90 − 53,55 + 23,44 = 59,9°.
+        // Summer solstice 2026-06-21, true noon in Hamburg: altitude = 90 − 53.55 + 23.44 = 59.9°.
         let day = 1_782_000_000; // 2026-06-21 00:00 UTC
         let max = (0..1440).map(|m| position(day + m * 60, 53.55, 10.0).1).fold(f64::MIN, f64::max);
         assert!((max - 59.9).abs() < 0.1, "{max}");
-        // Wintersonnenwende in Dénia: 90 − 38,84 − 23,44 = 27,7°.
+        // Winter solstice in Dénia: 90 − 38.84 − 23.44 = 27.7°.
         let day = 1_797_811_200; // 2026-12-21 00:00 UTC
         let max = (0..1440).map(|m| position(day + m * 60, 38.84, 0.11).1).fold(f64::MIN, f64::max);
         assert!((max - 27.75).abs() < 0.1, "{max}");
@@ -74,7 +74,7 @@ mod tests {
             assert_eq!(next_sunset(t, 53.55, 10.0), None);
             position(t, 53.55, 10.0);
         }
-        // Mitternachtssonne: kein Untergang.
+        // Midnight sun: no sunset.
         assert_eq!(next_sunset(1_782_000_000, 78.0, 15.0), None);
     }
 }

@@ -1,4 +1,4 @@
-//! Ein Eingang für alles: `call("{"m":…,"p":…}")`. Hält die geladenen Regionen und die laufende Führung.
+//! One entry point for everything: `call("{"m":…,"p":…}")`. Holds the loaded regions and the running guidance.
 
 use crate::api::{CameraReq, Err, Hit, LatLon, NavState, Place, PlaceReq, PlacesReq, Profile, RoundReq, Route, RouteReq, Routes, SearchReq};
 use crate::format::Graph;
@@ -56,36 +56,36 @@ struct NavStart {
 fn arg<T: DeserializeOwned>(v: Value) -> Result<T, Err> {
     serde_json::from_value(v).map_err(|_| Err::BadRequest)
 }
-/// Zeit und Versatz aus Ortsanfragen: außerhalb davon rechnet kein Kalender sinnvoll.
+/// Time and offset from place requests: outside of this no calendar computes anything useful.
 fn clock(time: Option<i64>, tz_s: i32) -> Result<(), Err> {
     if time.is_none_or(|t| (0..1 << 38).contains(&t)) && tz_s.unsigned_abs() <= 18 * 3600 { Ok(()) } else { Err(Err::BadRequest) }
 }
 fn ok(v: impl Serialize) -> Result<Value, Err> {
     serde_json::to_value(v).map_err(|_| Err::Internal)
 }
-/// NaN und unsinnige Koordinaten gar nicht erst in die Suche lassen.
+/// Do not even let NaN and nonsense coordinates into the search.
 fn valid(p: LatLon) -> Result<(), Err> {
     if p[0].abs() <= 85.0 && p[1].abs() <= 180.0 { Ok(()) } else { Err(Err::BadRequest) }
 }
 
 impl Engine {
-    /// `root` enthält je Region einen Ordner mit `graph.bin` und `search.bin`.
+    /// `root` holds one folder per region with `graph.bin` and `search.bin`.
     pub fn open(root: PathBuf, max_nodes: usize) -> Engine {
         let e = Engine { root: Some(root), max_nodes, regions: RwLock::default(), nav: Mutex::default() };
         e.reload();
         e
     }
 
-    /// Leere Engine für Umgebungen ohne Dateisystem, etwa wasm32.
+    /// Empty engine for environments without a file system, such as wasm32.
     pub fn new(max_nodes: usize) -> Engine {
         Engine { root: None, max_nodes, regions: RwLock::default(), nav: Mutex::default() }
     }
 
-    /// Fügt eine vollständig geprüfte Region aus Bytes ein oder ersetzt dieselbe ID.
+    /// Adds a fully checked region from bytes or replaces the same ID.
     pub fn add_region(&self, id: &str, graph: &[u8], search: &[u8]) -> io::Result<()> {
         let graph = Graph::from_bytes(graph)?;
         if graph.meta.id != id {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "Regions-ID stimmt nicht mit Graph überein"));
+            return Err(io::Error::new(io::ErrorKind::InvalidData, "region ID does not match the graph"));
         }
         let search = Search::from_bytes(search)?;
         let loaded = Arc::new(Loaded { region: Region::new(graph, self.max_nodes), search: Some(search) });
@@ -99,7 +99,7 @@ impl Engine {
         Ok(())
     }
 
-    /// Beschädigte oder halb geladene Regionen werden übergangen, der Rest bleibt nutzbar.
+    /// Damaged or half-loaded regions are skipped, the rest stays usable.
     fn reload(&self) {
         let Some(root) = &self.root else { return };
         #[cfg(not(target_arch = "wasm32"))]
@@ -127,7 +127,7 @@ impl Engine {
     }
 
     pub fn call(&self, req: &[u8]) -> Vec<u8> {
-        // Ein Programmfehler darf weder App noch Server mitreißen.
+        // A program bug must not take down the app or the server.
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.run(req))).unwrap_or(Err(Err::Internal));
         let v = match r {
             Ok(v) => json!({ "ok": v }),
@@ -168,14 +168,14 @@ impl Engine {
                     _ => return Err(Err::BadRequest),
                 }
                 let mut all: Vec<_> = self.all().iter().flat_map(|l| l.region.cameras(&r)).collect();
-                // Überlappende Regionen kennen denselben Blitzer.
+                // Overlapping regions know the same speed camera.
                 all.sort_by(|a, b| a.m.unwrap_or(0.0).total_cmp(&b.m.unwrap_or(0.0)).then(a.at[0].total_cmp(&b.at[0])).then(a.at[1].total_cmp(&b.at[1])));
                 all.dedup_by(|a, b| a.at == b.at && a.m == b.m);
                 ok(all)
             }
             "search" => {
                 let r: SearchReq = arg(c.p)?;
-                // Koordinaten brauchen keine Region; der Ortsname kommt dazu, wenn eine da ist.
+                // Coordinates need no region; the town name is added if one is there.
                 if let Some(at) = coordinate(&r.q) {
                     let area = self.all().iter().filter(|l| l.region.contains(at)).find_map(|l| l.search.as_ref()?.reverse(at)).map(|h| h.area).unwrap_or_default();
                     let name = format!("{:.5}, {:.5}", at[0], at[1]);
@@ -265,7 +265,7 @@ impl Engine {
         }
     }
 
-    /// Fragt die Regionen der Reihe nach; der aussagekräftigste Fehler gewinnt.
+    /// Asks the regions in turn; the most telling error wins.
     fn timed(&self, f: impl Fn(&Region) -> Result<Routes, Err>) -> Result<Value, Err> {
         #[cfg(not(target_arch = "wasm32"))]
         let start = Instant::now();

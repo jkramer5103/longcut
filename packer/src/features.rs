@@ -1,5 +1,5 @@
-//! Umgebungsmerkmale an einem Punkt. Dieselbe Funktion liefert Kantenmerkmale und Trainingsdaten.
-//! Verfahren, Messwerte und Grenzen: docs/SCHOENHEIT.md.
+//! Surroundings features at a point. The same function yields edge features and training data.
+//! Data sources: docs/research/data.md.
 
 use crate::osm::{Bbox, Osm, Rel, Tags, Way, tag};
 use crate::raster::{Grid, Sums, Xy};
@@ -9,7 +9,7 @@ use longcut_core::format::{Node, feat};
 
 type Res<T> = Result<T, Box<dyn Error>>;
 
-/// Modelleingänge; Reihenfolge = Spalten der Trainingsdaten und von `ml/model.json`.
+/// Model inputs; order = columns of the training data and of `ml/model.json`.
 pub const X_NAMES: [&str; X] = [
     "water_150", "water_600", "green_150", "green_600", "open_150", "open_600", "wild_150", "wild_600", "crop_150", "crop_600",
     "tree_50", "tree_150", "tree_600", "beach_150", "beach_600", "ugly_150", "ugly_600", "built_50",
@@ -20,24 +20,24 @@ pub const X_NAMES: [&str; X] = [
 ];
 pub const X: usize = 42;
 
-/// Kantenlänge der feinen Zellen in Metern und Verhältnis der gröberen/feineren Gitter dazu.
+/// Edge length of the fine cells in meters and ratio of the coarser/finer grids to it.
 const CELL: f32 = 10.0;
-const MASK: usize = 4; // Gebäudemaske: 2,5 m
-const COARSE: f64 = 30.0; // Höhenmodell
-/// Rand um den Ausschnitt: Umgebungssummen bzw. Sichtweite.
+const MASK: usize = 4; // building mask: 2.5 m
+const COARSE: f64 = 30.0; // elevation model
+/// Margin around the extract: neighborhood sums and sight distance.
 const NEAR_M: f64 = 1000.0;
 const SIGHT_M: f64 = 10_000.0;
 const EYE: f32 = 1.7;
 const RAYS: usize = 32;
 
-/// Ebenen des feinen Gitters. Flächen tragen 0..=100 (Deckung in Prozent), Punkte und Lärm Summen.
+/// Layers of the fine grid. Areas carry 0..=100 (cover in percent), points and noise carry sums.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum L {
     Water,
     Green,
-    /// Wiese, Weide.
+    /// Meadow, pasture.
     Open,
-    /// Heide, Gebüsch, Moor, Fels.
+    /// Heath, scrub, bog, rock.
     Wild,
     Crop,
     Tree,
@@ -57,15 +57,15 @@ const LAYERS: usize = 17;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum How {
-    /// Fläche füllen, größter Wert gilt.
+    /// Fill an area, the largest value wins.
     Area(L),
-    /// Linie malen, größter Wert gilt.
+    /// Draw a line, the largest value wins.
     Line(L),
-    /// Punktmasse aufaddieren.
+    /// Add up a point mass.
     Mass(L),
-    /// Schallquelle je 10 m Länge.
+    /// Sound source per 10 m of length.
     Noise,
-    /// Wert = Höhe in Metern.
+    /// Value = height in meters.
     Building,
     Coast,
 }
@@ -76,10 +76,10 @@ struct Shape {
     rings: Vec<Vec<Node>>,
 }
 
-/// Alles, was `Env` aus OSM braucht. Für Großbritannien einmal lesen, viele Kacheln daraus bauen.
+/// Everything `Env` needs from OSM. For Great Britain read once, build many tiles from it.
 pub struct Shapes(Vec<Shape>);
 
-/// Tags → was gemalt wird.
+/// Tags → what gets painted.
 fn classify(t: &Tags) -> Vec<(How, u16)> {
     use How::*;
     let mut o = vec![];
@@ -174,7 +174,7 @@ fn classify(t: &Tags) -> Vec<(How, u16)> {
     }
     match get("historic") {
         "" | "no" => {}
-        // Stolpersteine und Grenzsteine sind zahlreich und verraten nichts über das Straßenbild.
+        // Stolpersteine and boundary stones are numerous and say nothing about how the street looks.
         "memorial" if get("memorial").contains("stolper") || get("memorial:type").contains("stolper") => {}
         "boundary_stone" | "milestone" | "wreck" | "mine" | "mine_shaft" | "industrial" | "railway" | "charcoal_pile" => {}
         "memorial" | "wayside_cross" | "wayside_shrine" | "tomb" => o.push((Mass(L::Historic), 60)),
@@ -207,7 +207,7 @@ fn classify(t: &Tags) -> Vec<(How, u16)> {
         o.push((Line(L::Historic), 10));
     }
     if !hidden && get("covered") != "yes" {
-        // Schallenergie je 10 m Straße bei üblicher Geschwindigkeit, Wohnstraße = 20.
+        // Sound energy per 10 m of road at usual speed, residential street = 20.
         let (base, usual) = match hw {
             "motorway" => (3000.0, 110.0),
             "trunk" => (2000.0, 80.0),
@@ -236,8 +236,8 @@ fn classify(t: &Tags) -> Vec<(How, u16)> {
     o
 }
 
-/// Verbindet offene Teilstücke zu Ringen, erst über gemeinsame Knoten, dann (am Rand des Ausschnitts
-/// abgeschnitten) jeweils mit dem nächstgelegenen Ende.
+/// Joins open pieces into rings, first over shared nodes, then (cut off at the edge of the extract)
+/// each with the nearest end.
 fn rings(r: &Rel, o: &Osm) -> Vec<Vec<Node>> {
     let mut open: Vec<Vec<i64>> = r.ways.iter().filter_map(|w| o.way(w.0)).map(|w| w.refs.clone()).filter(|r| r.len() > 1).collect();
     let mut done: Vec<Vec<Node>> = vec![];
@@ -287,7 +287,7 @@ fn rings(r: &Rel, o: &Osm) -> Vec<Vec<Node>> {
     done
 }
 
-/// Stücke eines Wegs ohne die Knoten außerhalb des Ausschnitts.
+/// Pieces of a way without the nodes outside the extract.
 fn pieces(w: &Way, o: &Osm) -> Vec<Vec<Node>> {
     let pts: Vec<Option<Node>> = w.refs.iter().map(|&i| o.coord(i)).collect();
     pts.split(|p| p.is_none()).filter(|s| s.len() > 1).map(|s| s.iter().flatten().copied().collect()).collect()
@@ -300,7 +300,7 @@ fn grow(b: Bbox, m: f64) -> Bbox {
 }
 
 impl Shapes {
-    /// Liest den Ausschnitt samt Sichtweite ringsum.
+    /// Reads the extract including the sight distance all around.
     pub fn read(files: &[PathBuf], bbox: Bbox) -> Res<Shapes> {
         let used = |t: &Tags| !classify(t).is_empty();
         let area = |t: &Tags| matches!(tag(t, "type"), Some("multipolygon")) && classify(t).iter().any(|c| matches!(c.0, How::Area(_) | How::Building | How::Mass(_)));
@@ -344,18 +344,18 @@ impl Shapes {
 
 pub struct Env {
     g: Grid,
-    /// Summenbilder je Ebene, Index `L`.
+    /// Summed-area images per layer, index `L`.
     sums: Vec<Sums>,
-    /// Gebäude im 2,5-m-Gitter, ein Bit je Zelle.
+    /// Buildings on the 2.5 m grid, one bit per cell.
     mask: Vec<u64>,
     fine: Grid,
-    /// Je feine Zelle: Bauhöhe in Metern.
+    /// Per fine cell: building height in meters.
     height: Vec<u8>,
     tree: Vec<bool>,
-    /// Baumschatten 0..=255.
+    /// Tree shade 0..=255.
     shade: Vec<u8>,
     c: Grid,
-    /// Oberfläche mit Häusern und Bäumen bzw. geglätteter Boden, 30-m-Gitter.
+    /// Surface with houses and trees, and smoothed ground, 30 m grid.
     surface: Vec<f32>,
     ground: Vec<f32>,
     sea: Vec<bool>,
@@ -363,12 +363,12 @@ pub struct Env {
 
 pub struct Sample {
     pub feat: [u8; feat::COUNT],
-    /// Modelleingang, siehe `X_NAMES`.
+    /// Model input, see `X_NAMES`.
     pub x: [f32; X],
 }
 
 impl Env {
-    /// `data` ist der Rohdatenordner mit `dem/`, `wc/` und wahlweise `chm/`.
+    /// `data` is the raw data folder with `dem/`, `wc/` and optionally `chm/`.
     pub fn new(bbox: Bbox, files: &[PathBuf], data: &Path) -> Res<Env> {
         Env::build(bbox, &Shapes::read(files, bbox)?, data)
     }
@@ -378,7 +378,7 @@ impl Env {
         let fine = g.finer(MASK);
         let c = Grid::new(bbox, SIGHT_M, COARSE);
         let to = |g: Grid| move |r: &Vec<Node>| r.iter().map(|&p| g.xy(p)).collect::<Vec<Xy>>();
-        // Nur, was das feine Gitter berührt.
+        // Only what touches the fine grid.
         let near: Vec<&Shape> = shapes
             .0
             .par_iter()
@@ -441,7 +441,7 @@ impl Env {
                     *v = (n * 100 / 16) as u16;
                 }),
                 _ => {
-                    // WorldCover füllt, was OSM nicht kennt.
+                    // WorldCover fills in what OSM does not know.
                     let class = |c: f32| match l {
                         L::Tree => c == 10.0,
                         L::Open => c == 30.0,
@@ -457,7 +457,7 @@ impl Env {
                         v.iter_mut().for_each(|v| *v = (*v).min(100));
                     }
                     if l == L::Water {
-                        // Wasser am Meer (Hafen, Brandungszone) ist kein See: 50 m Abstand halten.
+                        // Water by the sea (harbour, surf zone) is no lake: keep 50 m distance.
                         let s = Sums::new(&g, &near_sea.iter().map(|&s| s as u16).collect::<Vec<_>>());
                         v.par_iter_mut().enumerate().for_each(|(i, v)| if *v > 0 && s.sum(i % g.w, i / g.w, 5) > 0 { *v = 0 });
                     }
@@ -480,13 +480,13 @@ impl Env {
         debug_assert_eq!(sums.len(), LAYERS);
         drop(cover);
 
-        // Kronenhöhe in Metern; 255 = keine Daten. Ohne Baumhöhen gilt WorldCover mit 20 m je Baumzelle.
+        // Canopy height in meters; 255 = no data. Without tree heights WorldCover applies with 20 m per tree cell.
         let chm = data.join("chm");
         let crowns = |g: &Grid| -> Res<Vec<f32>> {
             let (v, all) = if chm.is_dir() { (g.load(&chm, false)?, false) } else { (g.load(&data.join("wc"), false)?, true) };
             Ok(v.into_par_iter().map(|h| if all { (h == 10.0) as u8 as f32 * 20.0 } else if h > 200.0 { 0.0 } else { h }).collect())
         };
-        // Kronen unter 2,5 m werfen auf Kopfhöhe keinen Schatten.
+        // Crowns below 2.5 m throw no shade at head height.
         let canopy: Vec<f32> = crowns(&g)?.into_par_iter().map(|h| ((h - 2.5) / 4.0).clamp(0.0, 1.0)).collect();
         let shade = (0..canopy.len())
             .into_par_iter()
@@ -516,7 +516,7 @@ impl Env {
         })
     }
 
-    /// Geglättete Bodenhöhe in Metern.
+    /// Smoothed ground height in meters.
     pub fn ground(&self, p: Node) -> f32 {
         let (x, y) = self.c.xy(p);
         self.c.sample(&self.ground, x, y)
@@ -526,7 +526,7 @@ impl Env {
         let (fx, fy) = self.g.xy(p);
         let (cx, cy) = ((fx.max(0.0) as usize).min(self.g.w - 1), (fy.max(0.0) as usize).min(self.g.h - 1));
         let mean = |l: L, r: usize| self.sums[l as usize].mean(cx, cy, r) / 100.0;
-        // Punktmassen: Anteil einer gesättigten Umgebung.
+        // Point masses: share of a saturated neighborhood.
         let mass = |l: L, r: usize, full: f32| 1.0 - (-(self.sums[l as usize].sum(cx, cy, r) as f32) / full).exp();
         let (r50, r150, r300, r600) = (4, 15, 30, 60);
 
@@ -558,7 +558,7 @@ impl Env {
         set(feat::GREEN, 1.2 * mean(L::Green, 3) + 0.6 * (mean(L::Open, 3) + mean(L::Wild, 3)) + 0.8 * tree50 + 0.3 * mean(L::Crop, 3));
         set(feat::FOREST, (0.5 * tree50 + 0.5 * mean(L::Tree, 10) - 0.35) * 2.0);
         set(feat::HISTORIC, mass(L::Historic, 5, 800.0) * 0.8 + ped * 1.2 * hist(r300));
-        // Freie Sicht zu einer Seite (Ufer, Hangweg) soll schon den größten Teil ausmachen.
+        // A free view to one side (shore, hillside path) should already make up most of it.
         set(feat::VIEW, 0.7 * view.open + 0.5 * view.far + 0.5 * (view.relief / 5.0 + view.drop / 60.0).min(1.0));
         set(feat::QUIET, 1.0 - (noise + 8.0) / 24.0);
         set(feat::TREE_SHADE, self.shade[cy * self.g.w + cx] as f32 / 255.0);
@@ -569,8 +569,8 @@ impl Env {
         Sample { feat: f, x }
     }
 
-    /// Schallenergie aller Quellen im Umkreis von 650 m: 1/r² je Ring, Bodendämpfung, dichte
-    /// Bebauung dazwischen schirmt ab. Eine Wohnstraße liefert an ihrer Mitte etwa 1.
+    /// Sound energy of all sources within 650 m: 1/r² per ring, ground attenuation, dense
+    /// buildings in between shield. A residential street yields about 1 at its middle.
     fn noise(&self, x: usize, y: usize) -> f32 {
         let (mut e, mut inner) = (0.0, 0);
         for (r, m) in [(1, 10.0), (2, 22.0), (4, 35.0), (8, 63.0), (16, 125.0), (32, 245.0), (64, 490.0)] {
@@ -583,7 +583,7 @@ impl Env {
         e
     }
 
-    /// Verhältnis Bauhöhe zu Straßenbreite, 1 = gleich, größter Wert über acht Achsen.
+    /// Ratio of building height to street width, 1 = equal, largest value over eight axes.
     fn canyon(&self, p: Node) -> f32 {
         const MAX: f32 = 40.0;
         let (x, y) = self.fine.xy(p);
@@ -606,11 +606,11 @@ impl Env {
             .fold(0.0, f32::max)
     }
 
-    /// Sichtlinien ringsum: Wie weit sieht man, wie viel Meer, wie viel Relief?
+    /// Lines of sight all around: how far can you see, how much sea, how much relief?
     fn look(&self, p: Node) -> View {
         let c = &self.c;
         let (x, y) = c.xy(p);
-        // Auf freiem Gelände die ungeglättete Höhe: Gipfel und Klippen verlieren durch Glättung bis 20 m.
+        // In open terrain the unsmoothed height: smoothing takes up to 20 m off peaks and cliffs.
         let (gx, gy) = self.g.xy(p);
         let clear = |l: L| self.sums[l as usize].mean(gx.max(0.0) as usize, gy.max(0.0) as usize, 4) < 5.0;
         let here = c.sample(if clear(L::Built) && clear(L::Tree) { &self.surface } else { &self.ground }, x, y);
@@ -650,7 +650,7 @@ impl Env {
                             z += self.height[j].max(3) as f32;
                             block = true;
                         } else if self.tree[j] {
-                            // Unter einer einzelnen Baumreihe sieht man hindurch.
+                            // You can see through under a single row of trees.
                             wood += step;
                             if wood > 25.0 {
                                 z += 10.0;
@@ -695,24 +695,24 @@ impl Env {
 #[derive(Default)]
 struct View {
     sea: f32,
-    /// Mittlere freie Sichtweite, logarithmisch 0..1 (30 m bis 10 km).
+    /// Mean free sight distance, logarithmic 0..1 (30 m to 10 km).
     open: f32,
-    /// Anteil der Richtungen mit mehr als 2 km Sicht.
+    /// Share of directions with more than 2 km of view.
     far: f32,
-    /// Mittlere Höhe des sichtbaren Horizonts jenseits 500 m, Grad.
+    /// Mean height of the visible horizon beyond 500 m, degrees.
     relief: f32,
-    /// Mittlerer Höhenunterschied hinab zum sichtbaren Gelände, Meter.
+    /// Mean height difference down to the visible terrain, meters.
     drop: f32,
-    /// Höhenspanne im Umkreis von 300, 1000, 3000 m.
+    /// Height range within 300, 1000, 3000 m.
     range: [f32; 3],
-    /// Höhe über dem Mittel in 1 km Entfernung.
+    /// Height above the mean at 1 km distance.
     above: f32,
     slope: f32,
 }
 
-/// Boden aus dem Oberflächenmodell: Baum- und Hausanteil abziehen, dann glätten. Faktoren und Zahl der
-/// Durchgänge sind an OSM-Höhenangaben und Straßensteigungen gemessen (docs/SCHOENHEIT.md).
-/// `trees` und `cover` liegen im dreifach feineren Gitter, `trees` in Metern Kronenhöhe.
+/// Ground from the surface model: subtract the tree and building share, then smooth. Factors and number of
+/// passes are measured against OSM height tags and street grades.
+/// `trees` and `cover` are on the three times finer grid, `trees` in meters of canopy height.
 fn bare_ground(c: &Grid, surface: &[f32], sea: &[bool], trees: &[f32], cover: &[f32]) -> Vec<f32> {
     let (w, h) = (c.w, c.h);
     let cells = |i: usize| (0..9).map(move |k| (i / w * 3 + k / 3) * w * 3 + i % w * 3 + k % 3);
@@ -749,23 +749,23 @@ fn bare_ground(c: &Grid, surface: &[f32], sea: &[bool], trees: &[f32], cover: &[
     z
 }
 
-/// Bewertung aus `ml/model.json`: Regel plus Bäume, danach die Kennlinie auf 0..=255.
+/// Rating from `ml/model.json`: rule plus trees, then the curve to 0..=255.
 #[derive(serde::Deserialize)]
 pub struct Model {
     names: Vec<String>,
-    /// Gewicht je Merkmal (Reihenfolge `feat`) und Grundwert.
+    /// Weight per feature (order of `feat`) and base value.
     rule: [f32; feat::COUNT],
     rule_base: f32,
-    /// Vorhersage der Bäume → Beitrag: `(Summe − mitte) · gewicht`.
+    /// Prediction of the trees → contribution: `(sum − middle) · weight`.
     tree_mid: f32,
     tree_weight: f32,
-    /// Wurzel je Baum; danach je Knoten Merkmal (−1 = Blatt), Schwelle bzw. Blattwert und Kinder.
+    /// Root per tree; then per node feature (−1 = leaf), threshold or leaf value, and children.
     roots: Vec<u32>,
     feature: Vec<i16>,
     value: Vec<f32>,
     left: Vec<u32>,
     right: Vec<u32>,
-    /// Stützstellen (Rohwert, Ausgabe), aufsteigend.
+    /// Support points (raw value, output), ascending.
     curve: Vec<(f32, f32)>,
 }
 
@@ -773,12 +773,12 @@ impl Model {
     pub fn load(path: &Path) -> Res<Model> {
         let m: Model = serde_json::from_slice(&std::fs::read(path)?)?;
         if m.names != X_NAMES || m.curve.len() < 2 {
-            return Err(format!("{} passt nicht zu den Merkmalen, neu trainieren", path.display()).into());
+            return Err(format!("{} does not match the features, retrain", path.display()).into());
         }
         Ok(m)
     }
 
-    /// Fertige Schönheit.
+    /// Finished beauty.
     pub fn beauty(&self, s: &Sample) -> u8 {
         let raw = self.raw(s);
         let i = self.curve.partition_point(|c| c.0 <= raw).clamp(1, self.curve.len() - 1);
@@ -786,7 +786,7 @@ impl Model {
         (y0 + (raw - x0) / (x1 - x0) * (y1 - y0)).clamp(0.0, 255.0).round() as u8
     }
 
-    /// Rohwert vor der Kennlinie.
+    /// Raw value before the curve.
     pub fn raw(&self, s: &Sample) -> f32 {
         let rule: f32 = s.feat.iter().zip(&self.rule).map(|(&f, w)| f as f32 / 255.0 * w).sum();
         let trees: f32 = self.roots.iter().map(|&r| {
@@ -819,7 +819,7 @@ mod tests {
         assert!(of(&[("historic", "memorial"), ("memorial", "stolperstein")]).is_empty());
     }
 
-    /// Dieselben Punkte wie in Python ausgewertet (`ml/train.py --final` schreibt beide Dateien).
+    /// The same points as evaluated in Python (`ml/train.py --final` writes both files).
     #[test]
     fn matches_python() {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ml");

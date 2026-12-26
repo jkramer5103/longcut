@@ -1,4 +1,4 @@
-//! Baut aus OSM-Wegen den Wegegraphen einer Region.
+//! Builds a region's way graph from OSM ways.
 
 use crate::access::{self, Land, Rules, barrier, place, promenade, road, rules};
 use crate::features::{Env, Model, Sample};
@@ -11,12 +11,12 @@ use longcut_core::cost::{Ctx, bearing, dist};
 use longcut_core::format::{Ban, Class, Edge, Half, Node, REV, Raw, Sign, access as bit, feat, flag};
 use longcut_core::route::{deg, project};
 
-/// Längere Kanten werden geteilt, damit Merkmale und Höhen zur Stelle passen.
+/// Longer edges are split so features and heights fit the spot.
 const MAX_M: f64 = 400.0;
-/// Kleinere abgehängte Netze werden je Profil gesperrt.
+/// Smaller cut-off networks are blocked per profile.
 const ISLAND_M: f64 = 20_000.0;
 
-/// Was der Graph aus OSM braucht.
+/// What the graph needs from OSM.
 pub fn wants_way(t: &Tags) -> bool {
     let is = |k: &str, v: &[&str]| tag(t, k).is_some_and(|x| v.contains(&x));
     tag(t, "highway").is_some() || is("man_made", &["pier"]) || is("route", &["ferry"]) || area_bits(t) != 0
@@ -31,7 +31,7 @@ pub fn wants_rel(t: &Tags) -> bool {
         || tag(t, "type").is_some_and(|v| v == "enforcement" || v.starts_with("restriction"))
 }
 
-/// Nur intern: Land Hamburg.
+/// Internal only: state of Hamburg.
 const HAMBURG: u16 = 1 << 15;
 
 fn area_bits(t: &Tags) -> u16 {
@@ -69,7 +69,7 @@ fn area_bits(t: &Tags) -> u16 {
     b
 }
 
-/// 1 = Ampel gilt in Wegrichtung, 2 = dagegen.
+/// 1 = traffic light applies in the way's direction, 2 = against it.
 fn signal(t: &Tags) -> u8 {
     let car = tag(t, "highway") == Some("traffic_signals");
     if !car && tag(t, "crossing") != Some("traffic_signals") && tag(t, "crossing:signals") != Some("yes") {
@@ -82,7 +82,7 @@ fn signal(t: &Tags) -> u8 {
     }
 }
 
-/// Geschlossene Ringe einer Flächenrelation als Knotenfolgen.
+/// Closed rings of an area relation as node sequences.
 pub fn rings(r: &Rel, o: &Osm) -> Vec<Vec<i64>> {
     let mut open: Vec<Vec<i64>> = r.ways.iter().filter_map(|w| o.way(w.0)).map(|w| w.refs.clone()).filter(|r| r.len() > 1).collect();
     let mut done = vec![];
@@ -103,7 +103,7 @@ pub fn rings(r: &Rel, o: &Osm) -> Vec<Vec<i64>> {
     done
 }
 
-/// Gebiete als Raster.
+/// Areas as a grid.
 struct Areas {
     grid: Grid,
     bits: Vec<u16>,
@@ -127,7 +127,7 @@ impl Areas {
         for r in &o.rels {
             paint(area_bits(&r.tags), rings(r, o).iter().map(|c| xy(c)).collect());
         }
-        // Siedlung schließen: Straßen zwischen den Baublöcken liegen selbst in keiner Fläche.
+        // Close up settlements: streets between the blocks lie in no area themselves.
         let grow = |v: Vec<u16>, full: u32| -> Vec<u16> {
             let s = Sums::new(&grid, &v);
             (0..v.len()).into_par_iter().map(|i| (s.sum(i % grid.w, i / grid.w, 3) >= full) as u16).collect()
@@ -148,7 +148,7 @@ impl Areas {
         self.grid.index(x, y).map_or(0, |i| self.bits[i])
     }
 
-    /// Gebiete, in denen der größere Teil der Linie liegt.
+    /// Areas the larger part of the line lies in.
     fn along(&self, pts: &[Node]) -> u16 {
         let s: Vec<u16> = [0.2, 0.5, 0.8].iter().map(|&t| self.at(point(pts, t))).collect();
         s[0] & s[1] | s[1] & s[2] | s[0] & s[2]
@@ -164,7 +164,7 @@ fn mix(a: Node, b: Node, t: f64) -> Node {
     Node { lat: f(a.lat, b.lat), lon: f(a.lon, b.lon) }
 }
 
-/// Punkt beim Längenanteil `t`.
+/// Point at length fraction `t`.
 fn point(pts: &[Node], t: f64) -> Node {
     let mut left = metres(pts) * t;
     for w in pts.windows(2) {
@@ -177,7 +177,7 @@ fn point(pts: &[Node], t: f64) -> Node {
     pts[pts.len() - 1]
 }
 
-/// Teilt eine Linie in Stücke bis `MAX_M`; `sig` läuft als Ampelangabe je Punkt mit.
+/// Splits a line into pieces up to `MAX_M`; `sig` comes along as the traffic light info per point.
 fn split(pts: &[Node], sig: &[u8], least: usize) -> Vec<(Vec<Node>, Vec<u8>)> {
     let total = metres(pts);
     let n = ((total / MAX_M).ceil() as usize).max(least).max(1);
@@ -204,14 +204,14 @@ struct Draft {
     a: u32,
     b: u32,
     pts: Vec<Node>,
-    /// Stück, nach dem die Ortslage bestimmt wird; leer = `pts`.
+    /// Piece that decides the urban situation; empty = `pts`.
     zone: Vec<Node>,
     sig: Vec<u8>,
-    /// Index in `Build::src`.
+    /// Index into `Build::src`.
     src: u32,
-    /// Bits, die hier nicht durchkommen (nur Verbindungsstücke an Toren).
+    /// Bits that cannot get through here (only connecting pieces at gates).
     block: u16,
-    /// Zugang, den jedes Teilstück einer Überfahrt erlaubt.
+    /// Access every part of a crossing allows.
     keep: u16,
     r: Rules,
     name: String,
@@ -220,7 +220,7 @@ struct Draft {
 }
 
 struct Src<'a> {
-    /// OSM-Weg, 0 bei Flächenrelationen.
+    /// OSM way, 0 for area relations.
     id: i64,
     tags: &'a Tags,
     ferry: bool,
@@ -230,16 +230,16 @@ struct Src<'a> {
 pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> Raw {
     let areas = Areas::new(o, bbox, land);
     let src = sources(o, land);
-    eprintln!("{} Wege", src.len());
+    eprintln!("{} ways", src.len());
     let (nodes, index, mut d) = drafts(o, &src, land);
-    eprintln!("{} Knoten, {} Kanten roh", nodes.len(), d.len());
+    eprintln!("{} nodes, {} raw edges", nodes.len(), d.len());
     d.par_iter_mut().for_each(|e| {
         let s = &src[e.src as usize];
         let r = if s.ferry { access::ferry(s.tags) } else { rules(s.tags, land, areas.along(if e.zone.is_empty() { &e.pts } else { &e.zone })) };
         let Some(mut r) = r else { return };
         r.access = gate(r.access, e.block) & e.keep;
         if e.block == 0 && metres(&e.pts) >= 30.0 || e.sig[0] == 0 || e.sig[e.sig.len() - 1] == 0 {
-            // Kurze Stücke zwischen zwei Ampeln derselben Kreuzung warten nicht doppelt.
+            // Short pieces between two lights of the same junction do not wait twice.
             let inner = e.sig[1..e.sig.len() - 1].iter().fold(0, |a, b| a | b);
             if (e.sig[e.sig.len() - 1] | inner) & 1 != 0 {
                 r.flags |= flag::SIGNAL_B;
@@ -259,7 +259,7 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
     let (mut raw, node_to, edge_from) = compact(raw);
     let way: Vec<i64> = edge_from.iter().map(|&i| src[drawn[i] as usize].id).collect();
     let (bans, skipped) = restrictions(o, &raw, &way, &|id| index.get(&id).map(|&n| node_to[n as usize]).filter(|&n| n != u32::MAX));
-    eprintln!("{} Abbiegeverbote, {skipped} Relationen nicht abbildbar", bans.len());
+    eprintln!("{} turn restrictions, {skipped} relations not representable", bans.len());
     raw.bans = bans;
     let tags: Vec<&Tags> = edge_from.iter().map(|&i| src[drawn[i] as usize].tags).collect();
     let junctions: HashMap<u32, &str> = o
@@ -273,7 +273,7 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
     raw
 }
 
-/// Wegweiser und Ausfahrtnummern je Fahrtrichtung. `tags` gehört zu den Kanten, `junctions` zu den Knoten.
+/// Signposts and exit numbers per direction of travel. `tags` belongs to the edges, `junctions` to the nodes.
 fn signs(raw: &mut Raw, tags: &[&Tags], junctions: &HashMap<u32, &str>) {
     let mut seen: HashMap<String, u32> = HashMap::new();
     let mut out = vec![];
@@ -283,7 +283,7 @@ fn signs(raw: &mut Raw, tags: &[&Tags], junctions: &HashMap<u32, &str>) {
             if e.access(rev) & bit::CARS == 0 {
                 continue;
             }
-            // Ohne Richtungszusatz gilt ein Wegweiser nur auf Einbahnen.
+            // Without a direction suffix a signpost only applies on one-ways.
             let oneway = e.access(!rev) & bit::CARS == 0;
             let get = |key: &str| tag(t, &format!("{key}:{way}")).or_else(|| if oneway { tag(t, key) } else { None });
             let dest = get("destination").or_else(|| get("destination:ref")).unwrap_or("");
@@ -303,7 +303,7 @@ fn signs(raw: &mut Raw, tags: &[&Tags], junctions: &HashMap<u32, &str>) {
     raw.signs = out;
 }
 
-/// Art eines Abbiegeverbots fürs Auto: (nur erlaubte Richtung, Wenden).
+/// Kind of turn restriction for cars: (only allowed direction, U-turn).
 fn restriction(t: &Tags) -> Option<(bool, bool)> {
     if !matches!(tag(t, "type"), Some("restriction" | "restriction:motorcar" | "restriction:motor_vehicle")) {
         return None;
@@ -311,19 +311,19 @@ fn restriction(t: &Tags) -> Option<(bool, bool)> {
     if tag(t, "except").is_some_and(|e| e.split(';').any(|v| matches!(v.trim(), "motorcar" | "motor_vehicle"))) {
         return None;
     }
-    // Bedingte Verbote gelten immer: lieber ein Umweg als ein verbotenes Abbiegen.
+    // Conditional restrictions always apply: better a detour than a forbidden turn.
     let v = ["restriction:motorcar", "restriction:motor_vehicle", "restriction", "restriction:conditional"].iter().find_map(|k| tag(t, k))?;
     let v = v.split('@').next()?.trim();
     (v.starts_with("only_") || v.starts_with("no_")).then(|| (v.starts_with("only_"), v.ends_with("u_turn")))
 }
 
-/// Verbote mit Knoten als `via`; zweiter Wert: Relationen, die so nicht abbildbar sind.
+/// Restrictions with a node as `via`; second value: relations that cannot be represented this way.
 fn restrictions(o: &Osm, raw: &Raw, way: &[i64], node: &dyn Fn(i64) -> Option<u32>) -> (Vec<Ban>, usize) {
     let (mut out, mut skipped) = (vec![], 0);
     for r in &o.rels {
         let Some((only, uturn)) = restriction(&r.tags) else { continue };
         let vias: Vec<i64> = r.nodes.iter().filter(|n| &*n.1 == "via").map(|n| n.0).collect();
-        // shortcut: `via` als Weg braucht Suchzustände über zwei Kanten; erst, wenn solche Stellen auffallen.
+        // shortcut: `via` as a way needs search states over two edges; only once such spots show up.
         if vias.len() != 1 || r.ways.iter().any(|w| &*w.1 == "via") {
             skipped += 1;
             continue;
@@ -341,7 +341,7 @@ fn restrictions(o: &Osm, raw: &Raw, way: &[i64], node: &dyn Fn(i64) -> Option<u3
         for f in leaving.iter().filter(|h| on(&from, h)) {
             let arrive = f.edge ^ REV;
             for h in leaving {
-                // Derselbe Weg als `from` und `to`: erst die Kante sagt, ob Wenden oder Geradeaus gemeint ist.
+                // Same way as `from` and `to`: only the edge tells whether U-turn or straight on is meant.
                 let meant = on(&to, h) && (!shared || (h.edge == f.edge) == uturn);
                 if meant != only {
                     out.push(Ban { from: arrive, via, to: h.edge });
@@ -354,12 +354,12 @@ fn restrictions(o: &Osm, raw: &Raw, way: &[i64], node: &dyn Fn(i64) -> Option<u3
     (out, skipped)
 }
 
-/// Zugang eines Verbindungsstücks an einem Tor mit gesperrten Bits.
+/// Access of a connecting piece at a gate with blocked bits.
 fn gate(access: u16, block: u16) -> u16 {
     let one = |a: u16| {
         let rides = a & (bit::BIKE | bit::SCOOTER);
         let mut k = a & !block;
-        // Wo Fahren endet, Gehen aber weitergeht, wird geschoben.
+        // Where riding ends but walking goes on, you push.
         if rides & block != 0 && a & bit::FOOT != 0 && block & (bit::PUSH | bit::FOOT) == 0 {
             k |= bit::PUSH;
         }
@@ -369,7 +369,7 @@ fn gate(access: u16, block: u16) -> u16 {
 }
 
 fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
-    // HVV-Linien stehen oft nur in der Relation; Rundfahrten und Fernfähren nicht übernehmen.
+    // HVV transit lines are often only in the relation; skip sightseeing tours and long-distance ferries.
     let whole = |ids: &[i64]| ids.len() > 1 && ids.iter().all(|&i| o.coord(i).is_some());
     let mut ferries: HashMap<i64, &Tags> = HashMap::new();
     for r in o.rels.iter().filter(|r| tag(&r.tags, "route") == Some("ferry") && access::ferry(&r.tags).is_some()) {
@@ -379,7 +379,7 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
             }
         }
     }
-    // Ausflugsstrecken tragen oft nur an der Relation ihren Namen.
+    // Excursion routes often carry their name only on the relation.
     let trips: HashSet<i64> = o.rels.iter().filter(|r| tag(&r.tags, "route") == Some("ferry") && access::tour(&r.tags)).flat_map(|r| r.ways.iter().map(|w| w.0)).collect();
     let mut v = vec![];
     for w in &o.ways {
@@ -397,7 +397,7 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
         if rules(&w.tags, land, 0).is_none() {
             continue;
         }
-        // Am Rand des Ausschnitts endet der Weg.
+        // The way ends at the edge of the extract.
         let runs = w.refs.split(|&i| o.coord(i).is_none()).filter(|r| r.len() > 1).map(<[i64]>::to_vec).collect();
         v.push(Src { id: w.id, tags: &w.tags, ferry: false, runs });
     }
@@ -410,7 +410,7 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
     v
 }
 
-/// Knoten, Zuordnung OSM-Knoten → Knoten und rohe Kanten.
+/// Nodes, mapping OSM node → node, and raw edges.
 fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
     let mut marks: HashMap<i64, (u16, u8)> = HashMap::new();
     for (id, _, t) in &o.nodes {
@@ -419,7 +419,7 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
             marks.insert(*id, m);
         }
     }
-    // Wie viele Linienenden hängen an jedem Knoten? Zwei = einfach durchlaufend.
+    // How many line ends hang on each node? Two = simply passing through.
     let mut uses: Vec<i64> = vec![];
     for s in src.iter().filter(|s| !s.ferry) {
         for r in &s.runs {
@@ -429,7 +429,7 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
     }
     uses.par_sort_unstable();
     let count = |id: i64| uses.partition_point(|&x| x <= id) - uses.partition_point(|&x| x < id);
-    // Dasselbe ohne reine Autowege: Sie dürfen die Ortslage an den übrigen Wegen nicht ändern.
+    // The same without pure car ways: they must not change the urban situation of the other ways.
     let mut others: Vec<i64> = src
         .iter()
         .filter(|s| !s.ferry && rules(s.tags, land, 0).is_some_and(|r| r.access & !(bit::CARS | bit::CARS << bit::BACK) != 0))
@@ -443,7 +443,7 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
     let mut d: Vec<Draft> = vec![];
     let none = Rules { access: 0, class: Class::Path, surface: longcut_core::format::Surface::Paved, sac: 0, flags: 0, speed: [0; 2] };
     let new = |a, b, pts, sig, src, block| Draft { a, b, pts, zone: vec![], sig, src, block, keep: u16::MAX, r: none, name: String::new(), up: 0.0, down: 0.0 };
-    let pos = |id: i64| o.coord(id).expect("Läufe enthalten nur bekannte Knoten");
+    let pos = |id: i64| o.coord(id).expect("runs contain only known nodes");
     let allowed: Vec<u16> = src.iter().map(|s| if s.ferry { access::ferry(s.tags).map_or(0, |r| r.access) } else { 0 }).collect();
     for (k, keep, run) in crossings(src, &allowed, &|id| count(id) > 0) {
         let pts: Vec<Node> = run.iter().map(|&i| pos(i)).collect();
@@ -454,7 +454,7 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
         let k = k as u32;
         for r in &s.runs {
             let mut start = 0;
-            // Stück, wie es ohne Autowege und Auto-Poller geteilt würde: (Anfang in `r`, erste Kante).
+            // Piece as it would be split without car ways and car bollards: (start in `r`, first edge).
             let mut zone = (0, d.len());
             for i in 1..r.len() {
                 let last = i == r.len() - 1;
@@ -466,14 +466,14 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
                 start = i;
                 let pts: Vec<Node> = part.iter().map(|&i| pos(i)).collect();
                 if metres(&pts) < 0.05 {
-                    // Doppelte Punkte: nur zusammenführen, sonst risse das Netz hier.
+                    // Duplicate points: only merge, else the network would break here.
                     if part[0] != part[part.len() - 1] {
                         d.push(new(at(part[0], &mut nodes, &mut index, pts[0]), at(part[part.len() - 1], &mut nodes, &mut index, pts[pts.len() - 1]), vec![pts[0], pts[pts.len() - 1]], vec![0, 0], k, 0));
                     }
                     continue;
                 }
                 let sig: Vec<u8> = part.iter().map(|i| marks.get(i).map_or(0, |m| m.1)).collect();
-                // Vor einem Tor endet die Kante an einer eigenen Kopie des Knotens.
+                // Before a gate the edge ends at its own copy of the node.
                 let mut end = |id: i64, p: Node, first: bool| {
                     let block = shut(id);
                     let lonely = count(id) == 1 && (id == r[0] || id == r[r.len() - 1]);
@@ -482,15 +482,15 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
                     }
                     nodes.push(p);
                     let copy = nodes.len() as u32 - 1;
-                    // Sperrt das Tor alles, fällt das Stück später weg.
+                    // If the gate blocks everything, the piece is dropped later.
                     let mid = at(id, &mut nodes, &mut index, p);
-                    // In Laufrichtung des Wegs, sonst sperrt das Stück auf Einbahnen die Durchfahrt.
+                    // In the way's direction, else the piece blocks passage on one-ways.
                     let (from, to) = if first { (mid, copy) } else { (copy, mid) };
                     d.push(new(from, to, vec![p, p], vec![0, 0], k, block));
                     copy
                 };
                 let (a, b) = (end(part[0], pts[0], true), end(part[part.len() - 1], pts[pts.len() - 1], false));
-                // Geschlossene Schleifen brauchen einen zweiten Knoten, sonst sind sie kein Weg.
+                // Closed loops need a second node, else they are not a way.
                 let pieces = split(&pts, &sig, if a == b { 2 } else { 1 });
                 let n = pieces.len();
                 let mut from = a;
@@ -545,8 +545,8 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
     (nodes, index, d)
 }
 
-/// Fähren als eine Kante je Überfahrt von Anleger zu Anleger: Jede Fährkante kostet eine Wartezeit,
-/// Verzweigungen der Linien mitten auf dem Wasser dürfen deshalb keine eigenen Kanten ergeben.
+/// Ferries as one edge per crossing from pier to pier: every ferry edge costs a waiting time,
+/// so forks of the lines in the middle of the water must not become edges of their own.
 fn crossings(src: &[Src], allowed: &[u16], pier: &dyn Fn(i64) -> bool) -> Vec<(u32, u16, Vec<i64>)> {
     let mut near: HashMap<i64, Vec<(i64, u32)>> = HashMap::new();
     for (k, s) in src.iter().enumerate().filter(|s| s.1.ferry) {
@@ -559,7 +559,7 @@ fn crossings(src: &[Src], allowed: &[u16], pier: &dyn Fn(i64) -> bool) -> Vec<(u
     starts.sort_unstable();
     let mut out = vec![];
     for a in starts {
-        // Breitensuche: die Linien sind gleichmäßig grob gezeichnet, wenige Punkte = kurzer Weg.
+        // Breadth-first search: the lines are drawn evenly coarse, few points = short way.
         let mut via: HashMap<i64, (i64, u32, u16)> = HashMap::from([(a, (a, 0, u16::MAX))]);
         let mut queue = std::collections::VecDeque::from([a]);
         while let Some(n) = queue.pop_front() {
@@ -610,8 +610,8 @@ fn inside(rings: &[Vec<Node>], p: Node) -> bool {
     c
 }
 
-/// Querverbindungen über einen Platz: zwischen allen Zugängen, soweit die Gerade auf der Fläche bleibt.
-/// Weggelassen wird, was über schon vorhandene Verbindungen höchstens 10 % länger ist.
+/// Shortcuts across a square: between all accesses as far as the straight line stays on the area.
+/// Left out is whatever is at most 10 % longer over existing connections.
 fn across(s: &Src, joined: &dyn Fn(i64) -> bool, pos: &dyn Fn(i64) -> Node) -> Vec<(i64, i64)> {
     let rings: Vec<Vec<Node>> = s.runs.iter().map(|r| r.iter().map(|&i| pos(i)).collect()).collect();
     let mut gates: Vec<(i64, Node, usize, f64)> = vec![];
@@ -624,7 +624,7 @@ fn across(s: &Src, joined: &dyn Fn(i64) -> bool, pos: &dyn Fn(i64) -> Node) -> V
             m += dist(deg(rings[k][i]), deg(rings[k][i + 1]));
         }
     }
-    // shortcut: höchstens 80 Zugänge je Platz, mehr erst, wenn ein Platz sichtbar darunter leidet.
+    // shortcut: at most 80 accesses per square, more only once a square visibly suffers from it.
     let step = gates.len().div_ceil(80).max(1);
     let gates: Vec<_> = gates.into_iter().step_by(step).collect();
     let n = gates.len();
@@ -668,14 +668,14 @@ fn across(s: &Src, joined: &dyn Fn(i64) -> bool, pos: &dyn Fn(i64) -> Node) -> V
     out
 }
 
-/// Namen: eigener, sonst Nummer; Gehsteige und Radwege ohne Namen heißen wie die Straße daneben.
+/// Names: own, else number; sidewalks and cycleways without a name are called like the road next to them.
 fn names(src: &[Src], d: &mut [Draft]) {
     for e in d.iter_mut() {
         let t = src[e.src as usize].tags;
         let v = |k| tag(t, k).filter(|v| !v.is_empty());
         e.name = v("name").or_else(|| v("is_sidepath:of:name")).or_else(|| v("street:name")).or_else(|| v("ref")).unwrap_or("").to_string();
     }
-    const CELL: i32 = 5000; // 0,0005° ≈ 55 m Nord-Süd
+    const CELL: i32 = 5000; // 0.0005° ≈ 55 m north-south
     let cell = |p: Node| (p.lat.div_euclid(CELL), p.lon.div_euclid(CELL));
     let mut grid: HashMap<(i32, i32), Vec<(u32, u32)>> = HashMap::new();
     for (i, e) in d.iter().enumerate() {
@@ -703,7 +703,7 @@ fn names(src: &[Src], d: &mut [Draft]) {
                 return None;
             }
             let reach = if tagged { 30.0 } else { 18.0 };
-            // Alle Proben müssen dieselbe Straße parallel neben sich haben.
+            // All samples must have the same road running parallel next to them.
             let mut names: Option<HashMap<&str, f64>> = None;
             for t in [0.15, 0.5, 0.85] {
                 let (p, back, on) = (point(&e.pts, t), point(&e.pts, (t - 0.1f64).max(0.0)), point(&e.pts, t + 0.1));
@@ -738,8 +738,8 @@ fn names(src: &[Src], d: &mut [Draft]) {
     }
 }
 
-/// Höhenmeter. Knotenhöhen werden entlang des Netzes geglättet; Brücken, Tunnel und Fähren
-/// verlaufen gerade zwischen ihren Enden.
+/// Elevation meters. Node heights are smoothed along the network; bridges, tunnels and ferries
+/// run straight between their ends.
 fn climbs(nodes: &[Node], d: &mut [Draft], env: &Env) {
     let over = |e: &Draft| e.r.flags & (flag::BRIDGE | flag::TUNNEL | flag::FERRY) != 0;
     let mut ground: Vec<f64> = nodes.par_iter().map(|&p| env.ground(p) as f64).collect();
@@ -766,7 +766,7 @@ fn climbs(nodes: &[Node], d: &mut [Draft], env: &Env) {
     for _ in 0..8 {
         ground = (0..nodes.len()).into_par_iter().map(|i| if firm[i] { mean(&ground, i, 1.0, &|m| (30.0 / m).min(1.0)) } else { ground[i] }).collect();
     }
-    // Schwebende Knoten (mitten auf der Brücke) aus den Nachbarn einmitteln, bis es sich setzt.
+    // Average floating nodes (mid-bridge) from their neighbors until it settles.
     let loose: Vec<usize> = (0..nodes.len()).filter(|&i| !firm[i]).collect();
     for _ in 0..500 {
         for &i in &loose {
@@ -790,16 +790,16 @@ fn climbs(nodes: &[Node], d: &mut [Draft], env: &Env) {
     });
 }
 
-/// Auf und Ab eines Höhenprofils ohne Rauschen: Schwankungen unter 2 m und Neigungen unter 1 % zählen nicht.
+/// Ups and downs of a height profile without noise: swings below 2 m and slopes below 1 % do not count.
 fn updown(h: &[f64], len: f64) -> (f64, f64) {
     let (mut up, mut down) = (0.0, 0.0);
     let mut keep = vec![h[0]];
     for &x in &h[1..h.len() - 1] {
         let last = keep[keep.len() - 1];
         let rising = keep.len() < 2 || last >= keep[keep.len() - 2];
-        // Richtung fortsetzen, sonst erst ab 2 m Umkehr als echt werten.
+        // Keep going in the same direction, else count a reversal as real only from 2 m on.
         if keep.len() > 1 && (x >= last) == rising {
-            *keep.last_mut().expect("nicht leer") = x;
+            *keep.last_mut().expect("not empty") = x;
         } else if (x - last).abs() >= 2.0 {
             keep.push(x);
         }
@@ -849,7 +849,7 @@ fn assemble(nodes: &[Node], d: Vec<Draft>) -> Raw {
     raw
 }
 
-/// Stark zusammenhängende Teile je Knoten (Kosaraju, ohne Rekursion).
+/// Strongly connected components per node (Kosaraju, without recursion).
 fn components(raw: &Raw, ok: &(dyn Fn(&Edge, bool) -> bool + Sync)) -> Vec<u32> {
     let n = raw.nodes.len();
     let out = |v: u32| &raw.halves[raw.first[v as usize] as usize..raw.first[v as usize + 1] as usize];
@@ -882,7 +882,7 @@ fn components(raw: &Raw, ok: &(dyn Fn(&Edge, bool) -> bool + Sync)) -> Vec<u32> 
         let mut stack = vec![s];
         while let Some(v) = stack.pop() {
             for h in out(v) {
-                // Rückwärts: die Kante wird von `h.to` nach `v` benutzt.
+                // Backwards: the edge is used from `h.to` to `v`.
                 if comp[h.to as usize] == u32::MAX && ok(&raw.edges[(h.edge & !REV) as usize], h.edge & REV == 0) {
                     comp[h.to as usize] = c as u32;
                     stack.push(h.to);
@@ -893,12 +893,12 @@ fn components(raw: &Raw, ok: &(dyn Fn(&Edge, bool) -> bool + Sync)) -> Vec<u32> 
     comp
 }
 
-/// Löscht je Profil den Zugang zu Netzen, aus denen man nicht heraus- oder in die man nicht hineinkommt.
+/// Removes per profile the access to networks you cannot get out of or into.
 fn islands(raw: &mut Raw) {
     let m = raw.edges.len() - 1;
     let mut good: Vec<Vec<[bool; 2]>> = vec![];
-    // Der vierte Durchgang prüft den E-Scooter nach den Regeln ab 2027.
-    let passes = [("Fuß", Profile::Foot, 0), ("Rad", Profile::Bike, 0), ("E-Scooter", Profile::Scooter, 0), ("E-Scooter ab 2027", Profile::Scooter, flag::SCOOTER_CUTOFF), ("Auto", Profile::Car, 0)];
+    // The fourth pass checks the e-scooter under the rules from 2027.
+    let passes = [("foot", Profile::Foot, 0), ("bike", Profile::Bike, 0), ("E-Scooter", Profile::Scooter, 0), ("E-Scooter from 2027", Profile::Scooter, flag::SCOOTER_CUTOFF), ("car", Profile::Car, 0)];
     for (label, profile, time) in passes {
         let ctx = Ctx::new(profile, Taste::default(), time, [0.0, 0.0]);
         let ok = |e: &Edge, rev: bool| ctx.allowed(e, rev);
@@ -925,7 +925,7 @@ fn islands(raw: &mut Raw) {
             .collect();
         let left: f64 = raw.edges[..m].iter().zip(&g).filter(|(_, g)| g[0] || g[1]).map(|(e, _)| e.len_dm as f64 / 1e4).sum();
         let km: Vec<String> = big.iter().take(8).map(|b| format!("{:.1}", b.0 / 1000.0)).collect();
-        eprintln!("{label}: {left:.0} von {total:.0} km im Netz; größte Teile (km): {}", km.join(", "));
+        eprintln!("{label}: {left:.0} of {total:.0} km in the network; largest parts (km): {}", km.join(", "));
         good.push(g);
     }
     for (i, e) in raw.edges[..m].iter_mut().enumerate() {
@@ -942,7 +942,7 @@ fn islands(raw: &mut Raw) {
             if !scooter {
                 k &= !bit::SCOOTER;
             }
-            // Schieben gilt für beide Fahrzeuge: weg erst, wenn es keines mehr braucht.
+            // Pushing applies to both vehicles: drop it only once neither needs it any more.
             if !scooter && !later && (!bike || a & bit::BIKE != 0) {
                 k &= !bit::PUSH;
             }
@@ -958,7 +958,7 @@ fn islands(raw: &mut Raw) {
     }
 }
 
-/// Lage auf der Hilbert-Kurve: Nachbarn in der Karte liegen auch in der Datei beieinander.
+/// Position on the Hilbert curve: neighbors on the map also lie together in the file.
 fn hilbert(mut x: u32, mut y: u32) -> u64 {
     let mut d = 0u64;
     for s in (0..16).rev().map(|i| 1u32 << i) {
@@ -974,8 +974,8 @@ fn hilbert(mut x: u32, mut y: u32) -> u64 {
     d
 }
 
-/// Wirft Unbenutzbares weg und sortiert Knoten und Kanten räumlich.
-/// Dazu: neue Nummer je altem Knoten (`u32::MAX` = entfallen) und alte Nummer je neuer Kante.
+/// Throws away the unusable and sorts nodes and edges spatially.
+/// Also: new number per old node (`u32::MAX` = dropped) and old number per new edge.
 fn compact(old: Raw) -> (Raw, Vec<u32>, Vec<usize>) {
     let m = old.edges.len() - 1;
     let mut used = vec![false; old.nodes.len()];
@@ -1016,7 +1016,7 @@ fn compact(old: Raw) -> (Raw, Vec<u32>, Vec<usize>) {
     (raw, to, edges)
 }
 
-/// Merkmale und Schönheit, an mehreren Punkten je Kante gemittelt.
+/// Features and beauty, averaged over several points per edge.
 fn paint(raw: &mut Raw, env: &Env, model: &Model) {
     let m = raw.edges.len() - 1;
     let done: Vec<([u8; feat::COUNT], u8, bool)> = (0..m)
@@ -1057,7 +1057,7 @@ mod tests {
         t.iter().map(|(k, v)| ((*k).into(), (*v).into())).collect()
     }
 
-    /// Kreuzung an Knoten 0 mit vier Armen; Kante i gehört zum Weg 10 + i.
+    /// Junction at node 0 with four arms; edge i belongs to way 10 + i.
     fn cross(kind: &str, from: i64, to: i64) -> Vec<(u32, u32)> {
         let mut raw = Raw { nodes: vec![Node::default(); 5], ..Raw::default() };
         for i in 0..4 {
@@ -1072,17 +1072,17 @@ mod tests {
         bans.iter().map(|b| (b.from & !REV, b.to & !REV)).collect()
     }
 
-    /// Drei Anleger, deren Linien sich mitten auf dem Wasser treffen.
+    /// Three piers whose lines meet in the middle of the water.
     #[test]
     fn one_edge_per_crossing() {
         let none = vec![];
         let src: Vec<Src> = [vec![1, 9], vec![2, 9], vec![3, 8, 9]].into_iter().map(|run| Src { id: 0, tags: &none, ferry: true, runs: vec![run] }).collect();
         let got = crossings(&src, &[11, 11, 1], &|id| id < 8);
-        // Je Paar eine Kante; über die reine Fußlinie bleibt nur der Fußgänger.
+        // One edge per pair; over the foot-only line only the pedestrian is left.
         assert_eq!(got.iter().map(|c| (c.2[c.2.len() - 1], c.2[0], c.1)).collect::<Vec<_>>(), [(1, 2, 11), (1, 3, 1), (2, 3, 1)]);
     }
 
-    /// Ein Poller auf der Einbahn darf sie für Räder nicht unterbrechen.
+    /// A bollard on a one-way must not interrupt it for bikes.
     #[test]
     fn gates_keep_the_direction() {
         let mut o = Osm::default();
@@ -1092,7 +1092,7 @@ mod tests {
         let way = tags(&[("highway", "residential"), ("oneway", "yes")]);
         let src: Vec<Src> = [vec![1, 2], vec![2, 3]].into_iter().map(|run| Src { id: 0, tags: &way, ferry: false, runs: vec![run] }).collect();
         let (_, index, d) = drafts(&o, &src, Land::De);
-        // Jedem Stück in Speicherrichtung folgen: von 1 muss man bei 3 ankommen.
+        // Follow every piece in storage direction: from 1 you have to arrive at 3.
         let mut seen = vec![index[&1]];
         let mut k = 0;
         while k < seen.len() {

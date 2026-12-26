@@ -1,7 +1,7 @@
-// Das Abbiegeschild aus der App: die Spitze wandert dorthin, wo es langgeht.
+// The turn plate from the app: the point moves to where the way goes.
 const W = 360, H = 180, D = H * 0.28, R = 12;
 
-/** Wie `PlateShape` in Plate.kt: je Seite 0..1, wie weit die Spitze herausragt. */
+/** Like `PlateShape` in Plate.kt: per side 0..1, how far the point sticks out. */
 export function platePath(left, right, top) {
   const x0 = Math.max(left, 0) * D, x1 = W - Math.max(right, 0) * D, y0 = Math.max(top, 0) * D, mid = (y0 + H) / 2;
   const p = [[x0, y0], [(x0 + x1) / 2, y0 - Math.max(top, 0) * D], [x1, y0], [right > 0.01 ? W : x1, mid], [x1, H], [x0, H], [left > 0.01 ? 0 : x0, mid]];
@@ -19,7 +19,7 @@ export const side = (turn) =>
   : turn.endsWith('right') || turn === 'roundabout' ? [0, 1, 0]
   : [0, 0, 1];
 
-/** Federt die Form nach `to`, Werte aus der Designsprache. */
+/** Springs the shape to `to`, values from the design language. */
 export function morpher(path) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let now = [0, 1, 0], goal = now, speed = [0, 0, 0], frame = 0, last = 0;

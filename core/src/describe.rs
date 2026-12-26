@@ -1,17 +1,17 @@
-//! Macht aus Kantenstücken eine Route: Linie, Abschnitte, Gründe, Sehenswertes, Anweisungen.
-//! Behauptet wird nur, was in den Kanten steht.
+//! Turns edge pieces into a route: line, sections, reasons, sights, directions.
+//! Only what the edges say is claimed.
 
 use crate::api::{Kind, LatLon, Profile, Route, RoutePoi, Seg, Speed, Step, Turn, Warn, Why};
 use crate::cost::{Ctx, bearing, dist};
 use crate::format::{Class, Edge, PoiKind, REV, feat, flag};
 use crate::route::{Piece, Region, angle, bearing_deg, deg, project};
 
-/// Ein Kantenstück mit allem, was die folgenden Schritte brauchen.
+/// A piece of edge with everything the following steps need.
 struct Part<'a> {
     e: &'a Edge,
     edge: u32,
     rev: bool,
-    /// Erster Punkt in der Linie.
+    /// First point in the line.
     i0: usize,
     m: f64,
     t: f64,
@@ -19,7 +19,7 @@ struct Part<'a> {
     beauty: f64,
     push: bool,
     shade: f64,
-    /// Kehrt mitten auf der Kante um; das gibt es nur an einem Zwischenziel.
+    /// Turns back in the middle of the edge; that only happens at a via point.
     back: bool,
 }
 
@@ -33,7 +33,7 @@ pub fn route(r: &Region, ctx: &Ctx, kind: Kind, pieces: &[Piece]) -> Route {
         if share == 0.0 {
             continue;
         }
-        // Der letzte Punkt des Vorgängers ist derselbe wie der erste hier.
+        // The last point of the previous one is the same as the first one here.
         let i0 = line.len().saturating_sub(1);
         line.extend(pts.into_iter().skip(usize::from(!line.is_empty())));
         let dir = bearing(r.g.nodes()[e.a as usize], r.g.nodes()[e.b as usize]);
@@ -71,7 +71,7 @@ pub fn route(r: &Region, ctx: &Ctx, kind: Kind, pieces: &[Piece]) -> Route {
     }
 }
 
-/// Laufende Meter je Linienpunkt.
+/// Running meters per line point.
 pub fn running(line: &[LatLon]) -> Vec<f64> {
     let mut m = 0.0;
     let mut out = Vec::with_capacity(line.len());
@@ -84,7 +84,7 @@ pub fn running(line: &[LatLon]) -> Vec<f64> {
     out
 }
 
-/// Teil einer Linie zwischen zwei Längenanteilen; `from > to` dreht die Richtung um.
+/// Part of a line between two length fractions; `from > to` reverses the direction.
 fn cut(line: &[LatLon], from: f64, to: f64) -> Vec<LatLon> {
     if from > to {
         let mut v = cut(line, to, from);
@@ -100,7 +100,7 @@ fn cut(line: &[LatLon], from: f64, to: f64) -> Vec<LatLon> {
     v
 }
 
-/// Punkt bei `m` Metern.
+/// Point at `m` meters.
 pub fn point_at(line: &[LatLon], at: &[f64], m: f64) -> LatLon {
     let i = at.partition_point(|x| *x < m).clamp(1, line.len().max(2) - 1);
     let (Some(a), Some(b)) = (line.get(i - 1), line.get(i)) else { return line.first().copied().unwrap_or_default() };
@@ -123,12 +123,12 @@ fn segments(parts: &[Part]) -> Vec<Seg> {
     for p in parts {
         let steps = p.e.has(flag::STEPS);
         let b = p.beauty * 100.0;
-        // Zusammenfassen, solange sich der Eindruck kaum ändert; kurze Stücke gehen im Nachbarn auf.
+        // Merge while the impression barely changes; short pieces melt into their neighbor.
         let join = v.last().is_some_and(|l| l.push == p.push && l.steps == steps && ((l.b / l.m.max(1e-9) - b).abs() < 6.0 || p.m < 15.0 || l.m < 15.0));
         if !join {
             v.push(Acc { i: p.i0, m: 0.0, t: 0.0, b: 0.0, f: [0.0; feat::COUNT], push: p.push, steps });
         }
-        let l = v.last_mut().expect("eben angelegt");
+        let l = v.last_mut().expect("just pushed");
         l.m += p.m;
         l.t += p.t;
         l.b += b * p.m;
@@ -154,7 +154,7 @@ fn why(ctx: &Ctx, parts: &[Part], len: f64) -> Vec<Why> {
     let over = |i: usize, min: u8| move |p: &Part| p.e.f[i] >= min;
     let promenade = sum(&|p| p.e.has(flag::PROMENADE));
     let sea = sum(&over(feat::SEA, 100));
-    // (Schlüssel, Meter, Gewicht: Seltenes und Eindrückliches zuerst)
+    // (key, meters, weight: rare and striking things first)
     let mut v = vec![
         ("sea", sea, 3.0),
         ("promenade", promenade, 2.0),
@@ -229,7 +229,7 @@ fn pois(r: &Region, line: &[LatLon], at: &[f64]) -> Vec<RoutePoi> {
             v.push(RoutePoi { at: here, m: best.1, off_m: best.0, kind, name: name.into(), rank: p.rank });
         }
     }
-    // Die wichtigsten behalten, dann in Laufrichtung ordnen; Gleichnamiges nur einmal.
+    // Keep the most important ones, then order them in travel direction; the same name only once.
     v.sort_by(|a, b| b.rank.cmp(&a.rank).then(a.off_m.total_cmp(&b.off_m)));
     let mut seen = std::collections::HashSet::new();
     v.retain(|p| p.name.is_empty() || seen.insert(p.name.clone()));
@@ -267,7 +267,7 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
     while k < parts.len() {
         let (a, b) = (&parts[k - 1], &parts[k]);
         let m = at[b.i0];
-        // Ausfahrten zweigen oft so flach ab, dass der Winkel allein nichts sagt.
+        // Exits often branch off so flatly that the angle alone says nothing.
         let motorway = |p: &Part| p.e.class == Class::Motorway as u8 && !p.e.has(flag::MOTORWAY_LINK);
         if ctx.profile == Profile::Car && motorway(a) && b.e.has(flag::MOTORWAY_LINK) {
             let node = if b.rev { b.e.b } else { b.e.a };
@@ -311,7 +311,7 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
             k += 1;
             continue;
         }
-        // Dicht aufeinanderfolgende Knicke (Straße versetzt queren) zu einer Anweisung zusammenziehen.
+        // Join closely spaced bends (crossing a road with an offset) into one direction.
         let mut j = k;
         while j + 1 < parts.len() && at[parts[j + 1].i0] - at[parts[k].i0] < look && self::special(&parts[j], &parts[j + 1], ctx).is_none() {
             j += 1;
@@ -344,7 +344,7 @@ fn half(p: &Part) -> u32 {
     p.edge | if p.rev { REV } else { 0 }
 }
 
-/// Tempolimits auf die Schritte verteilen; jeder beginnt mit dem, was an seinem Anfang gilt.
+/// Spread speed limits over the steps; each begins with what applies at its start.
 fn limits(parts: &[Part], at: &[f64], steps: &mut [Step]) {
     let mut all: Vec<Speed> = vec![];
     for p in parts {
@@ -365,7 +365,7 @@ fn limits(parts: &[Part], at: &[f64], steps: &mut [Step]) {
     }
 }
 
-/// Wechsel, die unabhängig vom Winkel angesagt werden.
+/// Changes that are announced regardless of the angle.
 fn special(a: &Part, b: &Part, ctx: &Ctx) -> Option<Turn> {
     if b.back {
         return Some(Turn::UTurn);
@@ -383,7 +383,7 @@ fn special(a: &Part, b: &Part, ctx: &Ctx) -> Option<Turn> {
     None
 }
 
-/// Flache Gabelung im Auto: verlässt die Route die Straße, sagt der Winkel allein nichts.
+/// Flat fork by car: if the route leaves the road, the angle alone says nothing.
 fn fork(r: &Region, ctx: &Ctx, a: &Part, b: &Part) -> Option<Turn> {
     if ctx.profile != Profile::Car || a.e.name == b.e.name && !r.g.string(a.e.name).is_empty() {
         return None;
@@ -403,7 +403,7 @@ fn fork(r: &Region, ctx: &Ctx, a: &Part, b: &Part) -> Option<Turn> {
     })
 }
 
-/// Gibt es an der Kreuzung zwischen `a` und `b` überhaupt etwas zu entscheiden?
+/// Is there anything to decide at all at the junction between `a` and `b`?
 fn decision(r: &Region, ctx: &Ctx, a: &Part, b: &Part) -> bool {
     let node = if b.rev { b.e.b } else { b.e.a };
     r.g.out(node).iter().any(|h| {

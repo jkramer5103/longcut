@@ -1,9 +1,9 @@
-//! Eine Schnittstelle für Handy (JNI) und Server (HTTP): JSON rein, JSON raus.
-//! Antworten sind `{"ok": …}` oder `{"err": "<code>"}`; Texte entstehen erst in der App.
+//! One interface for phone (JNI) and server (HTTP): JSON in, JSON out.
+//! Replies are `{"ok": …}` or `{"err": "<code>"}`; texts are only made in the app.
 
 use serde::{Deserialize, Serialize};
 
-/// [Breite, Länge] in Grad.
+/// [latitude, longitude] in degrees.
 pub type LatLon = [f64; 2];
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
@@ -16,7 +16,7 @@ pub enum Profile {
     Car,
 }
 
-/// Persönliche Gewichte, −1..=1 je Merkmal (Index wie `format::feat`), 0 = neutral.
+/// Personal weights, −1..=1 per feature (index as in `format::feat`), 0 = neutral.
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Default)]
 #[serde(default)]
 pub struct Taste(pub [f32; crate::format::feat::COUNT]);
@@ -26,29 +26,29 @@ pub struct Taste(pub [f32; crate::format::feat::COUNT]);
 pub struct RouteReq {
     pub from: LatLon,
     pub to: LatLon,
-    /// Zwischenziele in dieser Reihenfolge, höchstens 10.
+    /// Via points in this order, at most 10.
     pub via: Vec<LatLon>,
     pub profile: Profile,
     pub taste: Taste,
-    /// Startzeit in Unix-Sekunden; bestimmt Schatten, Sonnenuntergang und Nachtregeln.
+    /// Start time in Unix seconds; decides shade, sunset and night rules.
     pub time: i64,
-    /// Zeit bis zur gewünschten Ankunft in Sekunden (Obergrenze für alle Routen außer `direct`).
+    /// Time until the wanted arrival in seconds (upper bound for all routes except `direct`).
     pub max_s: Option<f64>,
-    /// Bei Neuberechnung unterwegs: nur diese Art liefern.
+    /// When rerouting on the way: deliver only this kind.
     pub only: Option<Kind>,
-    /// Fahrt-/Gehrichtung in Grad, vermeidet Kehrtwenden bei Neuberechnung.
+    /// Direction of driving or walking in degrees, avoids U-turns when rerouting.
     pub heading: Option<f64>,
-    /// Aktuelle Verkehrslage, wirkt nur aufs Auto.
+    /// Current traffic, only affects cars.
     pub live: Vec<Live>,
 }
 
-/// Stau oder Sperrung: eine Linie in Fahrtrichtung.
+/// Jam or closure: a line in the direction of travel.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct Live {
     pub line: Vec<LatLon>,
     pub closed: bool,
-    /// Zeitverlust über die ganze Linie in Sekunden.
+    /// Time lost over the whole line in seconds.
     pub delay_s: f64,
 }
 
@@ -59,14 +59,14 @@ pub struct RoundReq {
     pub profile: Profile,
     pub taste: Taste,
     pub time: i64,
-    /// Gewünschte Dauer in Sekunden.
+    /// Wanted duration in seconds.
     pub dur_s: f64,
-    /// Andere Zahl = anderer Vorschlag.
+    /// Other number = other suggestion.
     pub seed: u32,
     pub live: Vec<Live>,
 }
 
-/// Blitzer in einem Ausschnitt `[Süd, West, Nord, Ost]` oder entlang einer Route.
+/// Speed cameras in a viewport `[south, west, north, east]` or along a route.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct CameraReq {
@@ -74,7 +74,7 @@ pub struct CameraReq {
     pub route: Option<Line>,
 }
 
-/// Von einer `Route` zählt hier nur die Linie.
+/// Of a `Route` only the line counts here.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Line {
     pub line: Vec<LatLon>,
@@ -83,12 +83,12 @@ pub struct Line {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Camera {
     pub at: LatLon,
-    /// Überwachtes Tempo in km/h, 0 = unbekannt.
+    /// Enforced speed in km/h, 0 = unknown.
     pub kmh: u8,
     pub kind: CameraKind,
-    /// Überwachte Fahrtrichtung in Grad, `None` = unbekannt.
+    /// Monitored direction of travel in degrees, `None` = unknown.
     pub dir: Option<u16>,
-    /// Meter ab Start, nur bei Anfrage mit Route.
+    /// Meters from the start, only for requests with a route.
     pub m: Option<f64>,
 }
 
@@ -116,35 +116,35 @@ pub struct Route {
     pub len_m: f64,
     pub up_m: f64,
     pub down_m: f64,
-    /// Zeitgewichtete Schönheit 0..=100 (nach persönlichem Geschmack).
+    /// Time-weighted beauty 0..=100 (by personal taste).
     pub beauty: f64,
     pub line: Vec<LatLon>,
-    /// Abschnitte gleicher Eigenschaften, lückenlos über `line`.
+    /// Sections of equal properties, covering `line` without gaps.
     pub segs: Vec<Seg>,
-    /// Belegbare Gründe, wichtigste zuerst.
+    /// Verifiable reasons, most important first.
     pub why: Vec<Why>,
     pub pois: Vec<RoutePoi>,
     pub steps: Vec<Step>,
-    /// Hinweise, die der Nutzer vor dem Start kennen muss.
+    /// Notes the user must know before setting off.
     pub warn: Vec<Warn>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Seg {
-    /// Index des ersten Punkts in `line`; das Ende ist der Anfang des nächsten Abschnitts.
+    /// Index of the first point in `line`; the end is the start of the next section.
     pub i: u32,
     /// 0..=100
     pub beauty: u8,
     pub len_m: f32,
     pub dur_s: f32,
-    /// Rad/E-Scooter: hier schieben.
+    /// Bike/e-scooter: push here.
     pub push: bool,
     pub steps: bool,
-    /// Merkmale 0..=255 wie in der Kante (für Lernen und Anzeige).
+    /// Features 0..=255 as in the edge (for learning and display).
     pub f: [u8; crate::format::feat::COUNT],
 }
 
-/// Strecke, auf der ein Merkmal deutlich vorhanden ist.
+/// Stretch on which a feature is clearly present.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Why {
     /// `sea`, `promenade`, `water`, `forest`, `green`, `historic`, `view`, `quiet`, `shade`, `lit`
@@ -155,9 +155,9 @@ pub struct Why {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct RoutePoi {
     pub at: LatLon,
-    /// Meter ab Start, an denen die Route am nächsten ist.
+    /// Meters from the start where the route is closest.
     pub m: f64,
-    /// Abstand zur Route in Metern.
+    /// Distance to the route in meters.
     pub off_m: f64,
     /// `format::PoiKind` in snake_case.
     pub kind: String,
@@ -178,10 +178,10 @@ pub enum Turn {
     SharpRight,
     UTurn,
     Roundabout,
-    /// Treppe beginnt.
+    /// Stairs begin.
     StepsUp,
     StepsDown,
-    /// Ab hier schieben bzw. wieder fahren.
+    /// Push from here, or ride again.
     Push,
     Ride,
     Ferry,
@@ -190,65 +190,65 @@ pub enum Turn {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Step {
-    /// Punkt in `line`, an dem gehandelt wird.
+    /// Point in `line` where to act.
     pub i: u32,
     pub m: f64,
     pub turn: Turn,
-    /// Name des Wegs danach, sonst leer.
+    /// Name of the way after it, else empty.
     pub name: String,
-    /// Wegklasse danach (`format::Class` als Zahl), für Ansagen ohne Namen.
+    /// Way class after it (`format::Class` as a number), for announcements without names.
     pub class: u8,
-    /// Ausfahrt im Kreisverkehr, 0 = keiner.
+    /// Roundabout exit, 0 = none.
     pub exit: u8,
-    /// Nummer der Ausfahrt (`junction:ref`), sonst leer.
+    /// Exit number (`junction:ref`), else empty.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub exit_ref: String,
-    /// Wegweiser, sonst leer.
+    /// Signpost, else empty.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub destination: String,
-    /// Nur Auto: Tempolimits bis zum nächsten Schritt.
+    /// Car only: speed limits up to the next step.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub speeds: Vec<Speed>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
 pub struct Speed {
-    /// Meter ab Start, ab denen das gilt.
+    /// Meters from the start from which this applies.
     pub m: f64,
-    /// km/h, 255 = ohne Begrenzung, 0 = keine Angabe (Fähre).
+    /// km/h, 255 = unlimited, 0 = not given (ferry).
     pub kmh: u8,
-    /// Landesvorgabe, kein eingetragenes Limit.
+    /// National default, no tagged limit.
     pub assumed: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Warn {
-    /// Abschnitt an einer Straße ohne Geh-/Radweg war nicht vermeidbar.
+    /// A section on a road without sidewalk or cycleway could not be avoided.
     Danger,
-    /// Nachts teils unbeleuchtet.
+    /// Partly unlit at night.
     Dark,
     Stairs,
     Push,
     Ferry,
-    /// Bergweg (sac_scale 2 oder höher).
+    /// Mountain path (sac_scale 2 or higher).
     Mountain,
-    /// Start oder Ziel liegt mehr als 50 m vom nächsten Weg.
+    /// Start or destination is more than 50 m from the nearest way.
     FarSnap,
-    /// Obergrenze `max_s` ist selbst direkt nicht zu schaffen.
+    /// The upper bound `max_s` cannot be met even directly.
     Late,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 pub struct Routes {
-    /// Ohne Doppelte: sind zwei Arten gleich, entfällt die spätere.
+    /// No duplicates: if two kinds are equal, the later one is dropped.
     pub routes: Vec<Route>,
-    /// Bewiesene Obergrenze der Abweichung vom Optimum, 0.02 = 2 %.
+    /// Proven upper bound of the gap to the optimum, 0.02 = 2 %.
     pub gap: f64,
     pub ms: f64,
-    /// Region, die gerechnet hat.
+    /// Region that did the computing.
     pub region: String,
-    /// Zwischenziele (Index in `via`), die ausgelassen wurden: kein Weg näher als 500 m oder nicht erreichbar.
+    /// Via points (index in `via`) that were skipped: no way within 500 m or not reachable.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub skipped_via: Vec<u32>,
 }
@@ -256,18 +256,18 @@ pub struct Routes {
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Err {
-    /// Start oder Ziel liegt außerhalb aller geladenen Regionen.
+    /// Start or destination is outside all loaded regions.
     OutsideRegion,
-    /// Kein Weg in der Nähe von Start bzw. Ziel.
+    /// No way near the start or the destination.
     NoWayStart,
     NoWayEnd,
     NoRoute,
-    /// Start und Ziel sind praktisch derselbe Punkt.
+    /// Start and destination are practically the same point.
     TooClose,
-    /// Für dieses Gerät zu lang; der Server kann helfen.
+    /// Too long for this device; the server can help.
     TooFar,
     BadRequest,
-    /// Interner Fehler.
+    /// Internal error.
     Internal,
 }
 
@@ -275,23 +275,23 @@ pub enum Err {
 #[serde(default)]
 pub struct SearchReq {
     pub q: String,
-    /// Bezugspunkt für Nähe.
+    /// Reference point for proximity.
     pub near: Option<LatLon>,
     pub limit: u32,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Hit {
-    /// Kennung für `place`; nur bei Einträgen mit Einzelheiten.
+    /// Id for `place`; only for entries with details.
     pub id: Option<String>,
     pub name: String,
-    /// Ort oder Stadtteil, sonst leer.
+    /// Town or district, else empty.
     pub area: String,
-    /// `address`, `street`, `place`, `coordinate` oder Kategorie wie `beach`, `cafe`, `station`.
+    /// `address`, `street`, `place`, `coordinate` or a category like `beach`, `cafe`, `station`.
     pub kind: String,
     pub at: LatLon,
     pub dist_m: Option<f64>,
-    /// Gefragte Hausnummer, die diese Straße in der Karte nicht hat; die App kann online nachfragen.
+    /// Requested house number that this street lacks in the map; the app can look it up online.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub missing: Option<String>,
     /// An essential query word matches nothing here ("Hamburg" for a town hall in Dénia).
@@ -299,22 +299,22 @@ pub struct Hit {
     pub partial: bool,
 }
 
-// ---- Orte ----
+// ---- Places ----
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct PlacesReq {
-    /// Die nächsten zuerst.
+    /// The nearest first.
     pub at: LatLon,
-    /// Süd, West, Nord, Ost.
+    /// South, west, north, east.
     pub bbox: Option<[f64; 4]>,
-    /// Kategorie (`cafe`, `fuel`, `shop`) oder OSM-Wert (`books`, `shop=books`), leer = alle.
+    /// Category (`cafe`, `fuel`, `shop`) or OSM value (`books`, `shop=books`), empty = all.
     pub cat: String,
-    /// Nur, was zu dieser Unix-Zeit sicher offen ist.
+    /// Only what is certainly open at this Unix time.
     pub open_at: Option<i64>,
-    /// Zeit, für die `open` berechnet wird; ohne sie gilt `open_at`.
+    /// Time for which `open` is computed; without it `open_at` applies.
     pub time: Option<i64>,
-    /// Versatz der Ortszeit zu UTC in Sekunden.
+    /// Offset of local time to UTC in seconds.
     pub tz_s: i32,
     pub limit: u32,
 }
@@ -335,13 +335,13 @@ pub enum Open {
     Unknown,
 }
 
-/// Leere Texte: in OSM nicht angegeben.
+/// Empty texts: not given in OSM.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct Place {
     pub id: String,
     pub name: String,
     pub kind: String,
-    /// OSM-Art, etwa `shop=books`.
+    /// OSM kind, such as `shop=books`.
     pub sub: String,
     pub area: String,
     pub at: LatLon,
@@ -350,64 +350,64 @@ pub struct Place {
     pub brand: String,
     pub opening_hours: String,
     pub phone: String,
-    /// Beginnt immer mit `http://` oder `https://`.
+    /// Always begins with `http://` or `https://`.
     pub website: String,
-    /// `yes`, `limited`, `no` oder leer.
+    /// `yes`, `limited`, `no` or empty.
     pub wheelchair: String,
-    /// Nur, wenn die Anfrage eine Zeit nennt.
+    /// Only if the request names a time.
     pub open: Option<Open>,
-    /// Nächster Wechsel offen/zu in Ortszeit, `JJJJ-MM-TTThh:mm`.
+    /// Next open/closed change in local time, `YYYY-MM-DDThh:mm`.
     pub next: Option<String>,
 }
 
-// ---- Führung ----
+// ---- Guidance ----
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default)]
 #[serde(default)]
 pub struct Fix {
     pub at: LatLon,
-    /// Genauigkeit in Metern (68 %).
+    /// Accuracy in meters (68 %).
     pub acc: f64,
-    /// Unix-Zeit in Millisekunden.
+    /// Unix time in milliseconds.
     pub t: i64,
     pub speed: Option<f64>,
     pub bearing: Option<f64>,
 }
 
-/// Alles, was nach einem Prozess-Ende zum Weitermachen nötig ist (neben der Route selbst).
+/// Everything needed to carry on after the process ended (besides the route itself).
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct NavState {
     pub m: f64,
     pub off_since: Option<i64>,
     pub last_t: i64,
-    /// Zuletzt angesagter Schritt und Stufe, damit nichts doppelt kommt.
+    /// Last announced step and stage, so nothing comes twice.
     pub said_step: u32,
     pub said_stage: u8,
     pub said_poi: u32,
     pub walked_m: f64,
     pub started: i64,
     pub arrived: bool,
-    /// Gemessenes Tempo relativ zur Planung, 1 = wie geplant.
+    /// Measured pace relative to the plan, 1 = as planned.
     pub pace: f64,
-    /// Marke der letzten echten Bewegung: Ort, Zeit und Fortschritt.
+    /// Mark of the last real movement: place, time and progress.
     pub last_at: Option<LatLon>,
     pub mark_t: i64,
     pub mark_m: f64,
-    /// Weitester Fortschritt seit dem letzten Sprung.
+    /// Farthest progress since the last jump.
     pub peak_m: f64,
-    /// `WeakGps` wurde gemeldet.
+    /// `WeakGps` was reported.
     pub weak: bool,
-    /// Geglättetes GPS-Tempo in m/s, falls das Gerät eines liefert.
+    /// Smoothed GPS speed in m/s, if the device provides one.
     pub speed: Option<f64>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(tag = "e", rename_all = "snake_case")]
 pub enum NavEvent {
-    /// `stage` 1 = Vorankündigung, 2 = jetzt.
+    /// `stage` 1 = advance notice, 2 = now.
     Turn { step: u32, stage: u8, dist_m: f64 },
-    /// Schöner Punkt gleich voraus.
+    /// Beautiful spot just ahead.
     Poi { idx: u32, dist_m: f64 },
     OffRoute,
     BackOnRoute,
@@ -418,11 +418,11 @@ pub enum NavEvent {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct NavView {
     pub at: LatLon,
-    /// Blickrichtung entlang der Route in Grad.
+    /// Viewing direction along the route in degrees.
     pub bearing: f64,
     pub off_route: bool,
     pub off_m: f64,
-    /// Index des nächsten Schritts.
+    /// Index of the next step.
     pub step: u32,
     pub step_dist_m: f64,
     pub left_m: f64,

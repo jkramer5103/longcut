@@ -1,11 +1,11 @@
-//! Rechnet Routen auf einer gepackten Region: `route <graph.bin>`, je Zeile stdin eine `RouteReq` als JSON.
-//! Antwort je Zeile wie `Engine::call`: `{"ok":…}` oder `{"err":…}`.
+//! Computes routes on a packed region: `route <graph.bin>`, one `RouteReq` as JSON per line of stdin.
+//! Reply per line as in `Engine::call`: `{"ok":…}` or `{"err":…}`.
 
 use std::{error::Error, io, path::Path, time::Instant};
 use longcut_core::{api::RouteReq, format::Graph, route::Region};
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let file = std::env::args().nth(1).ok_or("Aufruf: route <graph.bin> < anfragen.jsonl")?;
+    let file = std::env::args().nth(1).ok_or("usage: route <graph.bin> < requests.jsonl")?;
     let region = Region::new(Graph::open(Path::new(&file))?, usize::MAX);
     for line in io::stdin().lines() {
         let req: RouteReq = serde_json::from_str(&line?)?;

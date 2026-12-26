@@ -1,77 +1,77 @@
-//! Führung entlang einer Route: Zustandsmaschine ohne Uhr und I/O. Alles Veränderliche steht in
-//! `NavState`; `Nav::new(route, profile, Some(state))` macht nach einem Prozess-Ende genau dort weiter.
+//! Guidance along a route: a state machine without clock and I/O. Everything mutable is in
+//! `NavState`; `Nav::new(route, profile, Some(state))` carries on right there after the process ended.
 //!
-//! Die App ruft `update` mit jedem GPS-Fix auf. Bleiben Fixe aus, soll sie alle paar Sekunden einen
-//! Fix mit aktueller Zeit und `at` = NaN schicken; daraus entsteht `WeakGps`.
+//! The app calls `update` with every GPS fix. If fixes stop coming, it should send one every few
+//! seconds with the current time and `at` = NaN; that produces `WeakGps`.
 
 use crate::api::{Fix, LatLon, NavEvent, NavState, NavView, Profile, Route, Turn};
 
-/// Vorgaben je Fortbewegung, Zeiten in Sekunden.
+/// Settings per means of travel, times in seconds.
 struct Rule {
-    /// Schneller bewegt sich niemand: entlarvt GPS-Sprünge.
+    /// Nobody moves faster: exposes GPS jumps.
     max_speed: f64,
-    /// Abstand (m) und Dauer, ab denen die Route als verlassen gilt.
+    /// Distance (m) and duration from which the route counts as left.
     off_m: f64,
     off_s: f64,
-    /// Zeit bis zum Abbiegen für Vorankündigung und „jetzt“, Mindestabstand dazwischen.
+    /// Time before the turn for advance notice and "now", minimum gap between them.
     early: f64,
     now: f64,
     gap: f64,
     arrive_m: f64,
-    /// Vorlauf für schöne Punkte.
+    /// Lead time for beautiful spots.
     poi: f64,
-    /// So schnell kann die Route höchstens geplant sein (m/s).
+    /// The route can be planned at most this fast (m/s).
     top: f64,
-    /// So schnell kommt man wirklich voran: Weiteres zählt nicht als zurückgelegt.
+    /// How fast you really get on: anything more does not count as covered.
     real: f64,
-    /// Vorankündigungen nach Metern, wo die Zufahrt schnell ist.
+    /// Advance notices by meters where the approach is fast.
     far: &'static [f64],
-    /// Ohne GPS mit dem letzten Tempo weiterschätzen (Tunnel).
+    /// Keep estimating with the last speed without GPS (tunnel).
     coasts: bool,
 }
 const FOOT: Rule = Rule { max_speed: 8.0, off_m: 30.0, off_s: 8.0, early: 45.0, now: 13.0, gap: 10.0, arrive_m: 18.0, poi: 25.0, top: 12.0, real: 4.0, far: &[], coasts: false };
 const WHEELS: Rule = Rule { max_speed: 20.0, off_m: 35.0, off_s: 5.0, early: 28.0, now: 8.0, gap: 7.0, arrive_m: 22.0, poi: 14.0, top: 12.0, real: 15.0, far: &[], coasts: false };
 const CAR: Rule = Rule { max_speed: 60.0, off_m: 50.0, off_s: 4.0, early: 30.0, now: 7.0, gap: 6.0, arrive_m: 30.0, poi: 10.0, top: 45.0, real: 60.0, far: &[2000.0, 1000.0, 400.0], coasts: true };
-/// Ab diesem geplanten Tempo der Zufahrt (80 km/h) wird nach Metern angekündigt.
+/// From this planned approach speed (80 km/h) on, announce by meters.
 const FAST: f64 = 22.0;
-/// Weiter wird ohne GPS nicht geschätzt, und nur, wenn man vorher zügig fuhr.
+/// No estimating beyond this without GPS, and only if you were moving briskly before.
 const COAST_MS: i64 = 120_000;
 const COAST_SPEED: f64 = 8.0;
-/// `NavState::said_stage` für „jetzt“; darunter liegen die Vorankündigungen.
+/// `NavState::said_stage` for "now"; the advance notices lie below it.
 const NOW: u8 = 4;
 
-/// Ohne brauchbaren Fix gilt das GPS nach dieser Zeit als schwach.
+/// Without a usable fix, GPS counts as weak after this time.
 const WEAK_MS: i64 = 10_000;
-/// Fixe schlechter als das (m) helfen nicht.
+/// Fixes worse than this (m) do not help.
 const MAX_ACC: f64 = 60.0;
-/// Abstand zwischen zwei Hinweisen auf schöne Punkte, Sekunden nach Plan.
+/// Gap between two notes about beautiful spots, seconds by the plan.
 const POI_EVERY: f64 = 150.0;
 const POI_RANK: u8 = 100;
-/// Glättung des Fortschritts, Sekunden.
+/// Smoothing of the progress, seconds.
 const SMOOTH: f64 = 2.0;
-/// Darunter (m/s, geglättet) steht der Nutzer.
+/// Below this (m/s, smoothed) the user is standing.
 const STILL: f64 = 0.4;
-/// Gewicht der Laufrichtung bei der Ortung.
+/// Weight of the walking direction in positioning.
 const COURSE: f64 = 2.5;
 
 pub struct Nav {
     route: Route,
     rule: &'static Rule,
-    /// Meter ab Start je Linienpunkt.
+    /// Meters from the start per line point.
     cum: Vec<f64>,
-    /// (Meter, Planzeit) an den Abschnittsgrenzen.
+    /// (meters, planned time) at the section boundaries.
     plan: Vec<(f64, f64)>,
-    /// Meter ab Start je Schritt.
+    /// Meters from the start per step.
     steps: Vec<f64>,
-    /// Vorab geplante Hinweise: (Planzeit der Ansage, Meter des Punkts, Index in `route.pois`).
+    /// Notes planned in advance: (planned time of the announcement, meters of the spot, index in `route.pois`).
     pois: Vec<(f64, f64, u32)>,
     state: NavState,
     last: Option<NavView>,
-    /// Geschätzter Fortschritt, solange das GPS fehlt.
+    /// Estimated progress while GPS is missing.
     coast: Option<f64>,
 }
 
-/// Lotpunkt auf der Route.
+/// Foot of the perpendicular on the route.
 #[derive(Clone, Copy)]
 struct Foot {
     m: f64,
@@ -83,14 +83,14 @@ impl Nav {
         let rule = match profile {
             Profile::Foot => &FOOT,
             Profile::Bike | Profile::Scooter => &WHEELS,
-            // Jede weitere Art fährt selbst.
+            // Any further kind drives itself.
             #[allow(unreachable_patterns)]
             _ => &CAR,
         };
         Nav::with(route, rule, state)
     }
 
-    /// Für das Auto, solange `Profile` es nicht kennt.
+    /// For cars, as long as `Profile` does not know them.
     pub fn car(route: Route, state: Option<NavState>) -> Nav {
         Nav::with(route, &CAR, state)
     }
@@ -112,7 +112,7 @@ impl Nav {
             t += (s.dur_s as f64).max(0.0);
         }
         if t <= 0.0 {
-            // Ohne Abschnitte: gleichmäßig nach Gesamtzeit.
+            // Without sections: evenly by total time.
             plan = vec![(0.0, 0.0)];
             t = if route.dur_s > 0.0 { route.dur_s } else { m / 1.3 };
         }
@@ -130,7 +130,7 @@ impl Nav {
         nav
     }
 
-    /// Letzter Stand ohne Ereignisse; `None` vor dem ersten Fix.
+    /// Last state without events; `None` before the first fix.
     pub fn view(&self) -> Option<NavView> {
         self.last.clone()
     }
@@ -152,7 +152,7 @@ impl Nav {
         self.state.off_since.is_some_and(|t| self.state.last_t.saturating_sub(t) as f64 >= self.rule.off_s * 1000.0)
     }
 
-    /// Verarbeitet einen Fix; liefert die gemessene Position, wenn sie brauchbar war.
+    /// Processes a fix; returns the measured position if it was usable.
     fn step_state(&mut self, fix: Fix, events: &mut Vec<NavEvent>) -> Option<LatLon> {
         let len = self.len();
         let s = &mut self.state;
@@ -161,14 +161,14 @@ impl Nav {
             s.last_t = fix.t;
             s.mark_t = fix.t;
         } else if fix.t < s.last_t.saturating_sub(WEAK_MS) {
-            // Die Uhr wurde zurückgestellt: neu verankern statt alles Weitere zu verwerfen.
+            // The clock was set back: re-anchor instead of discarding everything that follows.
             (s.last_t, s.mark_t) = (fix.t, fix.t);
             s.off_since = s.off_since.map(|_| fix.t);
         } else if fix.t <= s.last_t && s.last_at.is_some() {
             return None;
         }
         let dt = fix.t.saturating_sub(s.last_t) as f64 / 1000.0;
-        // 0 oder NaN heißt auf manchen Geräten „unbekannt“.
+        // 0 or NaN means "unknown" on some devices.
         let acc = if fix.acc > 0.0 { fix.acc.max(3.0) } else { 20.0 };
         let valid = fix.at[0].abs() <= 90.0 && fix.at[1].abs() <= 180.0 && acc <= MAX_ACC && self.route.line.len() > 1;
         let speed = fix.speed.filter(|v| (0.0..60.0).contains(v));
@@ -188,7 +188,7 @@ impl Nav {
             {
                 let m = (self.state.m + v * gone as f64 / 1000.0).min(len);
                 self.coast = Some(m);
-                // Nur ansagen, nie ankommen oder Zustand vorrücken: geschätzt ist nicht gemessen.
+                // Only announce, never arrive or advance the state: estimated is not measured.
                 self.announce(m, 20.0, Some(v), events);
             }
             return None;
@@ -200,25 +200,25 @@ impl Nav {
             return Some(fix.at);
         }
 
-        // Der Ort wandert im Stehen, das gemessene Tempo nicht.
+        // The position drifts while standing, the measured speed does not.
         if let Some(v) = speed {
             let old = s.speed.unwrap_or(v);
             s.speed = Some(old + (v - old) * (1.0 - (-dt / 10.0).exp()));
         }
         let still = s.speed.is_some_and(|v| v < STILL);
 
-        // Bewegungsrichtung: GPS-Kurs in Fahrt, sonst der Weg seit der letzten Marke.
+        // Direction of movement: GPS course when moving, else the way since the last mark.
         let heading = match (fix.bearing, speed) {
             (Some(b), Some(v)) if v > 1.0 && b.is_finite() => Some(b),
             _ => self.state.last_at.filter(|a| dist(*a, fix.at) >= 10.0).map(|a| bearing(a, fix.at)),
         };
         let was_off = self.is_off();
         let limit = {
-            // Vor dem Losgehen (Haus, Innenhof) ist mehr Abstand normal.
+            // Before setting off (house, courtyard) more distance is normal.
             let base = if self.state.said_stage == 0 { 150.0 } else { self.rule.off_m };
             f64::max(base, 2.2 * acc)
         };
-        // Koppelnavigation: gemessenes Tempo in Routenrichtung, falls bekannt.
+        // Dead reckoning: measured speed in route direction, if known.
         let forward = match (speed, heading) {
             (Some(v), Some(h)) if v > 0.7 && !was_off => v.min(self.rule.max_speed) * turn(h, self.bearing_at(self.state.m)).to_radians().cos().max(0.0) * dt.min(10.0),
             _ => 0.0,
@@ -233,7 +233,7 @@ impl Nav {
                 s.m = foot.m;
                 s.peak_m = foot.m;
             } else {
-                // Glättet das Zittern (träger bei schlechtem GPS); nach Lücken zählt der neue Punkt voll.
+                // Smooths the jitter (slower with bad GPS); after gaps the new point counts fully.
                 let k = if s.last_at.is_none() { 1.0 } else { (1.0 - (-dt / SMOOTH).exp()) * if still { 0.1 } else { 1.0 } };
                 let guess = (s.m + forward).min(len);
                 s.m = guess + (foot.m - guess) * k;
@@ -248,7 +248,7 @@ impl Nav {
         } else if s.off_since.is_none() || (dt * 1000.0 > WEAK_MS as f64 && !was_off) {
             s.off_since = Some(fix.t);
         } else if !was_off {
-            // Parallel zur Route ist es eher GPS-Versatz als ein falscher Weg: die Frist läuft langsamer.
+            // Parallel to the route it is more likely GPS offset than a wrong way: the grace period runs slower.
             let parallel = foot.d < 1.5 * limit && heading.is_some_and(|h| turn(h, self.bearing_at(foot.m)).abs() < 35.0);
             if parallel {
                 self.state.off_since = self.state.off_since.map(|o| o.saturating_add((dt * 650.0) as i64));
@@ -264,7 +264,7 @@ impl Nav {
         if !near {
             return Some(fix.at);
         }
-        // Wer kurz davor stehen bleibt, ist da: Eingänge liegen selten genau am Routenende.
+        // Whoever stops shortly before is there: entrances are rarely exactly at the end of the route.
         if len - self.state.m <= self.rule.arrive_m + if still { acc.min(15.0) } else { 0.0 } {
             self.state.arrived = true;
             events.push(NavEvent::Arrived);
@@ -274,20 +274,20 @@ impl Nav {
         Some(fix.at)
     }
 
-    /// Sucht den Ort auf der Route. Normal nur in einem Fenster um den bisherigen Fortschritt, damit
-    /// Schleifen, Serpentinen und Rückwege nicht verwechselt werden; `true` = bewusster Sprung.
+    /// Finds the place on the route. Normally only in a window around the progress so far, so that
+    /// loops, hairpins and ways back are not mixed up; `true` = deliberate jump.
     #[allow(clippy::too_many_arguments)]
     fn locate(&self, at: LatLon, acc: f64, dt: f64, t: i64, heading: Option<f64>, limit: f64, off: bool) -> (Foot, bool) {
         let s = &self.state;
         let v = self.speed_at(s.m) * s.pace;
-        // Kurz neben der Route (Abkürzung an der Ecke) läuft der Fortschritt weiter.
+        // Briefly beside the route (cutting a corner) the progress keeps running.
         let since = s.off_since.filter(|_| !off).map_or(dt, |o| t.saturating_sub(o) as f64 / 1000.0).max(dt).min(3600.0);
         let ahead = s.m + v * dt.min(3600.0);
         let wide = 8.0 + acc + v * since;
         let (lo, hi) = (s.m - 20.0 - acc - v * 1.5 * since, s.m + 30.0 + acc + v * 2.0 * since);
         let cost = |f: &Foot| {
             let gap = f.m - ahead;
-            // Der Kurs verrät an Ecken als Erstes, dass schon der nächste Abschnitt gilt.
+            // At corners the course is the first to tell that the next section already applies.
             let course = heading.map_or(0.0, |h| COURSE * (1.0 - turn(h, self.bearing_at(f.m)).to_radians().cos()));
             course + (f.d / (4.0 + acc / 1.5)).powi(2) + (gap * if gap < 0.0 { 1.3 } else { 1.0 } / wide).powi(2)
         };
@@ -298,8 +298,8 @@ impl Nav {
 
         let along = |f: &Foot| heading.is_some_and(|h| turn(h, self.bearing_at(f.m)).abs() < 60.0);
         let against = heading.is_some_and(|h| turn(h, self.bearing_at(here.m)).abs() > 120.0);
-        // Wer deutlich zurückgeht und dabei schon auf dem Rückweg oder der nächsten Kehre ist, hat
-        // vor dem Wendepunkt umgedreht. Je weiter zurück, desto weiter darf der Sprung sein.
+        // Whoever goes clearly back and is already on the way back or the next hairpin has turned around
+        // before the turning point. The farther back, the farther the jump may be.
         let back = s.peak_m - here.m;
         if against && back > (1.5 * acc).max(20.0) && here.d <= limit {
             let reach = if back < 100.0 { (4.0 * back + 60.0).min(200.0) } else { 4.0 * back + 60.0 };
@@ -314,8 +314,8 @@ impl Nav {
         if here.d <= if off { limit * 0.6 } else { limit } {
             return (here, false);
         }
-        // Neben der Route: ein naher Abschnitt voraus zählt nur in Laufrichtung (Rundwege rückwärts
-        // enden sonst sofort) und nicht beim ersten Ausreißer. Nach dem Verlassen gilt die ganze Route.
+        // Beside the route: a near section ahead counts only in walking direction (round trips would else
+        // end at once, backwards) and not at the first outlier. After leaving, the whole route counts.
         if !off && since < 0.5 * self.rule.off_s {
             return (here, false);
         }
@@ -330,7 +330,7 @@ impl Nav {
             .map_or((here, false), |f| (f, true))
     }
 
-    /// Lotpunkte aller Linienstücke zwischen `lo` und `hi` Metern.
+    /// Feet of the perpendiculars on all line pieces between `lo` and `hi` meters.
     fn feet(&self, at: LatLon, lo: f64, hi: f64) -> impl Iterator<Item = Foot> + '_ {
         let (lo, hi) = (lo.max(0.0), hi.min(self.len()));
         let first = self.cum.partition_point(|c| *c <= lo).max(1);
@@ -347,7 +347,7 @@ impl Nav {
         })
     }
 
-    /// Zurückgelegte Strecke und Tempo, in Schritten von mindestens `hop` Metern, damit Zittern nicht zählt.
+    /// Covered distance and speed, in steps of at least `hop` meters, so jitter does not count.
     fn measure(&mut self, fix: Fix, hop: f64, steady: bool) {
         let m = self.state.m;
         let moved = self.state.last_at.map(|a| dist(a, fix.at));
@@ -357,7 +357,7 @@ impl Nav {
         if let Some(d) = moved.filter(|d| *d >= hop) {
             let way = m - self.state.mark_m;
             let add = if steady { way.abs().max(d.min(way.abs() * 1.5)) } else { d };
-            // Ein GPS-Sprung ist weiter, als man seit der Marke gekommen sein kann: Marke halten.
+            // A GPS jump is farther than you can have come since the mark: keep the mark.
             let fastest = self.state.speed.map_or(self.rule.real, |v| (2.0 * v).clamp(2.0, self.rule.real));
             if add > fastest * fix.t.saturating_sub(self.state.mark_t) as f64 / 1000.0 + 15.0 {
                 return;
@@ -365,7 +365,7 @@ impl Nav {
             self.state.walked_m += add;
             let took = fix.t.saturating_sub(self.state.mark_t) as f64 / 1000.0;
             let ratio = (self.time_at(m) - self.time_at(self.state.mark_m)) / took;
-            // Pausen und Umwege sind kein Tempo.
+            // Breaks and detours are not a pace.
             if steady && (0.25..4.0).contains(&ratio) {
                 let p = &mut self.state.pace;
                 *p = (*p + (took / 240.0).min(0.3) * (ratio - *p)).clamp(0.3, 3.0);
@@ -377,7 +377,7 @@ impl Nav {
         (s.last_at, s.mark_t, s.mark_m) = (Some(fix.at), fix.t, m);
     }
 
-    /// Fortschritt für Schritte: kurzes Zurückspringen des GPS holt Erledigtes nicht wieder hervor.
+    /// Progress for steps: a short GPS jump back does not bring finished ones back.
     fn done_m(&self) -> f64 {
         self.state.m.max(self.state.peak_m.min(self.state.m + 25.0))
     }
@@ -388,7 +388,7 @@ impl Nav {
         self.steps.iter().position(|p| *p > m).unwrap_or(self.steps.len().saturating_sub(1))
     }
 
-    /// Höchstens eine Ansage je Fix; Abbiegen geht vor.
+    /// At most one announcement per fix; turning comes first.
     fn announce(&mut self, m: f64, acc: f64, speed: Option<f64>, events: &mut Vec<NavEvent>) {
         let r = self.rule;
         let s = &self.state;
@@ -398,34 +398,34 @@ impl Nav {
             return;
         }
         let mut k = self.step_after(m);
-        // Wirklich weit zurückgegangen: Schritte dürfen wieder angesagt werden, sonst nicht.
+        // Went really far back: steps may be announced again, else not.
         let done = s.said_step as usize + (s.said_stage >= NOW) as usize;
         if done > k && s.peak_m - s.m > f64::max(70.0, 6.0 * acc) {
             (self.state.said_step, self.state.said_stage) = (k.saturating_sub(1) as u32, NOW);
         } else if done > k {
             k = done;
         } else if done < k && m - self.steps[k - 1] < 12.0 + 0.5 * acc {
-            // Vom Zittern übersprungen: knapp danach ist besser als gar nicht.
+            // Skipped by jitter: shortly after is better than never.
             k -= 1;
         }
         let Some(&pos) = self.steps.get(k) else { return };
         let s = &self.state;
         let said = if s.said_step as usize == k { s.said_stage } else { 0 };
         let dist_m = (pos - m).max(0.0);
-        // Ungenaues GPS: lieber etwas früher.
+        // Inaccurate GPS: rather a bit earlier.
         let left = (dist_m - 0.3 * acc).max(0.0);
         let planned = (self.time_at(pos) - self.time_at(pos - left)) / s.pace;
         let secs = speed.filter(|v| *v > 0.5).map_or(planned, |v| planned.min(left / v));
         let since = if k > 0 { (self.time_at(m) - self.time_at(self.steps[k - 1])) / s.pace } else { f64::MAX };
         let last = self.route.steps[k].turn == Turn::Arrive;
-        // Auf der Schnellstraße nach Metern (2 km, 1 km, 400 m), sonst einmal nach Zeit.
+        // On the expressway by meters (2 km, 1 km, 400 m), else once by time.
         let far = (!r.far.is_empty() && self.speed_at((pos - 200.0).max(0.0)) >= FAST)
             .then(|| r.far.iter().rposition(|d| dist_m <= *d))
             .flatten();
         let stage = if secs <= r.now && !last {
             NOW
         } else if let Some(i) = far {
-            // Nur nahe an der Stufe: „in 1 km“ soll nicht gleich nach „in 2 km“ bei 1,1 km kommen.
+            // Only close to the stage: "in 1 km" should not follow right after "in 2 km" at 1.1 km.
             if dist_m >= 0.6 * r.far[i] && since >= 3.0 { i as u8 + 1 } else { 0 }
         } else if secs <= r.early && secs > r.now + r.gap && since >= 3.0 {
             1
@@ -440,7 +440,7 @@ impl Nav {
         let now = self.time_at(m);
         while let Some(&(t, at, idx)) = self.pois.get(self.state.said_poi as usize) {
             if m >= at {
-                self.state.said_poi += 1; // vorbei
+                self.state.said_poi += 1; // passed
             } else {
                 if now >= t {
                     self.state.said_poi += 1;
@@ -451,8 +451,8 @@ impl Nav {
         }
     }
 
-    /// Wählt die bedeutendsten Punkte mit Abstand zueinander und legt die Ansage so, dass sie nicht
-    /// mit einer Abbiegeansage zusammenfällt.
+    /// Picks the most important spots with distance between them and places the announcement so that it
+    /// does not coincide with a turn announcement.
     fn plan_pois(&self) -> Vec<(f64, f64, u32)> {
         let r = self.rule;
         let scale = if self.route.len_m > 0.0 { self.len() / self.route.len_m } else { 1.0 };
@@ -480,13 +480,13 @@ impl Nav {
         out
     }
 
-    /// Planzeit bis Meter `m`.
+    /// Planned time up to meter `m`.
     fn time_at(&self, m: f64) -> f64 {
         let i = self.plan.partition_point(|p| p.0 <= m).clamp(1, self.plan.len() - 1);
         let (a, b) = (self.plan[i - 1], self.plan[i]);
         if b.0 > a.0 { a.1 + (b.1 - a.1) * ((m - a.0) / (b.0 - a.0)).clamp(0.0, 1.0) } else { b.1 }
     }
-    /// Geplantes Tempo in m/s rund um `m`, gemittelt, damit Treppen nicht alles bremsen.
+    /// Planned speed in m/s around `m`, averaged, so stairs do not slow everything down.
     fn speed_at(&self, m: f64) -> f64 {
         let (a, b) = ((m - 50.0).max(0.0), (m + 50.0).min(self.len()));
         let t = self.time_at(b) - self.time_at(a);
@@ -501,7 +501,7 @@ impl Nav {
         let f = if len > 0.0 { ((m - self.cum[i - 1]) / len).clamp(0.0, 1.0) } else { 0.0 };
         [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]
     }
-    /// Richtung der Route über die nächsten 12 m, am Ende über die letzten.
+    /// Direction of the route over the next 12 m, at the end over the last ones.
     fn bearing_at(&self, m: f64) -> f64 {
         let a = m.min(self.len() - 3.0).max(0.0);
         bearing(self.point_at(a), self.point_at(a + 12.0))
@@ -530,12 +530,12 @@ impl Nav {
 }
 
 const DEG: f64 = 111_195.0;
-/// Meter, ebene Näherung; Linienpunkte und Fixe liegen nah beieinander.
+/// Meters, flat approximation; line points and fixes lie close together.
 fn dist(a: LatLon, b: LatLon) -> f64 {
     let k = ((a[0] + b[0]) / 2.0).to_radians().cos();
     ((a[1] - b[1]) * k * DEG).hypot((a[0] - b[0]) * DEG)
 }
-/// Grad ab Nord im Uhrzeigersinn, 0..360.
+/// Degrees from north clockwise, 0..360.
 fn bearing(a: LatLon, b: LatLon) -> f64 {
     let k = a[0].to_radians().cos();
     ((b[1] - a[1]) * k).atan2(b[0] - a[0]).to_degrees().rem_euclid(360.0)

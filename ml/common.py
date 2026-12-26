@@ -1,4 +1,4 @@
-"""Gemeinsames für Training und Prüfung. Zwischenstände liegen außerhalb des Repos."""
+"""Shared by training and checking. Intermediate files live outside the repo."""
 import glob, os, re
 import numpy as np
 
@@ -11,7 +11,7 @@ X = re.findall(r'"(\w+)"', _src[_src.index("X_NAMES"):_src.index("pub const X:")
 
 
 def load(*files):
-    """Ausgabe von `packer/src/bin/features.rs`: Nummer, Modelleingang, Merkmale 0..1, Bodenhöhe."""
+    """Output of `packer/src/bin/features.rs`: number, model input, features 0..1, ground height."""
     a = np.concatenate([np.fromfile(f, "<f4").reshape(-1, len(X) + len(FEAT) + 2) for f in files])
     n, first = np.unique(a[:, 0], return_index=True)
     a = a[first]
@@ -19,7 +19,7 @@ def load(*files):
 
 
 def son():
-    """ScenicOrNot: Merkmale und Stimmen in gleicher Reihenfolge."""
+    """ScenicOrNot: features and votes in the same order."""
     n, x, f, _ = load(*glob.glob(f"{WORK}/son-*.f32"))
     rows = {int(r[0]): r for r in (l.split("\t") for l in open(f"{DATA}/son/votes.tsv").read().splitlines()[1:])}
     r = [rows[i] for i in n]
@@ -27,7 +27,7 @@ def son():
     return n, x, f, np.array([[float(q[1]), float(q[2])] for q in r]), votes
 
 
-# Vorab festgelegt, nicht angepasst: was man an einem Weg allgemein schön findet.
+# Fixed in advance, not tuned: what people generally find beautiful about a way.
 RULE = dict(sea=0.35, water=0.25, green=0.2, forest=0.1, historic=0.3, view=0.2, quiet=0.25, ugly=-0.35)
 RULE_BASE = 0.1
 

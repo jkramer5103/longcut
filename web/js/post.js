@@ -1,11 +1,11 @@
-// Der Wegweiser in 3D. Die Bretter schwingen um den Pfosten; bedient wird über die
-// Radio-Felder darunter, die genau über den ruhenden Brettern liegen.
+// The fingerpost in 3D. The boards swing around the post; you operate it through the
+// radio inputs underneath, which lie exactly over the boards at rest.
 import * as THREE from '../vendor/three.module.js';
 import { token } from './map.js';
 
 const L = 4.4, H = 1.06, TIP = H * 0.28, IN = 0.12;
 const REST = [-0.2, 0.13, -0.07];
-const STOP = 1.15; // weiter schwingt kein Brett, sonst verlässt es das Bild
+const STOP = 1.15; // no board swings farther, else it leaves the picture
 const HEIGHT = [1.3, 0.04, -1.22];
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -43,7 +43,7 @@ function paint(ctx, face, mirrored) {
   const tw = ctx.measureText(face.time).width;
   ctx.fillText(face.time, W - 104, 138);
   ctx.textAlign = 'left';
-  // Lange Titel werden schmaler, statt die Zeit zu berühren.
+  // Long titles get narrower instead of touching the time.
   font(700, 72);
   ctx.fillText(face.title, x + 70, 106, W - 104 - tw - 32 - (x + 70));
   font(500, 54);
@@ -104,7 +104,7 @@ export function createPost(root) {
       group.add(mesh);
       return { ctx: c.getContext('2d'), tex, mirrored };
     });
-    // Die Deckflächen des Körpers liegen hinter den bemalten Flächen.
+    // The end faces of the body lie behind the painted faces.
     group.add(new THREE.Mesh(body, [side, side]));
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, H * 0.55, 24), wood);
     group.add(collar);
@@ -180,7 +180,7 @@ export function createPost(root) {
     render();
   }
 
-  // Anstupsen, ziehen, loslassen: das Brett schwingt zurück und rastet in seiner Richtung ein.
+  // Nudge, drag, let go: the board swings back and settles in its direction.
   labels.forEach((label, i) => {
     const p = plates[i];
     let start = null;

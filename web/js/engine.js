@@ -1,4 +1,4 @@
-// Dünne Hülle um den nach wasm32 übersetzten Kern (ABI wie in wasm/src/lib.rs).
+// Thin shell around the core compiled to wasm32 (ABI as in wasm/src/lib.rs).
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
@@ -17,7 +17,7 @@ export async function createEngine(wasmBytes) {
       slots.forEach(([p, n]) => w.free(p, n));
       if (rc !== 0) throw new Error(`region ${id} rejected, data and core do not match`);
     },
-    // Wirft mit dem Fehlercode des Kerns (`no_route`, `outside_region`, …) als Meldung.
+    // Throws with the core's error code (`no_route`, `outside_region`, …) as the message.
     call(m, p = {}) {
       const [ptr, len] = put(enc.encode(JSON.stringify({ m, p })));
       const packed = w.call(ptr, len);

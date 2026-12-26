@@ -11,7 +11,7 @@ export CARGO_TARGET_DIR=$build/target-site RAYON_NUM_THREADS=6
 id=${1:-new-york}
 
 case $id in
-  new-york) # Manhattan bis zum Met samt Ufer von Brooklyn
+  new-york) # Manhattan up to the Met including the Brooklyn waterfront
     data=$HOME/build/umweg/world/new-york; bbox=40.695,-74.022,40.790,-73.945
     pbf=$data/osm/new-york.osm.pbf; map=$(ls "$data"/maps/map-*.pmtiles | tail -1) ;;
   denia)
@@ -26,18 +26,18 @@ IFS=, read -r s w n e <<<"$bbox"
 work=$build/site-work/$id
 out=$root/web/data/new-york
 mkdir -p "$work/osm" "$out" "$root/web/wasm"
-# Kleiner Ausschnitt heißt kleiner Graph: die Rohdaten vorher zuschneiden, Raster nur verlinken.
+# A small extract means a small graph: crop the raw data first, only link the rasters.
 for d in dem wc chm; do [ -d "$data/$d" ] && ln -sfn "$data/$d" "$work/$d"; done
-# Die Küste braucht der Packer über den Ausschnitt hinaus.
+# The packer needs the coast beyond the extract.
 [ -f "$data/osm/coast.osm.pbf" ] && ln -sfn "$data/osm/coast.osm.pbf" "$work/osm/coast.osm.pbf"
 "$osmium" extract --overwrite --output-header="osmosis_replication_timestamp!" -b "$w,$s,$e,$n" -o "$work/osm/$id.osm.pbf" "$pbf"
-# Der Packer liest die Dateinamen aus regions.json.
+# The packer reads the file names from regions.json.
 for name in $(python3 -I -c 'import json,sys; print(*json.load(open(sys.argv[1]))[sys.argv[2]]["osm"])' "$root/packer/regions.json" "$id"); do
   [ "$name" = "$id" ] || ln -sfn "$id.osm.pbf" "$work/osm/$name.osm.pbf"
 done
 
 cd "$root"
-# Erst bauen, dann die Programme direkt starten: der Wrapper hängt -j8 hinten an alle Argumente.
+# Build first, then start the programs directly: the wrapper appends -j8 to all arguments.
 nice "$cargo" build --release -q -p longcut-packer
 RUSTFLAGS="--remap-path-prefix=$HOME=~" nice "$cargo" build --release -q --target wasm32-unknown-unknown -p longcut-wasm
 nice "$CARGO_TARGET_DIR/release/longcut-packer" graph --region "$id" --data "$work" --out "$work/region"
