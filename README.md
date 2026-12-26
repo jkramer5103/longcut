@@ -26,15 +26,6 @@ Longcut is an Android navigation app that finds the prettiest way instead of the
 > [!IMPORTANT]
 > There is no app release yet. The first signed version will be v1.1.0. Until then you can [build it yourself](#build) or use the website. The [region downloads](#regions) are already there.
 
-<details>
-<summary>Kurz auf Deutsch</summary>
-
-<br>
-
-Longcut ist eine Android-App, die statt des schnellsten den schönsten Weg sucht, zu Fuß, mit Rad, E-Scooter oder Auto. Mit geladener Region funktioniert alles offline. Ohne Konto, ohne eigenen Server. Die [Website](https://norobb.github.io/longcut/) gibt es auch auf Deutsch, der Rechenkern läuft dort im Browser. Eine App-Fassung ist noch nicht veröffentlicht.
-
-</details>
-
 ## Showcase
 
 Recorded from the website in [`web/`](web/). Real router, real map data.
@@ -998,6 +989,8 @@ Region packages are built by [`packer/`](packer/), see [`docs/CATALOG.md`](docs/
 | [`brand/`](brand/) | Mark, icon, font |
 | [`tools/`](tools/) | Build and test scripts |
 | [`docs/`](docs/) | [Architecture](docs/ARCHITECTURE.md), [design language](docs/DESIGN-LANGUAGE.md), [engineering journal](docs/ENGINEERING_JOURNAL.md), [risks](docs/RISKS.md) |
+
+How to contribute: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Data and licences
 

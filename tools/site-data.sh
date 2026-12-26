@@ -1,6 +1,6 @@
 #!/bin/bash
-# Erzeugt web/data/new-york/ und web/wasm/ aus Paketdaten. Nach jeder Änderung am Format einfach neu starten.
-#   tools/site-data.sh [new-york|denia]     denia zum Vergleich mit den Prüforten in Spanien
+# Generates web/data/new-york/ and web/wasm/ from package data. Just run it again after every format change.
+#   tools/site-data.sh [new-york|denia]     denia for comparison with the test places in Spain
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 build=$HOME/build/umweg-app

@@ -104,7 +104,7 @@ pub mod flag {
     pub const MOTORWAY_LINK: u32 = 1 << 17;
     /// `Edge::speed` ist eine Landesvorgabe, kein eingetragenes Limit.
     pub const SPEED_ASSUMED: u32 = 1 << 18;
-    /// 2027-03-01 00:00 MEZ: neue StVO-Regeln für Elektrokleinstfahrzeuge (docs/research/regeln.md).
+    /// 2027-03-01 00:00 MEZ: neue StVO-Regeln für Elektrokleinstfahrzeuge (docs/research/rules.md).
     pub const SCOOTER_CUTOFF: i64 = 1_803_855_600;
 }
 

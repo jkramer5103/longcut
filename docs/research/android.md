@@ -1,45 +1,45 @@
-# Android-Stack für Umweg
+# Android stack for Umweg
 
-Abrufdatum aller Quellen: **2026-12-25**. „Quelltext“ = im Sources-Jar/AOSP selbst gelesen, „Build“ = mit einem Wegwerf-Projekt real gebaut, „nicht belegt“ = keine Quelle gefunden.
+All sources accessed on **2026-12-25**. “Source” = read myself in the sources jar/AOSP, “Build” = actually built with a throwaway project, “not verified” = no source found.
 
-Kurz-URLs: `GM` = https://dl.google.com/dl/android/maven2 · `DAC` = https://developer.android.com · `AOSP-Conn` = https://android.googlesource.com/platform/packages/modules/Connectivity/+/refs/heads/android17-release · `AOSP-Base` = https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release
+Short URLs: `GM` = https://dl.google.com/dl/android/maven2 · `DAC` = https://developer.android.com · `AOSP-Conn` = https://android.googlesource.com/platform/packages/modules/Connectivity/+/refs/heads/android17-release · `AOSP-Base` = https://android.googlesource.com/platform/frameworks/base/+/refs/heads/android17-release
 
-## 1. Versionen und Toolchain
+## 1. Versions and toolchain
 
-### 1.1 Gebaute, funktionierende Kombination
+### 1.1 Built, working combination
 
-Build (`:app:assembleRelease` mit R8, compileSdk 37, targetSdk 37, minSdk 31, signiertes APK 2,0 MB): **Gradle 9.5.0 + AGP 9.3.3 + Kotlin 2.4.20 + JDK 17**, `compose-bom:2026.09.00` plus **explizit `material3:1.5.0`**, übrige Bibliotheken wie in der Tabelle (außer Benchmark, das nicht im Probe-Projekt war). Mit JDK 21 lief `compileDebugKotlin`.
+Build (`:app:assembleRelease` with R8, compileSdk 37, targetSdk 37, minSdk 31, signed APK 2.0 MB): **Gradle 9.5.0 + AGP 9.3.3 + Kotlin 2.4.20 + JDK 17**, `compose-bom:2026.09.00` plus **explicitly `material3:1.5.0`**, other libraries as in the table (except Benchmark, which was not in the trial project). With JDK 21, `compileDebugKotlin` ran.
 
-**Stolperstein:** Das neueste BOM 2026.12.00 (Compose 1.13.1) und auch 2026.11.01 (1.13.0) **bauen mit der lokal installierten Plattform `android-37.0` nicht**. Die AARs `ui`, `foundation`, `foundation-layout` und `animation` tragen `minCompileSdk=37, minCompileMinorSdk=1`, `checkAarMetadata` bricht ab (Build; `aar-metadata.properties` in den AARs, GM). Zwei Wege:
+**Stumbling block:** the newest BOM 2026.12.00 (Compose 1.13.1) and also 2026.11.01 (1.13.0) **do not build with the locally installed platform `android-37.0`**. The AARs `ui`, `foundation`, `foundation-layout` and `animation` carry `minCompileSdk=37, minCompileMinorSdk=1`, `checkAarMetadata` aborts (Build; `aar-metadata.properties` in the AARs, GM). Two ways:
 
-| Weg | Aufwand | Stand |
+| Way | Effort | Status |
 |---|---|---|
-| A: BOM 2026.09.00 (Compose 1.12.1) + `material3:1.5.0` | keiner; material3 1.5.0 verlangt laut POM nur Compose 1.12.0 | gebaut |
-| B: `sdkmanager "platforms;android-37.1"` (67,5 MB, stabiler Kanal), dann BOM 2026.12.00 | Download, `compileSdk { version = release(37) { minorApiLevel = 1 } }` (DAC/build); AGP mindestens 9.3.1, also reicht das vorhandene 9.3.3 mit Gradle 9.5.0 | nicht gebaut (Downloadgrenze) |
+| A: BOM 2026.09.00 (Compose 1.12.1) + `material3:1.5.0` | none; according to the POM material3 1.5.0 only requires Compose 1.12.0 | built |
+| B: `sdkmanager "platforms;android-37.1"` (67.5 MB, stable channel), then BOM 2026.12.00 | download, `compileSdk { version = release(37) { minorApiLevel = 1 } }` (DAC/build); AGP at least 9.3.1, so the existing 9.3.3 with Gradle 9.5.0 is enough | not built (download limit) |
 
-Quellen: GM/androidx/compose/material3/material3-android/1.5.0/material3-android-1.5.0.pom · https://dl.google.com/android/repository/repository2-3.xml (dort auch 37.2 stabil; 37.2 verlangt AGP 9.4.0 und damit Gradle 9.6.0) · Mindest-AGP je API-Level: DAC/build/releases/about-agp
+Sources: GM/androidx/compose/material3/material3-android/1.5.0/material3-android-1.5.0.pom · https://dl.google.com/android/repository/repository2-3.xml (37.2 is stable there too; 37.2 requires AGP 9.4.0 and thus Gradle 9.6.0) · minimum AGP per API level: DAC/build/releases/about-agp
 
 ### 1.2 AGP / Gradle / Kotlin
 
-| AGP | Mindest-Gradle | Bemerkung |
+| AGP | Minimum Gradle | Note |
 |---|---|---|
-| 9.3.x (neueste 9.3.3) | 9.5.0 | passt zum lokalen Gradle; max. API laut Release Notes 37, laut AGP-Tabelle ab 9.3.1 auch 37.1; JDK 17 |
-| 9.4.x, 9.5.x (neueste stabile 9.5.3) | 9.6.0 | bräuchte neues Gradle (aktuell 9.9.4) |
+| 9.3.x (latest 9.3.3) | 9.5.0 | matches the local Gradle; max. API 37 according to the release notes, according to the AGP table also 37.1 from 9.3.1; JDK 17 |
+| 9.4.x, 9.5.x (latest stable 9.5.3) | 9.6.0 | would need a newer Gradle (currently 9.9.4) |
 
-- Kotlin-Gradle-Plugin 2.4.20/2.4.21: voll unterstützt Gradle 7.6.3–9.7.0, AGP 8.5.2–9.3.1. AGP 9.3.3 liegt knapp darüber, baut aber (Build). KGP 2.5.0: Gradle 8.14–9.8.1, AGP 8.8.2–9.4.1. https://kotlinlang.org/docs/gradle-configure-project.html
-- Kotlin stabil: 2.5.0, daneben 2.4.21. https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml
-- AGP-Tabelle: DAC/build/releases/about-agp · DAC/build/releases/agp-9-3-0-release-notes · Gradle: https://services.gradle.org/versions/current
-- **AGP 9 hat Kotlin eingebaut:** `org.jetbrains.kotlin.android` weglassen. AGP 9.0–9.5 bringt KGP 2.2.10 mit; die gewünschte Version im Root per `buildscript { dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20") } }` setzen. `org.jetbrains.kotlin.plugin.compose` und `.serialization` weiter normal anwenden. kapt ist unverträglich, also KSP. DAC/build/migrate-to-built-in-kotlin + Build
-- ARM-Server: `-Pandroid.aapt2FromMavenOverride=$HOME/opt/android-sdk/build-tools/37.0.0/aapt2` (so auch in `~/opt/outify-build.sh`). Build
+- Kotlin Gradle plugin 2.4.20/2.4.21: fully supports Gradle 7.6.3–9.7.0, AGP 8.5.2–9.3.1. AGP 9.3.3 is slightly above that but builds (Build). KGP 2.5.0: Gradle 8.14–9.8.1, AGP 8.8.2–9.4.1. https://kotlinlang.org/docs/gradle-configure-project.html
+- Kotlin stable: 2.5.0, alongside 2.4.21. https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml
+- AGP table: DAC/build/releases/about-agp · DAC/build/releases/agp-9-3-0-release-notes · Gradle: https://services.gradle.org/versions/current
+- **AGP 9 has Kotlin built in:** omit `org.jetbrains.kotlin.android`. AGP 9.0–9.5 ships KGP 2.2.10; set the desired version in the root via `buildscript { dependencies { classpath("org.jetbrains.kotlin:kotlin-gradle-plugin:2.4.20") } }`. Keep applying `org.jetbrains.kotlin.plugin.compose` and `.serialization` as usual. kapt is incompatible, so KSP. DAC/build/migrate-to-built-in-kotlin + Build
+- ARM server: `-Pandroid.aapt2FromMavenOverride=$HOME/opt/android-sdk/build-tools/37.0.0/aapt2` (also so in `~/opt/outify-build.sh`). Build
 
-### 1.3 Bibliotheken
+### 1.3 Libraries
 
-Quelle je Zeile: `GM/<gruppe>/<artefakt>/maven-metadata.xml`; minCompileSdk aus dem AAR.
+Source per row: `GM/<group>/<artifact>/maven-metadata.xml`; minCompileSdk from the AAR.
 
-| Artefakt | Stabil | Neuere Vorabversion | minCompileSdk |
+| Artifact | Stable | Newer pre-release | minCompileSdk |
 |---|---|---|---|
-| androidx.compose:compose-bom | 2026.12.00 (→ Weg A: 2026.09.00) | – | – |
-| compose ui/foundation/animation | 1.13.1 (Weg A: 1.12.1) | 1.14.0-alpha03 | 37.1 (1.12.1: 37.0) |
+| androidx.compose:compose-bom | 2026.12.00 (→ way A: 2026.09.00) | – | – |
+| compose ui/foundation/animation | 1.13.1 (way A: 1.12.1) | 1.14.0-alpha03 | 37.1 (1.12.1: 37.0) |
 | compose.material3:material3 | **1.5.0** (18.11.2026) | 1.6.0-alpha03 | 37.0 |
 | material3-adaptive-navigation-suite | 1.5.0 | 1.6.0-alpha03 | – |
 | material3.adaptive:adaptive, adaptive-navigation3 | 1.3.0 | 1.4.0-alpha03 | 37.0 |
@@ -47,7 +47,7 @@ Quelle je Zeile: `GM/<gruppe>/<artefakt>/maven-metadata.xml`; minCompileSdk aus 
 | navigation3-runtime / -ui | **1.2.2** | 1.3.0-alpha07 | 36 |
 | navigation-compose (Nav2) | 2.10.2 | – | 37.0 |
 | navigationevent | 1.2.0 | – | – |
-| lifecycle-* (inkl. lifecycle-service, lifecycle-viewmodel-navigation3) | 2.11.1 | 2.12.0-rc01 | 37.0 |
+| lifecycle-* (incl. lifecycle-service, lifecycle-viewmodel-navigation3) | 2.11.1 | 2.12.0-rc01 | 37.0 |
 | datastore-preferences | 1.3.0 | 1.4.0-alpha01 | 34 |
 | room (`androidx.room`) | 2.8.5 | – | – |
 | room3 (`androidx.room3`) | 3.0.3 | 3.1.0-rc01 | 34 |
@@ -56,16 +56,16 @@ Quelle je Zeile: `GM/<gruppe>/<artefakt>/maven-metadata.xml`; minCompileSdk aus 
 | core, core-ktx | 1.20.0 (16.12.2026) | – | 37.0 |
 | core-splashscreen | 1.2.0 | – | – |
 | graphics-shapes | 1.1.0 | – | 34 |
-| benchmark-macro-junit4, baselineprofile-Plugin | 1.5.0 | 1.6.0-alpha04 | 34 |
+| benchmark-macro-junit4, baselineprofile plugin | 1.5.0 | 1.6.0-alpha04 | 34 |
 | profileinstaller | 1.4.1 | – | – |
-| material-icons-core/-extended | 1.7.8, seit 02/2025 unverändert | – | – |
+| material-icons-core/-extended | 1.7.8, unchanged since 02/2025 | – | – |
 | kotlinx-coroutines-android / kotlinx-serialization-json | 1.11.0 / 1.13.0 | 1.12.0-rc01 / – | – |
 | KSP | 2.3.16 | – | – |
 
-Höchster `minSdk` dieser Artefakte ist 24.
+The highest `minSdk` of these artifacts is 24.
 
-- **Room 3** ist ein eigenes Paket: KMP, Coroutinen-only, nur Kotlin-Codegen, **KSP Pflicht**, kein SupportSQLite (außer über den Übergangs-Wrapper `room3-sqlite-wrapper`). Dazu FTS5 per `@Fts5`. DAC/jetpack/androidx/releases/room3
-- **Navigation 3** ist stabil und reicht hier (Build):
+- **Room 3** is a separate package: KMP, coroutines only, Kotlin codegen only, **KSP mandatory**, no SupportSQLite (except via the transitional wrapper `room3-sqlite-wrapper`). FTS5 via `@Fts5` in addition. DAC/jetpack/androidx/releases/room3
+- **Navigation 3** is stable and sufficient here (Build):
 
 ```kotlin
 @Serializable data object Home : NavKey
@@ -76,62 +76,62 @@ NavDisplay(
     entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator(), rememberViewModelStoreNavEntryDecorator()),
     entryProvider = entryProvider { entry<Home> { /* bs.add(Tour(1)) */ }; entry<Tour> { key -> /* key.id */ } },
 )
-// weitere Parameter: sceneStrategies, sceneDecoratorStrategies, sharedTransitionScope, sizeTransform,
+// further parameters: sceneStrategies, sceneDecoratorStrategies, sharedTransitionScope, sizeTransform,
 // transitionSpec, popTransitionSpec, predictivePopTransitionSpec
 ```
 
-Zweispaltig auf großen Displays: `rememberListDetailSceneStrategy()` aus adaptive-navigation3 (`@ExperimentalMaterial3AdaptiveApi`) in `sceneStrategies`; Einträge mit `metadata = ListDetailSceneStrategy.listPane()/detailPane()` (Quelltext).
+Two columns on large displays: `rememberListDetailSceneStrategy()` from adaptive-navigation3 (`@ExperimentalMaterial3AdaptiveApi`) in `sceneStrategies`; entries with `metadata = ListDetailSceneStrategy.listPane()/detailPane()` (Source).
 
 ## 2. Material 3 Expressive in material3 1.5.0
 
-Quelle: GM/androidx/compose/material3/material3-android/1.5.0/material3-android-1.5.0-sources.jar (Quelltext), Release Notes: DAC/jetpack/androidx/releases/compose-material3
+Source: GM/androidx/compose/material3/material3-android/1.5.0/material3-android-1.5.0-sources.jar (Source), release notes: DAC/jetpack/androidx/releases/compose-material3
 
 ### 2.1 Status
 
 | API | Status in 1.5.0 |
 |---|---|
-| MaterialExpressiveTheme, MotionScheme.standard/expressive, expressiveLightColorScheme | stabil |
-| Typography `*Emphasized`, Shapes `largeIncreased/extraLargeIncreased/extraExtraLarge` | stabil |
-| ButtonGroup, Connected ButtonGroup (Shapes in ButtonGroupDefaults) | stabil |
-| ToggleButton, Elevated-/FilledTonal-/OutlinedToggleButton | stabil |
-| SplitButtonLayout + SplitButtonDefaults | stabil |
-| Button/IconButton mit `shapes` (Morph beim Drücken), Größen XS–XL | stabil |
-| Horizontal-/VerticalFloatingToolbar (mit und ohne FAB) | stabil |
-| FloatingActionButtonMenu, ToggleFloatingActionButton, Medium-/Small-/LargeExtended-FAB | stabil |
-| Linear-/CircularWavyProgressIndicator | stabil |
-| WideNavigationRail, ModalWideNavigationRail, ShortNavigationBar | stabil |
-| ListItem (interaktiv), SegmentedListItem | stabil |
-| Slider/VerticalSlider/RangeSlider mit State, CenteredTrack | stabil |
-| SearchBar mit SearchBarState, ExpandedFullScreen*/ExpandedDocked* | stabil |
-| DropdownMenuPopup/-Group, Selectable-/CheckableDropdownMenuItem | stabil |
-| TopAppBar mit subtitle, Medium-/LargeFlexibleTopAppBar, FlexibleBottomAppBar | stabil |
-| PullToRefreshBox | stabil |
+| MaterialExpressiveTheme, MotionScheme.standard/expressive, expressiveLightColorScheme | stable |
+| Typography `*Emphasized`, Shapes `largeIncreased/extraLargeIncreased/extraExtraLarge` | stable |
+| ButtonGroup, Connected ButtonGroup (shapes in ButtonGroupDefaults) | stable |
+| ToggleButton, Elevated-/FilledTonal-/OutlinedToggleButton | stable |
+| SplitButtonLayout + SplitButtonDefaults | stable |
+| Button/IconButton with `shapes` (morph on press), sizes XS–XL | stable |
+| Horizontal-/VerticalFloatingToolbar (with and without FAB) | stable |
+| FloatingActionButtonMenu, ToggleFloatingActionButton, Medium-/Small-/LargeExtended-FAB | stable |
+| Linear-/CircularWavyProgressIndicator | stable |
+| WideNavigationRail, ModalWideNavigationRail, ShortNavigationBar | stable |
+| ListItem (interactive), SegmentedListItem | stable |
+| Slider/VerticalSlider/RangeSlider with State, CenteredTrack | stable |
+| SearchBar with SearchBarState, ExpandedFullScreen*/ExpandedDocked* | stable |
+| DropdownMenuPopup/-Group, Selectable-/CheckableDropdownMenuItem | stable |
+| TopAppBar with subtitle, Medium-/LargeFlexibleTopAppBar, FlexibleBottomAppBar | stable |
+| PullToRefreshBox | stable |
 | **LoadingIndicator, ContainedLoadingIndicator, LoadingIndicatorDefaults, PullToRefreshDefaults.LoadingIndicator** | `@ExperimentalMaterial3ExpressiveApi` |
 | **MaterialShapes, `RoundedPolygon.toShape/toPath`, `Morph.toPath`** | `@ExperimentalMaterial3ExpressiveApi` |
 | **BottomSheet, ModalBottomSheet, BottomSheetScaffold, SheetState, rememberBottomSheetState** | `@ExperimentalMaterial3Api` |
 | **AppBarWithSearch, Tooltips, Carousel-Parallax, ComposeMaterial3Flags** | `@ExperimentalMaterial3Api` |
 
-Es braucht also nur zwei Opt-ins, projektweit: `kotlin { compilerOptions { optIn.addAll("androidx.compose.material3.ExperimentalMaterial3Api", "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi") } }`.
+So only two opt-ins are needed, project-wide: `kotlin { compilerOptions { optIn.addAll("androidx.compose.material3.ExperimentalMaterial3Api", "androidx.compose.material3.ExperimentalMaterial3ExpressiveApi") } }`.
 
-### 2.2 Fallen (alle am Quelltext geprüft)
+### 2.2 Traps (all checked in the source)
 
-1. **`Typography()` liefert in 1.5.0 keine echten Emphasized-Stile.** Der parameterlose Aufruf landet im 15-Parameter-Konstruktor, der `displayLargeEmphasized = displayLarge` usw. setzt (Bytecode des Probe-Builds bestätigt das). Das gilt auch für den Standardwert in `MaterialExpressiveTheme`. Abhilfe: **`Typography(fontFamily = FontFamily.Default)`** (oder eigene Schrift). Dieser Konstruktor füllt die Emphasized-Stile aus den Tokens. Google ändert das Verhalten erst in 1.6.0-alpha03.
-2. **`MaterialExpressiveTheme` ohne `colorScheme` ist immer hell** (`expressiveLightColorScheme()`). Eine expressive Dunkelvariante gibt es nicht: `darkColorScheme()` oder `dynamicDarkColorScheme(context)` übergeben.
-3. **Slider: `onValueChange` muss den State selbst setzen:** `Slider(state = s, onValueChange = { s.value = it })`. `onValueChange` ist in der öffentlichen Fassung Pflicht (die mit `null`-Standard ist nur noch `HIDDEN` für Binärkompatibilität); die Komponente schreibt den Wert nicht selbst. Das Beispiel in den Release Notes („optional side effects“) ist irreführend.
-4. **Namen in den Release Notes stimmen teils nicht.** Im Jar heißen sie `SplitButtonLayout` (kein `SplitButton`), `LinearWavyProgressIndicator`, `CircularWavyProgressIndicator`.
-5. **ButtonGroup ist ein DSL, kein Row-Slot:** `clickableItem`, `toggleableItem`, `customItem`. `overflowIndicator` ist Pflicht. In `customItem` braucht `Modifier.animateWidth(interactionSource)` dieselbe `MutableInteractionSource` wie der Button.
-6. **Connected ButtonGroup ist keine eigene Komponente**, sondern `Row(Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween))` mit `ToggleButton` und `connectedLeading/Middle/TrailingButtonShapes()`.
-7. **Sheets:** `rememberModalBottomSheetState` ist deprecated, stattdessen `rememberBottomSheetState(initialValue, enabledValues)`. `PartiallyExpanded` wird nicht mehr automatisch entfernt; wer es nicht will, lässt es in `enabledValues` weg.
-8. **ListItem:** Die Fassung mit `headlineContent` ist deprecated; der Titel ist jetzt das letzte Lambda.
-9. `ButtonGroupMenuState` übersteht in 1.5.0 keine Konfigurationsänderung (behoben in 1.6.0-alpha02).
+1. **`Typography()` does not deliver real Emphasized styles in 1.5.0.** The parameterless call ends up in the 15-parameter constructor, which sets `displayLargeEmphasized = displayLarge` and so on (the bytecode of the trial build confirms this). This also applies to the default value in `MaterialExpressiveTheme`. Remedy: **`Typography(fontFamily = FontFamily.Default)`** (or an own font). This constructor fills the Emphasized styles from the tokens. Google only changes the behaviour in 1.6.0-alpha03.
+2. **`MaterialExpressiveTheme` without `colorScheme` is always light** (`expressiveLightColorScheme()`). There is no expressive dark variant: pass `darkColorScheme()` or `dynamicDarkColorScheme(context)`.
+3. **Slider: `onValueChange` must set the state itself:** `Slider(state = s, onValueChange = { s.value = it })`. `onValueChange` is mandatory in the public version (the one with a `null` default is only `HIDDEN` for binary compatibility); the component does not write the value itself. The example in the release notes (“optional side effects”) is misleading.
+4. **Names in the release notes are partly wrong.** In the jar they are called `SplitButtonLayout` (no `SplitButton`), `LinearWavyProgressIndicator`, `CircularWavyProgressIndicator`.
+5. **ButtonGroup is a DSL, not a Row slot:** `clickableItem`, `toggleableItem`, `customItem`. `overflowIndicator` is mandatory. In `customItem`, `Modifier.animateWidth(interactionSource)` needs the same `MutableInteractionSource` as the button.
+6. **Connected ButtonGroup is not a component of its own**, but `Row(Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween))` with `ToggleButton` and `connectedLeading/Middle/TrailingButtonShapes()`.
+7. **Sheets:** `rememberModalBottomSheetState` is deprecated, use `rememberBottomSheetState(initialValue, enabledValues)` instead. `PartiallyExpanded` is no longer removed automatically; whoever does not want it leaves it out of `enabledValues`.
+8. **ListItem:** the version with `headlineContent` is deprecated; the title is now the last lambda.
+9. `ButtonGroupMenuState` does not survive a configuration change in 1.5.0 (fixed in 1.6.0-alpha02).
 
-### 2.3 Geprüftes Muster (Build)
+### 2.3 Verified pattern (Build)
 
 ```kotlin
 MaterialExpressiveTheme(
     colorScheme = if (dark) darkColorScheme() else expressiveLightColorScheme(),
     motionScheme = MotionScheme.expressive(),
-    typography = Typography(fontFamily = FontFamily.Default),   // siehe Falle 1
+    typography = Typography(fontFamily = FontFamily.Default),   // see trap 1
 ) { … }
 
 Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
@@ -148,7 +148,7 @@ ButtonGroup(overflowIndicator = { ButtonGroupDefaults.OverflowIndicator(it) }) {
     toggleableItem(checked = true, label = "B", onCheckedChange = {})
 }
 SplitButtonLayout(
-    leadingButton = { SplitButtonDefaults.LeadingButton(onClick = {}) { Text("Los") } },
+    leadingButton = { SplitButtonDefaults.LeadingButton(onClick = {}) { Text("Go") } },
     trailingButton = { SplitButtonDefaults.TrailingButton(checked = open, onCheckedChange = { open = it }) { Icon(…) } })
 HorizontalFloatingToolbar(expanded = true, colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
     floatingActionButton = { FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = {}) { Icon(…) } }) { … }
@@ -156,46 +156,46 @@ FloatingActionButtonMenu(expanded = open,
     button = { ToggleFloatingActionButton(checked = open, onCheckedChange = { open = it }) { /* checkedProgress: Float */ } }) {
     FloatingActionButtonMenuItem(onClick = {}, text = { Text("…") }, icon = { … }) }
 Column(verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-    SegmentedListItem(onClick = {}, shapes = ListItemDefaults.segmentedShapes(index = 0, count = n)) { Text("Titel") } }
+    SegmentedListItem(onClick = {}, shapes = ListItemDefaults.segmentedShapes(index = 0, count = n)) { Text("Title") } }
 val s = rememberSliderState(.5f, trackRange = 0f..1f)
 Slider(state = s, onValueChange = { s.value = it }, track = { SliderDefaults.CenteredTrack(it) })
 val sb = rememberSearchBarState(); val tf = rememberTextFieldState()
 val input = @Composable { SearchBarDefaults.InputField(textFieldState = tf, searchBarState = sb, onSearch = {}) }
 SearchBar(state = sb, inputField = input)
-ExpandedFullScreenContainedSearchBar(state = sb, inputField = input) { /* Treffer */ }
+ExpandedFullScreenContainedSearchBar(state = sb, inputField = input) { /* results */ }
 BottomSheetScaffold(sheetContent = { … }, sheetPeekHeight = 128.dp,
     scaffoldState = rememberBottomSheetScaffoldState(rememberBottomSheetState(
         initialValue = SheetValue.PartiallyExpanded, enabledValues = setOf(SheetValue.PartiallyExpanded, SheetValue.Expanded)))) { pad -> }
 ContainedLoadingIndicator(progress = { .3f }, containerShape = MaterialShapes.Cookie9Sided.toShape())
 ```
 
-### 2.4 Signaturen
+### 2.4 Signatures
 
-Automatisch aus dem Sources-Jar gezogen. Kürzel: `@C` = `@Composable`; `@C ()` = `@Composable () -> Unit`; `modifier` = `modifier: Modifier = Modifier`; `interactionSource?` = `interactionSource: MutableInteractionSource? = null`; `(…Color = Unspecified)` = je Farbrolle ein optionaler Color-Parameter; `[EXPR]`/`[M3API]` = experimentell; `vals:` = Default-Konstanten. Standardwerte mit `…Tokens` sind intern und nur zur Orientierung. Weggelassen: deprecated/versteckte Überladungen, `*Colors`-/`*Elevation`-Klassen, reine Farb-Properties und gleich gebaute Varianten:
+Pulled automatically from the sources jar. Abbreviations: `@C` = `@Composable`; `@C ()` = `@Composable () -> Unit`; `modifier` = `modifier: Modifier = Modifier`; `interactionSource?` = `interactionSource: MutableInteractionSource? = null`; `(…Color = Unspecified)` = one optional Color parameter per colour role; `[EXPR]`/`[M3API]` = experimental; `vals:` = default constants. Default values with `…Tokens` are internal and only for orientation. Omitted: deprecated/hidden overloads, `*Colors`/`*Elevation` classes, pure colour properties and variants built the same way:
 
-- `ElevatedToggleButton`, `FilledTonalToggleButton`, `OutlinedToggleButton`: Parameter wie `ToggleButton`, Defaults aus `<Name>Defaults`.
-- `SplitButtonDefaults.Tonal|Outlined|Elevated` + `LeadingButton` / `TrailingButton(checked, …)`: Parameter wie `LeadingButton`/`TrailingButton`; ein TrailingButton mit `onClick` existiert nur gefüllt.
-- `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton` und `Filled|FilledTonal|Outlined` + `IconButton`/`IconToggleButton`: wie `Button`/`IconButton`; Outlined-IconButtons zusätzlich mit `border`.
+- `ElevatedToggleButton`, `FilledTonalToggleButton`, `OutlinedToggleButton`: parameters like `ToggleButton`, defaults from `<Name>Defaults`.
+- `SplitButtonDefaults.Tonal|Outlined|Elevated` + `LeadingButton` / `TrailingButton(checked, …)`: parameters like `LeadingButton`/`TrailingButton`; a TrailingButton with `onClick` exists only filled.
+- `ElevatedButton`, `FilledTonalButton`, `OutlinedButton`, `TextButton` and `Filled|FilledTonal|Outlined` + `IconButton`/`IconToggleButton`: like `Button`/`IconButton`; Outlined IconButtons additionally with `border`.
 - `IconButtonDefaults`: `shapes(shape?, pressedShape?)`, `toggleableShapes(shape?, pressedShape?, checkedShape?)`, `extraSmall|small|medium|large|extraLargeContainerSize(widthOption = IconButtonWidthOption.Uniform)`.
-- `Small|Medium|LargeExtendedFloatingActionButton`: wie `ExtendedFloatingActionButton`.
-- `Typography(...)`/`copy(...)`: 15 Stile plus 15 mit Suffix `Emphasized`, z. B. `titleLargeEmphasized`.
-- `Shapes(extraSmall, small, medium, large, extraLarge, largeIncreased, extraLargeIncreased, extraExtraLarge)`, alle `CornerBasedShape` mit Default aus `ShapeDefaults`.
+- `Small|Medium|LargeExtendedFloatingActionButton`: like `ExtendedFloatingActionButton`.
+- `Typography(...)`/`copy(...)`: 15 styles plus 15 with the suffix `Emphasized`, e.g. `titleLargeEmphasized`.
+- `Shapes(extraSmall, small, medium, large, extraLarge, largeIncreased, extraLargeIncreased, extraExtraLarge)`, all `CornerBasedShape` with defaults from `ShapeDefaults`.
 - Enums: `SheetValue { Hidden, Expanded, PartiallyExpanded }`, `SearchBarValue { Collapsed, Expanded }`, `WideNavigationRailValue { Collapsed, Expanded }`, `NavigationItemIconPosition.Top|Start`.
-- Expressive Federn (Dämpfung/Steifigkeit): spatial default 0.8/380, fast 0.6/800, slow 0.8/200; effects default 1.0/1600, fast 1.0/3800, slow 1.0/800.
+- Expressive springs (damping/stiffness): spatial default 0.8/380, fast 0.6/800, slow 0.8/200; effects default 1.0/1600, fast 1.0/3800, slow 1.0/800.
 
-#### MaterialShapes (experimentell)
+#### MaterialShapes (experimental)
 
 ```kotlin
 [EXPR] fun Morph.toPath(progress: Float, path: Path = Path(), startAngle: Int = 0): Path
 [EXPR] fun RoundedPolygon.toPath(startAngle: Int = 0): Path
 [EXPR] @C fun RoundedPolygon.toShape(startAngle: Int = 0): Shape
-// MaterialShapes.<Name>: RoundedPolygon – Morph(a, b) aus androidx.graphics.shapes
+// MaterialShapes.<Name>: RoundedPolygon – Morph(a, b) from androidx.graphics.shapes
 Circle Square Slanted Arch Fan Arrow SemiCircle Oval Pill Triangle Diamond ClamShell Pentagon Gem Sunny VerySunny
 Cookie4Sided Cookie6Sided Cookie7Sided Cookie9Sided Cookie12Sided Ghostish Clover4Leaf Clover8Leaf Burst SoftBurst
 Boom SoftBoom Flower Puffy PuffyDiamond PixelCircle PixelTriangle Bun Heart
 ```
 
-#### Theme und Motion
+#### Theme and motion
 
 ```kotlin
 @C fun MaterialTheme(colorScheme: ColorScheme = MaterialTheme.colorScheme, shapes: Shapes = MaterialTheme.shapes, typography: Typography = MaterialTheme.typography, content: @C ()): Unit
@@ -285,7 +285,7 @@ object SplitButtonDefaults
 class SplitButtonShapes(val shape: Shape, val pressedShape: Shape?, val checkedShape: Shape?)
 ```
 
-#### Buttons und IconButtons mit Shape-Morph
+#### Buttons and IconButtons with shape morph
 
 ```kotlin
 @C fun Button(onClick: () -> Unit, modifier, enabled: Boolean = true, shape: Shape = ButtonDefaults.shape, colors: ButtonColors = ButtonDefaults.buttonColors(), elevation: ButtonElevation? = ButtonDefaults.buttonElevation(), border: BorderStroke? = null, contentPadding: PaddingValues = ButtonDefaults.ContentPadding, interactionSource?, content: @C RowScope.() -> Unit)
@@ -372,7 +372,7 @@ value class FloatingToolbarExitDirection
         val End: FloatingToolbarExitDirection
 ```
 
-#### FAB und FAB-Menü
+#### FAB and FAB menu
 
 ```kotlin
 @C fun FloatingActionButtonMenu(expanded: Boolean, button: @C (), modifier, horizontalAlignment: Alignment.Horizontal = Alignment.End, content: @C FloatingActionButtonMenuScope.() -> Unit)
@@ -407,7 +407,7 @@ object FloatingActionButtonDefaults
 fun Modifier.animateFloatingActionButton(visible: Boolean, alignment: Alignment, targetScale: Float = FloatingActionButtonDefaults.ShowHideTargetScale, scaleAnimationSpec: AnimationSpec<Float>? = null, alphaAnimationSpec: AnimationSpec<Float>? = null): Modifier
 ```
 
-#### LoadingIndicator (experimentell)
+#### LoadingIndicator (experimental)
 
 ```kotlin
 [EXPR] @C fun LoadingIndicator(progress: () -> Float, modifier, color: Color = LoadingIndicatorDefaults.indicatorColor, polygons: List<RoundedPolygon> = LoadingIndicatorDefaults.DeterminateIndicatorPolygons): Unit
@@ -586,7 +586,7 @@ object SearchBarDefaults
     @C fun InputField(textFieldState: TextFieldState, searchBarState: SearchBarState, onSearch: (String) -> Unit, modifier, enabled: Boolean = true, readOnly: Boolean = false, textStyle: TextStyle = LocalTextStyle.current, placeholder: @C (() -> Unit)? = null, leadingIcon: @C (() -> Unit)? = null, trailingIcon: @C (() -> Unit)? = null, prefix: @C (() -> Unit)? = null, suffix: @C (() -> Unit)? = null, inputTransformation: InputTransformation? = null, outputTransformation: OutputTransformation? = null, scrollState: ScrollState = rememberScrollState(), shape: Shape = inputFieldShape, colors: TextFieldColors = inputFieldColors(), interactionSource?, keyboardOptions: KeyboardOptions = KeyboardOptions.Default, lineLimits: TextFieldLineLimits = TextFieldLineLimits.SingleLine)
 ```
 
-#### BottomSheets (experimentell)
+#### BottomSheets (experimental)
 
 ```kotlin
 [M3API] @C fun BottomSheet(modifier, state: SheetState = rememberBottomSheetState(initialValue = Hidden), onDismissRequest: () -> Unit = {}, maxWidth: Dp = BottomSheetDefaults.SheetMaxWidth, gesturesEnabled: Boolean = true, backHandlerEnabled: Boolean = true, dragHandle: @C (() -> Unit)? = { BottomSheetDefaults.DragHandle() }, contentWindowInsets: @C () -> WindowInsets = { BottomSheetDefaults.standardWindowInsets }, shape: Shape = BottomSheetDefaults.ExpandedShape, containerColor: Color = BottomSheetDefaults.ContainerColor, contentColor: Color = contentColorFor(containerColor), tonalElevation: Dp = BottomSheetDefaults.Elevation, shadowElevation: Dp = 0.dp, content: @C ColumnScope.() -> Unit)
@@ -685,7 +685,7 @@ interface BottomAppBarState
 fun BottomAppBarState(initialHeightOffsetLimit: Float = -Float.MAX_VALUE, initialHeightOffset: Float = 0f, initialContentOffset: Float = 0f): BottomAppBarState
 ```
 
-#### Menüs
+#### Menus
 
 ```kotlin
 @C expect fun DropdownMenu(expanded: Boolean, onDismissRequest: () -> Unit, modifier, offset: DpOffset = DpOffset(0.dp, 0.dp), scrollState: ScrollState = rememberScrollState(), properties: PopupProperties = MenuDefaults.DefaultMenuProperties, shape: Shape = MenuDefaults.shape, containerColor: Color = MenuDefaults.containerColor, tonalElevation: Dp = MenuDefaults.TonalElevation, shadowElevation: Dp = MenuDefaults.ShadowElevation, border: BorderStroke? = null, content: @C ColumnScope.() -> Unit)
@@ -736,147 +736,147 @@ fun PullToRefreshState(): PullToRefreshState
 
 ## 3. Live Updates (Android 16/17)
 
-### 3.1 Bedingungen für die Hochstufung
+### 3.1 Conditions for promotion
 
-Quelle: DAC/develop/ui/views/notifications/live-update
+Source: DAC/develop/ui/views/notifications/live-update
 
-- Manifest: `android.permission.POST_PROMOTED_NOTIFICATIONS` (keine Laufzeitabfrage). Der normale `POST_NOTIFICATIONS`-Dialog bleibt davon unberührt.
-- `setRequestPromotedOngoing(true)`, `setOngoing(true)`, `contentTitle` gesetzt.
-- Stil: Standard, BigTextStyle, CallStyle, **ProgressStyle** oder MetricStyle (neu in API 37).
-- Verboten: RemoteViews, Gruppen-Zusammenfassung, `setColorized(true)`, Kanal mit `IMPORTANCE_MIN`.
-- Aktive Navigation ist als passender Anwendungsfall ausdrücklich genannt. Vom Nutzer weggewischte Live Updates nicht erneut posten (`setDeleteIntent`).
-- Prüfen: `NotificationManagerCompat.canPostPromotedNotifications()` (unter API 36 immer `false`), `Notification.hasPromotableCharacteristics()`. Einstellung öffnen: `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS`; `ActivityNotFoundException` abfangen.
-- **Hersteller dürfen zusätzliche Kriterien verlangen.**
+- Manifest: `android.permission.POST_PROMOTED_NOTIFICATIONS` (no runtime prompt). The normal `POST_NOTIFICATIONS` dialog is unaffected.
+- `setRequestPromotedOngoing(true)`, `setOngoing(true)`, `contentTitle` set.
+- Style: standard, BigTextStyle, CallStyle, **ProgressStyle** or MetricStyle (new in API 37).
+- Forbidden: RemoteViews, group summary, `setColorized(true)`, channel with `IMPORTANCE_MIN`.
+- Active navigation is expressly named as a suitable use case. Do not post Live Updates again that the user has swiped away (`setDeleteIntent`).
+- Check: `NotificationManagerCompat.canPostPromotedNotifications()` (below API 36 always `false`), `Notification.hasPromotableCharacteristics()`. Open the setting: `Settings.ACTION_APP_NOTIFICATION_PROMOTION_SETTINGS`; catch `ActivityNotFoundException`.
+- **Manufacturers may require additional criteria.**
 
-Statuschip: Icon plus `setShortCriticalText`, höchstens 96 dp breit; unter 7 Zeichen wird der Text ganz gezeigt. `"120 m"` passt.
+Status chip: icon plus `setShortCriticalText`, at most 96 dp wide; under 7 characters the text is shown in full. `"120 m"` fits.
 
 ### 3.2 API
 
-core 1.20.0 enthält alles (Quelltext); `NotificationCompat.ProgressStyle` wirkt ab API 36, darunter normale Darstellung. Build:
+core 1.20.0 contains everything (Source); `NotificationCompat.ProgressStyle` takes effect from API 36, below that normal rendering. Build:
 
 ```kotlin
-NotificationCompat.Builder(ctx, "nav").setSmallIcon(…).setContentTitle("Links abbiegen").setContentText("in 120 m")
+NotificationCompat.Builder(ctx, "nav").setSmallIcon(…).setContentTitle("Turn left").setContentText("in 120 m")
     .setOngoing(true).setOnlyAlertOnce(true).setCategory(NotificationCompat.CATEGORY_NAVIGATION)
     .setRequestPromotedOngoing(true).setShortCriticalText("120 m")
     .setStyle(NotificationCompat.ProgressStyle()
-        .setProgressSegments(listOf(Segment(400).setColor(…), Segment(600)))      // Summe der Längen = Maximum
+        .setProgressSegments(listOf(Segment(400).setColor(…), Segment(600)))      // sum of the lengths = maximum
         .setProgressPoints(listOf(Point(400).setSemanticStyle(NotificationCompat.SEMANTIC_STYLE_CAUTION)))
-        .setProgress(250).setStyledByProgress(true))   // dazu setProgressTrackerIcon/StartIcon/EndIcon(IconCompat), setProgressIndeterminate
+        .setProgress(250).setStyledByProgress(true))   // plus setProgressTrackerIcon/StartIcon/EndIcon(IconCompat), setProgressIndeterminate
 ```
 
-- Semantische Farben (`SEMANTIC_STYLE_INFO/SAFE/CAUTION/DANGER`) wirken erst ab API 37. DAC/about/versions/17/features
-- `MetricStyle`: bis zu 3 Kennzahlen, ab API 37, z. B. Restzeit/Reststrecke (core-Quelltext).
+- Semantic colours (`SEMANTIC_STYLE_INFO/SAFE/CAUTION/DANGER`) take effect only from API 37. DAC/about/versions/17/features
+- `MetricStyle`: up to 3 metrics, from API 37, e.g. remaining time/remaining distance (core source).
 
 ### 3.3 Nothing OS
 
-- Nothing OS 4.0 (Android 16) führte „Glyph Progress“ ein, gekoppelt an Android-16-Live-Updates; Nothing: „no longer limited to specific partnerships“, zugleich „will begin integrating most apps that support this feature into Glyph Progress“. Ob jede Fremd-App automatisch erscheint, ist **nicht belegt**. https://9to5google.com/2025/11/21/nothing-begins-android-16-rollout-with-live-updates-in-glyph-redesign-new-features/
-- Nothing OS 5.0 (Android 17) nennt „Refined Live Updates with an enhanced status bar experience for ongoing activities“. https://nothing.community/d/64945
-- Im README des Glyph-SDK steht nichts zu Live Updates. Ab Android 16 braucht das Glyph-SDK keinen API-Key mehr, das README rät aber dringend, den `NothingKey`-Eintrag im Manifest zu behalten. https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit
-- Fazit: Standard-API benutzen, auf dem Gerät `FLAG_PROMOTED_ONGOING` prüfen. Zusatzkriterien von Nothing: nicht belegt.
+- Nothing OS 4.0 (Android 16) introduced “Glyph Progress”, coupled to Android 16 Live Updates; Nothing: “no longer limited to specific partnerships”, but also “will begin integrating most apps that support this feature into Glyph Progress”. Whether every third-party app appears automatically is **not verified**. https://9to5google.com/2025/11/21/nothing-begins-android-16-rollout-with-live-updates-in-glyph-redesign-new-features/
+- Nothing OS 5.0 (Android 17) names “Refined Live Updates with an enhanced status bar experience for ongoing activities”. https://nothing.community/d/64945
+- The Glyph SDK README says nothing about Live Updates. From Android 16 the Glyph SDK no longer needs an API key, but the README strongly advises keeping the `NothingKey` entry in the manifest. https://github.com/Nothing-Developer-Programme/Glyph-Developer-Kit
+- Conclusion: use the standard API, check `FLAG_PROMOTED_ONGOING` on the device. Additional criteria by Nothing: not verified.
 
-## 4. Foreground Service, Standort, Android 17
+## 4. Foreground service, location, Android 17
 
-### 4.1 FGS-Typ `location`
+### 4.1 FGS (foreground service) type `location`
 
-- Manifest: `foregroundServiceType="location"`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`; zur Laufzeit COARSE oder FINE erteilt und Standort eingeschaltet. DAC/develop/background-work/services/fgs/service-types
-- Ab targetSdk 34 prüft das System beim Erzeugen; aus dem Hintergrund gibt es `SecurityException`. Also starten, **solange eine Activity sichtbar ist**. Ausnahmen für while-in-use: Interaktion mit Benachrichtigung oder Widget, PendingIntent einer *anderen*, sichtbaren App. **Doku widersprüchlich:** Die Typen-Seite sagt ohne diese Ausnahmen, ein location-FGS sei aus dem Hintergrund nur mit `ACCESS_BACKGROUND_LOCATION` möglich (DAC/develop/background-work/services/fgs/service-types). `ACCESS_BACKGROUND_LOCATION` ist bei Start aus dem Vordergrund nicht nötig. DAC/develop/background-work/services/fgs/restrictions-bg-start
-- `checkSelfPermission` meldet auch im Hintergrund GRANTED, taugt also nicht als Vorprüfung; Ausnahme abfangen (gleiche Quelle).
-- Ein Zeitlimit für `location` nennt die Dokumentation nicht (Limits betreffen u. a. `mediaProcessing`, `shortService`).
-- **Neustart nach Prozess-Tod:** Offiziell wird nur `START_STICKY` allgemein beschrieben; das Verhalten für location-FGS ist **nicht dokumentiert**. Im Android-17-Quelltext bleibt die while-in-use-Erlaubnis im `ServiceRecord` erhalten: `setFgsRestrictionLocked` überschreibt nur abgelehnte Werte, zurückgesetzt wird bei `stopForeground`, beim Beenden des Dienstes und wenn ein per `startService` gestarteter Dienst sein erstes `startForeground` zu spät aufruft. Ein Sticky-Neustart dürfte daher wieder Standort bekommen. AOSP-Base/services/core/java/com/android/server/am/ActiveServices.java
-- Konsequenz: `START_STICKY` (Intent ist dann `null`), Routenzustand laufend auf Platte, `startForeground` sofort und in try/catch; bei Ablehnung eine normale Benachrichtigung „Navigation fortsetzen“ zeigen, deren Antippen die **Activity** öffnet (`PendingIntent.getActivity`); die startet den FGS sichtbar. Das ist in jeder Lesart der Doku erlaubt, ein direkter Dienststart aus der Benachrichtigung nicht eindeutig. Während der Navigation nicht zwischendurch `stopForeground` aufrufen.
+- Manifest: `foregroundServiceType="location"`, `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_LOCATION`; at runtime COARSE or FINE granted and location switched on. DAC/develop/background-work/services/fgs/service-types
+- From targetSdk 34 the system checks at creation; from the background there is a `SecurityException`. So start **while an Activity is visible**. Exceptions for while-in-use: interaction with a notification or widget, PendingIntent of *another*, visible app. **The docs contradict each other:** the types page says, without these exceptions, that a location FGS is only possible from the background with `ACCESS_BACKGROUND_LOCATION` (DAC/develop/background-work/services/fgs/service-types). `ACCESS_BACKGROUND_LOCATION` is not needed when starting from the foreground. DAC/develop/background-work/services/fgs/restrictions-bg-start
+- `checkSelfPermission` reports GRANTED in the background too, so it is no good as a pre-check; catch the exception (same source).
+- The documentation names no time limit for `location` (limits concern, among others, `mediaProcessing`, `shortService`).
+- **Restart after process death:** officially only `START_STICKY` in general is described; the behaviour for location FGS is **not documented**. In the Android 17 source the while-in-use permission is kept in the `ServiceRecord`: `setFgsRestrictionLocked` only overwrites denied values; it is reset on `stopForeground`, when the service is stopped and when a service started via `startService` calls its first `startForeground` too late. A sticky restart should therefore get location again. AOSP-Base/services/core/java/com/android/server/am/ActiveServices.java
+- Consequence: `START_STICKY` (the intent is then `null`), route state continuously on disk, `startForeground` immediately and in try/catch; on refusal show a normal notification “Resume navigation” whose tap opens the **Activity** (`PendingIntent.getActivity`); that starts the FGS visibly. This is allowed under every reading of the docs, a direct service start from the notification not unambiguously. Do not call `stopForeground` in between during navigation.
 
-### 4.2 Audio-Härtung in Android 17 (wichtig für Ansagen)
+### 4.2 Audio hardening in Android 17 (important for announcements)
 
-Für alle Apps auf Android 17: Ton im Hintergrund nur mit laufendem FGS (nicht `shortService`). Mit targetSdk 37 muss der FGS while-in-use-fähig sein. Sonst wird Wiedergabe stumm geschaltet, `requestAudioFocus` liefert `AUDIOFOCUS_REQUEST_FAILED`, ohne Ausnahme. Ein bei sichtbarer App gestarteter location-FGS erfüllt das laut Regeltext. Ob TTS, das im Prozess der Engine abspielt, der App zugerechnet wird: nicht belegt. Test: `adb shell cmd audio set-enable-hardening throw`. DAC/about/versions/17/changes/bg-audio
+For all apps on Android 17: sound in the background only with a running FGS (not `shortService`). With targetSdk 37 the FGS must be while-in-use capable. Otherwise playback is muted, `requestAudioFocus` returns `AUDIOFOCUS_REQUEST_FAILED`, without an exception. A location FGS started while the app is visible satisfies this according to the rule text. Whether TTS, which plays in the engine's process, is attributed to the app: not verified. Test: `adb shell cmd audio set-enable-hardening throw`. DAC/about/versions/17/changes/bg-audio
 
-### 4.3 Standort-Button
+### 4.3 Location button
 
-Optional, für einmaligen genauen Standort ohne Dialog. Berechtigung `USE_LOCATION_BUTTON`. Jetpack `androidx.core.locationbutton:locationbutton-compose` nur **1.0.0-alpha01**, unter API 37 fällt es auf den normalen Dialog zurück. Für Navigation nutzlos als Ersatz: Freigabe gilt nur für die aktuelle Sitzung. Weglassen. DAC/about/versions/17/release-notes · DAC/jetpack/androidx/releases/core-locationbutton
+Optional, for one-off precise location without a dialog. Permission `USE_LOCATION_BUTTON`. Jetpack `androidx.core.locationbutton:locationbutton-compose` only **1.0.0-alpha01**, below API 37 it falls back to the normal dialog. Useless as a replacement for navigation: the grant applies only to the current session. Leave out. DAC/about/versions/17/release-notes · DAC/jetpack/androidx/releases/core-locationbutton
 
-### 4.4 ACCESS_LOCAL_NETWORK und Tailnet
+### 4.4 ACCESS_LOCAL_NETWORK and tailnet
 
-- Ab targetSdk 37 ist LAN-Zugriff ohne die Laufzeitberechtigung `ACCESS_LOCAL_NETWORK` (Gruppe NEARBY_DEVICES) gesperrt; TCP läuft dann typischerweise in ein Timeout, UDP liefert EPERM. Mit targetSdk 36 implizit erlaubt. DAC/privacy-and-security/local-network-permission
-- 100.64.0.0/10 steht in `IPV4_LOCAL_PREFIXES`. AOSP-Conn/staticlibs/framework/com/android/net/module/util/NetworkStackConstants.java
-- **Trotzdem ist normaler Tailnet-Zugriff nach Quelltext nicht betroffen:** Gesperrt wird pro Interface nur das Präfix der *eigenen* Adresse. Routen kommen nur bei Netzen mit Gateway hinzu, für VPNs heißt es ausdrücklich „assume that nothing is local except the subnets corresponding to local IP addresses“. AOSP-Conn/service/src/com/android/server/ConnectivityService.java (`getEffectiveLocalPrefixes`, `getLocalNetworkPrefixes`). Tailscale vergibt eine eigene IPv4/32 und IPv6/128: https://github.com/tailscale/tailscale/blob/main/wgengine/router/router.go
-- Das ist eine Ableitung, keine dokumentierte Zusage; am Gerät testen. Wahrscheinlich betroffen wäre Zugriff über eine echte WLAN-Adresse (192.168.x) des Servers. Plan: Berechtigung **nicht** anfordern, Server nur über Tailnet-Namen/HTTPS ansprechen, Timeout sauber melden.
+- From targetSdk 37, LAN access without the runtime permission `ACCESS_LOCAL_NETWORK` (group NEARBY_DEVICES) is blocked; TCP then typically runs into a timeout, UDP returns EPERM. Implicitly allowed with targetSdk 36. DAC/privacy-and-security/local-network-permission
+- 100.64.0.0/10 is in `IPV4_LOCAL_PREFIXES`. AOSP-Conn/staticlibs/framework/com/android/net/module/util/NetworkStackConstants.java
+- **Nevertheless, according to the source, normal tailnet access is not affected:** per interface only the prefix of one's *own* address is blocked. Routes are added only for networks with a gateway; for VPNs it says expressly “assume that nothing is local except the subnets corresponding to local IP addresses”. AOSP-Conn/service/src/com/android/server/ConnectivityService.java (`getEffectiveLocalPrefixes`, `getLocalNetworkPrefixes`). Tailscale assigns its own IPv4/32 and IPv6/128: https://github.com/tailscale/tailscale/blob/main/wgengine/router/router.go
+- This is an inference, not a documented promise; test on the device. Access via a real Wi-Fi address (192.168.x) of the server would probably be affected. Plan: do **not** request the permission, address the server only via tailnet name/HTTPS, report a timeout cleanly.
 
-### 4.5 Weitere Pflichten bei targetSdk 36/37
+### 4.5 Further obligations with targetSdk 36/37
 
-- **Edge-to-edge** ab targetSdk 36 nicht mehr abschaltbar; **Predictive Back** ist an, `onBackPressed` wird nicht mehr aufgerufen. DAC/about/versions/16/behavior-changes-16
-- **Ab sw600dp** werden `screenOrientation`, `resizeableActivity` und Seitenverhältnis ignoriert; das Opt-out entfällt mit targetSdk 37. Auf Telefonen unter 600 dp gilt Hochformat-Sperre weiter. DAC/about/versions/17/behavior-changes-17
-- **Native Bibliotheken:** Per `System.load()` geladene Dateien müssen schreibgeschützt sein, sonst `UnsatisfiedLinkError`. `static final`-Felder sind auch über JNI (`SetStaticLongField`) unveränderlich, Versuch = Absturz. Für den Rust-Kern: normal im APK ausliefern. Gleiche Quelle
-- **Speicherlimits pro App** abhängig vom RAM, unabhängig vom targetSdk, aber nicht auf jedem Gerät aktiv (prüfen/simulieren: `adb shell am memory-limiter status|manual <pid> <MB>`). Beenden zeigt sich in `ApplicationExitInfo`: auf 37.0/37.1 `REASON_OTHER` mit „MemoryLimiter:AnonSwap“ in der Beschreibung, ab 37.2 `REASON_MEMORY_LIMITER` (17). Relevant für große Routinggraphen; begrenzt wird per cgroup v2. Über `memory.high` (90 % des Limits) verwirft der Kernel zuerst saubere Dateiseiten und lagert anonymen Speicher aus; die App wird dabei gebremst, beendet wird sie erst, wenn sie weiter allokiert oder der Swap voll ist. Ein nur lesend gemappter Graph kann also nachgeladen werden müssen, ist aber die unkritische Speicherart; große Heap-Kopien vermeiden (Folgerung). **Während der Navigation bei Bildschirm aus gilt das strengere Limit „not visible“** (Prozesszustand FOREGROUND_SERVICE), im AOSP-Beispiel für 12 GB RAM 4 GiB statt 8 GiB. https://source.android.com/docs/core/perf/memory-limiter Start auf Pixel, weitere Hersteller „over the coming year“: https://android-developers.googleblog.com/2026/08/app-broader-memory-limits.html DAC/about/versions/17/behavior-changes-all
-- **Widgets:** Bitmaps über 6 × Breite × Höhe Byte führen bei targetSdk 37 zu `IllegalArgumentException`. DAC/about/versions/17/behavior-changes-17
-- Certificate Transparency ist bei targetSdk 37 standardmäßig an. Gleiche Quelle. Folge für private CA: nicht belegt.
+- **Edge-to-edge** can no longer be switched off from targetSdk 36; **Predictive Back** is on, `onBackPressed` is no longer called. DAC/about/versions/16/behavior-changes-16
+- **From sw600dp**, `screenOrientation`, `resizeableActivity` and aspect ratio are ignored; the opt-out disappears with targetSdk 37. On phones under 600 dp the portrait lock still applies. DAC/about/versions/17/behavior-changes-17
+- **Native libraries:** files loaded via `System.load()` must be read-only, otherwise `UnsatisfiedLinkError`. `static final` fields are immutable even via JNI (`SetStaticLongField`), an attempt = crash. For the Rust core: ship it normally in the APK. Same source
+- **Per-app memory limits** depend on RAM, independent of targetSdk, but not active on every device (check/simulate: `adb shell am memory-limiter status|manual <pid> <MB>`). A kill shows in `ApplicationExitInfo`: on 37.0/37.1 `REASON_OTHER` with “MemoryLimiter:AnonSwap” in the description, from 37.2 `REASON_MEMORY_LIMITER` (17). Relevant for large routing graphs; the limit is enforced via cgroup v2. Above `memory.high` (90 % of the limit) the kernel first drops clean file pages and swaps out anonymous memory; the app is slowed down in the process and is only killed if it keeps allocating or swap is full. So a graph mapped read-only may have to be reloaded, but is the uncritical kind of memory; avoid large heap copies (inference). **During navigation with the screen off, the stricter “not visible” limit applies** (process state FOREGROUND_SERVICE), in the AOSP example for 12 GB RAM 4 GiB instead of 8 GiB. https://source.android.com/docs/core/perf/memory-limiter Start on Pixel, further manufacturers “over the coming year”: https://android-developers.googleblog.com/2026/08/app-broader-memory-limits.html DAC/about/versions/17/behavior-changes-all
+- **Widgets:** bitmaps above 6 × width × height bytes lead to `IllegalArgumentException` with targetSdk 37. DAC/about/versions/17/behavior-changes-17
+- Certificate Transparency is on by default with targetSdk 37. Same source. Consequence for a private CA: not verified.
 
-**Entscheidung targetSdk:** 37 ist machbar. Wer die LAN- und Audio-Verschärfung vermeiden will, kann privat zunächst mit targetSdk 36 und compileSdk 37 starten.
+**targetSdk decision:** 37 is feasible. Whoever wants to avoid the LAN and audio tightening can start privately with targetSdk 36 and compileSdk 37.
 
-## 5. Sprache, Audio, Haptik, Standortquelle
+## 5. Speech, audio, haptics, location source
 
 ### 5.1 TextToSpeech offline
 
 - Manifest: `<queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>`. DAC/reference/android/speech/tts/TextToSpeech
-- Offline-Stimme wählen: `tts.voices.filter { it.locale.language == "de" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }`. Ist nichts da: `Engine.ACTION_INSTALL_TTS_DATA` anbieten und auf Vibration/Ton zurückfallen. Welche Engine auf dem Gerät liegt, ist offen: nicht belegt. DAC/reference/android/speech/tts/Voice
+- Choose an offline voice: `tts.voices.filter { it.locale.language == "de" && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features }`. If there is none: offer `Engine.ACTION_INSTALL_TTS_DATA` and fall back to vibration/tone. Which engine is on the device is open: not verified. DAC/reference/android/speech/tts/Voice
 
-### 5.2 Audiofokus
+### 5.2 Audio focus
 
-`AudioFocusRequest.Builder(AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)` mit denselben `AudioAttributes` wie `tts.setAudioAttributes(...)`: `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` + `CONTENT_TYPE_SPEECH`. Fokus nach `onDone`/`onError` abgeben. Musik duckt das System seit Android 8 selbst; laufende Sprache (Podcast) wird nicht geduckt, solche Apps sollen pausieren. DAC/media/optimize/audio-focus; Konstanten aus android.jar 37.0
+`AudioFocusRequest.Builder(AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)` with the same `AudioAttributes` as `tts.setAudioAttributes(...)`: `USAGE_ASSISTANCE_NAVIGATION_GUIDANCE` + `CONTENT_TYPE_SPEECH`. Release focus after `onDone`/`onError`. Since Android 8 the system ducks music itself; ongoing speech (podcast) is not ducked, such apps are meant to pause. DAC/media/optimize/audio-focus; constants from android.jar 37.0
 
-### 5.3 Haptik
+### 5.3 Haptics
 
-| API | ab | Rückfall ohne Hardware |
+| API | from | Fallback without hardware |
 |---|---|---|
-| `VibrationEffect.startComposition()` | 30 (LOW_TICK, SPIN, THUD ab 31) | keiner: **ein** nicht unterstütztes Primitive und nichts vibriert → `areAllPrimitivesSupported(...)` |
-| `BasicEnvelopeBuilder` (`addControlPoint(intensity, sharpness, ms)`) | 36 | `vibrator.areEnvelopeEffectsSupported()` prüfen; letzter Punkt muss Intensität 0 haben |
-| `WaveformEnvelopeBuilder` (`addControlPoint(amplitude, Hz, ms)`) | 36 | keiner |
-| `VibrationEffect.Builder` mit Presets | **37.2** laut API-Referenz (DAC/reference/android/os/VibrationEffect.Builder); der Leitfaden schreibt irreführend „Android 16 (26Q4)“ | automatisch (nicht bei WaveformEnvelope); in android.jar 37.0 nicht enthalten. Für uns nicht nutzbar: bräuchte compileSdk 37.2 und AGP 9.4 |
+| `VibrationEffect.startComposition()` | 30 (LOW_TICK, SPIN, THUD from 31) | none: **one** unsupported primitive and nothing vibrates → `areAllPrimitivesSupported(...)` |
+| `BasicEnvelopeBuilder` (`addControlPoint(intensity, sharpness, ms)`) | 36 | check `vibrator.areEnvelopeEffectsSupported()`; the last point must have intensity 0 |
+| `WaveformEnvelopeBuilder` (`addControlPoint(amplitude, Hz, ms)`) | 36 | none |
+| `VibrationEffect.Builder` with presets | **37.2** according to the API reference (DAC/reference/android/os/VibrationEffect.Builder); the guide misleadingly writes “Android 16 (26Q4)” | automatic (not with WaveformEnvelope); not contained in android.jar 37.0. Not usable for us: would need compileSdk 37.2 and AGP 9.4 |
 
-- Unterscheidbar wird es durch Rhythmus: Pausen ab 50 ms, Stärkeverhältnis ab 1,4, höchstens drei Stufen (0,5/0,7/1,0). DAC/develop/ui/views/haptics/custom-haptic-effects
-- Vorschlag (eigene Setzung, am Gerät im Rucksack/am Lenker prüfen): links = 1 langer Puls, rechts = 2 kurze, Achtung/falsch = 3 schnelle, Ziel = ansteigend. Als `createWaveform(timings, amplitudes, -1)` funktioniert das überall; Composition nur als Verfeinerung.
-- Aus dem FGS mit `VibrationAttributes` abspielen; welche Usage bei „Nicht stören“ durchkommt, ist gerätespezifisch: nicht belegt.
+- It becomes distinguishable through rhythm: pauses from 50 ms, strength ratio from 1.4, at most three levels (0.5/0.7/1.0). DAC/develop/ui/views/haptics/custom-haptic-effects
+- Proposal (own choice, check on the device in a backpack/on the handlebar): left = 1 long pulse, right = 2 short, caution/wrong = 3 fast, destination = rising. As `createWaveform(timings, amplitudes, -1)` this works everywhere; composition only as a refinement.
+- Play from the FGS with `VibrationAttributes`; which usage gets through “Do not disturb” is device-specific: not verified.
 
-Die Aufrufe aus 5.1–5.4 (Stimmenfilter, AudioFocusRequest, BasicEnvelopeBuilder, LocationManagerCompat) sind im Probe-Projekt übersetzt (Build), nicht ausgeführt.
+The calls from 5.1–5.4 (voice filter, AudioFocusRequest, BasicEnvelopeBuilder, LocationManagerCompat) are compiled in the trial project (Build), not executed.
 
-### 5.4 Standort ohne Google Play Services
+### 5.4 Location without Google Play Services
 
-- `LocationManager.FUSED_PROVIDER` ab API 31, „may combine inputs from several other location providers“; vorhanden nur, wenn `hasProvider(FUSED_PROVIDER)`. DAC/reference/android/location/LocationManager
-- Den Fused-Provider stellt das System über ein konfigurierbares Paket; fehlt es, protokolliert AOSP „no fused location provider found“. AOSP-Base/services/core/java/com/android/server/location/LocationManagerService.java. Welches Paket Nothing nutzt: nicht belegt.
-- Empfehlung: keine play-services-location-Abhängigkeit. minSdk 31, `LocationManagerCompat.requestLocationUpdates(lm, provider, LocationRequestCompat.Builder(1000).setQuality(QUALITY_HIGH_ACCURACY).build(), executor, listener)`; Provider = FUSED wenn vorhanden, sonst `GPS_PROVIDER`. Ob FUSED ohne Netz auf einem bestimmten Gerät schlechter ist als GPS: nicht belegt, daher beide im Debug-Menü vergleichbar machen.
+- `LocationManager.FUSED_PROVIDER` from API 31, “may combine inputs from several other location providers”; present only if `hasProvider(FUSED_PROVIDER)`. DAC/reference/android/location/LocationManager
+- The system supplies the fused provider through a configurable package; if it is missing, AOSP logs “no fused location provider found”. AOSP-Base/services/core/java/com/android/server/location/LocationManagerService.java. Which package Nothing uses: not verified.
+- Recommendation: no play-services-location dependency. minSdk 31, `LocationManagerCompat.requestLocationUpdates(lm, provider, LocationRequestCompat.Builder(1000).setQuality(QUALITY_HIGH_ACCURACY).build(), executor, listener)`; provider = FUSED if present, otherwise `GPS_PROVIDER`. Whether FUSED without network is worse than GPS on a particular device: not verified, so make both comparable in the debug menu.
 
-## 6. Nicht geprüft
+## 6. Not checked
 
-- Nichts auf einem Gerät oder Emulator ausgeführt; nur gebaut und Quelltext gelesen.
-- Weg B (Plattform 37.1 + BOM 2026.12.00) nicht gebaut.
-- Room 3 nur als Laufzeit-Abhängigkeit im Build, ohne KSP-Codegen. Benchmark/Baseline-Profile nicht gebaut.
+- Nothing run on a device or emulator; only built and source read.
+- Way B (platform 37.1 + BOM 2026.12.00) not built.
+- Room 3 only as a runtime dependency in the build, without KSP codegen. Benchmark/Baseline Profiles not built.
 
-## Gegenprüfung 2026-12-25
+## Cross-check 2026-12-25
 
-Jede Aussage erneut an der Primärquelle geprüft (Maven-Metadaten, POM/AAR/Sources-Jar, AOSP `android17-release`, developer.android.com, kotlinlang.org), alle abgerufen 2026-12-25.
+Every statement checked again against the primary source (Maven metadata, POM/AAR/sources jar, AOSP `android17-release`, developer.android.com, kotlinlang.org), all accessed 2026-12-25.
 
-**Geprüft, hält stand**
+**Checked, holds**
 
-1. Versionen aus 1.2/1.3 für AGP, Gradle, Kotlin, KSP, Compose-BOM, material3, Navigation 3, Lifecycle, DataStore, Room/Room 3, Glance, WorkManager, core, Benchmark, coroutines, serialization (GM und repo1.maven.org, `maven-metadata.xml`; https://services.gradle.org/versions/current).
-2. Compose 1.13.0/1.13.1 verlangt 37.1, Compose 1.12.1, material3 1.5.0 und core 1.20.0 nur 37.0 (`aar-metadata.properties`). BOM 2026.09.00 enthält material3 1.4.0, das explizite `material3:1.5.0` ist also nötig (BOM-POM).
-3. AGP 9.3 ↔ Gradle 9.5.0, AGP 9.4/9.5 ↔ Gradle 9.6.0; KGP 2.4.20 offiziell bis AGP 9.3.1; eingebautes KGP 2.2.10 in AGP 9.0–9.5.
-4. material3 1.5.0: Status stabil/experimentell der Hauptkomponenten, Emphasized-Falle in `Typography()`, immer helles `MaterialExpressiveTheme`, kein `SplitButton` im Jar (obwohl die Release Notes ihn als Ersatz für `SplitButtonLayout` nennen).
-5. Live Updates: alle Bedingungen, 96 dp, 7-Zeichen-Regel, Navigation als passender Fall, OEM-Vorbehalt.
-6. Audio-Härtung: FGS-Pflicht für alle, while-in-use ab targetSdk 37, stiller Fehlschlag, `AUDIOFOCUS_REQUEST_FAILED`.
-7. LAN-Sperre ab targetSdk 37; Tailnet-Ableitung im AOSP-Quelltext nachvollzogen (nur /32 bzw. /128 der eigenen Adresse landen in der Sperrliste, wenn das VPN keine Route mit Gateway hat).
-8. Sticky-Neustart: Die while-in-use-Erlaubnis bleibt im `ServiceRecord` erhalten (ActiveServices.java).
-9. targetSdk-Pflichten: Edge-to-edge, sw600dp, `System.load`, `static final`, Widget-Grenze, Certificate Transparency.
+1. Versions from 1.2/1.3 for AGP, Gradle, Kotlin, KSP, Compose BOM, material3, Navigation 3, Lifecycle, DataStore, Room/Room 3, Glance, WorkManager, core, Benchmark, coroutines, serialization (GM and repo1.maven.org, `maven-metadata.xml`; https://services.gradle.org/versions/current).
+2. Compose 1.13.0/1.13.1 requires 37.1; Compose 1.12.1, material3 1.5.0 and core 1.20.0 only 37.0 (`aar-metadata.properties`). BOM 2026.09.00 contains material3 1.4.0, so the explicit `material3:1.5.0` is needed (BOM POM).
+3. AGP 9.3 ↔ Gradle 9.5.0, AGP 9.4/9.5 ↔ Gradle 9.6.0; KGP 2.4.20 officially up to AGP 9.3.1; built-in KGP 2.2.10 in AGP 9.0–9.5.
+4. material3 1.5.0: stable/experimental status of the main components, Emphasized trap in `Typography()`, always-light `MaterialExpressiveTheme`, no `SplitButton` in the jar (although the release notes name it as the replacement for `SplitButtonLayout`).
+5. Live Updates: all conditions, 96 dp, 7-character rule, navigation as a suitable case, OEM caveat.
+6. Audio hardening: FGS obligation for all, while-in-use from targetSdk 37, silent failure, `AUDIOFOCUS_REQUEST_FAILED`.
+7. LAN block from targetSdk 37; tailnet inference traced in the AOSP source (only /32 or /128 of the own address end up in the block list if the VPN has no route with a gateway).
+8. Sticky restart: the while-in-use permission is kept in the `ServiceRecord` (ActiveServices.java).
+9. targetSdk obligations: edge-to-edge, sw600dp, `System.load`, `static final`, widget limit, Certificate Transparency.
 
-**Korrigiert**
+**Corrected**
 
-- `VibrationEffect.Builder` gibt es erst ab API 37.2, nicht ab Android 16.
-- Weg B (compileSdk 37.1) braucht kein neues AGP/Gradle: ab AGP 9.3.1 unterstützt. DSL ergänzt.
-- Speicherlimit: Abfrage unterscheidet sich zwischen 37.0/37.1 und 37.2; nicht jedes Gerät setzt Limits. Wie gemappte Dateien behandelt werden, ist dokumentiert (stand als offen in der Datei).
-- „Navigation fortsetzen“ soll die Activity öffnen, nicht den Dienst direkt starten (Doku widersprüchlich).
-- Slider: `onValueChange` ist Pflichtparameter. Room 3: SupportSQLite-Wrapper existiert. Nothing-Zitat war verkürzt („that support this feature“). Glyph-SDK: `NothingKey`-Eintrag weiter empfohlen.
+- `VibrationEffect.Builder` exists only from API 37.2, not from Android 16.
+- Way B (compileSdk 37.1) needs no new AGP/Gradle: supported from AGP 9.3.1. DSL added.
+- Memory limit: the query differs between 37.0/37.1 and 37.2; not every device sets limits. How mapped files are treated is documented (was listed as open in the file).
+- “Resume navigation” should open the Activity, not start the service directly (docs contradictory).
+- Slider: `onValueChange` is a mandatory parameter. Room 3: a SupportSQLite wrapper exists. The Nothing quote had been shortened (“that support this feature”). Glyph SDK: `NothingKey` entry still recommended.
 
-**Nicht belegbar**
+**Not verifiable**
 
-- Verhalten von TTS (fremder Prozess) unter der Audio-Härtung.
-- Tailnet-Zugriff ohne `ACCESS_LOCAL_NETWORK` und Sticky-Neustart mit Standort: nur aus dem Quelltext abgeleitet, keine dokumentierte Zusage.
-- Zusatzkriterien von Nothing für Live Updates; ob und mit welchen Werten Nothing Speicherlimits aktiviert.
+- Behaviour of TTS (another process) under the audio hardening.
+- Tailnet access without `ACCESS_LOCAL_NETWORK` and sticky restart with location: only inferred from the source, no documented promise.
+- Additional criteria by Nothing for Live Updates; whether and with which values Nothing enables memory limits.
 
-**Nicht nachgeprüft:** Probe-Build, die Signaturlisten in 2.4 im Einzelnen, Datei `LocationManagerService.java`.
+**Not re-checked:** trial build, the signature lists in 2.4 individually, file `LocationManagerService.java`.

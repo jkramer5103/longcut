@@ -1,4 +1,4 @@
-# Alle Tests auf x86-64: die Auto-Tests (Robolectric) laufen auf ARM-Linux nicht.
+# All tests on x86-64: the car tests (Robolectric) do not run on ARM Linux.
 name: Tests
 on:
   push:

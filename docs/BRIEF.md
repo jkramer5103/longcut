@@ -1,85 +1,85 @@
-# Auftrag: Umweg
+# Brief: Umweg
 
-Eine Android-App für den schöneren Weg, zu Fuß und mit Fahrrad oder E-Scooter. Kein Auto, kein Motorrad. Kein Prototyp.
-Bereinigte Fassung des ursprünglichen Auftrags, ohne private Angaben.
+An Android app for the more scenic way, on foot and by bicycle or e-scooter. No car, no motorbike. Not a prototype.
+Cleaned-up version of the original brief, without private details.
 
-## Entschieden vom Auftraggeber
-- **Schönheit** wird automatisch von einer KI bewertet. Nur beim ersten Start gibt es ein paar Vorlieben. Keine Regler im Alltag.
-- **Berechnung** auf dem Handy ohne Internet. Der eigene Server ergänzt nur lange Strecken.
-- **Startregionen:** Dénia (Costa Blanca) und Hamburg. Beide müssen richtig gut funktionieren.
-- **Code:** privates GitHub-Repo. Lizenz MITNC-1.0; Daten unter ODbL behalten ihre Lizenz.
+## Decided by the client
+- **Scenicness** is rated automatically by an AI. Only on first start are there a few preferences. No sliders in everyday use.
+- **Computation** on the phone without internet. The own server only supplements long distances.
+- **Starting regions:** Dénia (Costa Blanca) and Hamburg. Both must work really well.
+- **Code:** private GitHub repo. Licence MITNC-1.0; data under ODbL keeps its licence.
 
-## Kern
-1. Ziel suchen oder auf der Karte wählen, schönste Route bekommen, Schritt für Schritt geführt werden (Karte, Sprache, Vibration, Neuberechnung, Bildschirm aus).
-2. KI bewertet jeden Weg, berücksichtigt Vorlieben und lernt still dazu.
-3. Alles offline, sobald eine Region geladen ist: Karte, Suche, Routing, Führung.
-4. Durchgehend Material 3 Expressive.
+## Core
+1. Search for a destination or pick it on the map, get the most scenic route, be guided step by step (map, voice, vibration, rerouting, screen off).
+2. AI rates every way, takes preferences into account and quietly keeps learning.
+3. Everything offline once a region is loaded: map, search, routing, guidance.
+4. Material 3 Expressive throughout.
 
-## Besonderes, in dieser Reihenfolge
-1. **Umweg mit Maß:** drei Karten „Schönste“, „Ausgewogen“, „Direkt“ mit Mehrzeit; optional „Ich muss um … da sein“.
-2. **„Warum schön?“:** Erklärung nur aus echten Daten; Linie nach Schönheit gefärbt.
-3. **Einfach raus:** Rundweg über 30 / 60 / 90 Minuten.
-4. **Tageszeit zählt:** Sonnenstand offline; Schatten im Sommer, Sonnenuntergang am Aussichtspunkt, nachts beleuchtet und belebt.
-5. **Handy in der Tasche:** Sprache und unterscheidbare Vibrationsmuster, Hinweis vor schönen Punkten.
-6. **Lernen ohne Fragebogen:** Ein-Tipp-Rückmeldung, Abweichungen, Abbrüche; lokal und zurücksetzbar.
-7. **Rückblick:** Karte, Höhepunkte, Strecke; lokal gespeichert.
-8. **Teilen:** Link oder GPX, Start und Ziel kürzbar, kein Konto.
-9. **Android-Extras:** Live-Benachrichtigung, Widget „Einfach raus“, `geo:`-Links.
+## Special features, in this order
+1. **Detour in moderation:** three cards “Most scenic”, “Balanced”, “Direct” with extra time; optionally “I have to be there by …”.
+2. **“Why scenic?”:** explanation only from real data; line coloured by scenicness.
+3. **Just get out:** round trip of 30 / 60 / 90 minutes.
+4. **Time of day counts:** sun position offline; shade in summer, sunset at the viewpoint, at night lit and busy.
+5. **Phone in the pocket:** voice and distinguishable vibration patterns, notice before scenic points.
+6. **Learning without a questionnaire:** one-tap feedback, deviations, aborted trips; local and resettable.
+7. **Look back:** map, highlights, distance; stored locally.
+8. **Share:** link or GPX, start and destination can be trimmed, no account.
+9. **Android extras:** live notification, “Just get out” widget, `geo:` links.
 
-Erst der Kern in hoher Qualität, dann die Liste von oben nach unten. Lieber weglassen als halbfertig; Fehlendes steht ehrlich im Bericht.
+First the core in high quality, then the list from top to bottom. Better to leave something out than half finished; what is missing is stated honestly in the report.
 
-## Sicherheit geht vor Schönheit
-- Nur erlaubte und passierbare Wege: Zugangsregeln, Privatwege, Treppen fürs Rad, Militär und Hafen, `sac_scale`, Autobahnen.
-- E-Scooter als eigenes Profil nach den Regeln in Spanien und Deutschland, mit Quelle und Datum.
-- Gefährliche Straßen ohne Geh- oder Radweg hart abwerten. Nachts keine abgelegenen Klippen- oder Bergwege.
+## Safety comes before scenicness
+- Only permitted and passable ways: access rules, private ways, stairs for bikes, military and port areas, `sac_scale`, motorways.
+- E-scooter as its own profile following the rules in Spain and Germany, with source and date.
+- Heavily downgrade dangerous roads without pavement or cycle path. No remote cliff or mountain paths at night.
 
-## Server und Privatsphäre
-- Server nur an `127.0.0.1` und im Tailnet. Öffentlich erst nach Zustimmung, dann mit Begrenzung der Anfragen.
-- Der Server speichert keine Standorte und keine Routen. Die App sendet nur, wenn lokal nichts geht, und zeigt das an.
-- Keine Tracker. Keine privaten Adressen im Repo; Testpunkte sind öffentliche Orte.
+## Server and privacy
+- Server only on `127.0.0.1` and on the private network. Public only after consent, then with request limiting.
+- The server stores no locations and no routes. The app only sends when nothing works locally, and shows that it does.
+- No trackers. No private addresses in the repo; test points are public places.
 
 ## Design
-Federnde Bewegung, verwandelnde Formen, betonte Typografie, Button-Gruppen, schwebende Werkzeugleiste, wellige Fortschrittsanzeige, dynamische Farben. Kartenstil folgt dem Farbschema, hell und dunkel. Das Erscheinen der schönen Route ist ein besonderer Moment. Führung auf einen Blick lesbar, in der Sonne, mit einer Hand. Eigenes Icon mit Themed Icon. Barrierefrei (TalkBack, 200 % Schrift, reduzierte Bewegung, nie nur Farbe). Deutsch, Englisch, Spanisch.
+Springy motion, morphing shapes, emphasised typography, button groups, floating toolbar, wavy progress indicator, dynamic colours. Map style follows the colour scheme, light and dark. The appearance of the scenic route is a special moment. Guidance readable at a glance, in the sun, with one hand. Own icon with themed icon. Accessible (TalkBack, 200 % font, reduced motion, never colour alone). German, English, Spanish.
 
-## Fertig heißt
-- **Routing:** Eigenschaftstests (nur erlaubte Wege, Budget eingehalten, auf kleinen Graphen gleich gut wie vollständige Suche). Je 200 Zufallspaare pro Region: direkte Route gegen einen etablierten Router verglichen, große Abweichungen erklärt.
-- **Schönheit:** auf räumlich getrennten Testdaten gemessen und gegen eine einfache Regel verglichen. Ist die Regel besser, gilt die Regel. Mindestens 20 Routen je Region angesehen und beurteilt.
-- **Führung:** verrauschte GPS-Spuren mit Abweichung, GPS-Ausfall, Anruf, Bildschirm aus, beendetem Prozess.
-- **Tempo:** Ziel unter 2 s für 10 km auf dem Handy; gemessener Wert wird genannt. Akkuverbrauch gemessen.
-- **Oberfläche:** jeder Bildschirm hell, dunkel, große Schrift, quer; auch Leer-, Lade- und Fehlerzustände.
-- **Auslieferung:** signierte Release-APK auf dem Handy, offline geprüft. Schlüssel nur außerhalb des Repos.
-- **Prüfung:** unabhängige Reviews für Korrektheit, Sicherheit/Privatsphäre und Design; bestätigte Fehler behoben.
-- Keine Zahl ohne Messung.
+## Done means
+- **Routing:** property tests (only permitted ways, budget met, on small graphs as good as exhaustive search). 200 random pairs per region each: direct route compared with an established router, large deviations explained.
+- **Scenicness:** measured on spatially separate test data and compared with a simple rule. If the rule is better, the rule applies. At least 20 routes per region viewed and judged.
+- **Guidance:** noisy GPS traces with deviation, GPS loss, phone call, screen off, killed process.
+- **Speed:** target under 2 s for 10 km on the phone; the measured value is stated. Battery use measured.
+- **Interface:** every screen light, dark, large font, landscape; including empty, loading and error states.
+- **Delivery:** signed release APK on the phone, checked offline. Keys only outside the repo.
+- **Verification:** independent reviews for correctness, security/privacy and design; confirmed bugs fixed.
+- No number without a measurement.
 
-## Erweiterung vom 25.12.2026 (geht dem Obigen vor)
-- **Name Longcut**, Paket `io.github.norobb.longcut`. Hauptsprache Englisch, dazu de, es, ca, fr, it, pt, nl, pl, tr. International, nicht nur zwei Regionen.
-- **Eigene Designsprache** „Fingerpost“ (`DESIGN-LANGUAGE.md`), auf Material 3 Expressive gebaut. Nichts darf generisch oder maschinell wirken.
-- **Auto als vierte Art unterwegs:** schöne Fahrten mit Tempolimits, Einbahnen, Abbiegeverboten. Fahrrad ohne Motor.
-- **Kein Server.** Alles rechnet auf dem Gerät. Regionspakete liegen als Downloads bei GitHub.
-- **Erster Start:** Fragen, die den Geschmack wirklich treffen (Bildpaare statt Regler), danach ein Tutorial zum Mitmachen.
-- **KI-Dienste freiwillig, mit eigenem Schlüssel:** Gemini, OpenAI, Anthropic und jeder OpenAI-kompatible Dienst. Wunsch in eigenen Worten wird zu einer Anfrage; Routenbeschreibung nur aus Routendaten. Ohne Schlüssel fehlt nichts vom Kern.
-- **Website** auf GitHub Pages mit dem echten Rechenkern im Browser, **README** zum Anklicken, Logo und Marke.
-- **Abschluss:** ein unabhängiger Agent benutzt App und Website wie ein normaler Mensch. Test im Emulator auf dem Laptop.
+## Extension of 25.12.2026 (takes precedence over the above)
+- **Name Longcut**, package `io.github.norobb.longcut`. Main language English, plus de, es, ca, fr, it, pt, nl, pl, tr. International, not just two regions.
+- **Own design language** “Fingerpost” (`DESIGN-LANGUAGE.md`), built on Material 3 Expressive. Nothing may look generic or machine-made.
+- **Car as a fourth mode of travel:** scenic drives with speed limits, one-way streets, turn restrictions. Bicycle without motor.
+- **No server.** Everything computes on the device. Region packages are downloads on GitHub.
+- **First start:** questions that really capture taste (picture pairs instead of sliders), then a hands-on tutorial.
+- **AI services optional, with your own key:** Gemini, OpenAI, Anthropic and any OpenAI-compatible service. A wish in your own words becomes a request; route description only from route data. Without a key nothing of the core is missing.
+- **Website** on GitHub Pages with the real computing core in the browser, a clickable **README**, logo and brand.
+- **Wrap-up:** an independent agent uses the app and website like a normal person. Test in the emulator on the laptop.
 
-## Erweiterung vom 25.12.2026, abends (geht dem Obigen vor)
-- **Karte aus dem Netz:** Die Karte kann beim Ansehen gestreamt werden, statt Speicher auf dem Handy zu belegen. Herunterladen für offline bleibt möglich. Anbieter noch offen, Recherche läuft.
-- **Schöne Stimmen:** Sprachführung mit natürlicher Stimme, männlich und weiblich wählbar.
-- **Klügere Ansagen:** Nicht immer den ganzen Straßennamen sagen. Name nur, wo er hilft (Auto in der Stadt, zu Fuß an bestimmten Stellen). Auf der Autobahn nur die Ausfahrtnummer.
-- **Ansicht an der Abbiegung:** Nähert man sich mit dem Auto, wechselt die Karte in die Draufsicht und zoomt heran. Dazu 3D-Gebäude.
-- **Das Beste der anderen:** gute Ideen aus Waze, Google Maps und Apple Karten übernehmen und verbinden, soweit sie ohne eigenen Server und ohne Tracking gehen.
-- **Alles kostenlos:** Weder App noch Nutzer dürfen für etwas zahlen müssen. Eigene API-Schlüssel sind in Ordnung, wenn die Einführung Schritt für Schritt zeigt, wie jeder einen kostenlosen bekommt; überspringen geht immer.
+## Extension of 25.12.2026, evening (takes precedence over the above)
+- **Map from the network:** the map can be streamed while viewing instead of occupying storage on the phone. Downloading for offline use remains possible. Provider still open, research in progress.
+- **Pleasant voices:** voice guidance with a natural voice, male and female selectable.
+- **Smarter announcements:** do not always say the whole street name. Name only where it helps (car in town, on foot at certain spots). On the motorway only the exit number.
+- **View at the turn:** when approaching by car, the map switches to a top-down view and zooms in. Plus 3D buildings.
+- **The best of the others:** take good ideas from Waze, Google Maps and Apple Maps and combine them, as far as they work without an own server and without tracking.
+- **Everything free:** neither app nor users may have to pay for anything. Own API keys are fine if the introduction shows step by step how anyone can get a free one; skipping is always possible.
 
-## Erweiterung vom 25.12.2026, 18:30 Uhr (geht dem Obigen vor)
-- **Wirklich der schönste Weg:** „Schönste“ darf spürbar länger sein und muss sichtbar anders verlaufen. Prüfstein Castell de Dénia: am Meer entlang, nicht an der Straße.
-- **Geschäfte:** Läden, Lokale und Dienste aus OpenStreetMap suchen, auf der Karte antippen, Öffnungszeiten sehen, hinführen lassen. Offline.
-- **Verkehr, Baustellen, Sperrungen:** aus freien, amtlichen Quellen direkt vom Handy, nur wenn eingeschaltet. Die Route weicht Sperrungen aus und rechnet Staus ein. Wo es keine Quelle gibt, sagt die App das; ein eigener kostenloser Schlüssel (z. B. TomTom) füllt Lücken.
-- **Blitzer:** feste Blitzer im Regionspaket, Warnung mit Abstand, erlaubtem und gefahrenem Tempo wie bei bekannten Blitzer-Apps. Rechtslage je Land beachten: ab Werk aus, wo es Fahrenden verboten ist, mit klarer Erklärung.
+## Extension of 25.12.2026, 18:30 (takes precedence over the above)
+- **Really the most scenic way:** “Most scenic” may be noticeably longer and must visibly run differently. Touchstone Castell de Dénia: along the sea, not along the road.
+- **Shops:** search shops, eateries and services from OpenStreetMap, tap them on the map, see opening hours, be guided there. Offline.
+- **Traffic, roadworks, closures:** from free, official sources directly from the phone, only when switched on. The route avoids closures and factors in congestion. Where there is no source, the app says so; your own free key (e.g. TomTom) fills gaps.
+- **Speed cameras:** fixed cameras in the region package, warning with distance, permitted and current speed like in well-known camera apps. Observe the legal situation per country: off by default where it is forbidden for drivers, with a clear explanation.
 - **Android Auto.**
-- **Symbol** auch in runder Maske ausgewogen; Zeichen noch einmal überarbeiten.
-- **Website** schöner und zum Anfassen, im Geist der Hauptwebsite. Die Karte ist sofort da, ohne Ladeknopf, mit New York.
-- Fertiger Quellstand kommt nach `~/Projects`, Builds und Daten bleiben unter `~/build`.
+- **Icon** balanced in a round mask too; rework the mark once more.
+- **Website** nicer and hands-on, in the spirit of the main website. The map is there immediately, without a load button, showing New York.
+- Finished source goes to `~/Projects`, builds and data stay under `~/build`.
 
-Festlegungen dazu:
-- Blitzer stehen als eigener Abschnitt in `graph.bin`. Läden stehen in `search.bin`.
-- Verkehrsmeldungen gehen als Liste in die Routenanfrage: `live: [{line: [[lat, lon], …], closed: bool, delay_s: f64}]`. Der Kern ordnet sie den Kanten zu; die App holt sie nur.
-- OSM-Werte und Rasterwerte bleiben in einer Datei. Jede Quelle steht mit Lizenz im Paket. Höhen aus OSM werden nicht mit dem Höhenmodell gemischt.
+Related specifications:
+- Speed cameras are a separate section in `graph.bin`. Shops are in `search.bin`.
+- Traffic reports go into the route request as a list: `live: [{line: [[lat, lon], …], closed: bool, delay_s: f64}]`. The core assigns them to the edges; the app only fetches them.
+- OSM values and raster values stay in one file. Every source is listed with its licence in the package. Elevations from OSM are not mixed with the elevation model.

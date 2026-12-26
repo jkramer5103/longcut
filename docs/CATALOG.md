@@ -1,24 +1,24 @@
-# Regionen im Release
+# Regions in the release
 
-Die App lädt Regionen aus dem GitHub-Release `regions`. Die Adresse steht einmal in der App (`data/Regions.kt`):
+The app loads regions from the GitHub release `regions`. The address is in the app in one place (`data/Regions.kt`):
 `https://github.com/norobb/longcut/releases/download/regions/catalog.json`
 
 ## region.json
 
-`id`, `name` (Sprache → Name), `country`, `bbox` (Süd, West, Nord, Ost), `osm_date`, `format` (Fassung von `graph.bin`) und `files` mit `name`, `size`, `sha256`. Eine Region besteht aus `NOTICE`, `graph.bin`, `search.bin`, einer `map-<datum>.pmtiles` und einer `relief-<datum>.pmtiles`.
+`id`, `name` (language → name), `country`, `bbox` (south, west, north, east), `osm_date`, `format` (version of `graph.bin`) and `files` with `name`, `size`, `sha256`. A region consists of `NOTICE`, `graph.bin`, `search.bin`, one `map-<date>.pmtiles` and one `relief-<date>.pmtiles`.
 
 ## catalog.json
 
-`format` ist 1. `regions` ist nach `id` sortiert; jeder Eintrag ist die `region.json` mit `size` (Summe) und mit den Dateinamen im Release, `<id>-<name>`. Die Dateien liegen neben `catalog.json`, der Katalog enthält keine Adressen. Eine Datei muss kleiner als 2 GB sein.
+`format` is 1. `regions` is sorted by `id`; each entry is the `region.json` with `size` (total) and with the file names in the release, `<id>-<name>`. The files sit next to `catalog.json`, the catalogue contains no addresses. A file must be smaller than 2 GB.
 
-## Veröffentlichen
+## Publishing
 
 ```
-OSM_DATE=JJJJ-MM-TT cargo run -p longcut-packer --bin release -- region <id> <regionen>/<id>
-cargo run -p longcut-packer --bin release -- catalog <ausgabe> <regionen>/<id> …
-cargo run -p longcut-packer --bin release -- check <ausgabe>/catalog.json <regionen>
+OSM_DATE=YYYY-MM-DD cargo run -p longcut-packer --bin release -- region <id> <regions>/<id>
+cargo run -p longcut-packer --bin release -- catalog <output> <regions>/<id> …
+cargo run -p longcut-packer --bin release -- check <output>/catalog.json <regions>
 ```
 
-Danach alles aus `<ausgabe>` in das Release laden. `check` rechnet alle Prüfsummen neu und vergleicht Katalogeinträge und `NOTICE`.
+Then upload everything from `<output>` to the release. `check` recomputes all checksums and compares catalogue entries and `NOTICE`.
 
-Eine `.longcut`-Datei zum Import ist ein ZIP der fünf Dateien und `region.json`, ohne Ordner.
+A `.longcut` file for import is a ZIP of the five files and `region.json`, without folders.

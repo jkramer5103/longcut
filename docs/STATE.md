@@ -1,40 +1,40 @@
-# Stand
+# Status
 
-Zuerst lesen: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Belege in `research/`.
+Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `research/`.
 
-## Entschieden
-- Name **Longcut**, Paket `io.github.norobb.longcut`. Kein Server, keine Tracker, keine Konten.
-- Modi: zu Fuß, normales Rad, E-Scooter, Auto. Der „Automodus“ ist als Auto-Navigation gedeutet.
-- Ein einziges öffentliches Repo, `norobb/longcut`: Quellcode, Website (`web/`, per `.github/workflows/pages.yml` auf GitHub Pages), README und die Regionen als Release `regions`. Source-available unter MITNC-1.0.
-- 13 Regionen, Format v2 (`GRAPH_FORMAT`), Katalog v1. Grenzen in `packer/regions.json`; nach einer Änderung den Packer neu bauen.
-- Sprachen: en (Standard), de, es, ca, fr, it, pt, nl, pl, tr. Kein Muttersprachler hat die sieben letzten gelesen.
-- KI-Dienste nur mit eigenem Schlüssel: zuerst OpenRouter, dann Gemini. TomTom-Schlüssel für Verkehr außerhalb der offenen Quellen.
+## Decided
+- Name **Longcut**, package `io.github.norobb.longcut`. No server, no trackers, no accounts.
+- Modes: on foot, ordinary bicycle, e-scooter, car. The “car mode” is read as car navigation.
+- A single public repo, `norobb/longcut`: source code, website (`web/`, on GitHub Pages via `.github/workflows/pages.yml`), README and the regions as release `regions`. Source-available under MITNC-1.0.
+- 13 regions, format v2 (`GRAPH_FORMAT`), catalogue v1. Boundaries in `packer/regions.json`; rebuild the packer after a change.
+- Languages: en (default), de, es, ca, fr, it, pt, nl, pl, tr. No native speaker has read the last seven.
+- AI services only with your own key: OpenRouter first, then Gemini. TomTom key for traffic outside the open sources.
 
-## Neu in 1.1
-- Einheiten (metrisch, Meilen mit Fuß oder Yards), Zuhause, Arbeit und Schule, Onlinesuche (Photon, CartoCiudad), KI-Wunsch mit Zwischenzielen, Selbst-Update, Satellitenbild, Fotos (Wikimedia Commons) und Bewertungen (Mangrove), Easter Eggs, E-Roller wird geschoben, wo Fahren verboten ist.
-- Ab Werk an: Onlinesuche, Fotos und Bewertungen, Update-Suche. Alles andere im Netz ist ab Werk aus. README und Website sagen das so; bei Änderungen dort nachziehen.
+## New in 1.1
+- Units (metric, miles with feet or yards), home, work and school, online search (Photon, CartoCiudad), AI wish with waypoints, self-update, satellite imagery, photos (Wikimedia Commons) and reviews (Mangrove), easter eggs, e-scooter is pushed where riding is forbidden.
+- On by default: online search, photos and reviews, update check. Everything else on the network is off by default. README and website say so; update them there when this changes.
 
-## Routenwahl
-- „Schönste“ sucht Umwege über schöne Orte. Im Auto höchstens 1,4 · t + 5 min, sonst 1,6 · t + 15 min, nie mehr als 45 min zusätzlich.
-- Wege, die dicht neben sich selbst zurücklaufen, werden bestraft. Eine Route, die in allem schlechter ist, fällt weg.
-- Nach dem Verlassen der Route darf „Schönste“ höchstens 1,3 · Restzeit + 3 min dauern, sonst kommt „Ausgewogen“.
+## Route selection
+- “Most scenic” looks for detours via scenic places. By car at most 1.4 · t + 5 min, otherwise 1.6 · t + 15 min, never more than 45 min extra.
+- Paths that run back close alongside themselves are penalised. A route that is worse in everything is dropped.
+- After leaving the route, “Most scenic” may take at most 1.3 · remaining time + 3 min, otherwise “Balanced” is used.
 
-## Veröffentlichen
-- Signatur: `~/.config/longcut/signing.properties`, ohne die Datei entsteht eine unsignierte APK. Der Schlüssel liegt nur auf dem Laptop.
-- Regionen: `CATALOG.md`. Website: `web/`, die Daten baut `tools/site-data.sh`; `graph.bin`, `search.bin`, `map.pmtiles` und `web/wasm/` sind eingecheckt, weil die Action nur `web/` hochlädt.
-- README-Bilder: `docs/readme/make.py` (Kopf, Schilder, GeoJSON- und STL-Block), `tools/readme-shots.sh` (Bildschirmfotos; jedes vor dem Einchecken ansehen, ob eine Adresse darauf ist).
+## Publishing
+- Signing: `~/.config/longcut/signing.properties`; without the file an unsigned APK is produced. The key is only on the laptop.
+- Regions: `CATALOG.md`. Website: `web/`, its data is built by `tools/site-data.sh`; `graph.bin`, `search.bin`, `map.pmtiles` and `web/wasm/` are checked in because the Action only uploads `web/`.
+- README images: `docs/readme/make.py` (header, signs, GeoJSON and STL block), `tools/readme-shots.sh` (screenshots; look at each before checking in for whether an address is on it).
 
-## Offen
-- Erste signierte Ausgabe v1.1.0 (auf dem Laptop). Bis dahin gibt es keine APK.
-- Beim Zusammenlegen: Verlauf nach `norobb/longcut` bringen und dort die Pages-Quelle von `main:/docs` auf „GitHub Actions“ stellen.
+## Open
+- First signed release v1.1.0 (on the laptop). Until then there is no APK.
+- On merging: bring the history to `norobb/longcut` and there switch the Pages source from `main:/docs` to “GitHub Actions”.
 
-## Ungeprüft
-- Android Auto in einem echten Wagen, Akku auf langer Strecke, TalkBack.
-- KI und TomTom mit echtem Schlüssel.
-- Routenzeit auf einem Handy.
-- Verträglichkeit von Copernicus und WorldCover mit der ODbL hat kein Jurist geprüft. Quellen und Bedingungen stehen im `NOTICE` jeder Region.
+## Unverified
+- Android Auto in a real car, battery on long distances, TalkBack.
+- AI and TomTom with a real key.
+- Route time on a phone.
+- No lawyer has checked whether Copernicus and WorldCover are compatible with the ODbL. Sources and terms are in the `NOTICE` of each region.
 
-## Vor der ersten Veröffentlichung der App (v1.1.0)
-- Updater einmal echt durchspielen (1.1.0 → 1.1.1, falsche Prüfsumme, falsches Zertifikat, Ablehnen) und die verkleinerte Release-APK bedienen. Beides ist bisher nur gelesen und gebaut.
-- Auf ARM-Linux fehlen der Release-APK ohne `-Pandroid.enableResourceOptimizations=false` Manifest und Ressourcen, obwohl der Build Erfolg meldet.
-- Signieren mit dem Schlüssel vom Laptop, Tag `v1.1.0`, APK als Datei ans Release hängen. Die App sucht dort nach Updates.
+## Before the first release of the app (v1.1.0)
+- Run through the updater for real once (1.1.0 → 1.1.1, wrong checksum, wrong certificate, declining) and operate the minified release APK. So far both have only been read and built.
+- On ARM Linux, without `-Pandroid.enableResourceOptimizations=false` the release APK lacks manifest and resources, although the build reports success.
+- Sign with the key from the laptop, tag `v1.1.0`, attach the APK to the release as a file. The app looks there for updates.

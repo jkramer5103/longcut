@@ -1,4 +1,4 @@
-//! Zugang, Wegart und Gefahr eines Wegs aus seinen OSM-Tags. Umsetzung von docs/research/regeln.md, Abschnitt 3.
+//! Zugang, Wegart und Gefahr eines Wegs aus seinen OSM-Tags. Umsetzung von docs/research/rules.md, Abschnitt 3.
 
 use crate::osm::{Tags, tag};
 use longcut_core::format::{Class, NO_LIMIT, Surface, access, flag};
@@ -896,7 +896,7 @@ mod tests {
     }
     use Land::{De, Es};
 
-    /// regeln.md 3.2, jede Zeile
+    /// rules.md 3.2, jede Zeile
     #[test]
     fn defaults() {
         check(&[
@@ -956,7 +956,7 @@ mod tests {
         ]);
     }
 
-    /// regeln.md 3.3, jede Zeile
+    /// rules.md 3.3, jede Zeile
     #[test]
     fn overrides() {
         check(&[
@@ -1038,7 +1038,7 @@ mod tests {
         assert_eq!(t("highway=steps conveying=forward", De), ["FP", ""]);
     }
 
-    /// regeln.md 3.4 und gesperrte Flächen
+    /// rules.md 3.4 und gesperrte Flächen
     #[test]
     fn areas() {
         check(&[

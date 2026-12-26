@@ -1,68 +1,68 @@
-# Architektur
+# Architecture
 
-## Entscheidungen
-| Thema | Entscheidung | Grund |
+## Decisions
+| Topic | Decision | Reason |
 |---|---|---|
-| Routing | Eigener Rust-Kern (`core/`), derselbe auf dem Handy (JNI) und im Browser (WASM) | Schönheit je Kante, persönlicher Geschmack, Tageszeit und ein hartes Zeitbudget gleichzeitig; Belege in `research/routing.md` |
-| Verfahren | Unlust `Σ t·(1−Schönheit+λ)` minimieren unter `Σ t ≤ Budget`; Lagrange, dann exakte Label-Suche | Auf kleinen Graphen beweisbar optimal, auf großen wird die Restlücke gemeldet |
-| Karte | MapLibre Native (OpenGL), Protomaps-Auszug und Mapterhorn-Relief als PMTiles | Fertig schneidbar, offline, freie Lizenz; `research/karte.md` |
-| Schnittstelle | JSON rein, JSON raus (`core/src/api.rs`) | Ein Vertrag für JNI und WASM |
-| Daten | Code MITNC-1.0; Regionspakete ODbL 1.0 mit `NOTICE` | Share-Alike der OSM-Daten |
+| Routing | Own Rust core (`core/`), the same on the phone (JNI) and in the browser (WASM) | Scenicness per edge, personal taste, time of day and a hard time budget at once; evidence in `research/routing.md` |
+| Method | Minimise displeasure `Σ t·(1−scenicness+λ)` subject to `Σ t ≤ Budget`; Lagrange, then exact label search | Provably optimal on small graphs, on large ones the remaining gap is reported |
+| Map | MapLibre Native (OpenGL), Protomaps extract and Mapterhorn relief as PMTiles | Ready to cut, offline, free licence; `research/map.md` |
+| Interface | JSON in, JSON out (`core/src/api.rs`) | One contract for JNI and WASM |
+| Data | Code MITNC-1.0; region packages ODbL 1.0 with `NOTICE` | Share-alike of the OSM data |
 
-## Ordner
-- `core/` Format, Kosten, Suche, Führung, Beschreibung. Keine Netz- oder Android-Abhängigkeit.
-- `packer/` baut Regionen aus OSM und Rastern. Ein Programm mit Unterbefehlen.
-- `ml/` Training und Prüfung des Schönheitsmodells (Python), Ergebnis `ml/model.json`.
-- `jni/`, `wasm/` dünne Hüllen um `core::Engine`.
-- `web/` Website mit dem Kern im Browser.
+## Folders
+- `core/` format, cost, search, guidance, description. No network or Android dependency.
+- `packer/` builds regions from OSM and rasters. One program with subcommands.
+- `ml/` training and testing of the scenicness model (Python), result `ml/model.json`.
+- `jni/`, `wasm/` thin wrappers around `core::Engine`.
+- `web/` website with the core in the browser.
 - `app/` Android (Kotlin, Compose).
-- Rohdaten `~/build/umweg/data`, Kartenkacheln `~/build/umweg/maps`, fertige Regionen `~/build/umweg/regions/<id>/`.
+- Raw data `~/build/umweg/data`, map tiles `~/build/umweg/maps`, finished regions `~/build/umweg/regions/<id>/`.
 
 ## Region
-`<id>/`: `graph.bin` (`core/src/format.rs`), `search.bin` (`core/src/search.rs`), `map-<datum>.pmtiles`, `relief-<datum>.pmtiles`, `region.json` (Name, Stand, Größen, SHA-256), `NOTICE`.
-Ausschnitte (Süd, West, Nord, Ost) stehen in `packer/regions.json`.
+`<id>/`: `graph.bin` (`core/src/format.rs`), `search.bin` (`core/src/search.rs`), `map-<date>.pmtiles`, `relief-<date>.pmtiles`, `region.json` (name, data date, sizes, SHA-256), `NOTICE`.
+Extents (south, west, north, east) are in `packer/regions.json`.
 
-## Ablauf im Packer
-1. `osm.rs` liest die Auszüge, auf den Ausschnitt begrenzt.
-2. `access.rs` leitet aus Tags die Zugangs-Bits je Profil ab (Regeln in `research/regeln.md`).
-3. `graph.rs` zerlegt Wege an Kreuzungen, entfernt abgehängte Inseln je Profil, sortiert räumlich.
-4. `features.rs`: `Env::new(bbox, …)` lädt Raster und OSM-Flächen; `Env::at(punkt)` liefert Merkmale für Kante (u8) und Modell (f32); `Model` wertet `ml/model.json` aus. Dieselbe Funktion erzeugt die Trainingsdaten für Großbritannien.
-5. `search.rs` sammelt Orte, Straßen, Hausnummern, Kategorien.
+## Steps in the packer
+1. `osm.rs` reads the extracts, limited to the extent.
+2. `access.rs` derives the access bits per profile from tags (rules in `research/rules.md`).
+3. `graph.rs` splits ways at junctions, removes disconnected islands per profile, sorts spatially.
+4. `features.rs`: `Env::new(bbox, …)` loads rasters and OSM areas; `Env::at(point)` returns features for edge (u8) and model (f32); `Model` evaluates `ml/model.json`. The same function produces the training data for Great Britain.
+5. `search.rs` collects places, streets, house numbers, categories.
 
-## Kosten (`core/src/cost.rs`)
-Zeit, Sicherheitszeit (gilt auch für „Direkt“) und Unlust. Gefährliche Straßen, unbeleuchtete abgelegene Wege nachts und Schieben haben feste Aufschläge, die Schönheit nicht ausgleichen kann. Der E-Scooter wird geschoben, wo Fahren verboten und Gehen erlaubt ist. `sac_scale` ab Stufe 3 ist gesperrt.
+## Cost (`core/src/cost.rs`)
+Time, safety time (also applies to “Direct”) and displeasure. Dangerous roads, unlit remote ways at night and pushing have fixed surcharges that scenicness cannot offset. The e-scooter is pushed where riding is forbidden and walking is allowed. `sac_scale` (hiking difficulty) from grade 3 is blocked.
 
-## Regeln für alle
-- Kommentare und Texte deutsch, Bezeichner englisch, so wenig Code wie nötig.
-- Keine Zahl in Doku oder App ohne Messung.
-- Befehle kurz halten: Langes teilen und parallel oder im Hintergrund, höchstens ein schwerer Build gleichzeitig.
+## Rules for everyone
+- Docs, commit messages, pull request texts and new code comments are English; existing German comments stay until the code around them is touched. Identifiers are English, and as little code as necessary.
+- No number in the docs or the app without a measurement.
+- Keep commands short: split long ones and run them in parallel or in the background, at most one heavy build at a time.
 
-## Vertrag App ↔ Kern
-Kotlin-Klasse `io.github.norobb.longcut.core.Native` (Bibliothek `liblongcut.so`, Crate `jni/`):
+## Contract app ↔ core
+Kotlin class `io.github.norobb.longcut.core.Native` (library `liblongcut.so`, crate `jni/`):
 ```kotlin
 object Native {
-    external fun open(root: String): Long          // Ordner mit <id>/graph.bin usw.; 0 = Fehler
-    external fun call(handle: Long, req: ByteArray): ByteArray   // UTF-8-JSON, von jedem Thread
+    external fun open(root: String): Long          // folder with <id>/graph.bin etc.; 0 = error
+    external fun call(handle: Long, req: ByteArray): ByteArray   // UTF-8 JSON, from any thread
     external fun close(handle: Long)
 }
 ```
-Anfrage `{"m":"<Methode>","p":{…}}`, Antwort `{"ok":…}` oder `{"err":"<Err>"}`. Typen: `core/src/api.rs`.
+Request `{"m":"<method>","p":{…}}`, response `{"ok":…}` or `{"err":"<Err>"}`. Types: `core/src/api.rs`.
 
-| Methode | Eingabe | Ausgabe |
+| Method | Input | Output |
 |---|---|---|
-| `regions` | `{}` | `[Meta]` geladener Regionen |
-| `reload` | `{}` | wie `regions`, nach Laden/Löschen eines Pakets |
-| `route` | `RouteReq`, `via`: bis 10 Zwischenziele `[lat,lon]` in Reihenfolge | `Routes`; eine durchgehende Route, `skipped_via`: ausgelassene Nummern (>500 m vom Weg oder nicht erreichbar) |
-| `round` | `RoundReq` | `Routes` (bis zu 3 Vorschläge, `kind` = `round`) |
-| `search` | `SearchReq`; `q` darf auch Koordinaten sein (dezimal oder Grad/Minuten/Sekunden, `O` = Ost) | `[Hit]`; `kind` = `coordinate` auch ohne Region; `missing`: gefragte Hausnummer, die der Straße fehlt |
-| `reverse` | `{"at":[lat,lon]}` | `Hit` oder `null` |
-| `sun` | `{"at":[lat,lon],"time":unix}` | `{"az":…,"alt":…,"sunset":unix oder null}` |
-| `nav_start` | `{"route":Route,"profile":…,"state":NavState?}` | `NavView` oder `null` |
+| `regions` | `{}` | `[Meta]` of the loaded regions |
+| `reload` | `{}` | like `regions`, after loading/deleting a package |
+| `route` | `RouteReq`, `via`: up to 10 waypoints `[lat,lon]` in order | `Routes`; one continuous route, `skipped_via`: indices left out (>500 m from the way or unreachable) |
+| `round` | `RoundReq` | `Routes` (up to 3 suggestions, `kind` = `round`) |
+| `search` | `SearchReq`; `q` may also be coordinates (decimal or degrees/minutes/seconds, `O` = east) | `[Hit]`; `kind` = `coordinate` even without a region; `missing`: requested house number that the street lacks |
+| `reverse` | `{"at":[lat,lon]}` | `Hit` or `null` |
+| `sun` | `{"at":[lat,lon],"time":unix}` | `{"az":…,"alt":…,"sunset":unix or null}` |
+| `nav_start` | `{"route":Route,"profile":…,"state":NavState?}` | `NavView` or `null` |
 | `nav_fix` | `Fix` | `NavView` |
 | `nav_stop` | `{}` | `null` |
 
-`route` und `round` rechnen 0,1–2 s: nie im Main-Thread, jeweils nur die neueste Anfrage zählt.
+`route` and `round` compute for 0.1–2 s: never on the main thread, and only the latest request counts.
 
 ## App
-- Paket `io.github.norobb.longcut`, minSdk 29, targetSdk 37, nur `arm64-v8a` (Release) und zusätzlich `x86_64` (Debug, Emulator).
-- Regionspakete unter `filesDir/regions/<id>/`. Karte und Relief per `pmtiles://file://…`.
+- Package `io.github.norobb.longcut`, minSdk 29, targetSdk 37, only `arm64-v8a` (release) and additionally `x86_64` (debug, emulator).
+- Region packages under `filesDir/regions/<id>/`. Map and relief via `pmtiles://file://…`.

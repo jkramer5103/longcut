@@ -1,5 +1,5 @@
 #!/bin/bash
-# Baut liblongcut.so für Handy und Emulator nach app/src/main/jniLibs (nicht in Git).
+# Builds liblongcut.so for phone and emulator into app/src/main/jniLibs (not in Git).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=${CARGO_TARGET_DIR:-$(cargo metadata --no-deps --format-version 1 | python3 -c "import json,sys;print(json.load(sys.stdin)[\"target_directory\"])")}

@@ -25,7 +25,7 @@ fn main() -> Res<()> {
     }
 }
 
-/// Quellenangaben nach docs/research/daten.md; die vollen Texte stehen in NOTICE.
+/// Quellenangaben nach docs/research/data.md; die vollen Texte stehen in NOTICE.
 const ATTRIBUTION: [&str; 5] = [
     "© OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright",
     "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved",
