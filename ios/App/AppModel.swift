@@ -59,6 +59,8 @@ final class AppModel {
     private var moves = 0
     private(set) var guide: Guide?
     private var guideTo: Hit?
+    /// The camera goes along while guided; a move of the map by hand ends it.
+    var following = true
     /// What the controls cover: the plan keeps the route and the credit of the map clear of it.
     var mapInset = MapInset()
 
@@ -76,11 +78,32 @@ final class AppModel {
     var mapMarks: [Mark] {
         let shown = guide?.route ?? plan?.route
         let to = guide != nil ? guideTo : plan?.to
-        var marks = (shown?.pois ?? []).map { Mark(at: $0.at, icon: "poi-\($0.kind)", name: $0.name) }
+        var marks = routeMarks(shown?.pois ?? [], passed: guide?.view?.state.m)
         if let at = to?.at ?? picked?.at { marks.append(Mark(at: at, icon: "pin", pin: true)) }
         marks += browsingPlaces.map(placeMark)
         marks += (guide != nil ? [] : plan?.via ?? []).map { Mark(at: $0.at, icon: "poi-attraction", name: $0.name) }
         return marks
+    }
+
+    /// The own position: while guided the point on the route, off it the receiver's.
+    var me: Me? {
+        if let guide, let view = guide.view {
+            return Me(at: view.offRoute ? guide.fixed?.at ?? view.at : view.at, acc: guide.fixed?.acc ?? 0, bearing: guide.heading,
+                      vehicle: guide.profile == .car)
+        }
+        guard location.allowed, let fix = location.last, let at = location.at else { return nil }
+        return Me(at: at, acc: max(fix.horizontalAccuracy, 0), bearing: fix.course >= 0 ? fix.course : nil)
+    }
+
+    var follow: Follow? {
+        guard let guide, let view = guide.view else { return nil }
+        let steps = guide.route.steps
+        let turn = steps.indices.contains(view.step) ? steps[view.step].turn : nil
+        let plain = view.offRoute || turn == nil || turn == .straight || turn == .depart
+        let set = store.settings
+        return Follow(at: view.offRoute ? guide.fixed?.at ?? view.at : view.at, heading: guide.heading, speed: guide.fixed?.speed,
+                      turnM: plain ? nil : view.stepDistM, step: view.step, travel: Travel.of(guide.profile),
+                      tilted: set.mapTilt, headingUp: set.headingUp, autoZoom: set.autoZoom)
     }
 
     init() {
@@ -405,6 +428,7 @@ final class AppModel {
         guard let started = Guide(core: core, location: location, route: route, profile: profile) else { return }
         guideTo = plan.to
         guide = started
+        following = true
         closePlan()
         mapInset = MapInset()
         move(.center(location.at ?? route.line[0], zoom: 17))

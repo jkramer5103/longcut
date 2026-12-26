@@ -27,8 +27,11 @@ struct HomeView: View {
                 Color.clear.contentShape(Rectangle()).onTapGesture { menuOpen = false }
             }
             VStack(spacing: 8) {
-                searchButton
-                FitScroll(most: max(80, height - bottomHeight - 100)) { top }
+                VStack(spacing: 8) {
+                    searchButton
+                    FitScroll(most: max(80, height - bottomHeight - 100)) { top }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.mapInset.top = $0 + 8 }
                 Spacer(minLength: 0)
                 bottom.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
             }
@@ -167,13 +170,19 @@ struct HomeView: View {
         VStack(alignment: .trailing, spacing: 12) {
             HStack(alignment: .bottom, spacing: 12) {
                 if !menuOpen {
+                    MapButton(icon: "ic_satellite", label: satellite ? "map_plain" : "map_satellite", tint: satellite ? Sign.water : Sign.ink) {
+                        model.update { $0.satellite.toggle() }
+                    }
+                    .accessibilityIdentifier("satellite")
                     MapButton(icon: "ic_locate", label: "home_locate", tint: found == .found ? Sign.ink : Sign.post) { model.locate() }
                 }
                 if !model.metas.isEmpty { roundMenu }
             }
-            toolBoard.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.mapInset = MapInset(bottom: $0 + 8) }
+            toolBoard.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.mapInset = MapInset(top: model.mapInset.top, bottom: $0 + 8) }
         }
     }
+
+    private var satellite: Bool { model.store.settings.satellite }
 
     /// "Just head out": opened, the durations hang on the post as plates.
     private var roundMenu: some View {

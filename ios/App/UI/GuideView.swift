@@ -14,13 +14,15 @@ extension Turn {
 
 struct GuideView: View {
     @Bindable var guide: Guide
-    @Binding var panelHeight: CGFloat
+    /// What the plate on top and the panel below cover of the map.
+    @Binding var inset: MapInset
+    @Binding var following: Bool
     @ScaledMetric var turnSize: CGFloat = 48
     let end: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
-            turn
+            turn.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inset.top = $0 + 8 }
             if guide.view?.offRoute == true {
                 Text(text("guide_off_route"))
                     .park(.headline, 700)
@@ -30,7 +32,15 @@ struct GuideView: View {
                     .background(Sign.rowan.color, in: RoundedRectangle(cornerRadius: 12))
             }
             Spacer(minLength: 0)
-            bar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
+            if !following {
+                PlainButton(filled: true, action: { following = true }) {
+                    Icon("ic_locate")
+                    Text(text("guide_center"))
+                }
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("center")
+            }
+            bar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inset.bottom = $0 + 8 }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)

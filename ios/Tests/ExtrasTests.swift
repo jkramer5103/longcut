@@ -39,4 +39,13 @@ final class ExtrasTests: XCTestCase {
         XCTAssertEqual(matchFavourites("NN", all).map(\.name), ["Tennis"])
         XCTAssertEqual(matchFavourites("o", all), [])
     }
+
+    func testPicturesAreCreditedWhereTheyLie() {
+        let denia = imageryCredits([38.83, 0.09, 38.85, 0.11], 15)
+        XCTAssertTrue(denia.contains { $0.contains("PNOA") })
+        XCTAssertFalse(denia.contains { $0.contains("EOX") }, "hidden under the aerial picture")
+        XCTAssertFalse(denia.contains { $0.contains("Geoportal") })
+        XCTAssertEqual(imageryCredits([38.83, 0.09, 38.85, 0.11], 3), [IMAGERY[0].credit])
+        XCTAssertTrue(imageryCredits([53.54, 9.98, 53.56, 10.0], 15).contains { $0.contains("Hamburg") })
+    }
 }

@@ -7,6 +7,7 @@ private enum Mode { case browse, plan, guide }
 struct RootView: View {
     @Bindable var model: AppModel
     @Environment(\.openURL) var openURL
+    @State private var map = MapState()
 
     private var mode: Mode { model.guide != nil ? .guide : model.plan != nil ? .plan : .browse }
 
@@ -38,14 +39,21 @@ struct RootView: View {
     private var home: some View {
         GeometryReader { screen in
             ZStack {
-                MapView(regions: model.mapFiles, routes: model.mapRoutes, marks: model.mapMarks,
+                MapView(state: map, regions: model.mapFiles, routes: model.mapRoutes, marks: model.mapMarks,
                         outline: model.picked?.ring ?? [], places: model.browsingPlaces.map(\.at),
                         onPlace: { openPlace($0) }, onPick: picker, onLongPress: { model.longPress($0) },
                         onIdle: { model.mapCenter = $0 },
                         reveal: model.plan?.status == .ready, camera: model.camera,
-                        following: model.guide != nil, showsUser: model.location.allowed && !model.mapFiles.isEmpty,
+                        follow: model.follow, following: model.following, me: model.me,
+                        vehicle: model.store.settings.vehicle, vehicleColour: model.store.settings.vehicleColour,
+                        satellite: model.store.settings.satellite, onlineMap: model.store.settings.onlineMap,
+                        onMoved: { model.following = false },
+                        // The way to space; its page is not built yet.
+                        onSpace: {},
                         inset: model.mapInset)
                     .ignoresSafeArea()
+                MapNotes(inset: model.mapInset, state: map)
+                compass
                 controls(height: screen.size.height)
             }
         }
@@ -65,8 +73,18 @@ struct RootView: View {
             if let plan = model.plan { PlanView(model: model, plan: plan) }
         case .guide:
             if let guide = model.guide {
-                GuideView(guide: guide, panelHeight: $model.mapInset.bottom) { model.stopGuide() }
+                GuideView(guide: guide, inset: $model.mapInset, following: $model.following) { model.stopGuide() }
             }
+        }
+    }
+
+    /// Only while the map is turned or tilted, and not during guidance, which turns it on purpose.
+    @ViewBuilder private var compass: some View {
+        if mode != .guide && (map.bearing != 0 || map.tilted) {
+            MapButton(icon: "ic_north", label: "map_north", turn: -map.bearing) { map.north() }
+                .padding(.top, model.mapInset.top + 8)
+                .padding(.trailing, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
         }
     }
 

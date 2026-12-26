@@ -13,6 +13,40 @@ struct MapInset: Equatable {
     var bottom: CGFloat = 0
 }
 
+/// What the camera needs while guided; nil = not under way.
+struct Follow: Equatable {
+    let at: LatLon
+    let heading: Double
+    let speed: Double?
+    /// The way to the next turn worth looking at.
+    let turnM: Double?
+    let step: Int
+    let travel: Travel
+    let tilted: Bool
+    let headingUp: Bool
+    let autoZoom: Bool
+}
+
+/// What the map tells the things drawn over it.
+@MainActor @Observable
+final class MapState {
+    var bearing = 0.0
+    var tilted = false
+    /// A piece of a region is in sight.
+    var local = false
+    /// Tiles from the net are shown.
+    var online = false
+    /// Whose aerial pictures are to be seen.
+    var imagery: [String] = []
+    /// North up and flat again; where the map looks stays.
+    @ObservationIgnored var north: () -> Void = {}
+}
+
+/// Below this one has pulled out as far as it goes.
+private let minZoom = 1.5
+/// Caps what stays on the phone of the tiles from the net.
+private let cacheBytes = 100 * 1024 * 1024
+
 /// A new `id` moves the camera, else the user keeps it.
 struct CameraRequest: Equatable {
     let id: Int
@@ -20,6 +54,7 @@ struct CameraRequest: Equatable {
 }
 
 struct MapView: UIViewRepresentable {
+    let state: MapState
     let regions: [MapFiles]
     let routes: [MapRoute]
     let marks: [Mark]
@@ -36,78 +71,113 @@ struct MapView: UIViewRepresentable {
     /// The chosen route draws itself in when it is new.
     let reveal: Bool
     let camera: CameraRequest?
+    let follow: Follow?
+    /// The camera goes along; a move by hand ends it.
     let following: Bool
-    let showsUser: Bool
+    let me: Me?
+    /// What a driver is drawn as, where `me.vehicle` asks for it.
+    let vehicle: Vehicle
+    let vehicleColour: VehicleColour
+    /// Aerial images below roads and names; they come from the net.
+    let satellite: Bool
+    /// Tiles from the net where no region lies. Off: the map fetches nothing.
+    let onlineMap: Bool
+    var traffic: [Traffic] = []
+    var cameras: [SpeedCamera] = []
+    let onMoved: () -> Void
+    /// Pulled further at the limit: behind the map space begins.
+    let onSpace: () -> Void
     let inset: MapInset
     @Environment(\.colorScheme) var scheme
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
+    private var key: StyleKey {
+        StyleKey(dark: scheme == .dark, regions: regions, satellite: satellite, online: onlineMap)
+    }
+
     func makeUIView(context: Context) -> SignMapView {
+        let coordinator = context.coordinator
+        coordinator.state = state
+        // Before the style, so that the first tile from the net already falls into the capped cache.
+        coordinator.prepare(key)
         // A style from the start: without one MapLibre fetches its demo style from the network.
-        let map = SignMapView(frame: .zero, styleJSON: MapStyle.json(dark: scheme == .dark, regions: regions))
-        context.coordinator.style = StyleKey(dark: scheme == .dark, regions: regions)
+        let map = SignMapView(frame: .zero, styleJSON: coordinator.json(key))
         map.delegate = context.coordinator
         map.logoView.isHidden = true
-        // The credit of OpenStreetMap has to stay in sight.
-        map.attributionButtonPosition = .bottomLeft
-        map.isRotateEnabled = false
-        map.isPitchEnabled = false
-        map.setCenter(CLLocationCoordinate2D(latitude: 30, longitude: 0), zoomLevel: 1, animated: false)
+        // MapNotes names the sources, and the compass is ours.
+        map.attributionButton.isHidden = true
+        map.compassView.compassVisibility = .hidden
+        // Every move passes its own padding, safe area included.
+        map.automaticallyAdjustsContentInset = false
+        map.minimumZoomLevel = minZoom
+        map.setCenter(CLLocationCoordinate2D(latitude: 30, longitude: 0), zoomLevel: minZoom, animated: false)
         map.accessibilityLabel = text("map_label")
+        state.north = { [weak coordinator, weak map] in
+            if let coordinator, let map { coordinator.north(map) }
+        }
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         // Only once the map's own taps have passed, so that a double tap still zooms.
         for other in map.gestureRecognizers ?? [] where other is UITapGestureRecognizer { tap.require(toFail: other) }
         map.addGestureRecognizer(tap)
         map.addGestureRecognizer(UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pressed(_:))))
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.pinched(_:)))
+        pinch.delegate = context.coordinator
+        pinch.cancelsTouchesInView = false
+        map.addGestureRecognizer(pinch)
         return map
     }
 
     func updateUIView(_ map: SignMapView, context: Context) {
-        let state = context.coordinator
-        let key = StyleKey(dark: scheme == .dark, regions: regions)
-        if state.style != key {
-            state.style = key
-            map.styleJSON = MapStyle.json(dark: key.dark, regions: regions)
+        let coordinator = context.coordinator
+        coordinator.state = state
+        coordinator.onMoved = onMoved
+        coordinator.onSpace = onSpace
+        if coordinator.style != key {
+            coordinator.prepare(key)
+            map.styleJSON = coordinator.json(key)
         }
-        if state.marks != marks {
-            state.marks = marks
-            state.drawMarks(map)
+        if coordinator.marks != marks {
+            coordinator.marks = marks
+            coordinator.drawMarks(map)
         }
-        state.places = places
-        state.onPlace = onPlace
-        state.onPick = onPick
-        state.onLongPress = onLongPress
-        state.onIdle = onIdle
-        if state.outline != outline {
-            state.outline = outline
-            state.drawOutline(map)
+        coordinator.places = places
+        coordinator.onPlace = onPlace
+        coordinator.onPick = onPick
+        coordinator.onLongPress = onLongPress
+        coordinator.onIdle = onIdle
+        if coordinator.outline != outline {
+            coordinator.outline = outline
+            coordinator.drawOutline(map)
         }
-        state.show(routes, reveal: reveal, on: map)
-        map.tintColor = UIColor(hex: Sign.water.hex(key.dark))
-        if map.showsUserLocation != showsUser { map.showsUserLocation = showsUser }
-        map.attributionButtonMargins = CGPoint(x: inset.left + 16, y: inset.bottom + 14)
-        // Without a region there is no map to credit.
-        map.attributionButton.isHidden = regions.isEmpty
-        if let camera, !following {
-            // A route is fitted again when the panel has grown around it.
-            let refit = if case .fit = camera.camera { inset != state.inset } else { false }
-            if camera.id != state.moved || refit {
-                state.moved = camera.id
-                state.inset = inset
-                map.whenSized { apply(camera.camera, to: map) }
-            }
+        if coordinator.traffic != traffic || coordinator.cameras != cameras {
+            coordinator.traffic = traffic
+            coordinator.cameras = cameras
+            coordinator.drawOverlays(map)
         }
-        if following != state.following {
-            state.following = following
-            if following {
-                if case .center(let at, let zoom)? = camera?.camera {
-                    map.setCenter(CLLocationCoordinate2D(latitude: at[0], longitude: at[1]), zoomLevel: zoom, animated: false)
-                }
-                map.userTrackingMode = .followWithCourse
+        if coordinator.vehicle != vehicle || coordinator.colour != vehicleColour {
+            coordinator.vehicle = vehicle
+            coordinator.colour = vehicleColour
+            coordinator.drawVehicle(map)
+        }
+        coordinator.show(routes, reveal: reveal, on: map)
+        coordinator.show(me, on: map)
+
+        coordinator.guide(follow != nil, on: map)
+        if let follow {
+            // Only once the controls are measured, else the position lands in the wrong place.
+            if following && inset.bottom > 0 {
+                map.whenSized { coordinator.follow(follow, inset: inset, on: map) }
             } else {
-                map.userTrackingMode = .none
-                map.resetNorth()
+                coordinator.followed = nil
+            }
+        } else if let camera {
+            // A route is fitted again when the panel has grown around it.
+            let refit = if case .fit = camera.camera { inset != coordinator.inset } else { false }
+            if camera.id != coordinator.moved || refit {
+                coordinator.moved = camera.id
+                coordinator.inset = inset
+                map.whenSized { apply(camera.camera, to: map) }
             }
         }
     }
@@ -115,12 +185,15 @@ struct MapView: UIViewRepresentable {
     private func apply(_ camera: MapMove, to map: MLNMapView) {
         switch camera {
         case .center(let at, let zoom):
-            map.setCenter(CLLocationCoordinate2D(latitude: at[0], longitude: at[1]), zoomLevel: zoom, animated: false)
+            move(map, to: CLLocationCoordinate2D(latitude: at[0], longitude: at[1]), zoom: zoom, pitch: map.camera.pitch,
+                 heading: map.direction, padding: margins(map, inset))
         case .fit(let points):
             guard let lat = points.map({ $0[0] }).min(), let north = points.map({ $0[0] }).max(),
                   let lon = points.map({ $0[1] }).min(), let east = points.map({ $0[1] }).max() else { return }
             let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lat, longitude: lon),
                                              ne: CLLocationCoordinate2D(latitude: north, longitude: east))
+            // Flat and north up, and no padding left over: the margin belongs to the fit alone.
+            move(map, to: map.centerCoordinate, zoom: map.zoomLevel, pitch: 0, heading: 0, padding: .zero)
             // The destination flag stands on its point: it needs its own height above the way.
             var above = map.safeAreaInsets.top + inset.top + 56
             var below = map.safeAreaInsets.bottom + inset.bottom + 28
@@ -140,10 +213,34 @@ struct MapView: UIViewRepresentable {
     struct StyleKey: Equatable {
         let dark: Bool
         let regions: [MapFiles]
+        let satellite: Bool
+        let online: Bool
     }
 
-    @MainActor final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate {
+    @MainActor final class Coordinator: NSObject, @preconcurrency MLNMapViewDelegate, UIGestureRecognizerDelegate {
         var style: StyleKey?
+        var state: MapState?
+        var onMoved: () -> Void = {}
+        var onSpace: () -> Void = {}
+        var traffic: [Traffic] = []
+        var cameras: [SpeedCamera] = []
+        var vehicle = Vehicle.arrow
+        var colour = VehicleColour.blue
+        /// The regions' rectangles.
+        private var boxes: [[Double]] = []
+        private var guiding = false
+        private var netShown = false
+        private var solidShown = false
+        private var logic = FollowLogic()
+        /// What the camera last followed.
+        var followed: (follow: Follow, inset: MapInset)?
+        /// How far out one has pulled at the limit, as a factor.
+        private var out: CGFloat = 1
+        private var me: Me?
+        private var shownMe: Me?
+        private var from: Me?
+        private var since: CFTimeInterval = 0
+        private var link: CADisplayLink?
         var routes: [MapRoute] = []
         var marks: [Mark] = []
         var outline: [LatLon] = []
@@ -189,6 +286,151 @@ struct MapView: UIViewRepresentable {
             draw(map)
         }
 
+        func prepare(_ key: StyleKey) {
+            if key.online { MLNOfflineStorage.shared.setMaximumAmbientCacheSize(UInt(cacheBytes)) { _ in } }
+            style = key
+            boxes = key.regions.compactMap { tileBounds($0.map) }
+        }
+
+        func json(_ key: StyleKey) -> String {
+            MapStyle.json(dark: key.dark, regions: key.regions, online: key.online, boxes: boxes, satellite: key.satellite)
+        }
+
+        /// The building solids stand only while guided on a tilted map.
+        func guide(_ on: Bool, on map: MLNMapView) {
+            if on == guiding { return }
+            guiding = on
+            if !on {
+                logic = FollowLogic()
+                followed = nil
+                move(map, to: map.centerCoordinate, zoom: map.zoomLevel, pitch: 0, heading: 0, padding: .zero)
+            }
+            solid(map)
+        }
+
+        /// The position sits low, to see far ahead; north up it stays in the middle.
+        func follow(_ f: Follow, inset: MapInset, on map: MLNMapView) {
+            if let followed, followed.follow == f, followed.inset == inset { return }
+            followed = (f, inset)
+            var around = margins(map, inset)
+            if f.headingUp { around.top += max(0, map.bounds.height - around.top - around.bottom) * 0.4 }
+            let ahead = max(0, (map.bounds.height - around.top - around.bottom) / 2)
+            let shot = logic.next(travel: f.travel, speed: f.speed, heading: f.heading, turnM: f.turnM, step: f.step,
+                                  aheadPt: Double(ahead), lat: f.at[0], tilted: f.tilted, headingUp: f.headingUp, autoZoom: f.autoZoom)
+            // Reduced motion: the camera jumps instead of swinging.
+            move(map, to: CLLocationCoordinate2D(latitude: f.at[0], longitude: f.at[1]), zoom: shot.zooms ? shot.zoom : map.zoomLevel,
+                 pitch: CGFloat(shot.tilt), heading: shot.bearing, padding: around,
+                 seconds: UIAccessibility.isReduceMotionEnabled ? 0 : 0.9)
+        }
+
+        func north(_ map: MLNMapView) {
+            move(map, to: map.centerCoordinate, zoom: map.zoomLevel, pitch: 0, heading: 0, padding: .zero,
+                 seconds: UIAccessibility.isReduceMotionEnabled ? 0 : 0.3)
+        }
+
+        /// The mark glides from fix to fix; frames are only drawn while it does.
+        func show(_ new: Me?, on map: MLNMapView) {
+            if new == me { return }
+            me = new
+            link?.invalidate()
+            link = nil
+            if let old = shownMe, let new, new.bearing != nil, !UIAccessibility.isReduceMotionEnabled,
+               (1.0..<200).contains(meters(old.at, new.at)) {
+                from = old
+                since = CACurrentMediaTime()
+                mapView = map
+                let next = CADisplayLink(target: self, selector: #selector(frame(_:)))
+                next.preferredFramesPerSecond = 30
+                next.add(to: .main, forMode: .common)
+                link = next
+            } else {
+                shownMe = new
+                set(meJson(new), meSource, map)
+            }
+        }
+
+        private weak var mapView: MLNMapView?
+
+        @objc private func frame(_ sender: CADisplayLink) {
+            guard let from, let me, let mapView else {
+                sender.invalidate()
+                return
+            }
+            // As long as the camera takes.
+            let t = min(1, (CACurrentMediaTime() - since) / 0.9)
+            shownMe = from.toward(me, t)
+            set(meJson(shownMe), meSource, mapView)
+            if t >= 1 {
+                sender.invalidate()
+                link = nil
+            }
+        }
+
+        private func show(_ on: Bool, _ map: MLNMapView, where which: (String) -> Bool) {
+            for layer in map.style?.layers ?? [] where which(layer.identifier) { layer.isVisible = on }
+        }
+
+        private func solid(_ map: MLNMapView) {
+            let on = guiding && map.camera.pitch >= 20
+            if on == solidShown { return }
+            solidShown = on
+            let net = netShown
+            show(on, map) { $0.hasPrefix(solidLayer) && (net || !$0.hasSuffix(onlineEnding)) }
+        }
+
+        /// Shows net tiles and credits by what is in sight.
+        private func look(_ map: MLNMapView) {
+            guard let style else { return }
+            let b = map.visibleCoordinateBounds
+            let view = [b.sw.latitude, b.sw.longitude, b.ne.latitude, b.ne.longitude]
+            let local = touches(view, boxes)
+            let imagery = style.satellite ? imageryCredits(view, map.zoomLevel) : []
+            let wanted = style.online && needsOnline(view, boxes)
+            tell { state in
+                if state.local != local { state.local = local }
+                if state.imagery != imagery { state.imagery = imagery }
+                if state.online != wanted { state.online = wanted }
+            }
+            if wanted == netShown { return }
+            netShown = wanted
+            show(wanted, map) { $0.hasSuffix(onlineEnding) && !$0.hasPrefix(solidLayer) }
+            if solidShown { show(wanted, map) { $0 == solidLayer + onlineEnding } }
+        }
+
+        /// Later, because moves also happen while SwiftUI updates the view.
+        private func tell(_ change: @escaping @MainActor (MapState) -> Void) {
+            let state = state
+            Task { @MainActor in
+                if let state { change(state) }
+            }
+        }
+
+        private func turned(_ map: MLNMapView) {
+            let direction = map.direction
+            let bearing = direction < 0.5 || direction > 359.5 ? 0 : direction
+            let tilted = map.camera.pitch > 0.5
+            tell { state in
+                if state.bearing != bearing { state.bearing = bearing }
+                if state.tilted != tilted { state.tilted = tilted }
+            }
+            solid(map)
+        }
+
+        @objc func pinched(_ gesture: UIPinchGestureRecognizer) {
+            guard let map = gesture.view as? MLNMapView else { return }
+            if gesture.state == .began { out = 1 }
+            let factor = gesture.scale
+            gesture.scale = 1
+            if gesture.state != .changed || map.zoomLevel > minZoom + 0.05 { return }
+            out = min(1, out * factor)
+            if out < 0.7 {
+                out = 1
+                onSpace()
+            }
+        }
+
+        func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+
         private func set(_ data: Data, _ id: String, _ map: MLNMapView) {
             guard let source = map.style?.source(withIdentifier: id) as? MLNShapeSource else { return }
             source.shape = try? MLNShape(data: data, encoding: String.Encoding.utf8.rawValue)
@@ -202,6 +444,13 @@ struct MapView: UIViewRepresentable {
 
         func drawMarks(_ map: MLNMapView) { set(marksJson(marks), placeSource, map) }
         func drawOutline(_ map: MLNMapView) { set(polygonJson(outline), pickSource, map) }
+        func drawOverlays(_ map: MLNMapView) {
+            set(trafficJson(traffic), trafficSource, map)
+            set(camerasJson(cameras), cameraSource, map)
+        }
+        func drawVehicle(_ map: MLNMapView) {
+            map.style?.setImage(vehicleImage(vehicle, colour, dark: style?.dark ?? false), forName: vehicleImageName)
+        }
 
         @objc func tapped(_ gesture: UITapGestureRecognizer) {
             guard let map = gesture.view as? MLNMapView else { return }
@@ -245,24 +494,64 @@ struct MapView: UIViewRepresentable {
             return rings.first { inside($0, here) }
         }
 
-        func mapView(_ mapView: MLNMapView, regionDidChangeAnimated animated: Bool) {
+        func mapView(_ mapView: MLNMapView, regionWillChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            let hand: MLNCameraChangeReason = [.gesturePan, .gesturePinch, .gestureRotate, .gestureZoomIn, .gestureZoomOut,
+                                               .gestureOneFingerZoom, .gestureTilt]
+            if !reason.isDisjoint(with: hand) {
+                followed = nil
+                onMoved()
+            }
+        }
+
+        func mapView(_ mapView: MLNMapView, regionIsChangingWith reason: MLNCameraChangeReason) { turned(mapView) }
+
+        func mapView(_ mapView: MLNMapView, regionDidChangeWith reason: MLNCameraChangeReason, animated: Bool) {
+            turned(mapView)
+            look(mapView)
             onIdle([mapView.centerCoordinate.latitude, mapView.centerCoordinate.longitude])
         }
 
+        /// Images once per style; a new style also starts with its net and solid layers hidden.
         func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
             for (name, image) in mapImages(dark: self.style?.dark ?? false) { style.setImage(image, forName: name) }
+            drawVehicle(mapView)
             draw(mapView)
             drawMarks(mapView)
             drawOutline(mapView)
+            drawOverlays(mapView)
+            set(meJson(shownMe), meSource, mapView)
+            netShown = false
+            solidShown = false
+            solid(mapView)
+            look(mapView)
         }
     }
 }
 
-private let poiKinds = ["viewpoint", "beach", "park", "historic", "attraction", "water", "church", "art", "peak", "square", "cafe",
-                        "drinking_water", "toilets", "lighthouse", "bench"]
+/// The margins of a camera move: the safe area and what the controls cover, with a strip left to look at.
+@MainActor private func margins(_ map: MLNMapView, _ inset: MapInset) -> UIEdgeInsets {
+    let safe = map.safeAreaInsets
+    var top = safe.top + inset.top, bottom = safe.bottom + inset.bottom
+    let most = map.bounds.height * 0.8
+    if top + bottom > most, top + bottom > 0 {
+        let k = most / (top + bottom)
+        top *= k
+        bottom *= k
+    }
+    return UIEdgeInsets(top: top, left: min(safe.left + inset.left, map.bounds.width * 0.6), bottom: bottom, right: safe.right)
+}
+
+/// A camera by zoom level, as on Android; MapLibre iOS thinks in altitude.
+@MainActor private func move(_ map: MLNMapView, to: CLLocationCoordinate2D, zoom: Double, pitch: CGFloat, heading: CLLocationDirection,
+                  padding: UIEdgeInsets, seconds: TimeInterval = 0) {
+    let altitude = MLNAltitudeForZoomLevel(zoom, pitch, to.latitude, map.bounds.size)
+    let camera = MLNMapCamera(lookingAtCenter: to, altitude: altitude, pitch: pitch, heading: heading)
+    map.setCamera(camera, withDuration: seconds, animationTimingFunction: CAMediaTimingFunction(name: .linear),
+                  edgePadding: padding, completionHandler: nil)
+}
 
 /// The pictures of the marks: the destination as a small fingerpost and a diamond per kind of place.
-private func mapImages(dark: Bool) -> [(String, UIImage)] {
+func mapImages(dark: Bool) -> [(String, UIImage)] {
     let ink = UIColor(hex: Sign.ink.hex(dark)), sheet = UIColor(hex: Sign.sheet.hex(dark))
     let blaze = UIColor(hex: Sign.blaze.hex(dark)), onBlaze = UIColor(hex: Sign.onBlaze.hex(dark))
     func polygon(_ points: [(CGFloat, CGFloat)]) -> UIBezierPath {
@@ -281,13 +570,82 @@ private func mapImages(dark: Bool) -> [(String, UIImage)] {
         path.lineWidth = width
         path.stroke()
     }
-    var images = poiKinds.map { kind -> (String, UIImage) in
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 36, height: 36)).image { _ in
-            paint(polygon([(18, 3), (33, 18), (18, 33), (3, 18)]), fill: sheet, stroke: ink, width: 1.8)
-            UIImage(named: placeIcon(kind))?.withTintColor(ink, renderingMode: .alwaysOriginal).draw(in: CGRect(x: 9.5, y: 9.5, width: 17, height: 17))
-        }
-        return ("poi-\(kind)", image)
+    let rowan = UIColor(hex: Sign.rowan.hex(dark)), water = UIColor(hex: Sign.water.hex(dark))
+    func picture(_ w: CGFloat, _ h: CGFloat, _ draw: (CGContext) -> Void) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: w, height: h)).image { draw($0.cgContext) }
     }
+    func rounded(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> UIBezierPath {
+        UIBezierPath(roundedRect: CGRect(x: x, y: y, width: w, height: h), cornerRadius: r)
+    }
+    func square(_ face: UIColor, _ edge: UIColor, _ cg: CGContext) {
+        let path = rounded(4, 4, 24, 24, 5)
+        shadowed(cg, blur: 1, alpha: 0.25) {
+            face.setFill()
+            path.fill()
+        }
+        paint(path, fill: face, stroke: edge, width: 1.8)
+    }
+    var images: [(String, UIImage)] = []
+    for kind in POI_KINDS {
+        // Passed, the diamond lights up yellow.
+        for passed in [false, true] {
+            let image = picture(36, 36) { cg in
+                let face = passed ? blaze : sheet
+                let mark = polygon([(18, 3), (33, 18), (18, 33), (3, 18)])
+                shadowed(cg, blur: 1, alpha: 0.25) { paint(mark, fill: face, stroke: face, width: 3) }
+                paint(mark, fill: face, stroke: ink, width: 1.8)
+                UIImage(named: placeIcon(kind))?.withTintColor(passed ? onBlaze : ink, renderingMode: .alwaysOriginal)
+                    .draw(in: CGRect(x: 9.5, y: 9.5, width: 17, height: 17))
+            }
+            images.append(("poi-\(kind)" + (passed ? "-done" : ""), image))
+        }
+    }
+    images.append(("me", meDot(direction: false, body: water, dark: dark)))
+    images.append(("me-dir", meDot(direction: true, body: water, dark: dark)))
+    images.append(("start", picture(22, 22) { _ in paint(rounded(4, 4, 14, 14, 3), fill: sheet, stroke: ink, width: 3) }))
+    images.append(("traffic-JAM", picture(32, 32) { cg in
+        // Three cars behind each other.
+        square(sheet, rowan, cg)
+        ink.setFill()
+        for y in [CGFloat(9), 14.5, 20] { rounded(10, y, 12, 3.5, 1).fill() }
+    }))
+    images.append(("traffic-ROADWORKS", picture(32, 32) { cg in
+        let sign = polygon([(16, 4), (29, 27), (3, 27)])
+        shadowed(cg, blur: 1, alpha: 0.25) {
+            blaze.setFill()
+            sign.fill()
+        }
+        paint(sign, fill: blaze, stroke: onBlaze, width: 2)
+        let man = UIBezierPath()
+        man.move(to: CGPoint(x: 10, y: 23))
+        man.addLine(to: CGPoint(x: 20, y: 14))
+        man.move(to: CGPoint(x: 17, y: 23))
+        man.addLine(to: CGPoint(x: 22, y: 23))
+        man.lineWidth = 2.5
+        man.lineCapStyle = .round
+        onBlaze.setStroke()
+        man.stroke()
+    }))
+    images.append(("traffic-CLOSED", picture(32, 32) { cg in
+        square(rowan, sheet, cg)
+        sheet.setFill()
+        rounded(9, 13.5, 14, 5, 1).fill()
+    }))
+    // A camera on a post that stands exactly on the spot.
+    images.append(("camera", picture(34, 40) { cg in
+        ink.setFill()
+        UIRectFill(CGRect(x: 15.5, y: 24, width: 3, height: 16))
+        let body = rounded(3, 6, 28, 21, 4)
+        shadowed(cg, blur: 1, alpha: 0.25) { body.fill() }
+        paint(body, fill: ink, stroke: sheet, width: 1.5)
+        let lens = UIBezierPath(rect: CGRect(x: 8, y: 12, width: 18, height: 10))
+        lens.lineWidth = 2
+        sheet.setStroke()
+        lens.stroke()
+        sheet.setFill()
+        UIRectFill(CGRect(x: 10, y: 9.5, width: 5, height: 2.5))
+        polygon([(17, 13.5), (20.5, 17), (17, 20.5), (13.5, 17)]).fill()
+    }))
     // The post stands exactly on the destination (bottom middle of the picture).
     let pin = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 54)).image { _ in
         ink.setFill()
@@ -298,8 +656,8 @@ private func mapImages(dark: Bool) -> [(String, UIImage)] {
     }
     images.append(("pin", pin))
     images += SHOP_ICONS.map { kind -> (String, UIImage) in
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 32, height: 32)).image { _ in
-            paint(UIBezierPath(roundedRect: CGRect(x: 4, y: 4, width: 24, height: 24), cornerRadius: 5), fill: sheet, stroke: ink, width: 1.8)
+        let image = picture(32, 32) { cg in
+            square(sheet, ink, cg)
             shopGlyph(kind, ink: ink)
         }
         return ("shop-\(kind)", image)

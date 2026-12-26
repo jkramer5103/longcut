@@ -9,6 +9,10 @@ final class Guide {
     let route: Route
     /// nil until the first fix: the core has nothing to say before.
     private(set) var view: NavView?
+    /// The last position of the receiver, unsmoothed: beside the route it counts, not the point on the line.
+    var fixed: Fix? { last?.fix }
+    /// Where one looks, for the camera and the own mark, in degrees.
+    private(set) var heading = 0.0
     private(set) var arrived = false
     var muted = false {
         didSet { if muted { voice.stop() } }
@@ -16,7 +20,7 @@ final class Guide {
     private let core: Core
     private let location: Location
     private let voice = Voice()
-    private let profile: Profile
+    let profile: Profile
     private var last: (fix: Fix, at: ContinuousClock.Instant)?
     private var clock: Task<Void, Never>?
 
@@ -81,6 +85,11 @@ final class Guide {
     private func advance(_ fix: Fix) {
         guard let next = try? core.navFix(fix) else { return }
         view = next
+        if let bearing = fix.bearing, (fix.speed ?? 0) > 0.7 {
+            heading = bearing
+        } else if !next.offRoute {
+            heading = next.bearing
+        }
         for event in next.events {
             if event.e == "arrived" { arrived = true }
             if let s = spoken(event, route, profile, speed: fix.speed) { say(s) }

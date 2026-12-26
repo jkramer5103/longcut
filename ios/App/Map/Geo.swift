@@ -78,7 +78,7 @@ func pushLines(_ route: Route) -> [[LatLon]] {
     }
 }
 
-private func geoFeature(_ type: String, _ coordinates: Any, _ properties: [String: Any]) -> [String: Any] {
+func geoFeature(_ type: String, _ coordinates: Any, _ properties: [String: Any]) -> [String: Any] {
     ["type": "Feature", "properties": properties, "geometry": ["type": type, "coordinates": coordinates]]
 }
 
@@ -86,7 +86,7 @@ private func lineFeature(_ line: [LatLon], _ properties: [String: Any]) -> [Stri
     line.count < 2 ? nil : geoFeature("LineString", line.map { [$0[1], $0[0]] }, properties)
 }
 
-private func collection(_ features: [[String: Any]]) -> Data {
+func collection(_ features: [[String: Any]]) -> Data {
     (try? JSONSerialization.data(withJSONObject: ["type": "FeatureCollection", "features": features] as [String: Any])) ?? Data()
 }
 
@@ -126,6 +126,44 @@ struct Mark: Equatable {
 
 func marksJson(_ marks: [Mark]) -> Data {
     collection(marks.map { geoFeature("Point", [$0.at[1], $0.at[0]], ["role": $0.pin ? "pin" : "poi", "icon": $0.icon, "name": $0.name]) })
+}
+
+/// Map picture of the chosen vehicle.
+let vehicleImageName = "vehicle"
+
+/// The own position. `vehicle`: being driven, so the chosen vehicle stands for it once there is a heading.
+struct Me: Equatable {
+    var at: LatLon
+    var acc: Double
+    var bearing: Double?
+    var vehicle = false
+
+    /// On the way to `to`, `t` from 0 to 1; the bearing turns the short way round.
+    func toward(_ to: Me, _ t: Double) -> Me {
+        var out = to
+        out.at = [at[0] + (to.at[0] - at[0]) * t, at[1] + (to.at[1] - at[1]) * t]
+        if let a = bearing, let b = to.bearing {
+            let turn = (b - a + 540).truncatingRemainder(dividingBy: 360) - 180
+            out.bearing = (a + turn * t + 360).truncatingRemainder(dividingBy: 360)
+        }
+        return out
+    }
+}
+
+func meJson(_ me: Me?) -> Data {
+    guard let me else { return collection([]) }
+    let lat = me.at[0], lon = me.at[1]
+    var features: [[String: Any]] = []
+    if me.acc > 12 {
+        let ring = (0...40).map { i -> [Double] in
+            let a = Double(i) * .pi / 20
+            return [lon + me.acc * sin(a) / (111_195 * cos(lat * .pi / 180)), lat + me.acc * cos(a) / 111_195]
+        }
+        features.append(geoFeature("Polygon", [ring], [:]))
+    }
+    let icon = me.bearing == nil ? "me" : me.vehicle ? vehicleImageName : "me-dir"
+    features.append(geoFeature("Point", [lon, lat], ["icon": icon, "bearing": me.bearing ?? 0]))
+    return collection(features)
 }
 
 /// Is `p` inside the ring? A ray to the east, an odd number of crossings = inside.

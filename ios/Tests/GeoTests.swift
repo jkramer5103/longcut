@@ -17,6 +17,16 @@ final class GeoTests: XCTestCase {
         Route(kind: .scenic, durS: 300, lenM: at[4], upM: 0, downM: 0, beauty: 50, line: line, segs: segs)
     }
 
+    func testTheChosenVehicleStandsOnlyForADriverWithAHeading() throws {
+        func icon(_ bearing: Double?, _ vehicle: Bool) throws -> String? {
+            let features = try objects(meJson(Me(at: [38.84, 0.1], acc: 5, bearing: bearing, vehicle: vehicle)))
+            return (features.first?["properties"] as? [String: Any])?["icon"] as? String
+        }
+        XCTAssertEqual(try icon(90, true), vehicleImageName)
+        XCTAssertEqual(try icon(90, false), "me-dir")
+        XCTAssertEqual(try icon(nil, true), "me")
+    }
+
     func testLength() { XCTAssertEqual(at[4], 444.8, accuracy: 0.5) }
 
     func testCut() {
