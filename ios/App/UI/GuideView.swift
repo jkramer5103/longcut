@@ -32,12 +32,13 @@ extension Turn {
 
 struct GuideView: View {
     @Bindable var guide: Guide
+    @Binding var panelHeight: CGFloat
     let end: () -> Void
 
     var body: some View {
         VStack(spacing: 8) {
             turn
-            if guide.view.offRoute {
+            if guide.view?.offRoute == true {
                 Text(text("guide_off_route"))
                     .park(.headline, 700)
                     .foregroundStyle(Sign.ground.color)
@@ -46,7 +47,7 @@ struct GuideView: View {
                     .background(Sign.rowan.color, in: RoundedRectangle(cornerRadius: 12))
             }
             Spacer(minLength: 0)
-            bar
+            bar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
@@ -61,7 +62,9 @@ struct GuideView: View {
                 if guide.arrived {
                     Text(text("guide_say_arrived")).park(.title2, 800)
                 } else if let step {
-                    Text(distance(guide.view.stepDistM)).park(.largeTitle, 800).monospacedDigit()
+                    if let m = guide.view?.stepDistM {
+                        Text(distance(m)).park(.largeTitle, 800).monospacedDigit()
+                    }
                     Text(instruction(step)).park(.headline, 600)
                 }
             }
@@ -84,10 +87,11 @@ struct GuideView: View {
     }
 
     private var numbers: some View {
-        HStack(spacing: 16) {
-            value(duration(guide.view.leftS), "guide_left_time")
-            value(Date(timeIntervalSinceNow: guide.view.leftS).formatted(date: .omitted, time: .shortened), "guide_arrival")
-            value(distance(guide.view.leftM), "guide_left_dist")
+        let s = guide.view?.leftS ?? guide.route.durS
+        return HStack(spacing: 16) {
+            value(duration(s), "guide_left_time")
+            value(Date(timeIntervalSinceNow: s).formatted(date: .omitted, time: .shortened), "guide_arrival")
+            value(distance(guide.view?.leftM ?? guide.route.lenM), "guide_left_dist")
         }
     }
 

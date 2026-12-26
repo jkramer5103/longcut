@@ -29,6 +29,8 @@ final class AppModel {
     /// The routes as the map draws them.
     private(set) var drawn: Data = MapStyle.geojson([], selected: 0, to: nil)
     private(set) var guide: Guide?
+    /// Of the panel at the bottom: the map keeps the route and its credit above it.
+    var panelHeight: CGFloat = 0
     private var planning: Task<Void, Never>?
 
     var mapFiles: [MapFiles] { regions.installed.compactMap(\.files) }

@@ -7,7 +7,8 @@ import UIKit
 @MainActor @Observable
 final class Guide {
     let route: Route
-    private(set) var view: NavView
+    /// nil until the first fix: the core has nothing to say before.
+    private(set) var view: NavView?
     private(set) var arrived = false
     var muted = false {
         didSet { if muted { voice.stop() } }
@@ -16,14 +17,16 @@ final class Guide {
     private let location: Location
     private let voice = Voice()
 
-    var step: Step? { route.steps.indices.contains(view.step) ? route.steps[view.step] : nil }
+    var step: Step? {
+        let i = view?.step ?? 0
+        return route.steps.indices.contains(i) ? route.steps[i] : nil
+    }
 
     init?(core: Core, location: Location, route: Route, profile: Profile) {
-        guard let view: NavView = try? core.ask("nav_start", NavStart(route: route, profile: profile)) else { return nil }
+        do { view = try core.ask("nav_start", NavStart(route: route, profile: profile)) } catch { return nil }
         self.core = core
         self.location = location
         self.route = route
-        self.view = view
         UIApplication.shared.isIdleTimerDisabled = true
         location.guide(true)
         location.onFix = { [weak self] in self?.fix($0) }
@@ -62,7 +65,7 @@ final class Guide {
 }
 
 /// The system voice; other audio gets quieter while it speaks.
-private final class Voice: NSObject, AVSpeechSynthesizerDelegate {
+private final class Voice: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private let synthesizer = AVSpeechSynthesizer()
     private let language = Bundle.main.preferredLocalizations.first == "de" ? "de-DE" : "en-US"
 

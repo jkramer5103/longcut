@@ -175,8 +175,10 @@ struct MapButton: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(Sign.ink.color)
                 .frame(minWidth: 48, minHeight: 48)
-                .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 14))
-                .shadow(color: Sign.onBlaze.color.opacity(0.18), radius: 0, x: 0, y: 2)
+                .background {
+                    RoundedRectangle(cornerRadius: 14).fill(Sign.sheet.color)
+                        .shadow(color: Sign.onBlaze.color.opacity(0.18), radius: 0, x: 0, y: 2)
+                }
         }
         .accessibilityLabel(text(label))
     }

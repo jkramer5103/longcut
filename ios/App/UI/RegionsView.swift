@@ -67,6 +67,7 @@ struct RegionsView: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(text("delete"))
+            .accessibilityIdentifier("delete.\(region.id)")
         }
     }
 

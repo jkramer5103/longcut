@@ -49,9 +49,17 @@ jobs:
           id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries | sort_by(.key)[] | select(.key | test("SimRuntime.iOS")) | .value[] | select(.name | test("^iPhone [0-9]+$"))] | last | .udid')
           xcrun simctl boot "$id"
           xcrun simctl bootstatus "$id" -b
-          xcodebuild test -project ios/Longcut.xcodeproj -scheme Longcut -destination "id=$id" \
-            -clonedSourcePackagesDirPath ~/spm -derivedDataPath ios/build/dd -resultBundlePath ios/build/Tests.xcresult \
-            2>&1 | tee ios/build/test.log | xcbeautify --renderer github-actions
+          # One build, then one run per appearance: the simulator switches, not the app.
+          run() {
+            xcodebuild "$@" -project ios/Longcut.xcodeproj -scheme Longcut -destination "id=$id" \
+              -clonedSourcePackagesDirPath ~/spm -derivedDataPath ios/build/dd -parallel-testing-enabled NO \
+              2>&1 | tee -a ios/build/test.log | xcbeautify --renderer github-actions
+          }
+          run build-for-testing
+          xcrun simctl ui "$id" appearance light
+          run test-without-building -skip-testing:LongcutUITests/WalkTests/testDarkGerman -resultBundlePath ios/build/Light.xcresult
+          xcrun simctl ui "$id" appearance dark
+          run test-without-building -only-testing:LongcutUITests/WalkTests/testDarkGerman -resultBundlePath ios/build/Dark.xcresult
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -64,7 +72,7 @@ jobs:
           name: test-log
           path: |
             ios/build/test.log
-            ios/build/Tests.xcresult
+            ios/build/*.xcresult
       - name: Unsigned IPA
         run: |
           set -o pipefail

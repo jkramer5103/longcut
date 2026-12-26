@@ -18,6 +18,8 @@ struct MapView: UIViewRepresentable {
     let camera: CameraRequest?
     let following: Bool
     let showsUser: Bool
+    /// Height of the panel over the bottom of the map.
+    let inset: CGFloat
     @Environment(\.colorScheme) var scheme
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -28,6 +30,8 @@ struct MapView: UIViewRepresentable {
         context.coordinator.style = StyleKey(dark: scheme == .dark, regions: regions)
         map.delegate = context.coordinator
         map.logoView.isHidden = true
+        // The credit of OpenStreetMap has to stay in sight.
+        map.attributionButtonPosition = .bottomLeft
         map.isRotateEnabled = false
         map.isPitchEnabled = false
         map.setCenter(CLLocationCoordinate2D(latitude: 30, longitude: 0), zoomLevel: 1, animated: false)
@@ -48,9 +52,15 @@ struct MapView: UIViewRepresentable {
         }
         map.tintColor = UIColor(hex: Sign.water.hex(key.dark))
         if map.showsUserLocation != showsUser { map.showsUserLocation = showsUser }
-        if let camera, camera.id != state.moved, !following {
-            state.moved = camera.id
-            map.whenSized { apply(camera.camera, to: map) }
+        map.attributionButtonMargins = CGPoint(x: 16, y: inset + 14)
+        if let camera, !following {
+            // A route is fitted again when the panel has grown around it.
+            let refit = if case .fit = camera.camera { inset != state.inset } else { false }
+            if camera.id != state.moved || refit {
+                state.moved = camera.id
+                state.inset = inset
+                map.whenSized { apply(camera.camera, to: map) }
+            }
         }
         if following != state.following {
             state.following = following
@@ -76,7 +86,8 @@ struct MapView: UIViewRepresentable {
             let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lat, longitude: lon),
                                              ne: CLLocationCoordinate2D(latitude: north, longitude: east))
             // Search field above, the panel of the routes below.
-            let padding = UIEdgeInsets(top: 130, left: 48, bottom: map.bounds.height * 0.55, right: 48)
+            let below = min(inset + map.safeAreaInsets.bottom + 40, map.bounds.height * 0.66)
+            let padding = UIEdgeInsets(top: 140, left: 48, bottom: below, right: 48)
             map.setVisibleCoordinateBounds(bounds, edgePadding: padding, animated: false, completionHandler: nil)
         }
     }
@@ -90,6 +101,7 @@ struct MapView: UIViewRepresentable {
         var style: StyleKey?
         var routes = Data()
         var moved = -1
+        var inset: CGFloat = 0
         var following = false
 
         func draw(_ map: MLNMapView) {

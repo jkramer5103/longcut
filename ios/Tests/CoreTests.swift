@@ -31,7 +31,8 @@ final class CoreTests: XCTestCase {
         // The route goes back into the core: every field it needs has to survive Swift.
         let route = try XCTUnwrap(routes.routes.first)
         let started: NavView? = try core.ask("nav_start", NavStart(route: route, profile: .foot))
-        XCTAssertNotNil(started)
+        // No view before the first fix: a plain null, not an error.
+        XCTAssertNil(started)
         let moved: NavView? = try core.ask("nav_fix", Fix(at: from, acc: 5, t: 1_782_040_000_000))
         XCTAssertGreaterThan(try XCTUnwrap(moved).leftM, 1000)
 

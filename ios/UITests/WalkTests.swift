@@ -12,11 +12,11 @@ final class WalkTests: XCTestCase {
 
     override func setUp() { continueAfterFailure = false }
 
-    func testLightEnglish() throws { try walk("light-en", .light, "en") }
-    func testDarkGerman() throws { try walk("dark-de", .dark, "de") }
+    // The workflow switches the simulator to light or dark before it runs each of them.
+    func testLightEnglish() throws { try walk("light-en", "en") }
+    func testDarkGerman() throws { try walk("dark-de", "de") }
 
-    private func walk(_ tag: String, _ appearance: XCUIDevice.Appearance, _ language: String) throws {
-        XCUIDevice.shared.appearance = appearance
+    private func walk(_ tag: String, _ language: String) throws {
         move(to: start)
         let app = XCUIApplication()
         app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US"]
@@ -74,6 +74,16 @@ final class WalkTests: XCTestCase {
         XCTAssert(app.buttons["route.round"].firstMatch.waitForExistence(timeout: 60), "no round trip")
         sleep(6)
         shot(app, "\(tag)-7-round-large-text")
+
+        // Delete the region again: the app is as new.
+        app.buttons["regions"].tap()
+        app.buttons["delete.new-york"].tap()
+        let word = language == "de" ? "Löschen" : "Delete"
+        app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'delete.new-york'", word)).firstMatch.tap()
+        XCTAssert(app.descendants(matching: .any)["installed.new-york"].waitForNonExistence(timeout: 20), "region not deleted")
+        app.buttons["close"].tap()
+        sleep(3)
+        shot(app, "\(tag)-8-deleted-large-text")
     }
 
     private func move(to at: CLLocationCoordinate2D) {

@@ -63,8 +63,10 @@ struct HomeView: View {
             .foregroundStyle(Sign.ink.color)
             .padding(.leading, 14)
             .frame(minHeight: 48)
-            .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
-            .shadow(color: Sign.onBlaze.color.opacity(0.18), radius: 0, x: 0, y: 2)
+            .background {
+                RoundedRectangle(cornerRadius: 12).fill(Sign.sheet.color)
+                    .shadow(color: Sign.onBlaze.color.opacity(0.18), radius: 0, x: 0, y: 2)
+            }
             MapButton(symbol: "square.and.arrow.down", label: "home_regions", action: regions)
                 .accessibilityIdentifier("regions")
         }
@@ -152,6 +154,7 @@ struct HomeView: View {
         .padding(14)
         .frame(maxWidth: 520)
         .background(Sign.ground.color, in: RoundedRectangle(cornerRadius: 20))
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.panelHeight = $0 }
     }
 
     private func heading(_ title: String) -> some View {

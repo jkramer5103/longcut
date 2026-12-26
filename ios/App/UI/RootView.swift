@@ -8,10 +8,11 @@ struct RootView: View {
         GeometryReader { screen in
             ZStack {
                 MapView(regions: model.mapFiles, routes: model.drawn, camera: model.camera,
-                        following: model.guide != nil, showsUser: model.location.allowed)
+                        following: model.guide != nil, showsUser: model.location.allowed && !model.mapFiles.isEmpty,
+                        inset: model.panelHeight)
                     .ignoresSafeArea()
                 if let guide = model.guide {
-                    GuideView(guide: guide) { model.stopGuide() }
+                    GuideView(guide: guide, panelHeight: $model.panelHeight) { model.stopGuide() }
                 } else {
                     HomeView(model: model, height: screen.size.height) { showRegions = true }
                 }
