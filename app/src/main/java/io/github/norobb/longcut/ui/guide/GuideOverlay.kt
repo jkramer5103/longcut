@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,7 +84,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.core.ShareReq
+import io.github.norobb.longcut.nav.heading
+import io.github.norobb.longcut.ui.walk.ShareSheet
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
 import io.github.norobb.longcut.map.FollowLogic
@@ -125,6 +132,19 @@ fun GuideOverlay(m: AppModel, map: MapState) {
         }
     }
     var inset by remember { mutableStateOf<List<Int>?>(null) }
+    var sharing by rememberSaveable { mutableStateOf(false) }
+    if (sharing) {
+        // The way there is this phone's own: what gets passed on is the shared route after it.
+        val whole = s.session.route
+        val lead = s.session.lead
+        val route by produceState(whole.takeIf { lead <= 0 }, whole) {
+            if (lead > 0) value = try {
+                // A metre more, so the turn into the shared route stays behind.
+                m.core.openShare(m.core.share(ShareReq(whole, s.session.profile, fromM = lead + 1))).route
+            } catch (_: CoreError) { null }
+        }
+        route?.let { ShareSheet(it, s.session.to?.name ?: stringResource(R.string.kind_round), { sharing = false }, profile = s.session.profile) }
+    }
     FollowCamera(map, s, following, inset)
     GuideContent(
         s, following,
@@ -133,6 +153,7 @@ fun GuideOverlay(m: AppModel, map: MapState) {
         onCenter = { Guide.following.value = true },
         onInset = { inset = it },
         onAnswer = { Guide.answer(ctx, it) },
+        onShare = { sharing = true },
     )
 }
 
@@ -140,7 +161,7 @@ fun GuideOverlay(m: AppModel, map: MapState) {
 @Composable
 fun FollowCamera(map: MapState, s: GuideState, following: Boolean, inset: List<Int>?) {
     val v = s.view
-    val at = v?.let { if (it.offRoute) s.fix?.at ?: it.at else it.at }
+    val at = v?.let { if (s.aside) s.fix?.at ?: it.at else it.at }
     val logic = remember { FollowLogic() }
     val ctx = LocalContext.current
     DisposableEffect(map) {
@@ -159,7 +180,7 @@ fun FollowCamera(map: MapState, s: GuideState, following: Boolean, inset: List<I
         val turn = s.session.route.steps.getOrNull(v.step)?.turn
         val shot = logic.next(
             travel(s.session.profile), s.fix?.speed, s.heading,
-            v.stepDistM.takeUnless { v.offRoute || turn == null || turn == Turn.STRAIGHT || turn == Turn.DEPART },
+            v.stepDistM.takeUnless { s.aside || turn == null || turn == Turn.STRAIGHT || turn == Turn.DEPART },
             v.step, map.aheadDp, at[0],
         )
         // „Animationen entfernen“: die Kamera springt, statt zu schwenken.
@@ -186,6 +207,7 @@ fun GuideContent(
     now: Long = System.currentTimeMillis(),
     armed: Boolean = false,
     onAnswer: (Boolean) -> Unit = {},
+    onShare: () -> Unit = {},
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val land = maxWidth > maxHeight
@@ -209,7 +231,7 @@ fun GuideContent(
             Box(Modifier.weight(1f, fill = false).widthIn(max = 600.dp).onSizeChanged { top = it }) { Signpost(s, land, low, onAnswer) }
             Column(Modifier.widthIn(max = 600.dp).onSizeChanged { bottom = it }, horizontalAlignment = Alignment.CenterHorizontally) {
                 if (!land) Extras(s, following, onCenter)
-                Controls(s, land, low, now, armed, onVoice, onStop)
+                Controls(s, land, low, now, armed, onVoice, onStop, onShare)
             }
         }
         // Quer ist links kein Platz mehr: Warnung und Vorschlag stehen rechts oben, der Rest rechts unten.
@@ -247,8 +269,8 @@ private fun Signpost(s: GuideState, land: Boolean, low: Boolean, onAnswer: (Bool
     val v = s.view
     val route = s.session.route
     val step = v?.let { route.steps.getOrNull(it.step) }
-    val off = v?.offRoute == true
-    val now = v != null && !off && v.stepDistM < NOW_M
+    val off = v?.offRoute == true && !s.approaching
+    val now = v != null && !s.aside && v.stepDistM < NOW_M
     Column(
         Modifier.verticalScroll(rememberScrollState())
             // Unter der Statusleiste: Uhrzeit und Akku bleiben auf der Karte lesbar.
@@ -259,6 +281,11 @@ private fun Signpost(s: GuideState, land: Boolean, low: Boolean, onAnswer: (Bool
         when {
             v == null -> TurnPlate(Point.NONE, null, 0f, stringResource(R.string.guide_waiting), "", low)
             s.rerouting -> TurnPlate(Point.NONE, null, 0f, stringResource(R.string.guide_rerouting), "", low)
+            s.approaching -> {
+                val from = s.fix?.at ?: v.at
+                val angle = ((heading(from, route.line.first()) - s.heading + 360) % 360).toFloat()
+                TurnPlate(point(angle), R.drawable.ic_t_straight, angle, res.distance(s.toStart), stringResource(R.string.guide_to_start), low)
+            }
             off -> {
                 val angle = wayBack(route.line, s.fix?.at ?: v.at, s.heading).toFloat()
                 TurnPlate(point(angle), R.drawable.ic_t_straight, angle, res.distance(v.offM), stringResource(R.string.guide_off_route), low, Sign.rowan, Sign.ground)
@@ -270,7 +297,7 @@ private fun Signpost(s: GuideState, land: Boolean, low: Boolean, onAnswer: (Bool
             )
         }
         if (off) Note { Text(stringResource(R.string.guide_way_back), style = MaterialTheme.typography.titleMedium) }
-        if (v != null && !off && !s.rerouting && step != null) {
+        if (v != null && !s.aside && !s.rerouting && step != null) {
             val street = if (step.turn == Turn.ARRIVE) "" else step.name
             val exit = step.exitRef?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.drive_exit, it) }
             val next = route.steps.getOrNull(v.step + 1)?.takeIf { it.m - step.m < 60 }
@@ -309,7 +336,9 @@ private fun TurnPlate(point: Point, icon: Int?, angle: Float, big: String, actio
         Column(Modifier.weight(1f)) {
             Capped(if (low) 1.1f else 1.3f) {
                 val t = MaterialTheme.typography
-                Text(big, style = if (icon == null) t.titleLarge else if (low) t.displaySmall else t.displayLarge)
+                val style = if (icon == null) t.titleLarge else if (low) t.displaySmall else t.displayLarge
+                // A long way to the start ("1,804 km") in large type must shrink, not break.
+                Text(big, style = style, maxLines = if (icon == null) Int.MAX_VALUE else 1, autoSize = if (icon == null) null else TextAutoSize.StepBased(20.sp, style.fontSize))
                 if (action.isNotEmpty()) Text(action, style = if (low) t.titleMedium else t.titleLarge)
             }
         }
@@ -393,7 +422,7 @@ private fun Strip(icon: Int, text: String) {
 @Composable
 private fun Extras(s: GuideState, following: Boolean, onCenter: () -> Unit) {
     val res = LocalContext.current.resources
-    val m = s.view?.takeIf { !it.offRoute }?.state?.m
+    val m = s.view?.takeIf { !s.aside }?.state?.m
     val poi = m?.let { at -> s.session.route.pois.firstOrNull { it.name.isNotBlank() && it.m - at in 0.0..120.0 } }
     Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (s.session.profile == Profile.CAR && s.view != null) Speed(s, m)
@@ -446,7 +475,7 @@ private fun Speed(s: GuideState, m: Double?) {
 /** Unten in Daumennähe: wie weit noch, Ton, Beenden. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Controls(s: GuideState, land: Boolean, low: Boolean, now: Long, armedAtStart: Boolean, onVoice: (Boolean) -> Unit, onStop: () -> Unit) {
+private fun Controls(s: GuideState, land: Boolean, low: Boolean, now: Long, armedAtStart: Boolean, onVoice: (Boolean) -> Unit, onStop: () -> Unit, onShare: () -> Unit) {
     val ctx = LocalContext.current
     val res = ctx.resources
     var armed by remember { mutableStateOf(armedAtStart) }
@@ -479,6 +508,10 @@ private fun Controls(s: GuideState, land: Boolean, low: Boolean, now: Long, arme
                 val voice = stringResource(if (s.voice) R.string.guide_voice_off else R.string.guide_voice_on)
                 PlainButton({ onVoice(!s.voice) }, Modifier.heightIn(min = 56.dp)) {
                     Icon(painterResource(if (s.voice) R.drawable.ic_voice else R.drawable.ic_mute), voice, Modifier.size(28.dp))
+                }
+                // While "end now" waits for its second tap it needs the room.
+                if (!armed) PlainButton(onShare, Modifier.heightIn(min = 56.dp)) {
+                    Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_link), Modifier.size(28.dp))
                 }
                 Spacer(Modifier.weight(1f))
                 // Zwei Tipps: Der erste verwandelt den Knopf nur, damit die Hosentasche nichts beendet.

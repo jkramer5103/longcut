@@ -64,6 +64,19 @@
                 <data android:scheme="geo" />
                 <data android:scheme="google.navigation" />
             </intent-filter>
+            <!-- Trip links: the app's own scheme, and the web page, verified against its domain. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="longcut" android:host="go" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="norobb.github.io" android:pathPrefix="/longcut/go" />
+            </intent-filter>
             <!-- "Navigate to …": Assistant and other apps; in the car the host hands it to the CarAppService. -->
             <intent-filter>
                 <action android:name="androidx.car.app.action.NAVIGATE" />

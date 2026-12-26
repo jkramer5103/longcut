@@ -26,6 +26,7 @@ import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.NavEvent
 import io.github.norobb.longcut.core.RouteReq
+import io.github.norobb.longcut.core.ShareReq
 import io.github.norobb.longcut.core.Camera
 import io.github.norobb.longcut.core.CameraReq
 import io.github.norobb.longcut.core.Kind
@@ -36,6 +37,7 @@ import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.live.AlertStage
 import io.github.norobb.longcut.live.CameraAlerts
 import io.github.norobb.longcut.data.Session
+import io.github.norobb.longcut.map.nearest
 import io.github.norobb.longcut.map.remainingVias
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.ui.clock
@@ -214,7 +216,9 @@ class GuideService : Service() {
                 lastSave = lastFix
             }
             // Schwaches GPS nur beim Wechsel melden, nicht bei jedem Fix.
-            announce(view.events.filter { it != NavEvent.WeakGps || !old.weakGps }, warning)
+            // Not having reached a shared route yet is not leaving it.
+            val approach = old.approaching || next.approaching
+            announce(view.events.filter { (it != NavEvent.WeakGps || !old.weakGps) && !(approach && (it == NavEvent.OffRoute || it == NavEvent.BackOnRoute)) }, warning)
             if (view.state.arrived || NavEvent.Arrived in view.events) {
                 Guide.end(this, arrived = true)
                 return
@@ -227,10 +231,12 @@ class GuideService : Service() {
     private fun reroute(fix: Fix) {
         val s = Guide.state.value ?: return
         val now = SystemClock.elapsedRealtime()
-        if (!mayReroute(s.session.route.kind, s.view?.offRoute == true, s.rerouting, now, lastReroute)) return
+        if (!mayReroute(s.session.route.kind, s.view?.offRoute == true, s.rerouting, now, lastReroute, s.session.shared)) return
+        // On a shared route but not yet recognised: walking along it does that, leading to the start would not.
+        if (s.approaching && (nearest(s.session.route.line, fix.at)?.off ?: 0.0) < ON_ROUTE_M) return
         lastReroute = now
         // Ohne neue Route oder wieder auf der alten: alles bleibt, die Anzeige führt zurück.
-        replace(fix) { it.view?.offRoute == true }
+        replace(fix, back = s.session.shared) { it.view?.offRoute == true }
     }
 
     /** Die Zwischenziele, die noch vor einem liegen. */
@@ -247,25 +253,51 @@ class GuideService : Service() {
         null
     }
 
-    /** Rechnet vom Standort neu und tauscht die Route, wenn `still` danach noch gilt. */
-    private fun replace(fix: Fix, still: (GuideState) -> Boolean) {
+    /** Another way to the destination; shortens a scenic one that got far longer. */
+    private suspend fun other(s: GuideState, fix: Fix): Route? {
+        val found = fresh(s, fix)
+        // Wer einmal falsch abbiegt, soll nicht plötzlich doppelt so lange unterwegs sein.
+        return if (found?.kind == Kind.SCENIC && tooLong(found.durS, s.view?.leftS)) {
+            fresh(s, fix, Kind.BALANCED)?.takeIf { it.durS < found.durS }?.copy(kind = Kind.SCENIC) ?: found
+        } else found
+    }
+
+    /**
+     * A shared route is never swapped for another way: the shortest way leads back to it and the rest stays as it was sent.
+     * Returns the joined route and the metres of the way back. Null without a region here; the arrow still points the way.
+     */
+    private suspend fun leadBack(s: GuideState, fix: Fix): Pair<Route, Double>? = try {
+        val session = s.session
+        val from = rejoin(session.route.line, fix.at, session.state?.m ?: 0.0, session.lead)
+        // The core cuts routes for links; the same cut gives the rest with its turns and limits.
+        val rest = if (from <= 0) session.route else app.core.openShare(app.core.share(ShareReq(session.route, session.profile, fromM = from))).route
+        app.core.route(
+            RouteReq(
+                fix.at, rest.line.first(), session.profile, app.store.settings().taste,
+                System.currentTimeMillis() / 1000, only = Kind.DIRECT, heading = fix.bearing, live = liveFor(s.traffic),
+            ),
+        ).routes.firstOrNull()?.let { spliced(it, rest) to it.lenM }
+    } catch (_: CoreError) {
+        null
+    }
+
+    /** Rechnet vom Standort neu und tauscht die Route, wenn `still` danach noch gilt. `back` = lead back to the shared route. */
+    private fun replace(fix: Fix, back: Boolean = false, still: (GuideState) -> Boolean) {
         val s = Guide.state.value ?: return
-        Guide.state.value = s.copy(rerouting = true, offer = null)
+        // Leading back often has nothing to offer (no map): then the arrow stays instead of a "calculating" that leads nowhere.
+        Guide.state.value = s.copy(rerouting = !back, offer = null)
         // Kind des laufenden Jobs: stirbt mit der Führung, hält aber die Standorte nicht auf.
         scope.launch(job!!) {
-            val found = fresh(s, fix)
-            // Wer einmal falsch abbiegt, soll nicht plötzlich doppelt so lange unterwegs sein.
-            val route = if (found?.kind == Kind.SCENIC && tooLong(found.durS, s.view?.leftS)) {
-                fresh(s, fix, Kind.BALANCED)?.takeIf { it.durS < found.durS }?.copy(kind = Kind.SCENIC) ?: found
-            } else found
+            val found = if (back) leadBack(s, fix) else other(s, fix)?.let { it to 0.0 }
             nav.withLock {
                 val cur = Guide.state.value ?: return@withLock
-                if (route == null || !still(cur)) {
+                if (found == null || cur.session.route !== s.session.route || !still(cur)) {
                     Guide.state.value = cur.copy(rerouting = false)
                     return@withLock
                 }
+                val (route, lead) = found
                 val walked = head(cur.session.route, cur.session.state?.m ?: 0.0)
-                val session = cur.session.copy(route = route, state = carried(cur.session.state), done = joined(cur.session.done, walked), via = openVias(cur.session))
+                val session = cur.session.copy(route = route, state = carried(cur.session.state), done = joined(cur.session.done, walked), via = openVias(cur.session), lead = lead)
                 val view = try { app.core.navStart(route, session.profile, session.state) } catch (_: CoreError) { null }
                 if (view == null) {
                     restart()
@@ -275,7 +307,7 @@ class GuideService : Service() {
                 baselineS = ahead(cur.traffic, route.line, 0.0).delayS
                 Guide.state.value = cur.copy(session = session, view = view, rerouting = false, heading = view.bearing, cameras = emptyList(), alert = null, offer = null)
                 if (!Guide.simulating) app.store.save(session)
-                if (cur.voice) announcer.say(getString(R.string.guide_new_route))
+                if (cur.voice) announcer.say(getString(if (back) R.string.guide_to_shared else R.string.guide_new_route))
                 announcer.buzz(Buzz.TICK)
             }
         }
@@ -301,7 +333,7 @@ class GuideService : Service() {
         val on = app.store.settings().warnsAt(countryAt(regions, view.at))
         val fix = s.fix
         val kmh = (fix?.speed ?: 0.0) * 3.6
-        val alert = if (!on || view.offRoute || fix == null) null else alerts.next(
+        val alert = if (!on || s.aside || fix == null) null else alerts.next(
             cameraPoints(cameras), view.state.m, kmh, limitAt(route, view.state.m).limitKmh, fix.elapsedMs / 1000.0,
         )
         Guide.state.value = (Guide.state.value ?: return null).copy(cameras = if (on) cameras else emptyList(), alert = alert)
@@ -321,7 +353,7 @@ class GuideService : Service() {
         }
         val view = s.view ?: return
         val now = SystemClock.elapsedRealtime()
-        if (view.offRoute || s.rerouting || now - lastTraffic < TRAFFIC_MS) return
+        if (s.aside || s.rerouting || now - lastTraffic < TRAFFIC_MS) return
         lastTraffic = now
         val box = boxAhead(s.session.route.line, view.state.m) ?: return
         app.motorways = roads(s.session.route, view.step)
@@ -428,15 +460,16 @@ class GuideService : Service() {
         )
         val title = when {
             s.rerouting -> getString(R.string.guide_rerouting)
+            s.approaching -> getString(R.string.guide_note_step, resources.distance(s.toStart), getString(R.string.guide_to_start))
             v.offRoute -> getString(R.string.guide_off_route)
             step == null -> getString(R.string.guide_straight)
             else -> getString(R.string.guide_note_step, if (v.stepDistM < 20) getString(R.string.guide_now) else resources.distance(v.stepDistM), resources.instruction(step))
         }
         val text = s.offer?.let { resources.offerSentence(it) } ?: if (s.weakGps) getString(R.string.guide_weak_gps) else rest
-        val icon = if (v.offRoute) R.drawable.ic_warning else step?.turn?.icon ?: R.drawable.ic_t_straight
-        val short = if (v.offRoute) "" else if (v.stepDistM < 20) getString(R.string.guide_now) else resources.distance(v.stepDistM)
+        val icon = if (v.offRoute && !s.approaching) R.drawable.ic_warning else step?.turn?.icon?.takeUnless { s.approaching } ?: R.drawable.ic_t_straight
+        val short = if (s.aside) "" else if (v.stepDistM < 20) getString(R.string.guide_now) else resources.distance(v.stepDistM)
         val progress = (total - v.leftM.toInt()).coerceIn(0, total)
-        return if (s.rerouting || v.offRoute || step == null) Lines(title, text, short, icon, progress, total)
+        return if (s.rerouting || s.aside || step == null) Lines(title, text, short, icon, progress, total)
         else Lines(title, text, short, icon, progress, total, short to resources.instruction(step))
     }
 

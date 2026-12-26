@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
@@ -24,37 +24,53 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.CoreError
+import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.data.canTrim
 import io.github.norobb.longcut.data.gpx
 import io.github.norobb.longcut.data.isLoop
+import io.github.norobb.longcut.data.linkRequest
+import io.github.norobb.longcut.data.tripLink
 import io.github.norobb.longcut.data.trim
 import io.github.norobb.longcut.data.visiblePois
+import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.Plate
 import java.io.File
+import kotlinx.coroutines.launch
 
-/** Teilen als GPX. [hide] = Start und Ziel anfangs verbergen (eigene Wege). */
+/** Teilen als Link oder GPX. [hide] = Start und Ziel anfangs verbergen (eigene Wege). */
 @Composable
 fun ShareSheet(
     route: Route,
     title: String,
     onClose: () -> Unit,
     hide: Boolean = false,
+    profile: Profile = Profile.FOOT,
 ) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var failed by remember { mutableStateOf(false) }
     var hideStart by rememberSaveable { mutableStateOf(hide) }
     var hideEnd by rememberSaveable { mutableStateOf(hide) }
     val generic = stringResource(R.string.share_generic_name)
@@ -62,6 +78,19 @@ fun ShareSheet(
         ShareContent(
             route.line, hideStart, hideEnd,
             onHide = { s, e -> hideStart = s; hideEnd = e },
+            failed = failed,
+            onLink = {
+                scope.launch {
+                    val req = linkRequest(route, profile, title, hideStart, hideEnd)
+                    try {
+                        val url = tripLink((ctx.applicationContext as App).core.share(req))
+                        send(ctx, Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${req.title.ifBlank { generic }}\n$url"))
+                        failed = false
+                    } catch (_: CoreError) {
+                        failed = true
+                    }
+                }
+            },
             onGpx = {
                 // Der Zielname würde das verborgene Ziel verraten.
                 val name = if (hideEnd && canTrim(route.line)) generic else title
@@ -90,6 +119,8 @@ fun ShareContent(
     hideEnd: Boolean,
     onHide: (start: Boolean, end: Boolean) -> Unit,
     onGpx: () -> Unit,
+    onLink: () -> Unit = {},
+    failed: Boolean = false,
 ) {
     val possible = remember(line) { canTrim(line) }
     val loop = remember(line) { isLoop(line) }
@@ -109,7 +140,12 @@ fun ShareContent(
                 Toggle(stringResource(R.string.share_hide_end), possible && hideEnd, possible) { onHide(hideStart, it) }
             }
             Text(stringResource(if (possible) R.string.share_hide_note else R.string.share_too_short), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(onGpx, Modifier.fillMaxWidth().heightIn(min = 56.dp)) { Text(stringResource(R.string.share_gpx)) }
+            if (failed) Text(stringResource(R.string.share_link_failed), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error)
+            Plate(Modifier.fillMaxWidth(), onClick = onLink) {
+                Icon(painterResource(R.drawable.ic_share), null)
+                Text(stringResource(R.string.share_link), Modifier.weight(1f), textAlign = TextAlign.Center)
+            }
+            PlainButton(onGpx, Modifier.fillMaxWidth()) { Text(stringResource(R.string.share_gpx)) }
         }
     }
 }

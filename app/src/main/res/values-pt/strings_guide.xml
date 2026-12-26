@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Sim, terminar</string>
     <string name="guide_center">Centrar mapa</string>
     <string name="guide_needs_location">A navegação precisa da localização exata. Podes permiti-la nas definições da app.</string>
+    <string name="guide_to_start">Até à partida</string>
+    <string name="guide_to_shared">A levar-te ao percurso partilhado</string>
 </resources>

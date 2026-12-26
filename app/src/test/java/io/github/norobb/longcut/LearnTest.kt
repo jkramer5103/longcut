@@ -68,4 +68,10 @@ class LearnTest {
         assertEquals(0.08f, l[Feat.SEA], 1e-6f)
         assertEquals(0f, l[Feat.FOREST], 0f)
     }
+
+    /** The way to a shared route has features, the shared part none: neither says anything about taste. */
+    @Test fun sharedRoutesTeachNothing() {
+        assertEquals(zero, learn(zero, walk(true).copy(shared = true)))
+        assertEquals(zero, learn(zero, walk(false).copy(shared = true)))
+    }
 }

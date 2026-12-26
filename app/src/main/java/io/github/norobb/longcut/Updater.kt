@@ -60,6 +60,8 @@ class Updater(private val app: Context) {
 
     /** `manual` = auf Tipp; sonst höchstens einmal am Tag und nur mit eingeschaltetem „automatisch“. */
     fun check(manual: Boolean, auto: Boolean) {
+        // Play updates the app itself; without a check nothing else here can be reached.
+        if (BuildConfig.PLAY) return
         if (state is UpdateState.Checking || state is UpdateState.Downloading || Guide.state.value != null) return
         if (!manual && !auto) return
         if (manual) { dismissed = false; state = UpdateState.Checking }

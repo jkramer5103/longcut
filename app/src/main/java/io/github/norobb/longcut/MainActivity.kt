@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.data.linkCode
 import io.github.norobb.longcut.geo.parseGeo
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.ui.AppModel
@@ -22,6 +23,8 @@ import io.github.norobb.longcut.ui.LongcutTheme
 import io.github.norobb.longcut.widget.ACTION_ROUND
 import io.github.norobb.longcut.widget.EXTRA_MINUTES
 import io.github.norobb.longcut.widget.ROUND_MINUTES
+
+private const val PENDING = "pending"
 
 /** Ein Auftrag von außen (Link, Widget), der wartet, bis die App so weit ist. Übersteht eine Drehung. */
 class LaunchModel : ViewModel() {
@@ -37,6 +40,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         // Nach Drehung oder aus den letzten Apps kommt derselbe Intent erneut; dann nichts wiederholen.
         if (savedInstanceState == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) launch.pending = intent
+        // A link that still waits for the welcome steps must survive the process being ended in the meantime.
+        @Suppress("DEPRECATION")
+        if (savedInstanceState != null && launch.pending == null) launch.pending = savedInstanceState.getParcelable(PENDING)
         setContent {
             LongcutTheme {
                 Root(model)
@@ -50,6 +56,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        launch.pending?.let { outState.putParcelable(PENDING, it) }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -66,6 +77,7 @@ class MainActivity : ComponentActivity() {
                 model.roundTrip(min)
             }
             Intent.ACTION_VIEW, CarContext.ACTION_NAVIGATE, "android.intent.action.NAVIGATE" -> {
+                intent.dataString?.let(::linkCode)?.let { home(); model.openLink(it); return }
                 val target = intent.dataString?.let(::parseGeo) ?: return
                 val at = target.at
                 home()

@@ -58,4 +58,6 @@
         <item quantity="other">%d wyjścia</item>
     </plurals>
     <string name="walk_summary_towards">%1$s w stronę: %2$s</string>
+    <string name="share_link">Udostępnij link</string>
+    <string name="share_link_failed">Nie udało się utworzyć linku.</string>
 </resources>

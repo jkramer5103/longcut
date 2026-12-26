@@ -88,7 +88,7 @@ fun WalkPage(m: AppModel, id: Long) {
         onDelete = { walk?.let(m.store::delete); m.back() },
     )
     walk?.takeIf { sharing }?.let {
-        ShareSheet(it.route, walkName(it), onClose = { sharing = false }, hide = true)
+        ShareSheet(it.route, walkName(it), onClose = { sharing = false }, hide = true, profile = it.profile)
     }
 }
 

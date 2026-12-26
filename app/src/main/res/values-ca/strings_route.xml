@@ -74,4 +74,10 @@
     <string name="route_push_show">Mostra al mapa</string>
     <string name="route_push_all">Mostra tot el camí</string>
     <string name="route_likes_trip">Per a aquesta volta</string>
+    <string name="trip_shared">%1$s, compartida amb tu</string>
+    <string name="trip_no_map">No hi ha mapa d’aquesta zona al telèfon. Pots començar igualment; el fons del mapa i el camí de tornada després d’equivocar-te el necessiten.</string>
+    <string name="trip_get_map">Baixa el mapa</string>
+    <string name="link_broken">Aquest enllaç no funciona. Potser està tallat o ve d’un Longcut més nou. Demana que te’l tornin a enviar.</string>
+    <string name="link_replace">Vols acabar el viatge actual i obrir la ruta compartida?</string>
+    <string name="link_replace_yes">Obre la ruta compartida</string>
 </resources>

@@ -11,6 +11,7 @@ import io.github.norobb.longcut.data.Walk
 import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.live.CameraAlert
 import io.github.norobb.longcut.live.LiveEvent
+import io.github.norobb.longcut.map.meters
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /** Was die laufende Führung zeigt. `view` ist null, bis der erste Standort da ist. */
@@ -31,7 +32,14 @@ data class GuideState(
     val cameras: List<Camera> = emptyList(),
     val alert: CameraAlert? = null,
     val offer: Offer? = null,
-)
+) {
+    /** A shared route that has not been reached yet: guidance only shows the way to its start. */
+    val approaching get() = session.shared && session.done == null && view != null && view.state.saidStage == 0 && !view.state.arrived
+    /** Straight-line metres from the last position to the start of the route. */
+    val toStart get() = fix?.let { meters(it.at, session.route.line.first()) } ?: 0.0
+    /** Not on the route: the position is the measured one, not a point on the line. */
+    val aside get() = approaching || view?.offRoute == true
+}
 
 /** Vorschlag für einen anderen Weg; gefahren wird er nur auf Zustimmung. */
 data class Offer(val savedS: Int, val closed: Boolean)
@@ -87,7 +95,7 @@ object Guide {
     private fun record(ctx: Context, s: Session, arrived: Boolean, end: Long): Walk? {
         if (simulating) return null
         val store = (ctx.applicationContext as App).store
-        val walk = if (s.walkedM > 100) Walk(s.started, end, s.profile, s.to?.name.orEmpty(), joined(s.done, s.route), s.walkedM, arrived, passedM = passed(s)) else null
+        val walk = if (s.walkedM > 100) Walk(s.started, end, s.profile, s.to?.name.orEmpty(), joined(s.done, s.route), s.walkedM, arrived, passedM = passed(s), shared = s.shared) else null
         // Die Session geht erst, wenn der Rückblick auf der Platte liegt.
         if (walk == null || store.save(walk)) store.save(null as Session?)
         return walk

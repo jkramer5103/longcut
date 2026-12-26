@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Ja, stoppen</string>
     <string name="guide_center">Kaart centreren</string>
     <string name="guide_needs_location">Begeleiding heeft je precieze locatie nodig. Sta die toe in de app-instellingen.</string>
+    <string name="guide_to_start">Naar de start</string>
+    <string name="guide_to_shared">Ik breng je naar de gedeelde route</string>
 </resources>

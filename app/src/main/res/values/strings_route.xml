@@ -72,4 +72,10 @@
     <string name="route_push_show">Show on map</string>
     <string name="route_push_all">Show the whole way</string>
     <string name="route_likes_trip">For this trip</string>
+    <string name="trip_shared">%1$s, shared with you</string>
+    <string name="trip_no_map">No map for this area on this phone. You can still start; the map background and a way back after a wrong turn need it.</string>
+    <string name="trip_get_map">Download the map</string>
+    <string name="link_broken">This link doesn\'t work. It may be cut off or made by a newer Longcut. Ask for it again.</string>
+    <string name="link_replace">End the current trip and open the shared route?</string>
+    <string name="link_replace_yes">Open shared route</string>
 </resources>

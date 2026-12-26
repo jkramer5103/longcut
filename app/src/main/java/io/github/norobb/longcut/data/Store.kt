@@ -82,6 +82,8 @@ data class Walk(
     val liked: Boolean? = null,
     /** How far along [route] one got; `walkedM` also counts detours. Older walks only have the latter. */
     val passedM: Double = walkedM,
+    /** Followed from a link: the route carries no scenery features, so it teaches nothing about taste. */
+    val shared: Boolean = false,
 )
 
 /** Laufende Führung, damit sie ein Prozess-Ende übersteht. */
@@ -98,6 +100,10 @@ data class Session(
     val skippedM: Double = 0.0,
     /** Zwischenziele auf [route]; eine Neuberechnung behält die noch offenen. */
     val via: List<LatLon> = emptyList(),
+    /** A route received in a link: leaving it leads back to it instead of replacing it. */
+    val shared: Boolean = false,
+    /** Metres at the start of [route] that only lead to the shared route. */
+    val lead: Double = 0.0,
 ) {
     val walkedM get() = ((state?.walkedM ?: 0.0) - skippedM).coerceAtLeast(0.0)
 }

@@ -20,7 +20,7 @@ fun forget(learned: List<Float>, walk: Walk): List<Float> = shift(learned, walk,
 
 private fun shift(learned: List<Float>, walk: Walk, dir: Float): List<Float> {
     val liked = walk.liked ?: return learned
-    if (walk.walkedM < LEARN_MIN_M) return learned
+    if (walk.shared || walk.walkedM < LEARN_MIN_M) return learned
     val mean = walkedFeatures(walk.route, if (walk.arrived) Double.MAX_VALUE else walk.walkedM) ?: return learned
     val sign = if (liked) dir else -dir
     return List(Feat.COUNT) { f ->

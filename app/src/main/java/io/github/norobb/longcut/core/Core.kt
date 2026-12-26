@@ -45,6 +45,11 @@ class Core(root: File) {
     suspend fun cameras(r: CameraReq) = call("cameras", enc(CameraReq.serializer(), r), ListSerializer(Camera.serializer()))
     suspend fun round(r: RoundReq) = call("round", enc(RoundReq.serializer(), r), Routes.serializer())
 
+    /** The code for a link. */
+    suspend fun share(r: ShareReq) = withContext(Dispatchers.Default) { call("share", enc(ShareReq.serializer(), r), Code.serializer()).code }
+    /** Throws for anything damaged, cut off or from a newer version. */
+    suspend fun openShare(code: String) = call("open_share", enc(Code.serializer(), Code(code)), SharedTrip.serializer())
+
     private suspend fun <T> call(method: String, p: JsonElement, out: KSerializer<T>): T = withContext(Dispatchers.Default) {
         val req = buildJsonObject { put("m", method); put("p", p) }.toString().encodeToByteArray()
         decode(raw(req) ?: throw CoreError(Err.INTERNAL), out)

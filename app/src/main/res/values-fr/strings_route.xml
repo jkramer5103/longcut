@@ -74,4 +74,10 @@
     <string name="route_push_show">Voir sur la carte</string>
     <string name="route_push_all">Voir tout le trajet</string>
     <string name="route_likes_trip">Pour cette sortie</string>
+    <string name="trip_shared">%1$s, partagé avec toi</string>
+    <string name="trip_no_map">Pas de carte de cette zone sur le téléphone. Tu peux quand même partir ; le fond de carte et le retour après une erreur en ont besoin.</string>
+    <string name="trip_get_map">Télécharger la carte</string>
+    <string name="link_broken">Ce lien ne fonctionne pas. Il est peut-être tronqué ou vient d’un Longcut plus récent. Redemande-le.</string>
+    <string name="link_replace">Terminer le trajet en cours et ouvrir l’itinéraire partagé ?</string>
+    <string name="link_replace_yes">Ouvrir l’itinéraire partagé</string>
 </resources>

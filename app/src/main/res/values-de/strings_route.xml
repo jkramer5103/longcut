@@ -72,4 +72,10 @@
     <string name="route_push_show">Auf der Karte zeigen</string>
     <string name="route_push_all">Den ganzen Weg zeigen</string>
     <string name="route_likes_trip">Für diese Runde</string>
+    <string name="trip_shared">%1$s, mit dir geteilt</string>
+    <string name="trip_no_map">Für diese Gegend ist keine Karte auf dem Handy. Du kannst trotzdem starten; Kartenbild und der Rückweg nach falschem Abbiegen brauchen sie.</string>
+    <string name="trip_get_map">Karte herunterladen</string>
+    <string name="link_broken">Dieser Link funktioniert nicht. Vielleicht ist er abgeschnitten oder stammt aus einem neueren Longcut. Lass ihn dir noch einmal schicken.</string>
+    <string name="link_replace">Laufende Tour beenden und die geteilte Route öffnen?</string>
+    <string name="link_replace_yes">Geteilte Route öffnen</string>
 </resources>

@@ -73,4 +73,10 @@
     <string name="route_push_show">Ver en el mapa</string>
     <string name="route_push_all">Ver todo el camino</string>
     <string name="route_likes_trip">Para este paseo</string>
+    <string name="trip_shared">%1$s, compartida contigo</string>
+    <string name="trip_no_map">No hay mapa de esta zona en el teléfono. Puedes empezar igualmente; el fondo del mapa y el camino de vuelta tras equivocarte lo necesitan.</string>
+    <string name="trip_get_map">Descargar el mapa</string>
+    <string name="link_broken">Este enlace no funciona. Puede que esté cortado o venga de un Longcut más reciente. Pide que te lo envíen de nuevo.</string>
+    <string name="link_replace">¿Terminar el viaje actual y abrir la ruta compartida?</string>
+    <string name="link_replace_yes">Abrir ruta compartida</string>
 </resources>

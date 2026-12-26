@@ -93,6 +93,9 @@ import io.github.norobb.longcut.ui.Plan
 import io.github.norobb.longcut.ui.PlanStatus
 import io.github.norobb.longcut.ui.place.closedOnArrival
 import io.github.norobb.longcut.ui.place.closedText
+import io.github.norobb.longcut.ui.home.contains
+import io.github.norobb.longcut.ui.label
+import io.github.norobb.longcut.ui.walk.ShareSheet
 import io.github.norobb.longcut.ui.text
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.delay
@@ -112,6 +115,8 @@ class PlanActions(
     /** Highlight the stretches to push on the map, or the whole way again. */
     val showPush: () -> Unit = {},
     val like: (Like) -> Unit = {},
+    val share: () -> Unit = {},
+    val regions: () -> Unit = {},
     /** Null = kein KI-Konto, dann gibt es den Knopf nicht. */
     val describe: (suspend (Route) -> String)? = null,
 )
@@ -126,7 +131,11 @@ fun PlanOverlay(m: AppModel, map: MapState) {
             try { m.core.sun(it, System.currentTimeMillis() / 1000).sunset } catch (_: CoreError) { null }
         }
     }
-    val profile = m.settings.profile
+    val profile = plan.received ?: m.settings.profile
+    val noMap = remember(plan.received, plan.route, m.regions) {
+        plan.received != null && m.regions?.let { r -> plan.route?.line?.any { p -> r.none { it.contains(p) } } } == true
+    }
+    var sharing by rememberSaveable { mutableStateOf(false) }
     val account = m.ai?.takeIf { it.model.isNotBlank() }
     val language = LocalConfiguration.current.locales[0].language
     val actions = remember(m, account, profile, language) {
@@ -134,6 +143,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
             close = m::closePlan, search = { m.open(Page.Search(it)) }, retry = m::retry, pick = m::pick,
             arriveBy = { m.arriveBy(it) }, start = m::start, round = m::roundFor, otherRounds = m::otherRounds, like = m::likeForTrip,
             showPush = { m.pushShown = m.plan?.route.takeIf { it !== m.pushShown } },
+            share = { sharing = true }, regions = { m.open(Page.Regions) },
             describe = account?.let { a -> { r: Route -> aiCall { describe(a, r, profile, language, it) } } },
         )
     }
@@ -143,7 +153,8 @@ fun PlanOverlay(m: AppModel, map: MapState) {
         val route = plan.route
         value = if (to?.id == null || route == null) null else closedOnArrival(m.core, to.id, route.durS, m.zone(to.at))
     }
-    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) }, pushShown = plan.route != null && m.pushShown === plan.route, likes = m.settings.likes)
+    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) }, pushShown = plan.route != null && m.pushShown === plan.route, likes = m.settings.likes, noMap = noMap)
+    plan.route?.takeIf { sharing }?.let { ShareSheet(it, plan.to?.name ?: stringResource(R.string.kind_round), { sharing = false }, profile = profile) }
 }
 
 /** Bis zu welchem Meter die gewählte Route gezeichnet wird; `Double.MAX_VALUE` = ganz. */
@@ -173,6 +184,7 @@ fun PlanContent(
     closed: String? = null,
     pushShown: Boolean = false,
     likes: Set<Like> = emptySet(),
+    noMap: Boolean = false,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp || maxWidth > maxHeight
@@ -218,7 +230,7 @@ fun PlanContent(
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         Header(plan, actions)
                         if (!pinned) StartButton(plan, profile, actions)
-                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap)
                     }
                     if (pinned) StartButton(plan, profile, actions)
                 }
@@ -260,7 +272,7 @@ fun PlanContent(
                 ) {
                     Handle(expanded) { expanded = it }
                     Column(Modifier.weight(1f, fill = false).nestedScroll(pull).verticalScroll(scroll)) {
-                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap)
                     }
                     StartButton(plan, profile, actions)
                 }
@@ -288,7 +300,15 @@ private fun Header(plan: Plan, actions: PlanActions) {
         IconButton(actions.close, Modifier.padding(top = 4.dp)) {
             Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close))
         }
-        Column(Modifier.weight(1f)) {
+        // A received trip has a fixed start and destination: nothing here can be changed.
+        if (plan.received != null) Column(Modifier.weight(1f).padding(start = 8.dp, top = 10.dp)) {
+            Text(
+                plan.to?.name ?: stringResource(R.string.kind_round),
+                Modifier.semantics { heading() },
+                style = if (LocalDensity.current.fontScale > 1.3f) MaterialTheme.typography.titleMediumEmphasized else MaterialTheme.typography.headlineSmallEmphasized,
+            )
+            Text(stringResource(R.string.trip_shared, stringResource(plan.received.label)), style = MaterialTheme.typography.bodyLarge)
+        } else Column(Modifier.weight(1f)) {
             val from = plan.from?.name ?: stringResource(R.string.route_my_location)
             if (plan.roundMin != null || plan.to == null) {
                 Text(
@@ -330,7 +350,7 @@ private fun Place(icon: Int, name: String, spoken: String, action: String, stron
 }
 
 @Composable
-private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean, closed: String?, pushShown: Boolean, likes: Set<Like>) {
+private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean, closed: String?, pushShown: Boolean, likes: Set<Like>, noMap: Boolean) {
     plan.roundMin?.let {
         RoundChoice(it, actions.round)
         TripLikes(likes, plan.likes, actions.like)
@@ -345,6 +365,7 @@ private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, st
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when {
                 status != plan.status -> Unit // ausblendender Zustand: seine Daten sind schon ersetzt
+                status == PlanStatus.READY && plan.received != null -> SharedBody(plan, actions, noMap, pushShown)
                 status == PlanStatus.READY -> if (plan.roundMin != null) RoundBody(plan, actions, sunset, pushShown) else RouteBody(plan, actions, startTimeOpen, closed, pushShown)
                 status == PlanStatus.FAILED -> Failed(plan, actions)
                 else -> Loading(plan)
@@ -405,17 +426,25 @@ private fun Action(label: Int, icon: Int, tonal: Boolean = false, onClick: () ->
 @Composable
 private fun StartButton(plan: Plan, profile: Profile, actions: PlanActions) {
     if (plan.status != PlanStatus.READY || plan.route == null) return
-    Plate(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), onClick = actions.start) {
-        Icon(painterResource(R.drawable.ic_play), null)
-        Text(
-            stringResource(
-                when (profile) {
-                    Profile.FOOT -> R.string.route_go_foot
-                    Profile.BIKE, Profile.SCOOTER -> R.string.route_go_ride
-                    Profile.CAR -> R.string.route_go_car
-                },
-            ),
-            Modifier.weight(1f), textAlign = TextAlign.Center,
-        )
+    Row(
+        Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Plate(Modifier.weight(1f), onClick = actions.start) {
+            Icon(painterResource(R.drawable.ic_play), null)
+            Text(
+                stringResource(
+                    when (profile) {
+                        Profile.FOOT -> R.string.route_go_foot
+                        Profile.BIKE, Profile.SCOOTER -> R.string.route_go_ride
+                        Profile.CAR -> R.string.route_go_car
+                    },
+                ),
+                Modifier.weight(1f), textAlign = TextAlign.Center,
+            )
+        }
+        PlainButton(actions.share, Modifier.heightIn(min = 56.dp)) {
+            Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_link), Modifier.size(24.dp))
+        }
     }
 }

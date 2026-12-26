@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Yes, end now</string>
     <string name="guide_center">Centre map</string>
     <string name="guide_needs_location">Guidance needs your precise location. You can allow it in the app settings.</string>
+    <string name="guide_to_start">To the start</string>
+    <string name="guide_to_shared">Leading you to the shared route</string>
 </resources>

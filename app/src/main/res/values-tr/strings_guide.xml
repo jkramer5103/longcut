@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Evet, bitir</string>
     <string name="guide_center">Haritayı ortala</string>
     <string name="guide_needs_location">Yönlendirme için kesin konum gerekir. Uygulama ayarlarından izin verebilirsin.</string>
+    <string name="guide_to_start">Başlangıca</string>
+    <string name="guide_to_shared">Seni paylaşılan rotaya götürüyorum</string>
 </resources>

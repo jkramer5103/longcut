@@ -19,6 +19,33 @@ fun pointAt(line: List<LatLon>, at: DoubleArray, m: Double): LatLon {
     return listOf(line[i][0] + (line[i + 1][0] - line[i][0]) * t, line[i][1] + (line[i + 1][1] - line[i][1]) * t)
 }
 
+/** A point on a line: [m] metres from its start, [off] metres away from what was asked. */
+data class Near(val m: Double, val off: Double, val at: LatLon)
+
+/** The point of `line` nearest to `p` between `from` and `to` metres; between the points too, shared lines are sparse. */
+fun nearest(line: List<LatLon>, p: LatLon, from: Double = 0.0, to: Double = Double.MAX_VALUE): Near? {
+    if (line.size < 2) return line.firstOrNull()?.let { Near(0.0, meters(p, it), it) }
+    val at = running(line)
+    val lo = from.coerceIn(0.0, at.last())
+    val hi = to.coerceIn(lo, at.last())
+    val k = cos(Math.toRadians(p[0]))
+    var best: Near? = null
+    for (i in 1 until line.size) {
+        if (at[i] < lo || at[i - 1] > hi) continue
+        val ax = (line[i - 1][1] - p[1]) * k
+        val ay = line[i - 1][0] - p[0]
+        val dx = (line[i][1] - line[i - 1][1]) * k
+        val dy = line[i][0] - line[i - 1][0]
+        val sq = dx * dx + dy * dy
+        val f = if (sq > 0) (-(ax * dx + ay * dy) / sq).coerceIn(0.0, 1.0) else 0.0
+        val m = (at[i - 1] + f * (at[i] - at[i - 1])).coerceIn(lo, hi)
+        val q = pointAt(line, at, m)
+        val off = meters(p, q)
+        if (best == null || off < best.off) best = Near(m, off, q)
+    }
+    return best
+}
+
 /** Teilstück zwischen zwei Metermarken. */
 fun cut(line: List<LatLon>, at: DoubleArray, from: Double, to: Double): List<LatLon> {
     if (line.size < 2 || to <= from) return emptyList()

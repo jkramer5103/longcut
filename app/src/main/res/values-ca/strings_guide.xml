@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Sí, acaba</string>
     <string name="guide_center">Centra el mapa</string>
     <string name="guide_needs_location">El guiatge necessita la ubicació precisa. La pots permetre a la configuració de l’app.</string>
+    <string name="guide_to_start">Cap a la sortida</string>
+    <string name="guide_to_shared">Et porto a la ruta compartida</string>
 </resources>

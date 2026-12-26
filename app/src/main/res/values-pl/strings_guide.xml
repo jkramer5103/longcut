@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Tak, zakończ</string>
     <string name="guide_center">Wyśrodkuj mapę</string>
     <string name="guide_needs_location">Prowadzenie wymaga dokładnej lokalizacji. Włączysz ją w ustawieniach aplikacji.</string>
+    <string name="guide_to_start">Do startu</string>
+    <string name="guide_to_shared">Prowadzę do udostępnionej trasy</string>
 </resources>

@@ -16,7 +16,10 @@ import io.github.norobb.longcut.core.Err
 import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.core.SharedTrip
 import io.github.norobb.longcut.core.RoundReq
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RouteReq
@@ -91,6 +94,8 @@ data class Plan(
     val via: List<Hit> = emptyList(),
     /** Nummern in [via], zu denen kein Weg führt. */
     val skipped: List<Int> = emptyList(),
+    /** A route received in a link, with the profile it was made for: shown as it is and never recalculated. */
+    val received: Profile? = null,
 ) {
     val route get() = routes.getOrNull(picked)
 }
@@ -159,6 +164,31 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun zone(at: LatLon): ZoneId {
         val r = regions?.firstOrNull { at[0] in it.bbox[0]..it.bbox[2] && at[1] in it.bbox[1]..it.bbox[3] }
         return zoneFor(r?.country.orEmpty(), at[1], ZoneId.systemDefault())
+    }
+
+    /** A received trip that waits for the answer whether it may replace the running guidance. */
+    var incoming by mutableStateOf<SharedTrip?>(null)
+    var linkBroken by mutableStateOf(false)
+
+    fun openLink(code: String) {
+        viewModelScope.launch {
+            val trip = try { core.openShare(code) } catch (_: CoreError) { linkBroken = true; return@launch }
+            if (Guide.state.value != null) incoming = trip else show(trip)
+        }
+    }
+
+    /** The received trip on the plan page, in place of whatever was there. */
+    fun show(trip: SharedTrip) {
+        planning?.cancel()
+        Guide.finished.value = null
+        picking = null
+        mapPlaces = emptyList()
+        category = null
+        pages.retainAll { it == Page.Home }
+        val name = trip.title.ifBlank { getApplication<App>().getString(R.string.share_generic_name) }
+        // A round trip without a name stays one: it has no destination.
+        val to = Hit(name, kind = "point", at = trip.route.line.last()).takeUnless { trip.title.isBlank() && trip.route.kind == Kind.ROUND }
+        plan = Plan(to = to, status = PlanStatus.READY, routes = listOf(trip.route), received = trip.profile)
     }
 
     var here by mutableStateOf<Fix?>(null)
@@ -260,7 +290,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             return
         }
         val via = p.via.filterIndexed { i, _ -> i !in p.skipped }.map { it.at }
-        Guide.start(getApplication(), Session(r, settings.profile, p.to, null, System.currentTimeMillis(), via = via))
+        Guide.start(getApplication(), Session(r, p.received ?: settings.profile, p.to, null, System.currentTimeMillis(), via = via, shared = p.received != null))
         closePlan()
     }
 

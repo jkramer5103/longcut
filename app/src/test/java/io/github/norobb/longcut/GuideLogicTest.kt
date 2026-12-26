@@ -5,6 +5,10 @@ import io.github.norobb.longcut.nav.passed
 import io.github.norobb.longcut.core.RoutePoi
 import io.github.norobb.longcut.data.Walk
 import io.github.norobb.longcut.core.Kind
+import io.github.norobb.longcut.core.Fix
+import io.github.norobb.longcut.core.NavView
+import io.github.norobb.longcut.core.Step
+import io.github.norobb.longcut.map.nearest
 import io.github.norobb.longcut.core.NavEvent
 import io.github.norobb.longcut.core.NavState
 import io.github.norobb.longcut.core.Profile
@@ -121,5 +125,63 @@ class GuideLogicTest {
         val walk = Walk(0, 0, Profile.FOOT, "x", route.copy(pois = listOf(poi(120.0), poi(400.0))), 900.0, false, passedM = passed(s))
         assertEquals(listOf("p120.0"), walk.highlights(3).map { it.name })
         assertEquals(2, walk.copy(arrived = true).highlights(3).size)
+    }
+
+    /** 2 km east with points only at the ends, as sparse as a shared line can be. */
+    private val straight = listOf(listOf(0.0, 0.0), listOf(0.0, 2000 / 111_195.0))
+    private fun east(m: Double, north: Double = 0.0) = listOf(north / 111_195, m / 111_195)
+
+    @Test fun aSharedRouteIsOnlyLedBackToAlsoOnARoundTrip() {
+        assertTrue(mayReroute(Kind.ROUND, true, false, 60_000, 0, shared = true))
+        assertFalse(mayReroute(Kind.ROUND, false, false, 60_000, 0, shared = true))
+    }
+
+    @Test fun backToTheStartThenToJustAheadOfTheProgress() {
+        // Not reached yet: the start, however close some later part is.
+        assertEquals(0.0, rejoin(straight, east(900.0, 100.0), 0.0, 0.0), 0.1)
+        // Still on the way there: the start of the shared part.
+        assertEquals(300.0, rejoin(straight, east(900.0, 100.0), 120.0, 300.0), 0.1)
+        assertEquals(900.0, rejoin(straight, east(900.0, 100.0), 500.0, 0.0), 1.0)
+        // Never back over what is done, never more than a kilometre ahead.
+        assertEquals(500.0, rejoin(straight, east(100.0, 50.0), 500.0, 0.0), 0.1)
+        assertEquals(1200.0, rejoin(straight, east(1900.0, 50.0), 200.0, 0.0), 1.0)
+    }
+
+    @Test fun theNearestPointLiesBetweenThePointsToo() {
+        val near = nearest(straight, east(1000.0, 30.0))!!
+        assertEquals(1000.0, near.m, 1.0)
+        assertEquals(30.0, near.off, 0.5)
+        // Looking north, 30 m north of the middle: the line is behind.
+        assertEquals(180.0, wayBack(straight, east(1000.0, 30.0), 0.0), 1.0)
+    }
+
+    @Test fun theWayThereEndsInATurnInsteadOfAnArrivalAndASecondStart() {
+        fun step(i: Int, m: Double, turn: Turn) = Step(i, m, turn)
+        // North into the shared route, which then runs east.
+        val there = Route(Kind.DIRECT, 80.0, 100.0, 0.0, 0.0, 0.5, listOf(east(0.0, -100.0), east(0.0)), listOf(seg.copy(i = 0, lenM = 100.0)),
+            steps = listOf(step(0, 0.0, Turn.DEPART), step(1, 100.0, Turn.ARRIVE)))
+        val rest = Route(Kind.ROUND, 1600.0, 2000.0, 0.0, 0.0, 0.5, straight, listOf(seg.copy(i = 0, lenM = 2000.0)),
+            steps = listOf(step(0, 0.0, Turn.DEPART), step(1, 2000.0, Turn.ARRIVE)))
+        val r = spliced(there, rest)
+        assertEquals(listOf(Turn.DEPART to 0, Turn.RIGHT to 2, Turn.ARRIVE to 3), r.steps.map { it.turn to it.i })
+        assertEquals(listOf(0.0, 100.0, 2100.0), r.steps.map { it.m })
+        assertEquals(listOf(0, 2), r.segs.map { it.i })
+        assertEquals(Kind.ROUND, r.kind)
+        assertEquals(2100.0, r.lenM, 0.1)
+        // A cut through an earlier junction leaves its step at the start: there is still only one turn.
+        val cut = rest.copy(steps = listOf(step(0, 0.0, Turn.DEPART), step(0, 0.01, Turn.STRAIGHT).copy(name = "Carrer Major"), step(1, 2000.0, Turn.ARRIVE)))
+        assertEquals(listOf(Turn.DEPART to "", Turn.RIGHT to "Carrer Major", Turn.ARRIVE to ""), spliced(there, cut).steps.map { it.turn to it.name })
+    }
+
+    @Test fun aSharedRouteIsApproachedUntilTheCoreHasBeenOnIt() {
+        val view = NavView(east(0.0), 90.0, step = 0, stepDistM = 0.0, leftM = 2000.0, leftS = 1600.0)
+        val session = Session(route.copy(line = straight), Profile.FOOT, null, null, 1, shared = true)
+        val s = GuideState(session, view, fix = Fix(east(0.0, 500.0), 5.0, 1))
+        assertTrue(s.approaching && s.aside)
+        assertEquals(500.0, s.toStart, 1.0)
+        assertFalse(GuideState(session.copy(shared = false), view).approaching)
+        assertFalse(s.copy(view = view.copy(state = NavState(saidStage = 4))).approaching)
+        // On the way there that was computed, it is guided like any route.
+        assertFalse(s.copy(session = session.copy(done = route.copy(line = emptyList()))).approaching)
     }
 }

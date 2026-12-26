@@ -11,6 +11,9 @@ plugins {
 val signing = File(System.getProperty("user.home"), ".config/longcut/signing.properties").takeIf { it.isFile }
     ?.let { f -> Properties().apply { f.inputStream().use(::load) } }
 
+// `-Pplay`: the build for Google Play, which only there shows up in real cars and may not update itself.
+val play = providers.gradleProperty("play").isPresent
+
 android {
     namespace = "io.github.norobb.longcut"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
@@ -22,6 +25,7 @@ android {
         versionCode = 2
         versionName = "1.1.0"
         ndk { abiFilters += "arm64-v8a" }
+        buildConfigField("boolean", "PLAY", "$play")
     }
     signing?.let { s ->
         signingConfigs.create("release") {
@@ -45,11 +49,15 @@ android {
         buildConfig = true
     }
     androidResources { generateLocaleConfig = true }
+    // Keep every language in a bundle: the per-app language setting must work for Play installs.
+    bundle { language { enableSplit = false } }
     // Die Auto-Tests laufen unter Robolectric und brauchen Texte und Manifest.
     testOptions { unitTests { isIncludeAndroidResources = true } }
     // Ohne Kompression, damit MapLibre die Schriften direkt lesen kann.
     androidResources { noCompress += "pbf" }
 }
+
+if (play) androidComponents.onVariants { it.sources.manifests.addStaticManifestFile("src/play/AndroidManifest.xml") }
 
 kotlin {
     compilerOptions {

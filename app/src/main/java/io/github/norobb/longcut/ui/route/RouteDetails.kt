@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.ui.welcome.DescribeWay
+import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.Warn
 import io.github.norobb.longcut.ui.Plan
@@ -86,6 +87,22 @@ internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean,
     Warnings(route.warn, route.pushM, pushShown, actions.showPush.takeIf { route.pushM > 0 })
     Details(route, round = false)
     actions.describe?.let { DescribeWay(route, it) }
+}
+
+/** A received trip: the one route, and whether this phone has a map for it. */
+@Composable
+internal fun SharedBody(plan: Plan, actions: PlanActions, noMap: Boolean, pushShown: Boolean) {
+    val route = plan.route ?: return
+    Choice(plan, actions.pick)
+    if (noMap) Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.trip_no_map), style = MaterialTheme.typography.titleMedium)
+        PlainButton(actions.regions) {
+            Icon(painterResource(R.drawable.ic_download), null, Modifier.size(20.dp))
+            Text(stringResource(R.string.trip_get_map))
+        }
+    }
+    Warnings(route.warn, route.pushM, pushShown, actions.showPush.takeIf { route.pushM > 0 })
+    Details(route, round = route.kind == Kind.ROUND)
 }
 
 /** Schönste, Ausgewogen, Direkt als Schilder am Pfosten; das gewählte zeigt los. */

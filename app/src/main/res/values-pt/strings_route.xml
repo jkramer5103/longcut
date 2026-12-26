@@ -74,4 +74,10 @@
     <string name="route_push_show">Ver no mapa</string>
     <string name="route_push_all">Ver o caminho todo</string>
     <string name="route_likes_trip">Para este passeio</string>
+    <string name="trip_shared">%1$s, partilhado contigo</string>
+    <string name="trip_no_map">Não há mapa desta zona no telemóvel. Podes começar na mesma; o fundo do mapa e o regresso depois de uma curva errada precisam dele.</string>
+    <string name="trip_get_map">Transferir o mapa</string>
+    <string name="link_broken">Esta ligação não funciona. Pode estar cortada ou vir de um Longcut mais recente. Pede que a enviem de novo.</string>
+    <string name="link_replace">Terminar a viagem atual e abrir o percurso partilhado?</string>
+    <string name="link_replace_yes">Abrir percurso partilhado</string>
 </resources>

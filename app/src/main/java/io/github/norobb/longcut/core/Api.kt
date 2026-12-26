@@ -64,6 +64,23 @@ data class RouteReq(
 @Serializable
 data class Live(val line: List<LatLon>, val closed: Boolean = false, @SerialName("delay_s") val delayS: Double = 0.0)
 
+/** A whole trip as it travels in a link (`core/src/share.rs`). Its segments carry no scenery features. */
+@Serializable
+data class SharedTrip(val route: Route, val profile: Profile, val title: String = "")
+
+/** Without `fromM`/`toM` the whole route. */
+@Serializable
+data class ShareReq(
+    val route: Route,
+    val profile: Profile,
+    val title: String = "",
+    @SerialName("from_m") val fromM: Double? = null,
+    @SerialName("to_m") val toM: Double? = null,
+)
+
+@Serializable
+data class Code(val code: String)
+
 /** Von der Route zählt nur die Linie. */
 @Serializable
 data class Line(val line: List<LatLon>)

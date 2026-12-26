@@ -73,4 +73,10 @@
     <string name="route_push_show">Haritada göster</string>
     <string name="route_push_all">Tüm yolu göster</string>
     <string name="route_likes_trip">Bu gezi için</string>
+    <string name="trip_shared">%1$s, seninle paylaşıldı</string>
+    <string name="trip_no_map">Bu bölgenin haritası telefonda yok. Yine de başlayabilirsin; harita görünümü ve yanlış dönüşten sonra geri yol için harita gerekir.</string>
+    <string name="trip_get_map">Haritayı indir</string>
+    <string name="link_broken">Bu bağlantı çalışmıyor. Yarım kalmış ya da daha yeni bir Longcut sürümünden olabilir. Yeniden iste.</string>
+    <string name="link_replace">Süren yolculuk bitirilip paylaşılan rota açılsın mı?</string>
+    <string name="link_replace_yes">Paylaşılan rotayı aç</string>
 </resources>

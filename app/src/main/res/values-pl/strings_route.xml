@@ -75,4 +75,10 @@
     <string name="route_push_show">Pokaż na mapie</string>
     <string name="route_push_all">Pokaż całą drogę</string>
     <string name="route_likes_trip">Na tę wycieczkę</string>
+    <string name="trip_shared">%1$s, udostępnione Tobie</string>
+    <string name="trip_no_map">W telefonie nie ma mapy tej okolicy. Możesz mimo to ruszyć; tło mapy i powrót po złym skręcie jej wymagają.</string>
+    <string name="trip_get_map">Pobierz mapę</string>
+    <string name="link_broken">Ten link nie działa. Może być ucięty albo pochodzić z nowszej wersji Longcut. Poproś o niego jeszcze raz.</string>
+    <string name="link_replace">Zakończyć bieżącą trasę i otworzyć udostępnioną?</string>
+    <string name="link_replace_yes">Otwórz udostępnioną trasę</string>
 </resources>

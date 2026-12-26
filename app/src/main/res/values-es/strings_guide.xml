@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Sí, terminar</string>
     <string name="guide_center">Centrar mapa</string>
     <string name="guide_needs_location">Para guiarte, Longcut necesita tu ubicación precisa. Puedes permitirlo en los ajustes de la app.</string>
+    <string name="guide_to_start">Hacia la salida</string>
+    <string name="guide_to_shared">Te llevo a la ruta compartida</string>
 </resources>

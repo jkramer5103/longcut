@@ -73,4 +73,10 @@
     <string name="route_push_show">Op de kaart tonen</string>
     <string name="route_push_all">De hele route tonen</string>
     <string name="route_likes_trip">Voor dit rondje</string>
+    <string name="trip_shared">%1$s, met je gedeeld</string>
+    <string name="trip_no_map">Van dit gebied staat geen kaart op je telefoon. Je kunt toch starten; de kaartachtergrond en de weg terug na een verkeerde afslag hebben die nodig.</string>
+    <string name="trip_get_map">Kaart downloaden</string>
+    <string name="link_broken">Deze link werkt niet. Misschien is hij afgebroken of komt hij uit een nieuwere Longcut. Vraag hem opnieuw.</string>
+    <string name="link_replace">Huidige tocht beëindigen en de gedeelde route openen?</string>
+    <string name="link_replace_yes">Gedeelde route openen</string>
 </resources>

@@ -1,6 +1,8 @@
 package io.github.norobb.longcut.data
 
 import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.core.ShareReq
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RoutePoi
 import io.github.norobb.longcut.map.cut
@@ -44,7 +46,7 @@ fun canTrim(line: List<LatLon>) = inner(line) != null
 fun isLoop(line: List<LatLon>) = line.size > 1 && meters(line.first(), line.last()) < TRIM_M
 
 /** Sichtbarer Abschnitt in Metern nach dem Kürzen. */
-private fun window(line: List<LatLon>, hideStart: Boolean, hideEnd: Boolean): Pair<Double, Double> {
+fun window(line: List<LatLon>, hideStart: Boolean, hideEnd: Boolean): Pair<Double, Double> {
     val len = running(line).lastOrNull() ?: 0.0
     val (from, to) = inner(line) ?: return 0.0 to len
     val both = isLoop(line) && (hideStart || hideEnd)
@@ -63,6 +65,30 @@ fun visiblePois(route: Route, hideStart: Boolean, hideEnd: Boolean): List<RouteP
     val len = running(route.line).lastOrNull() ?: 0.0
     val hidden = listOfNotNull(route.line.firstOrNull().takeIf { a > 0 }, route.line.lastOrNull().takeIf { b < len })
     return route.pois.filter { p -> p.name.isNotBlank() && p.m in a..b && hidden.none { meters(it, p.at) < TRIM_M } }
+}
+
+private const val LINKS = "https://norobb.github.io/longcut/go/"
+/** The code is stored to about a metre: cut a little more, so no point ends up inside the hidden circle. */
+private const val ROUNDING_M = 2.0
+
+fun tripLink(code: String) = "$LINKS#$code"
+
+private val LINK = Regex("""(?:longcut://go/?|https://norobb\.github\.io/longcut/go/?(?:index\.html)?)(?:\?[^#\s]*)?(?:#([A-Za-z0-9_-]*)|(?![\w.-]))""", RegexOption.IGNORE_CASE)
+
+/** The code of a trip link anywhere in `text`; empty for a trip link that lost it, null without such a link. */
+fun linkCode(text: String): String? = LINK.find(text)?.let { it.groupValues[1] }
+
+/** What goes into a link: the part the preview shows. A hidden end takes its highlights and, if it is the destination, the title with it. */
+fun linkRequest(route: Route, profile: Profile, title: String, hideStart: Boolean, hideEnd: Boolean): ShareReq {
+    val len = running(route.line).lastOrNull() ?: 0.0
+    val (a, b) = window(route.line, hideStart, hideEnd)
+    val cut = a > 0 || b < len
+    return ShareReq(
+        if (cut) route.copy(pois = visiblePois(route, hideStart, hideEnd)) else route, profile,
+        if (b < len) "" else title,
+        fromM = if (a > 0) a + ROUNDING_M else null,
+        toM = if (b < len) b - ROUNDING_M else null,
+    )
 }
 
 private fun xml(s: String) = buildString {

@@ -106,6 +106,7 @@ fun Root(m: AppModel) {
     }
 
     AskLocation(m)
+    TripDialogs(m)
     LaunchedEffect(Unit) { m.updater.check(manual = false, auto = m.settings.autoUpdate) }
     if (mode == Mode.BROWSE) UpdateDialog(m.updater)
 
@@ -122,7 +123,7 @@ fun Root(m: AppModel) {
                 shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + listOfNotNull((to?.at ?: choice?.first)?.let { Mark(it, "pin", pin = true) }) +
                     places.map(::placeMark) + plan?.via.orEmpty().map { Mark(it.at, "poi-attraction", it.name) }
             },
-            me = guide?.let { g -> g.view?.let { v -> Me(if (v.offRoute) g.fix?.at ?: v.at else v.at, g.fix?.acc ?: 0.0, g.heading) } } ?: m.here?.let { Me(it.at, it.acc, it.bearing) },
+            me = guide?.let { g -> g.view?.let { v -> Me(if (g.aside) g.fix?.at ?: v.at else v.at, g.fix?.acc ?: 0.0, g.heading) } } ?: m.here?.let { Me(it.at, it.acc, it.bearing) },
             onLongPress = { if (mode == Mode.BROWSE || mode == Mode.PLAN) m.goTo(it) else if (mode == Mode.PICK) choice = it to emptyList() },
             satellite = m.settings.satellite,
             // Kein Gebäude getroffen, etwa auf dem Luftbild: dann gilt der angetippte Punkt.
@@ -160,6 +161,24 @@ fun Root(m: AppModel) {
             }
         })
     }
+}
+
+/** A link that cannot be read, and the question before a received trip ends the running one. */
+@Composable
+private fun TripDialogs(m: AppModel) {
+    val ctx = LocalContext.current
+    if (m.linkBroken) AlertDialog(
+        onDismissRequest = { m.linkBroken = false },
+        text = { Text(stringResource(R.string.link_broken)) },
+        confirmButton = { TextButton({ m.linkBroken = false }) { Text(stringResource(R.string.close)) } },
+    )
+    val trip = m.incoming ?: return
+    AlertDialog(
+        onDismissRequest = { m.incoming = null },
+        text = { Text(stringResource(R.string.link_replace)) },
+        confirmButton = { TextButton({ m.incoming = null; Guide.stop(ctx); m.show(trip) }) { Text(stringResource(R.string.link_replace_yes)) } },
+        dismissButton = { TextButton({ m.incoming = null }) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /** Vor der ersten Führung: genauen Standort erbitten, und wenn er fehlt, sagen, warum nichts startet. */

@@ -21,6 +21,7 @@ import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.covers
+import io.github.norobb.longcut.data.linkCode
 import io.github.norobb.longcut.data.needsOnline
 import io.github.norobb.longcut.data.online
 import io.github.norobb.longcut.core.SearchReq
@@ -63,7 +64,10 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
     // Jede Eingabe bricht die vorige Suche ab, es zählt also nur die neueste.
     LaunchedEffect(q, attempt, online) {
         web = null
-        if (q.isBlank()) {
+        // A pasted trip link is opened, and never sent to a search service: it holds the whole route.
+        val link = linkCode(q)
+        link?.takeIf { it.isNotEmpty() }?.let(m::openLink)
+        if (q.isBlank() || link != null) {
             found = null
             return@LaunchedEffect
         }
@@ -130,7 +134,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
             onMap = { m.mapPlaces = it; while (m.pages.size > 1) m.back() },
             pick = ::pick,
             enter = {
-                if (q.isNotBlank()) scope.launch {
+                if (q.isNotBlank() && linkCode(q) == null) scope.launch {
                     matchSpots(q, names).firstOrNull { it in spots && setting == null }?.let { return@launch spot(it) }
                     val local = found?.takeIf { it.q == q } ?: search(q).also { found = it }
                     // Fehlt etwas in der eigenen Karte, führt Eingabe zum Treffer aus dem Netz.

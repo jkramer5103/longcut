@@ -74,4 +74,10 @@
     <string name="route_push_show">Mostra sulla mappa</string>
     <string name="route_push_all">Mostra tutto il percorso</string>
     <string name="route_likes_trip">Per questo giro</string>
+    <string name="trip_shared">%1$s, condiviso con te</string>
+    <string name="trip_no_map">Sul telefono non c’è la mappa di questa zona. Puoi partire comunque; lo sfondo e il ritorno dopo una svolta sbagliata ne hanno bisogno.</string>
+    <string name="trip_get_map">Scarica la mappa</string>
+    <string name="link_broken">Questo link non funziona. Forse è troncato o viene da un Longcut più recente. Fattelo rimandare.</string>
+    <string name="link_replace">Terminare il viaggio in corso e aprire il percorso condiviso?</string>
+    <string name="link_replace_yes">Apri percorso condiviso</string>
 </resources>

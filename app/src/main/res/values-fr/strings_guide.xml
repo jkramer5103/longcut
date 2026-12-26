@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Oui, terminer</string>
     <string name="guide_center">Centrer la carte</string>
     <string name="guide_needs_location">Le guidage a besoin de ta position précise. Tu peux l’autoriser dans les réglages de l’appli.</string>
+    <string name="guide_to_start">Vers le départ</string>
+    <string name="guide_to_shared">Je te mène à l’itinéraire partagé</string>
 </resources>

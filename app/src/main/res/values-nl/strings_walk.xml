@@ -56,4 +56,6 @@
         <item quantity="other">%d tochten</item>
     </plurals>
     <string name="walk_summary_towards">%1$s richting %2$s</string>
+    <string name="share_link">Link delen</string>
+    <string name="share_link_failed">De link kon niet worden gemaakt.</string>
 </resources>

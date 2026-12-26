@@ -155,7 +155,7 @@ fun SettingsContent(
         item {
             SwitchRow(stringResource(R.string.settings_places), settings.onlinePlaces, { v -> onChange { it.copy(onlinePlaces = v) } }, line, stringResource(R.string.settings_places_hint))
         }
-        item {
+        if (!BuildConfig.PLAY) item {
             SwitchRow(stringResource(R.string.settings_auto_update), settings.autoUpdate, { v -> onChange { it.copy(autoUpdate = v) } }, line, stringResource(R.string.settings_auto_update_hint))
         }
 
@@ -264,12 +264,12 @@ fun SettingsContent(
         item {
             SegmentedListItem(
                 onClick = onSources,
-                shapes = ListItemDefaults.segmentedShapes(0, 3),
+                shapes = ListItemDefaults.segmentedShapes(0, if (BuildConfig.PLAY) 2 else 3),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_info), null) },
             ) { Text(stringResource(R.string.settings_sources)) }
         }
-        item {
+        if (!BuildConfig.PLAY) item {
             SegmentedListItem(
                 onClick = onUpdate,
                 shapes = ListItemDefaults.segmentedShapes(1, 3),
@@ -291,7 +291,7 @@ fun SettingsContent(
             var taps by remember { mutableIntStateOf(0) }
             SegmentedListItem(
                 onClick = { if (++taps >= 7) { taps = 0; onEgg() } },
-                shapes = ListItemDefaults.segmentedShapes(2, 3),
+                shapes = ListItemDefaults.segmentedShapes(if (BuildConfig.PLAY) 1 else 2, if (BuildConfig.PLAY) 2 else 3),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_route), null) },
                 supportingContent = { Text(BuildConfig.VERSION_NAME) },

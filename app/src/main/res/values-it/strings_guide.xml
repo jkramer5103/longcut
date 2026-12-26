@@ -64,4 +64,6 @@
     <string name="guide_end_confirm">Sì, termina</string>
     <string name="guide_center">Centra mappa</string>
     <string name="guide_needs_location">La guida richiede la posizione precisa. Puoi consentirla nelle impostazioni dell’app.</string>
+    <string name="guide_to_start">Verso la partenza</string>
+    <string name="guide_to_shared">Ti porto sul percorso condiviso</string>
 </resources>

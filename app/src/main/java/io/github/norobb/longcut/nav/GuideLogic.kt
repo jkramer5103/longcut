@@ -7,12 +7,15 @@ import io.github.norobb.longcut.core.NavState
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.Seg
+import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
 import io.github.norobb.longcut.core.Why
 import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.map.cut
-import io.github.norobb.longcut.map.meters
+import io.github.norobb.longcut.map.nearest
+import io.github.norobb.longcut.map.pointAt
 import io.github.norobb.longcut.map.running
+import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -26,9 +29,47 @@ fun lastActive(s: Session) = maxOf(s.started, s.state?.lastT ?: 0)
 
 fun expired(s: Session, now: Long) = now - lastActive(s) > RESUME_MS
 
-/** Rundwege werden nie neu gerechnet: das Ziel wäre der Start und die Runde weg. */
-fun mayReroute(kind: Kind, offRoute: Boolean, running: Boolean, now: Long, last: Long) =
-    kind != Kind.ROUND && offRoute && !running && now - last >= REROUTE_MS
+/** Rundwege werden nie neu gerechnet: das Ziel wäre der Start und die Runde weg. A shared one only gets led back to. */
+fun mayReroute(kind: Kind, offRoute: Boolean, running: Boolean, now: Long, last: Long, shared: Boolean = false) =
+    (kind != Kind.ROUND || shared) && offRoute && !running && now - last >= REROUTE_MS
+
+/** How far ahead of the progress one may be led back to a shared route. */
+private const val REJOIN_M = 1000.0
+/** This close to a shared route one is on it: nothing to lead to. */
+const val ON_ROUTE_M = 40.0
+
+/** Where, in metres along `line`, to lead back to: the start of the shared part, or the nearest point just ahead of the progress. */
+fun rejoin(line: List<LatLon>, at: LatLon, passed: Double, lead: Double): Double =
+    if (passed <= lead) lead else nearest(line, at, passed, passed + REJOIN_M)?.m ?: passed
+
+/** The turn where the way leading there runs into the shared route. */
+private fun junction(there: List<LatLon>, rest: List<LatLon>): Turn {
+    if (there.size < 2 || rest.size < 2) return Turn.STRAIGHT
+    val a = running(there)
+    val b = running(rest)
+    val angle = (heading(rest[0], pointAt(rest, b, 15.0)) - heading(pointAt(there, a, a.last() - 15), there.last()) + 540) % 360 - 180
+    val left = angle < 0
+    return when (abs(angle)) {
+        in 0.0..25.0 -> Turn.STRAIGHT
+        in 25.0..60.0 -> if (left) Turn.SLIGHT_LEFT else Turn.SLIGHT_RIGHT
+        in 60.0..135.0 -> if (left) Turn.LEFT else Turn.RIGHT
+        in 135.0..170.0 -> if (left) Turn.SHARP_LEFT else Turn.SHARP_RIGHT
+        else -> Turn.U_TURN
+    }
+}
+
+/** Steps this close to the start of the rest belong to the junction. */
+private const val JUNCTION_M = 5.0
+
+/** `there` followed by `rest` as one route to guide: one arrival, and one turn where the second departure was. */
+fun spliced(there: Route, rest: Route): Route {
+    val shift = there.line.size
+    fun moved(s: Step) = s.copy(i = s.i + shift, m = s.m + there.lenM, speeds = s.speeds.map { it.copy(m = it.m + there.lenM) })
+    // Also the junction of an earlier way back, which a cut can leave a hair behind the start.
+    val start = rest.steps.takeWhile { it.m < JUNCTION_M && it.turn != Turn.ARRIVE }
+    val turn = listOfNotNull(start.lastOrNull()?.let { moved(it).copy(i = shift, m = there.lenM, turn = junction(there.line, rest.line)) })
+    return joined(there, rest).copy(steps = there.steps.filter { it.turn != Turn.ARRIVE } + turn + rest.steps.drop(start.size).map(::moved))
+}
 
 fun tooLong(newS: Double, leftS: Double?) = leftS != null && newS > leftS * 1.3 + 180
 
@@ -133,9 +174,8 @@ fun heading(a: LatLon, b: LatLon) =
 
 /** Winkel zum nächsten Punkt der Linie, bezogen auf die Blickrichtung: 0 = voraus, 90 = rechts. */
 fun wayBack(line: List<LatLon>, at: LatLon, looking: Double): Double {
-    // shortcut: nächster Stützpunkt statt Lot auf die Strecke; reicht, solange die Linie dicht ist.
-    val near = line.minByOrNull { meters(at, it) } ?: return 0.0
-    return (heading(at, near) - looking + 360) % 360
+    val near = nearest(line, at) ?: return 0.0
+    return (heading(at, near.at) - looking + 360) % 360
 }
 
 /** Wegstück, auf dem man `m` Meter nach dem Start steht. */

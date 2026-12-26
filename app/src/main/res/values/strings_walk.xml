@@ -55,4 +55,6 @@
         <item quantity="other">%d trips</item>
     </plurals>
     <string name="walk_summary_towards">%1$s towards %2$s</string>
+    <string name="share_link">Share link</string>
+    <string name="share_link_failed">The link could not be made.</string>
 </resources>

@@ -1,6 +1,15 @@
 package io.github.norobb.longcut
 
 import io.github.norobb.longcut.core.Kind
+import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.core.ShareReq
+import io.github.norobb.longcut.data.TRIM_M
+import io.github.norobb.longcut.data.linkCode
+import io.github.norobb.longcut.data.linkRequest
+import io.github.norobb.longcut.data.tripLink
+import io.github.norobb.longcut.map.cut
+import kotlin.math.roundToLong
+import org.junit.Assert.assertNull
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RoutePoi
 import io.github.norobb.longcut.data.canTrim
@@ -57,6 +66,48 @@ class ShareTest {
         val r = route(RoutePoi(line[0], 50.0, 0.0, "beach", "Home", 1), RoutePoi(line[5], 550.0, 0.0, "beach", "Middle", 1))
         assertEquals(listOf("Middle"), visiblePois(r, true, false).map { it.name })
         assertEquals(2, visiblePois(r, false, false).size)
+    }
+
+    /** The line the core puts into a link (`share::crop`), with its coordinates rounded to 1e-5 degrees. */
+    private fun linked(r: Route, req: ShareReq) = running(r.line).let { at -> cut(r.line, at, req.fromM ?: 0.0, req.toM ?: at.last()) }
+        .map { p -> p.map { (it * 1e5).roundToLong() / 1e5 } }
+
+    @Test fun aHiddenLinkHasNoPointNearTheHiddenEnd() {
+        // Slanted, so that rounding moves the points.
+        val slant = (0..30).map { listOf(38.84 + it * 0.000371, 0.1 + it * 0.000293) }
+        val r = route(RoutePoi(slant[0], 0.0, 0.0, "beach", "Home", 1), RoutePoi(slant[15], running(slant)[15], 0.0, "beach", "Middle", 1))
+            .copy(line = slant)
+        for ((start, end) in listOf(true to true, true to false, false to true)) {
+            val req = linkRequest(r, Profile.FOOT, "Grandma's house", start, end)
+            val line = linked(r, req)
+            if (start) assertTrue(line.all { meters(slant.first(), it) >= TRIM_M })
+            if (end) assertTrue(line.all { meters(slant.last(), it) >= TRIM_M })
+            assertEquals(if (end) "" else "Grandma's house", req.title)
+            assertEquals(if (start) listOf("Middle") else listOf("Home", "Middle"), req.route.pois.map { it.name })
+        }
+        val open = linkRequest(r, Profile.BIKE, "Platja", false, false)
+        assertEquals(ShareReq(r, Profile.BIKE, "Platja"), open)
+    }
+
+    @Test fun aHiddenLoopLosesBothEndsAndItsTitle() {
+        val loop = line + line.reversed()
+        val r = route().copy(line = loop)
+        val req = linkRequest(r, Profile.FOOT, "Home", true, false)
+        assertTrue(linked(r, req).all { meters(loop.first(), it) >= TRIM_M })
+        assertEquals("", req.title)
+    }
+
+    @Test fun linksAreRecognised() {
+        val code = "AXic-_09"
+        for (s in listOf(
+            "longcut://go/#$code", "longcut://go#$code", tripLink(code), "https://norobb.github.io/longcut/go#$code",
+            "Route to the beach\n${tripLink(code)}\n", "HTTPS://Norobb.github.io/longcut/go/?utm=x#$code.",
+        )) assertEquals(s, code, linkCode(s))
+        // A trip link that lost its code is damaged, not something else.
+        assertEquals("", linkCode("https://norobb.github.io/longcut/go/"))
+        assertEquals("", linkCode("longcut://go"))
+        for (s in listOf("geo:38.8,0.1", "https://norobb.github.io/longcut/", "https://norobb.github.io/longcut/gopher#x", "https://example.org/longcut/go/#x", "Platja"))
+            assertNull(s, linkCode(s))
     }
 
     @Test fun gpxIsEscapedXmlWithRootNumbers() {

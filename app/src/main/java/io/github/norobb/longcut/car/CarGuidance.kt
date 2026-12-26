@@ -32,6 +32,7 @@ import io.github.norobb.longcut.nav.speedUnit
 import io.github.norobb.longcut.ui.MILE
 import io.github.norobb.longcut.ui.small
 import io.github.norobb.longcut.ui.smallImperial
+import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.icon
 import java.util.Locale
 import java.util.TimeZone
@@ -84,7 +85,7 @@ internal fun trip(ctx: CarContext, s: GuideState): Trip? {
     val pace = if (view.leftM > 0) view.leftS / view.leftM else 0.0
     val b = Trip.Builder().addDestination(Destination.Builder().setName(name).build(), estimate(view.leftM, view.leftS))
     // While a new route is computed the old turn would be wrong, also on the cluster.
-    if (s.rerouting) return b.setLoading(true).build()
+    if (s.rerouting || s.approaching) return b.setLoading(true).build()
     return b.addStep(carStep(ctx, step), estimate(view.stepDistM, view.stepDistM * pace)).build()
 }
 
@@ -144,12 +145,13 @@ internal fun guideTemplate(ctx: CarContext, s: GuideState?): NavigationTemplate 
     val view = s?.view
     val step = view?.let { s.session.route.steps.getOrNull(it.step) }
     val message = when {
+        s?.approaching == true -> R.string.guide_to_start
         view?.offRoute == true && !s.rerouting -> R.string.guide_off_route
         s?.weakGps == true -> R.string.guide_weak_gps
         else -> null
     }
     val info = when {
-        message != null -> MessageInfo.Builder(ctx.getString(message)).build()
+        message != null -> MessageInfo.Builder(ctx.getString(message)).apply { if (s?.approaching == true) setText(ctx.resources.distance(s.toStart)) }.build()
         step == null || s.rerouting -> RoutingInfo.Builder().setLoading(true).build()
         else -> RoutingInfo.Builder().setCurrentStep(carStep(ctx, step), distance(view.stepDistM)).build()
     }

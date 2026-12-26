@@ -56,4 +56,6 @@
         <item quantity="many">%d caminos</item>
     </plurals>
     <string name="walk_summary_towards">%1$s hacia %2$s</string>
+    <string name="share_link">Compartir enlace</string>
+    <string name="share_link_failed">No se ha podido crear el enlace.</string>
 </resources>

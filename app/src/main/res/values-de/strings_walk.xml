@@ -55,4 +55,6 @@
         <item quantity="other">%d Wege</item>
     </plurals>
     <string name="walk_summary_towards">%1$s Richtung %2$s</string>
+    <string name="share_link">Link teilen</string>
+    <string name="share_link_failed">Der Link ließ sich nicht erstellen.</string>
 </resources>

@@ -56,4 +56,6 @@
         <item quantity="other">%d gezinti</item>
     </plurals>
     <string name="walk_summary_towards">%1$s, yön: %2$s</string>
+    <string name="share_link">Bağlantıyı paylaş</string>
+    <string name="share_link_failed">Bağlantı oluşturulamadı.</string>
 </resources>

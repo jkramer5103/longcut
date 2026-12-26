@@ -151,7 +151,7 @@ class MapLibrePane(private val ctx: Context) : MapPane {
         put(SRC_ROUTES, routesJson(listOf(MapRoute(route, true, from = v?.state?.m ?: 0.0))))
         put(SRC_PLACES, marksJson(route.pois.map { Mark(it.at, "poi-${it.kind}", it.name) } + Mark(route.line.last(), "pin", pin = true)))
         // Neben der Route zählt der gemessene Punkt, nicht der auf der Linie.
-        val at = v?.let { if (it.offRoute) g.fix?.at ?: it.at else it.at } ?: route.line.first()
+        val at = v?.let { if (g.aside) g.fix?.at ?: it.at else it.at } ?: route.line.first()
         put(SRC_ME, meJson(v?.let { Me(at, g.fix?.acc ?: 0.0, g.heading) }))
         if (SystemClock.elapsedRealtime() < heldUntil) return
         // Der Standort liegt im unteren Drittel des freien Ausschnitts.
