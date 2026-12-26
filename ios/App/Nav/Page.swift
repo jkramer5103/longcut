@@ -10,6 +10,8 @@ enum Page: Hashable {
     case regions
     case settings
     case sources
+    /// One source with its licence text, by name.
+    case source(String)
     /// Report a problem; `route` = profile and kind of the route it is about.
     case report(route: String? = nil)
     /// `id` from the region, or only a hit without details.

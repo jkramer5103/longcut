@@ -10,4 +10,7 @@
     <string name="ai_save_failed">Ta aplikacja nie może przechowywać kluczy na tym iPhonie, nic nie zapisano.</string>
     <string name="speech_denied">Longcut nie może używać mikrofonu lub rozpoznawania mowy. Zezwól na oba w ustawieniach iPhone’a.</string>
     <string name="speech_failed">Wprowadzanie głosowe jest teraz niedostępne.</string>
+    <string name="settings_auto_update">Automatycznie sprawdzaj aktualizacje</string>
+    <string name="settings_auto_update_hint">Raz dziennie pyta GitHub, czy jest nowsza wersja. Pobierzesz ją ze strony wydania.</string>
+    <string name="update_open">Otwórz stronę wydania</string>
 </resources>

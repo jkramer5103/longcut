@@ -52,6 +52,8 @@ final class WalkTests: XCTestCase {
         sleep(8)
         shot(app, "\(tag)-3-map")
 
+        settingsPages(app, tag)
+
         // A category, then its places on the map.
         app.buttons["search.open"].tap()
         let cafes = app.buttons["category.cafe"]
@@ -155,6 +157,33 @@ final class WalkTests: XCTestCase {
         shot(app, "\(tag)-8-deleted-large-text")
 
         if tag == "light-en" { aiPages(app) }
+    }
+
+    /// The settings from the home screen; in English also the drive page and the sources.
+    private func settingsPages(_ app: XCUIApplication, _ tag: String) {
+        app.buttons["settings"].tap()
+        let drive = app.buttons["settings.drive"]
+        XCTAssert(drive.waitForExistence(timeout: 20), "no settings page")
+        shot(app, "\(tag)-3c-settings")
+        if tag == "light-en" {
+            for _ in 0..<5 where !drive.isHittable { app.swipeUp() }
+            drive.tap()
+            XCTAssert(app.buttons["drive.try"].waitForExistence(timeout: 20), "no drive page")
+            sleep(1)
+            shot(app, "\(tag)-3d-drive")
+            back(app)
+            let version = app.buttons["settings.version"]
+            for _ in 0..<8 where !version.isHittable { app.swipeUp() }
+            sleep(1)
+            shot(app, "\(tag)-3e-settings-end")
+            app.buttons["settings.sources"].tap()
+            let osm = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'OpenStreetMap'")).firstMatch
+            XCTAssert(osm.waitForExistence(timeout: 20), "no sources page")
+            sleep(1)
+            shot(app, "\(tag)-3f-sources")
+            back(app)
+        }
+        back(app)
     }
 
     /// The keys page, reached from the hint of the search, and the wish page, reached from the home screen.

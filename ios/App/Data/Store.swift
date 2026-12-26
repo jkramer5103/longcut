@@ -68,7 +68,7 @@ struct Settings: Codable, Sendable, Equatable {
     var aiSearchHintClosed = false
     var autoUpdate = true
     var autoRegions = true
-    /// Which builds the updater offers. Nothing on iOS reads them yet.
+    /// Which Android builds the updater offers. Kept so that the file has the same fields; iOS never reads them.
     var ci: Bool? = nil
     var debugApk: Bool? = nil
     /// Everything below goes online or is legally delicate and stays off by default.

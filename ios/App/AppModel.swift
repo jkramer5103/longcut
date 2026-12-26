@@ -44,6 +44,13 @@ final class AppModel {
     private let core: Core
 
     private(set) var metas: [Meta] = []
+    let updater = Updater()
+    /// The trace of the last crash, and whether to still hint at it on the home screen.
+    private(set) var crash = lastCrash(URL.applicationSupportDirectory)
+    var crashHint = lastCrash(URL.applicationSupportDirectory) != nil
+    /// The last report sent from the app; `ok` is nil while it is on its way.
+    private(set) var sending: Sending?
+    @ObservationIgnored private var host: GuideHost?
     var profile: Profile {
         get { store.settings.profile }
         set {
@@ -153,7 +160,9 @@ final class AppModel {
     init() {
         // After RegionStore has tidied up.
         core = Core(root: RegionStore.root)
-        guide = Guide(core: core, store: store, platform: GuideHost(location: location, store: store), live: live)
+        let host = GuideHost(location: location, store: store)
+        self.host = host
+        guide = Guide(core: core, store: store, platform: host, live: live)
         guide.onState = { [activity] in activity.show($0) }
         regions.onChange = { [weak self] in self?.reload() }
         regions.hold = { [weak self] in
@@ -325,6 +334,47 @@ final class AppModel {
             return Found(q: q, hits: try await core.search(SearchReq(q: q, near: location.at)).map { $0.named() })
         } catch {
             return Found(q: q, err: (error as? CoreError)?.err ?? .internal)
+        }
+    }
+
+    // MARK: Settings
+
+    func checkUpdate(manual: Bool) {
+        // The UI tests must not ask GitHub, nor have an alert in their way.
+        let env = ProcessInfo.processInfo.environment
+        if !manual && (env["LONGCUT_CATALOG"] != nil || env["LONGCUT_RESET"] != nil) { return }
+        updater.check(manual: manual, auto: store.settings.autoUpdate, guiding: guide.state != nil)
+    }
+
+    /// The sample sentence in the chosen voice.
+    func tryVoice() { host?.announcer.say(text("drive_voice_sample"), urgent: true) }
+
+    /// MetricKit delivered a crash of an earlier run.
+    func crashFound() {
+        crash = lastCrash(URL.applicationSupportDirectory)
+        crashHint = crash != nil
+    }
+
+    /// Dismissed or sent: not to be offered again after this run.
+    func crashHandled() {
+        forgetCrash(URL.applicationSupportDirectory)
+        crashHint = false
+    }
+
+    struct Sending: Equatable {
+        let kind: ReportKind
+        let body: String
+        var ok: Bool? = nil
+    }
+
+    /// One at a time, and it goes on when the page is left.
+    func sendReport(_ kind: ReportKind, _ body: String, withCrash: Bool) {
+        if let sending, sending.ok == nil { return }
+        sending = Sending(kind: kind, body: body)
+        Task {
+            let ok = await postReport(kind, body)
+            sending = Sending(kind: kind, body: body, ok: ok)
+            if ok && withCrash { crashHandled() }
         }
     }
 

@@ -38347,61 +38347,61 @@
     "ca": {
      "stringUnit": {
       "state": "translated",
-      "value": "Actualitza automàticament"
+      "value": "Cerca actualitzacions automàticament"
      }
     },
     "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Automatisch aktualisieren"
+      "value": "Automatisch nach Updates suchen"
      }
     },
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "Update automatically"
+      "value": "Check for updates automatically"
      }
     },
     "es": {
      "stringUnit": {
       "state": "translated",
-      "value": "Actualizar automáticamente"
+      "value": "Buscar actualizaciones automáticamente"
      }
     },
     "fr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Mettre à jour automatiquement"
+      "value": "Rechercher les mises à jour automatiquement"
      }
     },
     "it": {
      "stringUnit": {
       "state": "translated",
-      "value": "Aggiorna automaticamente"
+      "value": "Cerca aggiornamenti automaticamente"
      }
     },
     "nl": {
      "stringUnit": {
       "state": "translated",
-      "value": "Automatisch bijwerken"
+      "value": "Automatisch op updates controleren"
      }
     },
     "pl": {
      "stringUnit": {
       "state": "translated",
-      "value": "Aktualizuj automatycznie"
+      "value": "Automatycznie sprawdzaj aktualizacje"
      }
     },
     "pt": {
      "stringUnit": {
       "state": "translated",
-      "value": "Atualizar automaticamente"
+      "value": "Procurar atualizações automaticamente"
      }
     },
     "tr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Otomatik güncelle"
+      "value": "Güncellemeleri otomatik denetle"
      }
     }
    }
@@ -38412,61 +38412,61 @@
     "ca": {
      "stringUnit": {
       "state": "translated",
-      "value": "Consulta GitHub un cop al dia i baixa les versions noves amb wifi. S'instal·len quan tu ho toquis."
+      "value": "Pregunta a GitHub un cop al dia si hi ha una versió més nova. L’obtens a la pàgina de la versió."
      }
     },
     "de": {
      "stringUnit": {
       "state": "translated",
-      "value": "Fragt einmal am Tag bei GitHub und lädt neue Versionen im WLAN. Installiert wird erst auf deinen Tipp."
+      "value": "Fragt GitHub einmal am Tag, ob es eine neuere Version gibt. Du holst sie von der Release-Seite."
      }
     },
     "en": {
      "stringUnit": {
       "state": "translated",
-      "value": "Asks GitHub once a day and downloads new versions on Wi-Fi. Installing needs your tap."
+      "value": "Asks GitHub once a day whether there is a newer version. You get it from the release page."
      }
     },
     "es": {
      "stringUnit": {
       "state": "translated",
-      "value": "Consulta GitHub una vez al día y descarga las versiones nuevas con wifi. Se instalan cuando tú lo pulses."
+      "value": "Pregunta a GitHub una vez al día si hay una versión más nueva. La obtienes en la página de la versión."
      }
     },
     "fr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Interroge GitHub une fois par jour et télécharge les nouvelles versions en Wi-Fi. L'installation attend votre accord."
+      "value": "Demande une fois par jour à GitHub s’il existe une version plus récente. Tu la récupères sur la page de la version."
      }
     },
     "it": {
      "stringUnit": {
       "state": "translated",
-      "value": "Controlla GitHub una volta al giorno e scarica le nuove versioni in Wi-Fi. L'installazione parte con un tuo tocco."
+      "value": "Chiede a GitHub una volta al giorno se c’è una versione più recente. La prendi dalla pagina del rilascio."
      }
     },
     "nl": {
      "stringUnit": {
       "state": "translated",
-      "value": "Vraagt GitHub eens per dag en downloadt nieuwe versies via wifi. Installeren gebeurt pas als je tikt."
+      "value": "Vraagt GitHub eens per dag of er een nieuwere versie is. Die haal je van de releasepagina."
      }
     },
     "pl": {
      "stringUnit": {
       "state": "translated",
-      "value": "Raz dziennie pyta GitHub i pobiera nowe wersje przez Wi-Fi. Instalacja dopiero po twoim dotknięciu."
+      "value": "Raz dziennie pyta GitHub, czy jest nowsza wersja. Pobierzesz ją ze strony wydania."
      }
     },
     "pt": {
      "stringUnit": {
       "state": "translated",
-      "value": "Consulta o GitHub uma vez por dia e transfere versões novas em Wi-Fi. A instalação espera pelo seu toque."
+      "value": "Pergunta ao GitHub uma vez por dia se há uma versão mais recente. Obténs na página da versão."
      }
     },
     "tr": {
      "stringUnit": {
       "state": "translated",
-      "value": "Günde bir kez GitHub'a sorar ve yeni sürümleri Wi-Fi'da indirir. Yükleme dokunuşunuzu bekler."
+      "value": "Daha yeni bir sürüm olup olmadığını günde bir kez GitHub’a sorar. Sürümü yayın sayfasından alırsın."
      }
     }
    }
@@ -48575,6 +48575,71 @@
      "stringUnit": {
       "state": "translated",
       "value": "Android daha eski bir derlemeye dönmez. Normal sürüm bir sonraki yayımla gelir."
+     }
+    }
+   }
+  },
+  "update_open": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Obre la pàgina de la versió"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Release-Seite öffnen"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Open release page"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Abrir la página de la versión"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Ouvrir la page de la version"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Apri la pagina del rilascio"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Releasepagina openen"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Otwórz stronę wydania"
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Abrir a página da versão"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Yayın sayfasını aç"
      }
     }
    }

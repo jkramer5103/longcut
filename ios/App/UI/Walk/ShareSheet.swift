@@ -122,7 +122,7 @@ private struct Sending: Identifiable {
 }
 
 /// The system's share menu.
-private struct ActivityView: UIViewControllerRepresentable {
+struct ActivityView: UIViewControllerRepresentable {
     let items: [Any]
 
     func makeUIViewController(context: Context) -> UIActivityViewController {

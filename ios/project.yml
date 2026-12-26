@@ -31,6 +31,23 @@ targets:
         buildPhase: resources
       - path: ../LICENSE
         buildPhase: resources
+      # The licence texts of the sources page and the photo credits, the same files as on Android.
+      - path: ../app/src/main/assets/licenses/ODbL-1.0.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/CC-BY-4.0.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/DL-DE-BY-2.0.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/Apache-2.0.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/BSD-2-MapLibre.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/MIT-fst.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/licenses/MITNC-1.0.txt
+        buildPhase: resources
+      - path: ../app/src/main/assets/photos.json
+        buildPhase: resources
     dependencies:
       - package: MapLibre
       - framework: build/LongcutCore.xcframework

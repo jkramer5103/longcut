@@ -10,4 +10,7 @@
     <string name="ai_save_failed">Deze app kan op deze iPhone geen sleutels bewaren, er is niets opgeslagen.</string>
     <string name="speech_denied">Longcut mag de microfoon of spraakherkenning niet gebruiken. Sta beide toe in de iPhone-instellingen.</string>
     <string name="speech_failed">Spraakinvoer is nu niet beschikbaar.</string>
+    <string name="settings_auto_update">Automatisch op updates controleren</string>
+    <string name="settings_auto_update_hint">Vraagt GitHub eens per dag of er een nieuwere versie is. Die haal je van de releasepagina.</string>
+    <string name="update_open">Releasepagina openen</string>
 </resources>

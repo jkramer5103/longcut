@@ -20,6 +20,7 @@ struct RootView: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Page.self) { page($0) }
         }
+        .modifier(UpdateAlert(updater: model.updater, free: mode == .browse))
         .task {
             model.location.start()
             model.home()
@@ -29,6 +30,7 @@ struct RootView: View {
             if scenePhase == .active {
                 model.resume()
                 model.updateRegions()
+                model.checkUpdate(manual: false)
             }
         }
         // A `.longcut` file opened from the Files app, a trip link or a destination.
@@ -152,7 +154,12 @@ struct RootView: View {
         case .keys: KeysPage(model: model)
         case .keyService(let service): KeyPage(model: model, service: service)
         case .wish: WishPage(model: model)
-        default: EmptyView()  // not built yet, nothing opens them
+        case .settings: SettingsPage(model: model)
+        case .drive: DrivePage(model: model)
+        case .report(let route): ReportPage(model: model, route: route)
+        case .sources: SourcesPage(model: model)
+        case .source(let name): SourcePage(name: name)
+        default: EmptyView()  // stage 8b: egg (the version row opens it) and space
         }
     }
 }

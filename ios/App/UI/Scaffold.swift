@@ -69,6 +69,50 @@ extension View {
     }
 }
 
+/// A row that leads somewhere; with `detail` below the title.
+struct LinkRow: View {
+    var icon: String? = nil
+    let title: String
+    var detail: String? = nil
+    /// Another sign at the end, such as "opens in the browser".
+    var trail: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                if let icon { Icon(icon) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).park(.headline, 700)
+                    if let detail, !detail.isEmpty { Text(detail).park(.subheadline).foregroundStyle(Sign.post.color) }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let trail { Icon(trail, 20) }
+            }
+            .foregroundStyle(Sign.ink.color)
+            .frame(minHeight: 48)
+            .row()
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// A switch in a card of its own.
+struct ToggleRow: View {
+    let title: String
+    var detail: String? = nil
+    let on: Bool
+    let set: (Bool) -> Void
+
+    var body: some View {
+        SwitchRow(label: title, detail: detail, on: Binding(get: { on }, set: { set($0) }))
+            .padding(.horizontal, 16)
+            .background(Sign.sheet.color, in: RoundedRectangle(cornerRadius: 12))
+    }
+}
+
 /// As high as its content up to `most`, then it scrolls: large text never pushes the controls off the screen.
 struct FitScroll<Content: View>: View {
     let most: CGFloat

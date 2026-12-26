@@ -10,4 +10,7 @@
     <string name="ai_save_failed">Bu uygulama bu iPhone’da anahtar saklayamıyor, hiçbir şey kaydedilmedi.</string>
     <string name="speech_denied">Longcut mikrofonu veya konuşma tanımayı kullanamıyor. İkisine de iPhone ayarlarından izin ver.</string>
     <string name="speech_failed">Sesle giriş şu anda kullanılamıyor.</string>
+    <string name="settings_auto_update">Güncellemeleri otomatik denetle</string>
+    <string name="settings_auto_update_hint">Daha yeni bir sürüm olup olmadığını günde bir kez GitHub’a sorar. Sürümü yayın sayfasından alırsın.</string>
+    <string name="update_open">Yayın sayfasını aç</string>
 </resources>

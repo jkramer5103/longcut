@@ -10,4 +10,7 @@
     <string name="ai_save_failed">Aquesta app no pot desar claus en aquest iPhone, així que no s’ha desat res.</string>
     <string name="speech_denied">Longcut no pot fer servir el micròfon o el reconeixement de veu. Permet tots dos a la configuració de l’iPhone.</string>
     <string name="speech_failed">L’entrada per veu no està disponible ara.</string>
+    <string name="settings_auto_update">Cerca actualitzacions automàticament</string>
+    <string name="settings_auto_update_hint">Pregunta a GitHub un cop al dia si hi ha una versió més nova. L’obtens a la pàgina de la versió.</string>
+    <string name="update_open">Obre la pàgina de la versió</string>
 </resources>

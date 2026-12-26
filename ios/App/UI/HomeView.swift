@@ -67,6 +67,7 @@ struct HomeView: View {
             spotRow
             if model.ai != nil { wishButton }
             noticeBar
+            if model.crashHint { crashNote }
         }
         .padding(.bottom, 2)
     }
@@ -148,18 +149,31 @@ struct HomeView: View {
 
     private func note(_ n: Notice) -> some View {
         let said = words(n)
-        return HStack(alignment: .top, spacing: 4) {
+        // Without a region nothing works, this hint stays.
+        let close: (() -> Void)? = n == .noRegion ? nil : { model.dismiss(n) }
+        return card(said.text, said.action.map { text($0) }, filled: true, act: { act(n) }, close: close)
+    }
+
+    private var crashNote: some View {
+        card(text("crash_hint"), text("crash_report"), filled: false, act: {
+            model.crashHint = false
+            model.open(.report())
+        }, close: { model.crashHandled() })
+    }
+
+    /// A hint on a board of its own: one sentence, what can be done about it, and away with it.
+    private func card(_ said: String, _ action: String?, filled: Bool, act: @escaping () -> Void, close: (() -> Void)?) -> some View {
+        HStack(alignment: .top, spacing: 4) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(said.text).park()
-                if let action = said.action {
-                    PlainButton(filled: true, action: { act(n) }) { Text(text(action)) }
+                Text(said).park()
+                if let action {
+                    PlainButton(filled: filled, action: act) { Text(action) }
                 }
             }
             .padding(.top, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Without a region nothing works, this hint stays.
-            if n != .noRegion {
-                IconTap(icon: "ic_close", label: "close") { model.dismiss(n) }
+            if let close {
+                IconTap(icon: "ic_close", label: "close", action: close)
             }
         }
         .foregroundStyle(Sign.ink.color)
@@ -227,18 +241,42 @@ struct HomeView: View {
         if found == .found || found == .searching { model.roundTrip(min) } else { model.locate() }
     }
 
+    /// The tools as a board. Too narrow for four profiles and three pages side by side: two rows.
     private var toolBoard: some View {
-        let options = Profile.allCases.map { Option(value: $0, label: text($0.label), icon: $0.icon) }
-        return HStack(spacing: 6) {
-            BoardPicker(options: options, selected: model.profile, iconsOnly: true) { model.profile = $0 }
-            IconTap(icon: "ic_history", label: "home_walks") { model.open(.walks) }
-                .accessibilityIdentifier("walks")
-            IconTap(icon: "ic_map", label: "home_regions") { model.open(.regions) }
-                .accessibilityIdentifier("regions")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                // 48 pt for each of the four, as Android's two rows below 374 dp.
+                profiles.frame(minWidth: 212)
+                pageButtons
+            }
+            VStack(spacing: 4) {
+                profiles
+                HStack {
+                    Spacer()
+                    pageButtons
+                    Spacer()
+                }
+            }
         }
         .padding(6)
         .background {
             RoundedRectangle(cornerRadius: 14).fill(Sign.sheet.color).hardShadow()
+        }
+    }
+
+    private var profiles: some View {
+        let options = Profile.allCases.map { Option(value: $0, label: text($0.label), icon: $0.icon) }
+        return BoardPicker(options: options, selected: model.profile, iconsOnly: true) { model.profile = $0 }
+    }
+
+    private var pageButtons: some View {
+        HStack(spacing: 6) {
+            IconTap(icon: "ic_history", label: "home_walks") { model.open(.walks) }
+                .accessibilityIdentifier("walks")
+            IconTap(icon: "ic_map", label: "home_regions") { model.open(.regions) }
+                .accessibilityIdentifier("regions")
+            IconTap(icon: "ic_settings", label: "home_settings") { model.open(.settings) }
+                .accessibilityIdentifier("settings")
         }
     }
 }

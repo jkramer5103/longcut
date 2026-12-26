@@ -251,10 +251,27 @@ struct PlanView: View {
                 TripLikes(standing: model.store.settings.likes, trip: plan.likes) { model.likeForTrip($0) }
             }
             if plan.received == nil { asked }
+            if plan.status == .ready { reportWay }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.bottom, 12)
+    }
+
+    private var reportWay: some View {
+        Button {
+            guard let route = plan.route else { return }
+            model.open(.report(route: "\(profile.rawValue), \(route.kind.rawValue)"))
+        } label: {
+            Text(text("report_way"))
+                .park(.headline, 600)
+                .underline()
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("report.way")
     }
 
     /// Everything a way asked for has; a received one cannot be changed.

@@ -10,4 +10,7 @@
     <string name="ai_save_failed">Questa app non può salvare chiavi su questo iPhone, quindi non è stato salvato nulla.</string>
     <string name="speech_denied">Longcut non può usare il microfono o il riconoscimento vocale. Consenti entrambi nelle impostazioni dell’iPhone.</string>
     <string name="speech_failed">L’inserimento vocale non è disponibile ora.</string>
+    <string name="settings_auto_update">Cerca aggiornamenti automaticamente</string>
+    <string name="settings_auto_update_hint">Chiede a GitHub una volta al giorno se c’è una versione più recente. La prendi dalla pagina del rilascio.</string>
+    <string name="update_open">Apri la pagina del rilascio</string>
 </resources>

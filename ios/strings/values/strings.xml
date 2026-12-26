@@ -10,4 +10,7 @@
     <string name="ai_save_failed">This app cannot store keys on this iPhone, so nothing was saved.</string>
     <string name="speech_denied">Longcut may not use the microphone or speech recognition. Allow both in the iPhone settings.</string>
     <string name="speech_failed">Voice input is not available right now.</string>
+    <string name="settings_auto_update">Check for updates automatically</string>
+    <string name="settings_auto_update_hint">Asks GitHub once a day whether there is a newer version. You get it from the release page.</string>
+    <string name="update_open">Open release page</string>
 </resources>
