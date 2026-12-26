@@ -25,7 +25,7 @@ py() { python3 -I "$root/tools/region.py" "$@"; }
 # 1 if the server has no such file (a tile of open sea), 2 on any other failure.
 fetch() {
   local code
-  code=$(curl -sSL --retry 3 --retry-delay 5 --connect-timeout 30 -A Longcut -o "$2" -w '%{http_code}' "$1") || return 2
+  code=$(curl -sSL --retry 6 --retry-delay 20 --retry-all-errors --connect-timeout 30 -A Longcut -o "$2" -w '%{http_code}' "$1") || return 2
   case $code in
     200) ;;
     404) rm -f "$2"; return 1 ;;
@@ -100,7 +100,7 @@ while read -r kind name url window; do
     fetch "$url" "$data/$kind/$name.tif" || [ $? = 1 ]
     continue
   fi
-  code=$(curl -sSI --retry 3 -o /dev/null -w '%{http_code}' "$url")
+  code=$(curl -sSI --retry 6 --retry-all-errors -o /dev/null -w '%{http_code}' "$url")
   [ "$code" != 404 ] || continue
   [ "$code" = 200 ] || { echo "$url: HTTP $code" >&2; exit 1; }
   # Only the region's window of a file of up to 300 MB; the georeferencing comes along.
