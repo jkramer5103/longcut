@@ -33,7 +33,7 @@
     <string name="settings_regions_none">Henüz indirilen yok</string>
     <string name="settings_language">Uygulama dili</string>
     <string name="settings_privacy">Gizlilik</string>
-    <string name="settings_privacy_text">Her şey cihazında kalır. Longcut yalnızca sen istediğinde çevrimiçi olur, örneğin bölge indirmek için.</string>
+    <string name="settings_privacy_text">Haritalar, rotalar ve yönlendirme telefonunuzda çalışır. Longcut; bölge indirmek, çevrimiçi arama, fotoğraflar, yorumlar, uydu görüntüleri ve güncellemeler ile anahtarla kurduğunuz hizmetler için internete çıkar. Hepsi kapalı bırakılabilir.</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_sources">Veri kaynakları ve lisanslar</string>
     <string name="settings_version">Sürüm</string>

@@ -17,6 +17,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -32,6 +34,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.norobb.longcut.BuildConfig
+import io.github.norobb.longcut.UpdateState
+import io.github.norobb.longcut.data.Units
+import io.github.norobb.longcut.ui.UpdateDialog
+import io.github.norobb.longcut.ui.text
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.ui.sign.SwitchMark
 import io.github.norobb.longcut.core.Feat
@@ -83,7 +89,11 @@ fun SettingsPage(m: AppModel) {
         onDrive = { m.open(Page.Drive) },
         onKeys = { m.open(Page.Keys) },
         onIntro = { m.update { it.copy(welcomed = false) } },
+        update = m.updater.state,
+        onUpdate = { m.updater.check(manual = true, auto = m.settings.autoUpdate) },
+        onEgg = { m.open(Page.Egg) },
     )
+    UpdateDialog(m.updater)
 }
 
 @Composable
@@ -102,6 +112,9 @@ fun SettingsContent(
     onDrive: () -> Unit = {},
     onKeys: () -> Unit = {},
     onIntro: () -> Unit = {},
+    update: UpdateState = UpdateState.Idle,
+    onUpdate: () -> Unit = {},
+    onEgg: () -> Unit = {},
 ) {
     var confirm by rememberSaveable { mutableStateOf(askReset) }
     val (more, less) = learnedFeats(settings.learned.zip(settings.pictures) { a, b -> a + b / 2 })
@@ -123,6 +136,27 @@ fun SettingsContent(
                 { onChange { it.copy(likes = if (like in it.likes) it.likes - like else it.likes + like) } },
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             )
+        }
+
+        header { stringResource(R.string.settings_units) }
+        item {
+            val names = listOf(R.string.settings_units_auto, R.string.settings_units_km, R.string.settings_units_ft, R.string.settings_units_yd)
+            Picker(
+                Units.entries.map { Option(it, stringResource(names[it.ordinal])) }, settings.units,
+                { u -> onChange { it.copy(units = u) } }, Modifier.fillMaxWidth(), column = true,
+            )
+        }
+
+        header { stringResource(R.string.settings_internet) }
+        val line = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+        item {
+            SwitchRow(stringResource(R.string.settings_online), settings.onlineSearch, { v -> onChange { it.copy(onlineSearch = v) } }, line, stringResource(R.string.settings_online_hint))
+        }
+        item {
+            SwitchRow(stringResource(R.string.settings_places), settings.onlinePlaces, { v -> onChange { it.copy(onlinePlaces = v) } }, line, stringResource(R.string.settings_places_hint))
+        }
+        item {
+            SwitchRow(stringResource(R.string.settings_auto_update), settings.autoUpdate, { v -> onChange { it.copy(autoUpdate = v) } }, line, stringResource(R.string.settings_auto_update_hint))
         }
 
         header { stringResource(R.string.settings_guidance) }
@@ -230,14 +264,34 @@ fun SettingsContent(
         item {
             SegmentedListItem(
                 onClick = onSources,
-                shapes = ListItemDefaults.segmentedShapes(0, 2),
+                shapes = ListItemDefaults.segmentedShapes(0, 3),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_info), null) },
             ) { Text(stringResource(R.string.settings_sources)) }
         }
         item {
             SegmentedListItem(
-                shapes = ListItemDefaults.segmentedShapes(1, 2),
+                onClick = onUpdate,
+                shapes = ListItemDefaults.segmentedShapes(1, 3),
+                colors = rowColors(),
+                leadingContent = { Icon(painterResource(R.drawable.ic_download), null) },
+                supportingContent = when (update) {
+                    UpdateState.Idle -> null
+                    UpdateState.Checking -> ({ Text(stringResource(R.string.update_checking)) })
+                    UpdateState.Current -> ({ Text(stringResource(R.string.update_current)) })
+                    is UpdateState.Available -> ({ Text(stringResource(R.string.update_available, update.release.version)) })
+                    is UpdateState.Downloading -> ({ Text(stringResource(R.string.update_downloading)) })
+                    is UpdateState.Ready -> ({ Text(stringResource(R.string.update_available, update.release.version)) })
+                    is UpdateState.Failed -> ({ Text(stringResource(update.error.text)) })
+                },
+            ) { Text(stringResource(R.string.update_check)) }
+        }
+        item {
+            // Siebenmal antippen öffnet den Wegweiser zu den Sternen.
+            var taps by remember { mutableIntStateOf(0) }
+            SegmentedListItem(
+                onClick = { if (++taps >= 7) { taps = 0; onEgg() } },
+                shapes = ListItemDefaults.segmentedShapes(2, 3),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_route), null) },
                 supportingContent = { Text(BuildConfig.VERSION_NAME) },

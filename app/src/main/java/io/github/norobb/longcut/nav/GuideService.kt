@@ -27,6 +27,8 @@ import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.live.AlertStage
 import io.github.norobb.longcut.live.CameraAlerts
+import io.github.norobb.longcut.data.Session
+import io.github.norobb.longcut.map.remainingVias
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.ui.clock
 import io.github.norobb.longcut.ui.distance
@@ -192,11 +194,14 @@ class GuideService : Service() {
         replace(fix) { it.view?.offRoute == true }
     }
 
+    /** Die Zwischenziele, die noch vor einem liegen. */
+    private fun openVias(s: Session) = remainingVias(s.route.line, s.via, s.state?.m ?: 0.0)
+
     private suspend fun fresh(s: GuideState, fix: Fix, kind: Kind = s.session.route.kind): Route? = try {
         app.core.route(
             RouteReq(
                 fix.at, s.session.route.line.last(), s.session.profile, app.store.settings().taste,
-                System.currentTimeMillis() / 1000, only = kind, heading = fix.bearing, live = liveFor(s.traffic),
+                System.currentTimeMillis() / 1000, only = kind, heading = fix.bearing, live = liveFor(s.traffic), via = openVias(s.session),
             ),
         ).routes.firstOrNull()
     } catch (_: CoreError) {
@@ -221,7 +226,7 @@ class GuideService : Service() {
                     return@withLock
                 }
                 val walked = head(cur.session.route, cur.session.state?.m ?: 0.0)
-                val session = cur.session.copy(route = route, state = carried(cur.session.state), done = joined(cur.session.done, walked))
+                val session = cur.session.copy(route = route, state = carried(cur.session.state), done = joined(cur.session.done, walked), via = openVias(cur.session))
                 val view = try { app.core.navStart(route, session.profile, session.state) } catch (_: CoreError) { null }
                 if (view == null) {
                     restart()

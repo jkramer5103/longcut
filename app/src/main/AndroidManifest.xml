@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Neue Fassungen von GitHub: geprüft, dann vom Paket-Installer eingespielt. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
     <!-- Ohne diese Abfrage sieht die App ab Android 11 keine Sprachausgabe. -->
     <queries>
@@ -28,6 +31,7 @@
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:enableOnBackInvokedCallback="true"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@style/Theme.Longcut">
         <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
         <service
@@ -67,6 +71,9 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/share_paths" />
         </provider>
+        <receiver
+            android:name=".UpdateReceiver"
+            android:exported="false" />
         <receiver
             android:name=".widget.RoundWidget"
             android:exported="false"

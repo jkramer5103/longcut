@@ -3,6 +3,8 @@ package io.github.norobb.longcut.nav
 import androidx.annotation.StringRes
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.data.Units
+import io.github.norobb.longcut.ui.units
 import io.github.norobb.longcut.core.Profile
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.norobb.longcut.core.Camera
@@ -110,9 +112,12 @@ fun limitAt(route: Route, m: Double): Speed? = route.steps.asSequence().flatMap 
 /** Schilder in Meilen je Stunde: gilt am Ort, nicht für das Gerät. Setzt der Führungsdienst mit jedem Standort. */
 @Volatile var signsMph = false
 
-fun shown(kmh: Int, mph: Boolean = signsMph) = if (mph) (kmh / 1.609344).roundToInt() else kmh
+/** Was angezeigt wird: die gewählte Einheit, sonst die der Schilder am Ort. */
+val mphShown get() = when (units) { Units.AUTO -> signsMph; Units.METRIC -> false; else -> true }
 
-@get:StringRes val speedUnit get() = if (signsMph) R.string.drive_speed_mph else R.string.drive_speed
+fun shown(kmh: Int, mph: Boolean = mphShown) = if (mph) (kmh / 1.609344).roundToInt() else kmh
+
+@get:StringRes val speedUnit get() = if (mphShown) R.string.drive_speed_mph else R.string.drive_speed
 
 /** `kmh` 255 (frei) und 0 (keine Angabe) taugen nicht zum Vergleichen. */
 val Speed?.limitKmh get() = this?.kmh?.takeIf { it in 1..254 } ?: 0

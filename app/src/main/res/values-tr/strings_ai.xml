@@ -30,7 +30,7 @@
     <string name="ai_save">Kaydet</string>
     <string name="ai_delete">Anahtarı sil</string>
     <string name="ai_replaces">Longcut aynı anda tek bir yapay zekâ hizmeti kullanır. Burada kaydedersen diğerinin yerine geçer.</string>
-    <string name="ai_openrouter_sends">Gönderilen: isteğin yazdığın gibi, ya da açıklama için uzunluk, süre, tırmanış, güzellik puanı, yol kenarında ne olduğu ve yer adları. Koordinat, sokak, başlangıç veya hedef yok. OpenRouter varsayılan olarak istekleri kaydetmediğini söylüyor; ücretsiz modeli barındıranın ne yaptığı ona kalmış.</string>
+    <string name="ai_openrouter_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Koordinat ve sokak gitmez. OpenRouter varsayılan olarak istemleri kaydetmediğini belirtiyor; ücretsiz bir modeli barındıranın bunlarla ne yaptığı ona kalmıştır.</string>
     <string name="ai_tomtom_sends">Sınama TomTom’a anahtarı ve Dénia’daki sabit bir test noktasını gönderir, konumunu değil. Canlı trafik açıkken sürerken TomTom rotanın çevresini alır.</string>
     <string name="ai_err_address">Bu adres çalışmıyor. https kullan.</string>
     <string name="ai_err_net">Hizmet yanıt vermedi. Bağlantını kontrol edip tekrar dene.</string>
@@ -45,7 +45,7 @@
     <string name="ai_setup">Anahtar ekle</string>
     <string name="ai_wish_label">İsteğin</string>
     <string name="ai_wish_example">Deniz kenarında bir saat yürüyüş</string>
-    <string name="ai_wish_sends">%1$s yalnızca bu metni alır. Konumunu değil.</string>
+    <string name="ai_wish_sends">Metniniz ile başlangıcınızın çevresindeki görülecek yerlerin adı ve türü %1$s hizmetine gider. Koordinat gitmez, ancak adlar yaklaşık nerede olduğunuzu gösterir.</string>
     <string name="ai_wish_send">Gönder</string>
     <string name="ai_waiting">Yanıt bekleniyor …</string>
     <string name="ai_wish_understood">Anlaşılan</string>
@@ -64,7 +64,7 @@
     <string name="ai_describe">Bu yolu anlat</string>
     <string name="ai_describe_sends">Yapay zekâ hizmetine yol boyu sayı ve adları gönderir, koordinat yok.</string>
     <string name="ai_describe_from">Yapay zekâ hizmetin yazdı. Yanılabilir.</string>
-    <string name="ai_sends">Gönderilen: isteğin yazdığın gibi, ya da açıklama için uzunluk, süre, tırmanış, güzellik puanı, yol kenarında ne olduğu ve yer adları. Koordinat, sokak, başlangıç veya hedef yok. Hizmetin bunlarla ne yaptığı kendi koşullarında yazar.</string>
+    <string name="ai_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Koordinat ve sokak gitmez. Hizmetin bunlarla ne yaptığı kendi koşullarında yazar.</string>
     <string-array name="ai_openrouter_steps">
         <item>Aşağıdaki sayfayı aç, giriş yap ya da hesap oluştur.</item>
         <item>Yeni bir anahtar oluştur ve ad ver.</item>

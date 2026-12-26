@@ -12,9 +12,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.data.Spot
+import io.github.norobb.longcut.data.needsOnline
+import io.github.norobb.longcut.data.online
 import io.github.norobb.longcut.core.SearchReq
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
@@ -22,13 +28,16 @@ import io.github.norobb.longcut.ui.place.Nearby
 import io.github.norobb.longcut.ui.place.NearbyResult
 import io.github.norobb.longcut.ui.place.hit
 import io.github.norobb.longcut.ui.place.nearby
+import java.io.IOException
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** `start` = es wird der Startpunkt gewählt, sonst das Ziel. */
+/** `start` = es wird der Startpunkt gewählt, sonst das Ziel; mit `setting` wird ein gemerkter Ort festgelegt. */
 @Composable
-fun SearchPage(m: AppModel, start: Boolean) {
+fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null) {
     val field = rememberTextFieldState()
     LaunchedEffect(m.searchText) { m.searchText?.let { field.setTextAndPlaceCursorAtEnd(it); m.searchText = null } }
     val q = field.text.toString()
@@ -43,10 +52,28 @@ fun SearchPage(m: AppModel, start: Boolean) {
     } catch (e: CoreError) {
         Found(q, err = e.err)
     }
+    var web by remember { mutableStateOf<Web?>(null) }
+    val online = m.settings.onlineSearch
+    val lang = LocalConfiguration.current.locales[0].language
     // Jede Eingabe bricht die vorige Suche ab, es zählt also nur die neueste.
-    LaunchedEffect(q, attempt) {
-        if (q.isBlank()) found = null else { delay(150); found = search(q) }
+    LaunchedEffect(q, attempt, online) {
+        web = null
+        if (q.isBlank()) {
+            found = null
+            return@LaunchedEffect
+        }
+        delay(150)
+        val local = search(q).also { found = it }
+        if (!online || q.trim().length < 3 || !needsOnline(q, local.hits)) return@LaunchedEffect
+        web = Web(q, busy = true)
+        // Erst wenn das Tippen ruht, geht der Text ins Netz.
+        delay(450)
+        web = askOnline(q, m.here?.at, lang, local.hits)
     }
+
+    val spots = m.store.spots()
+    val names = Spot.entries.associateWith { stringResource(it.label) + " " + stringResource(it.words) }
+    var dialog by remember { mutableStateOf<Spot?>(null) }
 
     // Die nächsten Orte zur gewählten Art; `null` = lädt noch.
     val category = m.category
@@ -65,15 +92,23 @@ fun SearchPage(m: AppModel, start: Boolean) {
     BackHandler(category != null) { m.category = null }
 
     fun pick(hit: Hit?) {
-        if (!start && hit?.id != null) m.open(Page.Place(hit.id))
-        else if (!start) m.goTo(hit!!) else {
+        if (setting != null) {
+            hit?.let { m.store.setSpot(setting, it) }
+            m.back()
+        } else if (!start) m.show(hit!!) else {
             hit?.let { m.store.remember(it.copy(id = null)) }
             m.startFrom(hit)
         }
     }
 
+    fun spot(s: Spot) {
+        val hit = spots[s]
+        if (hit == null) dialog = s else if (start) pick(hit) else m.goTo(hit)
+    }
+
     SearchContent(
         field, found, recents, start, m.regions?.isEmpty() == true,
+        spots = spots, matched = matchSpots(q, names), web = web, setting = setting, online = online,
         nearby = category?.let { Nearby(it, m.openNow, here != null, near) },
         on = SearchActions(
             back = { if (m.category != null) m.category = null else m.back() },
@@ -84,12 +119,36 @@ fun SearchPage(m: AppModel, start: Boolean) {
             pick = ::pick,
             enter = {
                 if (q.isNotBlank()) scope.launch {
-                    (found?.takeIf { it.q == q } ?: search(q).also { found = it }).hits.firstOrNull()?.let(::pick)
+                    matchSpots(q, names).firstOrNull { it in spots && setting == null }?.let { return@launch spot(it) }
+                    val local = found?.takeIf { it.q == q } ?: search(q).also { found = it }
+                    // Fehlt etwas in der eigenen Karte, führt Eingabe zum Treffer aus dem Netz.
+                    val remote = if (online && needsOnline(q, local.hits)) (web?.takeIf { it.q == q && !it.busy } ?: askOnline(q, m.here?.at, lang, local.hits).also { web = it }).hits else emptyList()
+                    (remote.firstOrNull()?.hit ?: local.hits.firstOrNull())?.let(::pick)
                 }
             },
             retry = { found = null; attempt++ },
             clearRecents = { m.store.clearRecents(); recents = emptyList() },
             regions = { m.open(Page.Regions) },
+            spot = ::spot,
+            editSpot = { dialog = it },
         ),
     )
+    dialog?.let { s ->
+        SpotDialog(
+            s, s in spots,
+            bySearch = { dialog = null; field.clearText(); m.open(Page.Search(spot = s)) },
+            byMap = { dialog = null; m.pickOnMap(s) },
+            delete = { dialog = null; m.store.setSpot(s, null) },
+            close = { dialog = null },
+        )
+    }
+}
+
+/** Die Antwort aus dem Netz; ohne Verbindung eine leere mit [Web.failed]. */
+suspend fun askOnline(q: String, near: LatLon?, lang: String, local: List<Hit>): Web = withContext(Dispatchers.IO) {
+    try {
+        Web(q, online(q, near, lang, local))
+    } catch (_: IOException) {
+        Web(q, failed = true)
+    }
 }

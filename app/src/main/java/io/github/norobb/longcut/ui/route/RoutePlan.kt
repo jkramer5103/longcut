@@ -79,10 +79,9 @@ import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Err
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.data.aiCall
 import io.github.norobb.longcut.data.describe
 import androidx.compose.ui.platform.LocalConfiguration
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import io.github.norobb.longcut.map.MapState
 import io.github.norobb.longcut.map.running
 import io.github.norobb.longcut.ui.AppModel
@@ -128,7 +127,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
         PlanActions(
             close = m::closePlan, search = { m.open(Page.Search(it)) }, retry = m::retry, pick = m::pick,
             arriveBy = { m.arriveBy(it) }, start = m::start, round = { m.roundTrip(it) }, otherRounds = m::otherRounds,
-            describe = account?.let { a -> { r: Route -> withContext(Dispatchers.IO) { describe(a, r, profile, language) } } },
+            describe = account?.let { a -> { r: Route -> aiCall { describe(a, r, profile, language, it) } } },
         )
     }
     // Schließt das Ziel vor der Ankunft? Nur sagen, wenn der Kern es sicher weiß.
@@ -274,7 +273,7 @@ private fun Header(plan: Plan, actions: PlanActions) {
         }
         Column(Modifier.weight(1f)) {
             val from = plan.from?.name ?: stringResource(R.string.route_my_location)
-            if (plan.roundMin != null) {
+            if (plan.roundMin != null || plan.to == null) {
                 Text(
                     stringResource(R.string.route_round_title),
                     Modifier.padding(start = 8.dp, top = 10.dp, bottom = 2.dp).semantics { heading() },
@@ -286,6 +285,10 @@ private fun Header(plan: Plan, actions: PlanActions) {
                 Place(R.drawable.ic_locate, from, stringResource(R.string.route_start, from), stringResource(R.string.route_change_start)) { actions.search(true) }
                 Place(R.drawable.ic_place, to, stringResource(R.string.route_dest, to), stringResource(R.string.route_change_dest), strong = true) { actions.search(false) }
             }
+            val note = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+            val (left, stops) = plan.via.indices.partition { it in plan.skipped }
+            if (stops.isNotEmpty()) Text(stringResource(R.string.route_stops, stops.joinToString { plan.via[it].name }), note, style = MaterialTheme.typography.bodyMedium)
+            if (left.isNotEmpty()) Text(stringResource(R.string.route_skipped, left.joinToString { plan.via[it].name }), note, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

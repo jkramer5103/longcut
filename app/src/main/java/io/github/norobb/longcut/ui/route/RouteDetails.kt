@@ -1,5 +1,6 @@
 package io.github.norobb.longcut.ui.route
 
+import io.github.norobb.longcut.ui.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -80,7 +81,7 @@ internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean,
         ArriveBy(plan.arriveBy, actions.arriveBy, startTimeOpen)
     }
     closed?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium) }
-    Warnings(route.warn)
+    Warnings(route.warn, route.pushM)
     Details(route, round = false)
     actions.describe?.let { DescribeWay(route, it) }
 }
@@ -107,6 +108,8 @@ private fun RowScope.Option(route: Route, all: List<Route>) {
     val name: @Composable () -> Unit = { Text(stringResource(route.kind.label), style = MaterialTheme.typography.titleMedium) }
     val way: @Composable () -> Unit = {
         Text(res.distance(route.lenM), style = MaterialTheme.typography.bodyMedium)
+        // Lange Schiebestücke gehören schon beim Wählen auf das Schild.
+        if (route.pushM >= 50) Text(stringResource(R.string.route_push_dist, res.distance(route.pushM)), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.route_at, arrival), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodyMedium)
     }
     val time: @Composable () -> Unit = {
@@ -173,18 +176,21 @@ private fun ArriveBy(by: Long?, set: (Long?) -> Unit, startOpen: Boolean) {
 }
 
 @Composable
-internal fun Warnings(warn: List<Warn>) {
+internal fun Warnings(warn: List<Warn>, pushM: Double = 0.0) {
     if (warn.isEmpty()) return
     val severe = warn.any { it == Warn.DANGER || it == Warn.DARK || it == Warn.LATE || it == Warn.MOUNTAIN }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         warn.forEach {
             Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Icon(painterResource(R.drawable.ic_warning), null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (severe) Sign.rowan else Sign.ink)
-                Text(stringResource(it.text), style = if (severe) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
+                Text(if (it == Warn.PUSH && pushM >= 50) stringResource(R.string.route_warn_push_dist, LocalResources.current.distance(pushM)) else stringResource(it.text), style = if (severe) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
             }
         }
     }
 }
+
+/** Meter, auf denen geschoben werden muss. */
+val Route.pushM get() = segs.filter { it.push }.sumOf { it.lenM }
 
 private val Warn.text get() = when (this) {
     Warn.DANGER -> R.string.route_warn_danger; Warn.DARK -> R.string.route_warn_dark; Warn.STAIRS -> R.string.route_warn_stairs
@@ -219,7 +225,7 @@ internal fun Details(route: Route, round: Boolean) {
     }
     Row(Modifier.semantics(mergeDescendants = true) {}.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(painterResource(R.drawable.ic_elevation), null)
-        Text(stringResource(R.string.route_climb, route.upM.roundToInt(), route.downM.roundToInt()), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.route_climb, res.height(route.upM), res.height(route.downM)), style = MaterialTheme.typography.bodyLarge)
     }
 }
 

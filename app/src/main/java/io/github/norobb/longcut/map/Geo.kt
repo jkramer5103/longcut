@@ -71,3 +71,50 @@ fun meJson(me: Me?): String {
         ),
     )
 }
+
+/** Liegt `p` im Ring? Strahl nach Osten, ungerade viele Schnitte = drin. */
+fun inside(ring: List<LatLon>, p: LatLon): Boolean {
+    var odd = false
+    for (i in ring.indices) {
+        val a = ring[i]
+        val b = ring[(i + 1) % ring.size]
+        if ((a[0] > p[0]) != (b[0] > p[0]) && p[1] < a[1] + (b[1] - a[1]) * (p[0] - a[0]) / (b[0] - a[0])) odd = !odd
+    }
+    return odd
+}
+
+/** Flächenschwerpunkt eines Gebäudes; bei einer Fläche ohne Ausdehnung der Mittelwert. */
+fun centroid(ring: List<LatLon>): LatLon {
+    require(ring.isNotEmpty())
+    // Um den ersten Punkt gerechnet, sonst frisst die Rundung die kleine Fläche.
+    val o = ring[0]
+    var area = 0.0
+    var lat = 0.0
+    var lon = 0.0
+    for (i in ring.indices) {
+        val a = ring[i]
+        val b = ring[(i + 1) % ring.size]
+        val cross = (a[1] - o[1]) * (b[0] - o[0]) - (b[1] - o[1]) * (a[0] - o[0])
+        area += cross
+        lat += (a[0] - o[0] + b[0] - o[0]) * cross
+        lon += (a[1] - o[1] + b[1] - o[1]) * cross
+    }
+    return if (kotlin.math.abs(area) < 1e-14) listOf(ring.sumOf { it[0] } / ring.size, ring.sumOf { it[1] } / ring.size)
+    else listOf(o[0] + lat / (3 * area), o[1] + lon / (3 * area))
+}
+
+fun polygonJson(ring: List<LatLon>) = collection(
+    if (ring.size < 3) emptyList() else listOf(feature("""{"type":"Polygon","coordinates":[${coords(ring + listOf(ring[0]))}]}""", "")),
+)
+
+/** Die Zwischenziele, die bei Meter `atM` der Linie noch vor einem liegen; sie werden der Reihe nach besucht. */
+fun remainingVias(line: List<LatLon>, vias: List<LatLon>, atM: Double): List<LatLon> {
+    if (vias.isEmpty()) return vias
+    val run = running(line)
+    var from = 0
+    return vias.filter { v ->
+        val i = (from until line.size).minByOrNull { meters(line[it], v) } ?: return@filter true
+        from = i
+        run[i] > atM
+    }
+}

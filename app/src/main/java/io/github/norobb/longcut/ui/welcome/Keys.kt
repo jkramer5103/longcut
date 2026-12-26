@@ -58,6 +58,7 @@ import io.github.norobb.longcut.data.AiProvider
 import io.github.norobb.longcut.data.OPENROUTER
 import io.github.norobb.longcut.data.check
 import io.github.norobb.longcut.data.checkTomtom
+import io.github.norobb.longcut.data.fastModel
 import io.github.norobb.longcut.data.validBase
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Sign
@@ -159,7 +160,7 @@ fun KeysPage(m: AppModel, onBack: () -> Unit) {
             scope.launch {
                 result = try {
                     val models = withContext(Dispatchers.IO) { if (a == null) emptyList<String>().also { checkTomtom(tomtom) } else check(a) }
-                    if (model !in models) model = models.singleOrNull() ?: models.firstOrNull { it == "openrouter/free" }.orEmpty()
+                    if (model !in models) model = models.singleOrNull() ?: service.provider?.let { fastModel(it, models) }.orEmpty()
                     Check.Ok(models)
                 } catch (e: AiException) {
                     Check.Failed(e.error)

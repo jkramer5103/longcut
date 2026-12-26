@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -58,7 +59,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.data.Spot
+import io.github.norobb.longcut.ui.search.icon
+import io.github.norobb.longcut.ui.search.label
 import io.github.norobb.longcut.ui.Page
 import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.sign.PlainButton
@@ -90,6 +95,9 @@ data class HomeUi(
     val found: Boolean = true,
     /** Nur mit eingerichtetem KI-Konto gibt es den Wunsch in Worten. */
     val wish: Boolean = false,
+    /** Die gemerkten Orte, die es gibt. */
+    val spots: Map<Spot, Hit> = emptyMap(),
+    val satellite: Boolean = false,
 )
 
 class HomeActions(
@@ -102,6 +110,8 @@ class HomeActions(
     val dismiss: (Notice) -> Unit = {},
     /** Verdeckter Rand in Pixeln: links, oben, rechts, unten. */
     val inset: (IntArray) -> Unit = {},
+    val spot: (Hit) -> Unit = {},
+    val satellite: () -> Unit = {},
 )
 
 /** Bedienung über der Karte. Hochkant oben Suche und unten Werkzeuge, ab 600 dp Breite alles links. */
@@ -123,6 +133,7 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
 
         val top: @Composable () -> Unit = {
             SearchPlate(!open, on.search)
+            if (ui.spots.isNotEmpty()) SpotRow(ui.spots, on.spot)
             if (ui.wish) PlainButton({ on.open(Page.Wish) }, Modifier.widthIn(max = 600.dp).fillMaxWidth().background(Sign.sheet, RoundedCornerShape(12.dp))) {
                 Text(stringResource(R.string.ai_wish_title))
             }
@@ -133,11 +144,17 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
         }
         val actions: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.Bottom) {
-                // Bei offenem Menü weicht der Knopf, sonst bricht der Kartennachweis um.
-                if (!open) MapButton(
-                    R.drawable.ic_locate, stringResource(R.string.home_locate), on.locate, Modifier.padding(end = 12.dp, bottom = 12.dp),
-                    tint = if (ui.found) Sign.ink else Sign.post,
-                )
+                // Bei offenem Menü weichen die Knöpfe, sonst bricht der Kartennachweis um.
+                if (!open) {
+                    MapButton(
+                        R.drawable.ic_satellite, stringResource(if (ui.satellite) R.string.map_plain else R.string.map_satellite), on.satellite,
+                        Modifier.padding(end = 12.dp, bottom = 12.dp), tint = if (ui.satellite) Sign.water else Sign.ink,
+                    )
+                    MapButton(
+                        R.drawable.ic_locate, stringResource(R.string.home_locate), on.locate, Modifier.padding(end = 12.dp, bottom = 12.dp),
+                        tint = if (ui.found) Sign.ink else Sign.post,
+                    )
+                }
                 if (ui.hasRegion) RoundMenu(open, { open = it }, on.round)
             }
         }
@@ -192,6 +209,20 @@ private fun SearchPlate(lead: Boolean, onClick: () -> Unit) {
     ) {
         Icon(painterResource(R.drawable.ic_search), null, Modifier.size(28.dp))
         Text(stringResource(R.string.home_search), Modifier.weight(1f))
+    }
+}
+
+/** Die gemerkten Orte als schnelle Ziele. */
+@Composable
+private fun SpotRow(spots: Map<Spot, Hit>, go: (Hit) -> Unit) {
+    FlowRow(Modifier.widthIn(max = 600.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
+        Spot.entries.forEach { s ->
+            val hit = spots[s] ?: return@forEach
+            PlainButton({ go(hit) }, Modifier.background(Sign.sheet, RoundedCornerShape(12.dp))) {
+                Icon(painterResource(s.icon), null, Modifier.size(22.dp))
+                Text(stringResource(s.label))
+            }
+        }
     }
 }
 

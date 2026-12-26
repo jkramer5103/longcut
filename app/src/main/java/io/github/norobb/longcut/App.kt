@@ -23,6 +23,8 @@ class App : Application() {
 
     val regionLoader by lazy { io.github.norobb.longcut.data.RegionLoader(regionRoot(this)) { core.reload() } }
 
+    val updater by lazy { Updater(this) }
+
     /** Autobahnen der geplanten oder laufenden Fahrt; mehr fragt die Autobahn GmbH nicht ab. */
     var motorways = emptyList<String>()
 
@@ -38,6 +40,8 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Auch Auto und Widget zeigen Entfernungen: die gewählten Einheiten gelten ab dem Start.
+        store
         MapLibre.getInstance(this)
     }
 }

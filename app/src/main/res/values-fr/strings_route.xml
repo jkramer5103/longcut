@@ -48,7 +48,7 @@
     <string name="route_back">Retour au départ</string>
     <string name="route_highlights">Points forts</string>
     <string name="route_after">après %1$s</string>
-    <string name="route_climb">%1$d m de montée, %2$d m de descente</string>
+    <string name="route_climb">%1$s de montée, %2$s de descente</string>
     <string name="route_warn_danger">Certains tronçons longent des routes dangereuses.</string>
     <string name="route_warn_dark">Certains tronçons ne sont pas éclairés et il fera nuit.</string>
     <string name="route_warn_stairs">Comporte des escaliers.</string>

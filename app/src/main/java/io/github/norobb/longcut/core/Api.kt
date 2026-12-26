@@ -56,6 +56,8 @@ data class RouteReq(
     val heading: Double? = null,
     /** Aktuelle Verkehrslage, wirkt nur aufs Auto. Ältere Kerne überlesen sie. */
     val live: List<Live> = emptyList(),
+    /** Zwischenziele in dieser Reihenfolge, höchstens 10. */
+    val via: List<LatLon> = emptyList(),
 )
 
 /** Stau oder Sperrung als Linie in Fahrtrichtung. */
@@ -184,7 +186,11 @@ enum class Warn {
 }
 
 @Serializable
-data class Routes(val routes: List<Route>, val gap: Double = 0.0, val ms: Double = 0.0, val region: String = "")
+data class Routes(
+    val routes: List<Route>, val gap: Double = 0.0, val ms: Double = 0.0, val region: String = "",
+    /** Index in `via`: ausgelassene Zwischenziele. */
+    @SerialName("skipped_via") val skippedVia: List<Int> = emptyList(),
+)
 
 @Serializable
 enum class Err {
@@ -210,6 +216,8 @@ data class Hit(
     @SerialName("dist_m") val distM: Double? = null,
     /** Kennung für `place`, nur bei Einträgen mit Einzelheiten; gilt nur für die geladene Region. */
     val id: String? = null,
+    /** Teil der Anfrage, der im Kartenpaket fehlt, etwa die Hausnummer. */
+    val missing: String? = null,
 )
 
 @Serializable

@@ -100,7 +100,7 @@ internal fun RoundBody(plan: Plan, actions: PlanActions, sunset: Long?) {
             Text(stringResource(R.string.route_sunset, clock(LocalContext.current, sunset * 1000)), style = MaterialTheme.typography.bodyLarge)
         }
     }
-    Warnings(route.warn)
+    Warnings(route.warn, route.pushM)
     Details(route, round = true)
     actions.describe?.let { DescribeWay(route, it) }
 }

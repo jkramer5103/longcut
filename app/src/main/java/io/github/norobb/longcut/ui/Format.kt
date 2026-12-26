@@ -2,6 +2,10 @@ package io.github.norobb.longcut.ui
 
 import android.content.res.Resources
 import android.text.format.DateUtils
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import io.github.norobb.longcut.data.Units
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import io.github.norobb.longcut.R
@@ -16,12 +20,27 @@ import kotlin.math.roundToInt
 
 const val MILE = 1609.344
 
-/** Kleine Einheit neben der Meile: Fuß in den USA, Yard in Großbritannien, sonst null = metrisch. */
-fun smallImperial(l: Locale): Pair<Double, Boolean>? = when {
-    l.language != "en" -> null
-    l.country == "US" -> 0.3048 to true
-    l.country == "GB" -> 0.9144 to false
-    else -> null
+/** Gewählte Einheiten; setzt nur der [io.github.norobb.longcut.data.Store]. Als State, damit offene Ansichten folgen. */
+var units by mutableStateOf(Units.AUTO)
+
+/** Kleine Einheit neben der Meile (Meter je Einheit, true = Fuß, false = Yard), null = metrisch. */
+fun smallImperial(l: Locale, u: Units = units): Pair<Double, Boolean>? = when (u) {
+    Units.METRIC -> null
+    Units.MILES_FEET -> 0.3048 to true
+    Units.MILES_YARDS -> 0.9144 to false
+    Units.AUTO -> when {
+        l.language != "en" -> null
+        l.country == "US" -> 0.3048 to true
+        l.country == "GB" -> 0.9144 to false
+        else -> null
+    }
+}
+
+/** Höhenmeter: in jedem Meilenmaß in Fuß. */
+fun Resources.height(m: Double): String {
+    val n = NumberFormat.getIntegerInstance(configuration.locales[0])
+    return if (smallImperial(configuration.locales[0]) != null) getString(R.string.unit_ft, n.format((m / 0.3048).roundToInt()))
+    else getString(R.string.unit_m, n.format(m.roundToInt()))
 }
 
 /** Unter 0,1 Meile die kleine Einheit, auf 10 gerundet, ab 300 auf 50. */

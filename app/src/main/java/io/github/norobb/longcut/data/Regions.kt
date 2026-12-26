@@ -57,12 +57,15 @@ data class RegionInfo(
     /** Sprache → Name. */
     val name: Map<String, String> = emptyMap(),
     @SerialName("osm_date") val osmDate: String = "",
+    /** Süd, West, Nord, Ost; leer in alten Paketen. */
+    val bbox: List<Double> = emptyList(),
     val format: Int = GRAPH_FORMAT,
     val files: List<RegionFile> = emptyList(),
 ) {
     val size get() = files.sumOf { it.size }
     /** Diese App kann das Paket noch nicht lesen. */
     val tooNew get() = format > GRAPH_FORMAT
+    fun covers(at: List<Double>) = bbox.size == 4 && at[0] in bbox[0]..bbox[2] && at[1] in bbox[1]..bbox[3]
     fun label(language: String = Locale.getDefault().language) = name[language] ?: name["en"] ?: name.values.firstOrNull() ?: id
 }
 
@@ -93,7 +96,7 @@ private fun corrupt(): Nothing = throw RegionException(LoadError.CORRUPT)
 private fun <T> parse(bytes: ByteArray, s: kotlinx.serialization.KSerializer<T>): T =
     runCatching { AppJson.decodeFromString(s, bytes.decodeToString()) }.getOrElse { corrupt() }
 
-private fun valid(i: RegionInfo) = validId(i.id) && i.files.map { it.name }.toSet().size == i.files.size &&
+private fun valid(i: RegionInfo) = validId(i.id) && (i.bbox.isEmpty() || i.bbox.size == 4) && i.files.map { it.name }.toSet().size == i.files.size &&
     i.files.all { NAME.matches(it.name) && it.size in 0..MAX_REGION && (it.sha256.isEmpty() || SHA.matches(it.sha256)) } &&
     i.size <= MAX_REGION
 
@@ -126,14 +129,14 @@ internal fun sha256(f: File): String {
     return d.digest().joinToString("") { "%02x".format(it) }
 }
 
-private fun connect(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
+internal fun connect(url: String) = (URL(url).openConnection() as HttpURLConnection).apply {
     connectTimeout = 8_000
     readTimeout = 30_000
     // Sonst packt Android um, und Bereichsangaben passen nicht mehr zur Datei.
     setRequestProperty("Accept-Encoding", "identity")
 }
 
-private fun InputStream.readAtMost(max: Int): ByteArray {
+internal fun InputStream.readAtMost(max: Int): ByteArray {
     val out = ByteArrayOutputStream()
     val b = ByteArray(8192)
     while (true) {

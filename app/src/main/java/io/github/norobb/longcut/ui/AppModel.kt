@@ -24,6 +24,7 @@ import io.github.norobb.longcut.data.KeyVault
 import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.data.Settings
+import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.data.mapFiles
@@ -33,6 +34,7 @@ import io.github.norobb.longcut.core.Live
 import io.github.norobb.longcut.core.Routes
 import io.github.norobb.longcut.nav.withTraffic
 import io.github.norobb.longcut.nav.Guide
+import io.github.norobb.longcut.ui.home.contains
 import io.github.norobb.longcut.ui.place.Category
 import io.github.norobb.longcut.ui.place.zoneFor
 import java.time.ZoneId
@@ -45,17 +47,22 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Seiten über der Karte. [Home] ist die Karte selbst. */
 sealed interface Page {
     data object Home : Page
-    /** `start` = es wird der Startpunkt gesucht, sonst das Ziel. */
-    data class Search(val start: Boolean = false) : Page
+    /** `start` = es wird der Startpunkt gesucht, sonst das Ziel; `spot` = der gemerkte Ort wird festgelegt. */
+    data class Search(val start: Boolean = false, val spot: Spot? = null) : Page
     data object Walks : Page
     data class WalkDetail(val id: Long) : Page
     data object Regions : Page
     data object Settings : Page
     data object Sources : Page
-    data class Place(val id: String) : Page
+    /** `id` aus der Region, oder nur ein Treffer ohne Einzelheiten. */
+    data class Place(val id: String = "", val hit: Hit? = null) : Page
     data object Drive : Page
     data object Keys : Page
     data object Wish : Page
+    /** Das Osterei hinter der Versionsnummer. */
+    data object Egg : Page
+    /** Weiter heraus als die Karte reicht. */
+    data object Space : Page
 }
 
 enum class PlanStatus { LOCATING, LOADING, READY, FAILED }
@@ -79,6 +86,10 @@ data class Plan(
     val likes: Set<Like> = emptySet(),
     /** Rundweg: andere Zahl, andere Vorschläge. */
     val seed: Int = 0,
+    /** Zwischenziele in dieser Reihenfolge; ohne Ziel führt der Weg über sie zurück zum Start. */
+    val via: List<Hit> = emptyList(),
+    /** Nummern in [via], zu denen kein Weg führt. */
+    val skipped: List<Int> = emptyList(),
 ) {
     val route get() = routes.getOrNull(picked)
 }
@@ -87,6 +98,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private val longcut = app as App
     val store = longcut.store
     val core = longcut.core
+    val updater = longcut.updater
 
     val pages = mutableStateListOf<Page>(Page.Home)
     fun open(p: Page) { if (pages.last() != p) pages += p }
@@ -118,6 +130,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         regions = r
     }
 
+    /** Der Ort, dessen Gebäude gerade auf der Karte gewählt wird. */
+    var picking by mutableStateOf<Spot?>(null)
+    fun pickOnMap(s: Spot) {
+        closePlan()
+        mapPlaces = emptyList()
+        pages.retainAll { it == Page.Home }
+        picking = s
+    }
+
     /** Gewählte Art in der Suche; bleibt über Ortsansicht und Karte hinweg. */
     var category by mutableStateOf<Category?>(null)
     var openNow by mutableStateOf(false)
@@ -142,6 +163,14 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
     private var planning: Job? = null
 
+    /** Alles, was mehr als eine Anschrift oder ein Punkt ist, und alles außerhalb der Regionen hat eine eigene Seite. */
+    fun placeWorthy(h: Hit) = h.id != null || h.kind !in setOf("address", "street", "point", "coordinate") || regions?.none { it.contains(h.at) } == true
+    fun show(h: Hit) {
+        if (!placeWorthy(h)) return goTo(h)
+        remember(h)
+        open(Page.Place(h.id.orEmpty(), h))
+    }
+
     /** Kennungen gelten nur bis zum nächsten Kartenpaket, deshalb merkt sich der Verlauf keine. */
     private fun remember(hit: Hit) { store.remember(hit.copy(id = null)) }
     fun goTo(hit: Hit) {
@@ -159,12 +188,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
     fun roundTrip(min: Int, likes: Set<Like> = emptySet()) = compute(Plan(roundMin = min, likes = likes))
-    /** Ein bestätigter Wunsch: Ziel, wahlweise mit Dauer und Vorlieben nur für diese Planung. */
-    fun goTo(hit: Hit, minutes: Int?, likes: Set<Like>) {
-        store.remember(hit)
+    /** Ein bestätigter Wunsch: Ziel, wahlweise mit Dauer, Zwischenzielen und Vorlieben nur für diese Planung. */
+    fun goTo(hit: Hit, minutes: Int?, likes: Set<Like>, via: List<Hit> = emptyList()) {
+        store.remember(hit.copy(id = null))
         pages.retainAll { it == Page.Home }
-        compute(Plan(to = hit, arriveBy = minutes?.let { System.currentTimeMillis() / 1000 + it * 60L }, likes = likes))
+        compute(Plan(to = hit, arriveBy = arrival(minutes), likes = likes, via = via))
     }
+    /** Ein Wunsch ohne Ziel: über die Zwischenziele zurück zum Start. */
+    fun tour(via: List<Hit>, minutes: Int?, likes: Set<Like>) = compute(Plan(arriveBy = arrival(minutes), likes = likes, via = via))
+    private fun arrival(minutes: Int?) = minutes?.let { System.currentTimeMillis() / 1000 + it * 60L }
     fun otherRounds() { plan?.let { compute(it.copy(seed = it.seed + 1)) } }
     fun startFrom(hit: Hit?) { plan?.let { pages.retainAll { p -> p == Page.Home }; compute(it.copy(from = hit)) } }
     fun arriveBy(unix: Long?) { plan?.let { compute(it.copy(arriveBy = unix)) } }
@@ -174,7 +206,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     private fun compute(p: Plan) {
         planning?.cancel()
-        plan = p.copy(status = PlanStatus.LOCATING, routes = emptyList(), picked = 0, err = null)
+        plan = p.copy(status = PlanStatus.LOCATING, routes = emptyList(), picked = 0, err = null, skipped = emptyList())
         planning = viewModelScope.launch {
             try {
                 val from = p.from?.at ?: position() ?: run { plan = p.copy(status = PlanStatus.FAILED, err = null); return@launch }
@@ -183,10 +215,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val s = settings.let { it.copy(likes = it.likes + p.likes) }
                 val ask: suspend (List<Live>) -> Routes = { live ->
                     if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed, live))
-                    else core.route(RouteReq(from, p.to!!.at, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }, live = live))
+                    else core.route(RouteReq(from, p.to?.at ?: from, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }, via = p.via.map { it.at }, live = live))
                 }
                 val r = ask(emptyList())
-                plan = if (r.routes.isEmpty()) p.copy(status = PlanStatus.FAILED, err = Err.NO_ROUTE) else p.copy(status = PlanStatus.READY, routes = r.routes, picked = 0, err = null)
+                plan = if (r.routes.isEmpty()) p.copy(status = PlanStatus.FAILED, err = Err.NO_ROUTE)
+                else p.copy(status = PlanStatus.READY, routes = r.routes, picked = 0, err = null, skipped = r.skippedVia)
                 getApplication<App>().withTraffic(s.profile, r.routes) { ask(it).routes }?.let { better ->
                     plan = plan?.let { it.copy(routes = better, picked = it.picked.coerceAtMost(better.lastIndex)) }
                 }
@@ -210,7 +243,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             locationAsk = LocationAsk.REQUEST
             return
         }
-        Guide.start(getApplication(), Session(r, settings.profile, p.to, null, System.currentTimeMillis()))
+        val via = p.via.filterIndexed { i, _ -> i !in p.skipped }.map { it.at }
+        Guide.start(getApplication(), Session(r, settings.profile, p.to, null, System.currentTimeMillis(), via = via))
         closePlan()
     }
 

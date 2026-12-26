@@ -167,6 +167,7 @@ const val SRC_ME = "me"
 const val SRC_TRAFFIC = "traffic"
 const val SRC_CAMERAS = "cameras"
 const val SRC_SHOPS = "shops"
+const val SRC_PICK = "pick"
 private const val SRC_MASK = "regions"
 
 /** Kacheln aus dem Netz, nur wenn die Nutzerin es erlaubt hat. Bedingungen: https://openfreemap.org/tos/ */
@@ -181,11 +182,17 @@ const val M_SHOP = "m-shop"
  * Je Region ein eigenes Quellenpaar; `lang` wählt Ortsnamen, fehlt die Übersetzung, gilt der Name vor Ort.
  * Mit `online` kommen die Netzkacheln darunter, unsichtbar, bis [LongcutMap] sie braucht; sonst steht keine Adresse im Stil.
  * `boxes` sind die Rechtecke der Regionen (Süd, West, Nord, Ost): darin decken sie das Netz ab.
+ * Mit `satellite` liegen Luftbilder über den Flächen; Straßen, Namen und Route bleiben darüber.
  */
-fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String, online: Boolean = false, boxes: List<DoubleArray> = emptyList()): String {
+fun mapStyle(
+    c: MapColors, regions: List<MapFiles>, lang: String, online: Boolean = false, boxes: List<DoubleArray> = emptyList(), satellite: Boolean = false,
+): String {
     fun geo(data: String? = null) = mapOf("type" to "geojson", "data" to (data?.let(Json::parseToJsonElement) ?: mapOf("type" to "FeatureCollection", "features" to emptyList<Any>())))
     val sources = buildMap {
-        for (id in listOf(SRC_ROUTES, SRC_PLACES, SRC_ME, SRC_TRAFFIC, SRC_CAMERAS, SRC_SHOPS)) put(id, geo())
+        for (id in listOf(SRC_ROUTES, SRC_PLACES, SRC_ME, SRC_TRAFFIC, SRC_CAMERAS, SRC_SHOPS, SRC_PICK)) put(id, geo())
+        if (satellite) for (i in IMAGERY) i.boxes.forEachIndexed { n, b ->
+            put("img-${i.id}$n", mapOf("type" to "raster", "tiles" to listOf(i.url), "tileSize" to 256, "minzoom" to i.minZoom, "maxzoom" to i.maxZoom, "bounds" to b.toList()))
+        }
         if (online) {
             put("online", mapOf("type" to "vector", "url" to ONLINE_TILES))
             put(SRC_MASK, geo(boxesJson(boxes)))
@@ -211,10 +218,16 @@ fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String, online: Boolea
     val layers = listOf(mapOf("id" to "bg", "type" to "background", "paint" to mapOf("background-color" to c.land))) +
         on(net) { ground(c, it) } + on(net) { ways(c, it) } + mask +
         on(local) { ground(c, it) } +
-        regions.filter { it.relief != null }.map { hillshade(c, it) } +
+        regions.filter { it.relief != null && !satellite }.map { hillshade(c, it) } +
         on(local) { ways(c, it) } +
+        imagery(satellite) + if (!satellite) { emptyList() } else {
+            // Die Straßen noch einmal, durchscheinend; die Gebäude bleiben unter dem Bild und sind dort antippbar.
+            // Das „+“ steht vor dem Kennzeichen, sonst blendet [LongcutMap] die Netzebenen nicht mehr ein.
+            fun over(list: List<Pair<String, String>>) = on(list) { s -> ways(c, s).filter { it["id"] != "building" }.map { faint(it) + ("id" to "${it["id"]}+") } }
+            over(net) + over(local)
+        } +
         on(net) { listOf(solid(c, it)) } + on(local) { listOf(solid(c, it)) } +
-        traffic(c, false) + routes(c) + on(net) { labels(c, lang, it) } + on(local) { labels(c, lang, it) } + traffic(c, true) + overlayMarks(c) + marks(c)
+        traffic(c, false) + picked(c) + routes(c) + on(net) { labels(c, lang, it) } + on(local) { labels(c, lang, it) } + traffic(c, true) + overlayMarks(c) + marks(c)
     return json(
         mapOf(
             "version" to 8,
@@ -224,6 +237,19 @@ fun mapStyle(c: MapColors, regions: List<MapFiles>, lang: String, online: Boolea
         ),
     ).toString()
 }
+
+private fun imagery(on: Boolean): List<Map<String, Any>> = if (!on) emptyList() else IMAGERY.flatMap { i ->
+    i.boxes.indices.map { n -> mapOf("id" to "img-${i.id}$n", "type" to "raster", "source" to "img-${i.id}$n", "minzoom" to i.minZoom) }
+}
+
+@Suppress("UNCHECKED_CAST")
+private fun faint(l: Map<String, Any>) = l + ("paint" to (l["paint"] as Map<String, Any>) + ("line-opacity" to 0.55))
+
+/** Das gewählte Gebäude. */
+private fun picked(c: MapColors): List<Map<String, Any>> = listOf(
+    mapOf("id" to "pick-fill", "type" to "fill", "source" to SRC_PICK, "paint" to mapOf("fill-color" to c.track, "fill-opacity" to 0.65)),
+    mapOf("id" to "pick-edge", "type" to "line", "source" to SRC_PICK, "paint" to mapOf("line-color" to c.casing, "line-width" to 3)),
+)
 
 private fun Map<String, Any>.at(tag: String, source: String): Map<String, Any> {
     val id = "${this["id"]}$tag"

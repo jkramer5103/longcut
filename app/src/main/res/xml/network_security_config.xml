@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Unverschlüsselt nur auf dem eigenen Gerät (KI-Server auf dem Telefon), wie es validBase erlaubt. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>127.0.0.1</domain>
+        <domain>localhost</domain>
+        <domain>::1</domain>
+    </domain-config>
+</network-security-config>

@@ -22,6 +22,7 @@ class KeysTest {
     @Test fun aWishBecomesAPlaceARoundOrNothing() {
         assertEquals(Goal.PLACE, Wish(Profile.FOOT, 60, "Castell", emptySet()).goal)
         assertEquals(Goal.ROUND, Wish(null, 60, null, emptySet()).goal)
+        assertEquals(Goal.ROUND, Wish(null, null, null, emptySet(), listOf(1)).goal)
         assertEquals(Goal.NOTHING, Wish(Profile.CAR, null, null, emptySet()).goal)
     }
 

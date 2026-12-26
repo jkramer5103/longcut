@@ -48,7 +48,7 @@
     <string name="route_back">De volta à partida</string>
     <string name="route_highlights">Destaques</string>
     <string name="route_after">ao fim de %1$s</string>
-    <string name="route_climb">%1$d m a subir, %2$d m a descer</string>
+    <string name="route_climb">%1$s a subir, %2$s a descer</string>
     <string name="route_warn_danger">Há troços junto a estradas perigosas.</string>
     <string name="route_warn_dark">Há troços sem luz e vai estar escuro.</string>
     <string name="route_warn_stairs">Tem escadas.</string>

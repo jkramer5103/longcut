@@ -8,10 +8,12 @@ import androidx.compose.runtime.setValue
 import io.github.norobb.longcut.core.AppJson
 import io.github.norobb.longcut.core.Feat
 import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.core.NavState
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.live.CameraLaw
+import io.github.norobb.longcut.ui.units
 import io.github.norobb.longcut.voice.Gender
 import java.io.File
 import kotlinx.serialization.KSerializer
@@ -28,6 +30,14 @@ enum class Like(val feats: List<Int>) {
     SHADE(listOf(Feat.TREE_SHADE, Feat.CANYON)),
 }
 
+/** [AUTO]: Meilen und mph nur, wo Gerät bzw. Ort sie erwarten. */
+@Serializable
+enum class Units { AUTO, METRIC, MILES_FEET, MILES_YARDS }
+
+/** Ziele, die man sich merkt. */
+@Serializable
+enum class Spot { HOME, WORK, SCHOOL }
+
 @Serializable
 data class Settings(
     val welcomed: Boolean = false,
@@ -39,6 +49,12 @@ data class Settings(
     val pictures: List<Float> = List(Feat.COUNT) { 0f },
     val voice: Boolean = true,
     val gender: Gender = Gender.FEMALE,
+    val units: Units = Units.AUTO,
+    val satellite: Boolean = false,
+    /** Was ab Werk an ist, schickt wenig und erst beim Benutzen; jedes lässt sich abschalten. */
+    val onlineSearch: Boolean = true,
+    val onlinePlaces: Boolean = true,
+    val autoUpdate: Boolean = true,
     /** Alles Folgende geht ins Netz oder ist rechtlich heikel und bleibt ab Werk aus. */
     val onlineMap: Boolean = false,
     val liveTraffic: Boolean = false,
@@ -78,6 +94,8 @@ data class Session(
     val done: Route? = null,
     /** Meter, die der Kern mitzählt, obwohl sie nur ein GPS-Sprung waren. */
     val skippedM: Double = 0.0,
+    /** Zwischenziele auf [route]; eine Neuberechnung behält die noch offenen. */
+    val via: List<LatLon> = emptyList(),
 ) {
     val walkedM get() = ((state?.walkedM ?: 0.0) - skippedM).coerceAtLeast(0.0)
 }
@@ -89,10 +107,12 @@ class Store(ctx: Context) {
 
     /** Oberfläche und Führungsdienst ändern dieselbe Fassung, sonst überschreibt eine veraltete Kopie die andere. */
     private var current by mutableStateOf(read(File(dir, "settings.json"), Settings.serializer()) ?: Settings())
+    init { units = current.units }
 
     fun settings() = current
     fun save(s: Settings) {
         current = s
+        units = s.units
         write(File(dir, "settings.json"), Settings.serializer(), s)
     }
 
@@ -100,6 +120,14 @@ class Store(ctx: Context) {
     fun remember(h: Hit): List<Hit> =
         (listOf(h.copy(distM = null)) + recents().filter { it.at != h.at }).take(12).also { write(File(dir, "recents.json"), HITS, it) }
     fun clearRecents() { File(dir, "recents.json").delete() }
+
+    private var spots by mutableStateOf(read(File(dir, "spots.json"), SPOTS) ?: emptyMap())
+    /** Zuhause, Arbeit, Uni. Bleiben auf dem Gerät. */
+    fun spots() = spots
+    fun setSpot(s: Spot, h: Hit?) {
+        spots = if (h == null) spots - s else spots + (s to h.copy(id = null, distM = null, missing = null))
+        write(File(dir, "spots.json"), SPOTS, spots)
+    }
 
     fun session() = read(File(dir, "session.json"), Session.serializer())
     fun save(s: Session?) { File(dir, "session.json").let { if (s == null) it.delete() else write(it, Session.serializer(), s) } }
@@ -131,5 +159,8 @@ class Store(ctx: Context) {
         }
     }
 
-    private companion object { val HITS = kotlinx.serialization.builtins.ListSerializer(Hit.serializer()) }
+    private companion object {
+        val HITS = kotlinx.serialization.builtins.ListSerializer(Hit.serializer())
+        val SPOTS = kotlinx.serialization.builtins.MapSerializer(Spot.serializer(), Hit.serializer())
+    }
 }

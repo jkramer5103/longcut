@@ -37,6 +37,7 @@ import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.SignColors
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.gestures.StandardScaleGestureDetector
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
@@ -45,6 +46,8 @@ import org.maplibre.android.maps.Style
 import org.maplibre.android.style.layers.Property
 import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.geojson.MultiPolygon
+import org.maplibre.geojson.Polygon
 
 /** Kamera der Karte. Aufrufe vor dem Laden werden nachgeholt. */
 @Stable
@@ -99,28 +102,53 @@ fun LongcutMap(
     onLongPress: (LatLon) -> Unit = {},
     /** Karte wurde von Hand bewegt: Mitführen beenden. */
     onMoved: () -> Unit = {},
+    /** Luftbilder unter Straßen und Namen; sie kommen aus dem Netz. */
+    satellite: Boolean = false,
+    /** Gesetzt, während ein Ort auf der Karte gewählt wird: Punkt und, wenn getroffen, Umriss des Gebäudes. */
+    onPick: ((LatLon, List<LatLon>?) -> Unit)? = null,
+    picked: List<LatLon> = emptyList(),
+    /** Am Anschlag weiter herausgezogen: hinter der Karte beginnt der Weltraum. */
+    onSpace: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     val colors = Sign
     val desc = stringResource(R.string.map_desc)
     val lang = LocalConfiguration.current.locales[0].language
     val boxes = remember(files) { files.mapNotNull { tileBounds(it.map) } }
-    val json = remember(colors, files, lang, onlineMap) { mapStyle(mapColors(colors), files, lang, onlineMap, boxes) }
+    val json = remember(colors, files, lang, onlineMap, satellite) { mapStyle(mapColors(colors), files, lang, onlineMap, boxes, satellite) }
     val net = remember { Shown() }
     net.allowed = onlineMap
     net.boxes = boxes
+    net.satellite = satellite
     val tap by rememberUpdatedState(onShop)
     var style by remember { mutableStateOf<Style?>(null) }
     val press by rememberUpdatedState(onLongPress)
     val moved by rememberUpdatedState(onMoved)
+    val pick by rememberUpdatedState(onPick)
+    val space by rememberUpdatedState(onSpace)
     val view = remember {
         MapView(ctx).apply {
             onCreate(null)
             getMapAsync { m ->
                 m.uiSettings.apply { isLogoEnabled = false; isAttributionEnabled = false; isCompassEnabled = false }
-                m.setMinZoomPreference(7.0)
+                m.setMinZoomPreference(MIN_ZOOM)
+                var out = 1f
+                m.addOnScaleListener(object : MapLibreMap.OnScaleListener {
+                    override fun onScaleBegin(detector: StandardScaleGestureDetector) { out = 1f }
+                    override fun onScaleEnd(detector: StandardScaleGestureDetector) {}
+                    override fun onScale(detector: StandardScaleGestureDetector) {
+                        if (m.cameraPosition.zoom > MIN_ZOOM + 0.05) return
+                        out = (out * detector.scaleFactor).coerceAtMost(1f)
+                        if (out < 0.7f) { out = 1f; space() }
+                    }
+                })
                 m.addOnMapLongClickListener { press(listOf(it.latitude, it.longitude)); true }
                 m.addOnMapClickListener { at ->
+                    pick?.let { done ->
+                        val here = listOf(at.latitude, at.longitude)
+                        done(here, building(m, at, here))
+                        return@addOnMapClickListener true
+                    }
                     val p = m.projection.toScreenLocation(at)
                     // 48 dp um den Finger.
                     val r = 24 * resources.displayMetrics.density
@@ -157,7 +185,7 @@ fun LongcutMap(
     }
     Box(modifier) {
         AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = desc })
-        MapNotes(state.inset, regions = net.local, online = net.wanted)
+        MapNotes(state.inset, regions = net.local, online = net.wanted, imagery = net.imagery)
     }
 
     // Vor dem Stil, damit die erste Netzkachel schon in den begrenzten Speicher fällt.
@@ -182,12 +210,34 @@ fun LongcutMap(
     LaunchedEffect(style, traffic) { put(SRC_TRAFFIC, trafficJson(traffic)) }
     LaunchedEffect(style, cameras) { put(SRC_CAMERAS, camerasJson(cameras)) }
     LaunchedEffect(style, shops) { put(SRC_SHOPS, shopsJson(shops)) }
+    LaunchedEffect(style, picked) { put(SRC_PICK, polygonJson(picked)) }
+}
+
+private const val MIN_ZOOM = 1.5
+
+/** Umriss des Gebäudes unter dem Finger, aus den gezeichneten Kacheln. */
+private fun building(m: MapLibreMap, at: LatLng, here: LatLon): List<LatLon>? {
+    val layers = m.style?.layers?.map { it.id }?.filter { it.startsWith("building@") }.orEmpty()
+    if (layers.isEmpty()) return null
+    val found = m.queryRenderedFeatures(m.projection.toScreenLocation(at), *layers.toTypedArray())
+    val rings = found.flatMap { f ->
+        when (val g = f.geometry()) {
+            is Polygon -> listOfNotNull(g.coordinates().firstOrNull())
+            is MultiPolygon -> g.coordinates().mapNotNull { it.firstOrNull() }
+            else -> emptyList()
+        }
+    }.map { ring -> ring.map { listOf(it.latitude(), it.longitude()) } }
+    return rings.firstOrNull { inside(it, here) }
 }
 
 /** Blendet Netzkacheln und Gebäudekörper je nach Ausschnitt ein. Unsichtbare Ebenen lädt MapLibre nicht. */
 private class Shown {
     var allowed = false
     var boxes = emptyList<DoubleArray>()
+    var satellite = false
+    /** Wessen Luftbilder gerade zu sehen sind. */
+    var imagery by mutableStateOf(emptyList<String>())
+        private set
     var wanted by mutableStateOf(false)
         private set
     /** Ein Stück Region ist zu sehen. */
@@ -207,6 +257,7 @@ private class Shown {
         val b = m.projection.visibleRegion.latLngBounds
         val view = doubleArrayOf(b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast)
         local = touches(view, boxes)
+        imagery = if (satellite) imageryCredits(view, m.cameraPosition.zoom) else emptyList()
         wanted = allowed && needsOnline(view, boxes)
         if (wanted == online) return
         online = wanted

@@ -29,7 +29,7 @@
     <string name="ai_save">Save</string>
     <string name="ai_delete">Delete key</string>
     <string name="ai_replaces">Longcut uses one AI service at a time. Saving here replaces the other.</string>
-    <string name="ai_openrouter_sends">Sent: your wish as you typed it, or for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates, streets, start or destination. OpenRouter says it does not log prompts by default; what the host of a free model does with them is up to that host.</string>
+    <string name="ai_openrouter_sends">Sent: for a wish your text and the names and kinds of sights around your start; for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates or streets. OpenRouter says it does not log prompts by default; what the host of a free model does with them is up to that host.</string>
     <string name="ai_tomtom_sends">Checking sends the key and a fixed test point in Dénia to TomTom, not your location. With live traffic on, TomTom receives the area around your route when you drive.</string>
     <string name="ai_err_address">This address does not work. Use https.</string>
     <string name="ai_err_net">The service did not answer. Check your connection and try again.</string>
@@ -44,7 +44,7 @@
     <string name="ai_setup">Set up a key</string>
     <string name="ai_wish_label">Your wish</string>
     <string name="ai_wish_example">An hour on foot by the sea</string>
-    <string name="ai_wish_sends">Only this text goes to %1$s. Your location does not.</string>
+    <string name="ai_wish_sends">Your text and the names and kinds of sights around your start go to %1$s. No coordinates, but the names do show roughly where you are.</string>
     <string name="ai_wish_send">Send</string>
     <string name="ai_waiting">Waiting for the answer …</string>
     <string name="ai_wish_understood">Understood as</string>
@@ -63,7 +63,7 @@
     <string name="ai_describe">Describe this way</string>
     <string name="ai_describe_sends">Sends figures and names along the way to your AI service, no coordinates.</string>
     <string name="ai_describe_from">Written by your AI service. It can be wrong.</string>
-    <string name="ai_sends">Sent: your wish as you typed it, or for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates, streets, start or destination. The service’s own terms say what it does with them.</string>
+    <string name="ai_sends">Sent: for a wish your text and the names and kinds of sights around your start; for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates or streets. The service’s own terms say what it does with them.</string>
     <string-array name="ai_openrouter_steps">
         <item>Open the page below and sign in or create an account.</item>
         <item>Create a new key and give it a name.</item>

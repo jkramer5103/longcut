@@ -47,7 +47,7 @@
     <string name="route_back">Back at start</string>
     <string name="route_highlights">Highlights</string>
     <string name="route_after">after %1$s</string>
-    <string name="route_climb">%1$d m uphill, %2$d m downhill</string>
+    <string name="route_climb">%1$s uphill, %2$s downhill</string>
     <string name="route_warn_danger">Parts run along dangerous roads.</string>
     <string name="route_warn_dark">Parts are unlit and it will be dark.</string>
     <string name="route_warn_stairs">Includes stairs.</string>

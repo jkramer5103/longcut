@@ -48,7 +48,7 @@
     <string name="route_back">Di nuovo al via</string>
     <string name="route_highlights">Punti forti</string>
     <string name="route_after">dopo %1$s</string>
-    <string name="route_climb">%1$d m in salita, %2$d m in discesa</string>
+    <string name="route_climb">%1$s in salita, %2$s in discesa</string>
     <string name="route_warn_danger">Alcuni tratti seguono strade pericolose.</string>
     <string name="route_warn_dark">Alcuni tratti non sono illuminati e sarà buio.</string>
     <string name="route_warn_stairs">Ci sono scale.</string>

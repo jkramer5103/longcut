@@ -47,7 +47,7 @@
     <string name="route_back">Vuelta a la salida</string>
     <string name="route_highlights">Lo mejor del camino</string>
     <string name="route_after">a %1$s</string>
-    <string name="route_climb">%1$d m de subida, %2$d m de bajada</string>
+    <string name="route_climb">%1$s de subida, %2$s de bajada</string>
     <string name="route_warn_danger">Hay tramos junto a carreteras peligrosas.</string>
     <string name="route_warn_dark">Hay tramos sin alumbrado y será de noche.</string>
     <string name="route_warn_stairs">Incluye escaleras.</string>

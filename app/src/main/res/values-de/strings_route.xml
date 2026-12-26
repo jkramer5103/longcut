@@ -47,7 +47,7 @@
     <string name="route_back">Zurück am Start</string>
     <string name="route_highlights">Höhepunkte</string>
     <string name="route_after">nach %1$s</string>
-    <string name="route_climb">%1$d m bergauf, %2$d m bergab</string>
+    <string name="route_climb">%1$s bergauf, %2$s bergab</string>
     <string name="route_warn_danger">Teile führen an gefährlichen Straßen entlang.</string>
     <string name="route_warn_dark">Teile sind unbeleuchtet und es wird dunkel sein.</string>
     <string name="route_warn_stairs">Mit Treppen.</string>

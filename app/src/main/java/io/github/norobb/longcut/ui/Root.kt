@@ -21,6 +21,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
@@ -29,6 +31,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.map.centroid
+import io.github.norobb.longcut.ui.home.PickOverlay
 import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.map.MapRoute
 import io.github.norobb.longcut.map.MapState
@@ -50,6 +55,8 @@ import io.github.norobb.longcut.nav.mapTraffic
 import io.github.norobb.longcut.ui.settings.DrivePage
 import io.github.norobb.longcut.ui.settings.SettingsPage
 import io.github.norobb.longcut.ui.settings.SourcesPage
+import io.github.norobb.longcut.ui.space.EggPage
+import io.github.norobb.longcut.ui.space.SpacePage
 import io.github.norobb.longcut.ui.walk.ArriveOverlay
 import io.github.norobb.longcut.ui.walk.WalkPage
 import io.github.norobb.longcut.ui.walk.WalksPage
@@ -57,7 +64,7 @@ import io.github.norobb.longcut.ui.welcome.KeysPage
 import io.github.norobb.longcut.ui.welcome.WelcomePage
 import io.github.norobb.longcut.ui.welcome.WishPage
 
-private enum class Mode { BROWSE, PLAN, GUIDE, ARRIVED }
+private enum class Mode { BROWSE, PICK, PLAN, GUIDE, ARRIVED }
 
 /** Karte unten, darüber die Bedienung der jeweiligen Lage und bei Bedarf eine ganze Seite. */
 @Composable
@@ -71,6 +78,7 @@ fun Root(m: AppModel) {
         guide != null -> Mode.GUIDE
         finished != null -> Mode.ARRIVED
         plan != null -> Mode.PLAN
+        m.picking != null -> Mode.PICK
         else -> Mode.BROWSE
     }
     // NavDisplay behält den Inhalt einer Seite; ohne State sähe er immer die alte Lage.
@@ -80,8 +88,12 @@ fun Root(m: AppModel) {
     val to = guide?.session?.to ?: plan?.to
 
     val places = if (mode == Mode.BROWSE) m.mapPlaces else emptyList()
+    // Die Wahl auf der Karte: Mitte und Umriss des angetippten Gebäudes.
+    var choice by remember(m.picking) { mutableStateOf<Pair<LatLon, List<LatLon>>?>(null) }
 
     AskLocation(m)
+    LaunchedEffect(Unit) { m.updater.check(manual = false, auto = m.settings.autoUpdate) }
+    if (mode == Mode.BROWSE) UpdateDialog(m.updater)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LongcutMap(
@@ -90,14 +102,19 @@ fun Root(m: AppModel) {
                 Mode.GUIDE -> listOf(MapRoute(shown!!, true, from = guide?.view?.state?.m ?: 0.0))
                 Mode.ARRIVED -> listOf(MapRoute(shown!!, true))
                 Mode.PLAN -> plan!!.routes.mapIndexed { i, r -> MapRoute(r, i == plan.picked, to = if (i == plan.picked) reveal else Double.MAX_VALUE) }
-                Mode.BROWSE -> emptyList()
+                Mode.BROWSE, Mode.PICK -> emptyList()
             },
-            marks = remember(shown, to, places) {
-                shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + listOfNotNull(to?.let { Mark(it.at, "pin", pin = true) }) +
-                    places.map(::placeMark)
+            marks = remember(shown, to, places, choice, plan?.via) {
+                shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + listOfNotNull((to?.at ?: choice?.first)?.let { Mark(it, "pin", pin = true) }) +
+                    places.map(::placeMark) + plan?.via.orEmpty().map { Mark(it.at, "poi-attraction", it.name) }
             },
             me = guide?.let { g -> g.view?.let { v -> Me(if (v.offRoute) g.fix?.at ?: v.at else v.at, g.fix?.acc ?: 0.0, g.heading) } } ?: m.here?.let { Me(it.at, it.acc, it.bearing) },
-            onLongPress = { if (mode == Mode.BROWSE || mode == Mode.PLAN) m.goTo(it) },
+            onLongPress = { if (mode == Mode.BROWSE || mode == Mode.PLAN) m.goTo(it) else if (mode == Mode.PICK) choice = it to emptyList() },
+            satellite = m.settings.satellite,
+            // Kein Gebäude getroffen, etwa auf dem Luftbild: dann gilt der angetippte Punkt.
+            onPick = if (mode == Mode.PICK) ({ at, ring -> choice = (ring?.let(::centroid) ?: at) to ring.orEmpty() }) else null,
+            picked = choice?.second.orEmpty(),
+            onSpace = { if (mode == Mode.BROWSE && m.pages.size == 1) m.open(Page.Space) },
             onlineMap = m.settings.onlineMap, traffic = guide?.mapTraffic().orEmpty(), cameras = guide?.mapCameras().orEmpty(),
             onMoved = { Guide.following.value = false },
         )
@@ -107,21 +124,24 @@ fun Root(m: AppModel) {
                     Page.Home -> AnimatedContent(shownMode, transitionSpec = { fadeIn() togetherWith fadeOut() }, label = "Lage") {
                         when (it) {
                             Mode.BROWSE -> if (m.mapPlaces.isEmpty()) HomeOverlay(m, map) else PlacesOverlay(m, map)
+                            Mode.PICK -> m.picking?.let { s -> PickOverlay(m, map, s, choice?.first) }
                             Mode.PLAN -> PlanOverlay(m, map)
                             Mode.GUIDE -> GuideOverlay(m, map)
                             Mode.ARRIVED -> ArriveOverlay(m, map)
                         }
                     }
-                    is Page.Search -> SearchPage(m, page.start)
+                    is Page.Search -> SearchPage(m, page.start, page.spot)
                     Page.Walks -> WalksPage(m)
                     is Page.WalkDetail -> WalkPage(m, page.id)
                     Page.Regions -> RegionsPage(m)
                     Page.Settings -> SettingsPage(m)
                     Page.Sources -> SourcesPage(m)
-                    is Page.Place -> PlacePage(m, page.id)
+                    is Page.Place -> PlacePage(m, page.id, page.hit)
                     Page.Drive -> DrivePage(m)
                     Page.Keys -> KeysPage(m, m::back)
                     Page.Wish -> WishPage(m)
+                    Page.Egg -> EggPage(m::back)
+                    Page.Space -> SpacePage(remember { map.center ?: listOf(0.0, 0.0) }, m::back)
                 }
             }
         })

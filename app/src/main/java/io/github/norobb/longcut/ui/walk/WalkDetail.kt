@@ -1,5 +1,6 @@
 package io.github.norobb.longcut.ui.walk
 
+import io.github.norobb.longcut.ui.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -179,7 +180,7 @@ private fun Details(walk: Walk, onRate: (Boolean) -> Unit, onShare: () -> Unit, 
             Number(res.distance(walk.walkedM), stringResource(R.string.walk_distance))
             Number(res.minutes(walk.durS), stringResource(R.string.walk_time))
             // Der Anstieg gehört zur ganzen Route, also nur bei angekommenen Wegen.
-            if (walk.arrived) Number(stringResource(R.string.unit_m, walk.route.upM.toInt().toString()), stringResource(R.string.walk_climb))
+            if (walk.arrived) Number(LocalResources.current.height(walk.route.upM), stringResource(R.string.walk_climb))
         }
         val why = walk.route.why.mapNotNull { w -> WHY[w.k]?.let { it to w.m } }
         if (why.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {

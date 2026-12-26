@@ -50,12 +50,15 @@ fun Resources.onto(step: Step): String = when (step.turn) {
 fun Resources.instruction(step: Step) = "${turnText(step)} ${onto(step)}".trim()
 
 /** „a quarter mile“ klingt natürlicher als „0.3 miles“. */
-private fun spokenMiles(m: Double): String = when (val q = (m / MILE * 4).roundToInt()) {
-    1 -> "a quarter mile"
-    2 -> "half a mile"
-    3 -> "three quarters of a mile"
-    4 -> "one mile"
-    else -> "${if (q < 12) "%.1f".format(java.util.Locale.US, m / MILE).removeSuffix(".0") else "${(m / MILE).roundToInt()}"} miles"
+private fun Resources.spokenMiles(m: Double): String = when (val q = (m / MILE * 4).roundToInt()) {
+    1 -> getString(R.string.guide_mile_quarter)
+    2 -> getString(R.string.guide_mile_half)
+    3 -> getString(R.string.guide_mile_three_quarters)
+    4 -> getString(R.string.guide_mile_one)
+    else -> getString(
+        R.string.guide_miles,
+        java.text.NumberFormat.getInstance(configuration.locales[0]).apply { maximumFractionDigits = if (q < 12) 1 else 0 }.format(m / MILE),
+    )
 }
 
 private fun Resources.inDistance(m: Double, rest: String): String {

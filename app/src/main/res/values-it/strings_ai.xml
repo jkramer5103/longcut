@@ -30,7 +30,7 @@
     <string name="ai_save">Salva</string>
     <string name="ai_delete">Elimina chiave</string>
     <string name="ai_replaces">Longcut usa un servizio di IA alla volta. Salvando qui sostituisci l’altro.</string>
-    <string name="ai_openrouter_sends">Inviato: la richiesta come l’hai scritta, oppure per una descrizione lunghezza, durata, dislivello, voto di bellezza, cosa c’è lungo la via e i nomi dei posti. Niente coordinate, strade, partenza o destinazione. OpenRouter dice di non registrare le richieste di norma; cosa ne fa chi ospita un modello gratuito dipende da lui.</string>
+    <string name="ai_openrouter_sends">Inviato: per un desiderio, il testo e nomi e tipi dei luoghi interessanti intorno alla partenza; per una descrizione, lunghezza, durata, dislivello, punteggio di bellezza, cosa costeggia il percorso e nomi dei luoghi lungo la via. Niente coordinate né strade. OpenRouter dichiara di non registrare i messaggi per impostazione predefinita; cosa ne faccia chi ospita un modello gratuito dipende da lui.</string>
     <string name="ai_tomtom_sends">La verifica manda a TomTom la chiave e un punto fisso a Dénia, non la tua posizione. Col traffico in diretta, mentre guidi TomTom riceve la zona attorno al percorso.</string>
     <string name="ai_err_address">Questo indirizzo non funziona. Usa https.</string>
     <string name="ai_err_net">Il servizio non ha risposto. Controlla la connessione e riprova.</string>
@@ -45,7 +45,7 @@
     <string name="ai_setup">Aggiungi una chiave</string>
     <string name="ai_wish_label">La tua richiesta</string>
     <string name="ai_wish_example">Un’ora a piedi vicino al mare</string>
-    <string name="ai_wish_sends">Solo questo testo va a %1$s. La tua posizione no.</string>
+    <string name="ai_wish_sends">Il testo e nomi e tipi dei luoghi interessanti intorno alla partenza vanno a %1$s. Nessuna coordinata, ma i nomi fanno capire più o meno dove sei.</string>
     <string name="ai_wish_send">Invia</string>
     <string name="ai_waiting">Aspetto la risposta …</string>
     <string name="ai_wish_understood">Capito così</string>
@@ -64,7 +64,7 @@
     <string name="ai_describe">Descrivi questa via</string>
     <string name="ai_describe_sends">Manda al tuo servizio di IA numeri e nomi lungo la via, niente coordinate.</string>
     <string name="ai_describe_from">Scritto dal tuo servizio di IA. Può sbagliare.</string>
-    <string name="ai_sends">Inviato: la richiesta come l’hai scritta, oppure per una descrizione lunghezza, durata, dislivello, voto di bellezza, cosa c’è lungo la via e i nomi dei posti. Niente coordinate, strade, partenza o destinazione. Cosa ne fa il servizio lo dicono le sue condizioni.</string>
+    <string name="ai_sends">Inviato: per un desiderio, il testo e nomi e tipi dei luoghi interessanti intorno alla partenza; per una descrizione, lunghezza, durata, dislivello, punteggio di bellezza, cosa costeggia il percorso e nomi dei luoghi lungo la via. Niente coordinate né strade. Cosa ne faccia il servizio è scritto nelle sue condizioni.</string>
     <string-array name="ai_openrouter_steps">
         <item>Apri la pagina qui sotto e accedi o crea un account.</item>
         <item>Crea una nuova chiave e dalle un nome.</item>

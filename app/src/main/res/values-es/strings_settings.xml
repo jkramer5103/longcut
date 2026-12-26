@@ -32,7 +32,7 @@
     <string name="settings_regions_none">Aún no hay ninguna descargada</string>
     <string name="settings_language">Idioma de la aplicación</string>
     <string name="settings_privacy">Privacidad</string>
-    <string name="settings_privacy_text">Todo se queda en tu dispositivo. Longcut solo se conecta cuando tú lo pides, por ejemplo para descargar una región.</string>
+    <string name="settings_privacy_text">Mapas, rutas y guiado funcionan en tu teléfono. Longcut se conecta para descargar regiones, para la búsqueda en línea, fotos, opiniones, imágenes de satélite y actualizaciones, y para los servicios que configures con una clave. Todo se puede dejar desactivado.</string>
     <string name="settings_about">Acerca de</string>
     <string name="settings_sources">Fuentes de datos y licencias</string>
     <string name="settings_version">Versión</string>

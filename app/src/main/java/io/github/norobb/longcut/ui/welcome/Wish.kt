@@ -9,15 +9,22 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -28,25 +35,34 @@ import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.SearchReq
 import io.github.norobb.longcut.data.AiError
 import io.github.norobb.longcut.data.AiException
+import io.github.norobb.longcut.data.Nearby
+import io.github.norobb.longcut.data.aiCall
+import io.github.norobb.longcut.data.needsOnline
 import io.github.norobb.longcut.data.Wish
 import io.github.norobb.longcut.data.wish
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
 import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.label
+import io.github.norobb.longcut.ui.place.hit
+import io.github.norobb.longcut.ui.place.offsetAt
+import io.github.norobb.longcut.ui.place.title
+import io.github.norobb.longcut.ui.search.askOnline
+import io.github.norobb.longcut.ui.sign.IconTap
+import io.github.norobb.longcut.ui.sign.Waiting
 import io.github.norobb.longcut.ui.settings.ListPage
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.Plate
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /** Was sich aus einem Wunsch planen lässt. */
 enum class Goal { PLACE, ROUND, NOTHING }
 
 val Wish.goal get() = when {
     destination != null -> Goal.PLACE
-    minutes != null -> Goal.ROUND
+    minutes != null || via.isNotEmpty() -> Goal.ROUND
     else -> Goal.NOTHING
 }
 
@@ -54,8 +70,8 @@ sealed interface WishState {
     data object Idle : WishState
     data object Busy : WishState
     data class Failed(val error: AiError) : WishState
-    /** `place` = Treffer der Offline-Suche zum genannten Ziel, null = nichts gefunden. */
-    data class Ready(val wish: Wish, val place: Hit?) : WishState
+    /** `place` = Treffer zum genannten Ziel, null = nichts gefunden; `stops` = die Orte zu den Nummern in [Wish.via]. */
+    data class Ready(val wish: Wish, val place: Hit?, val stops: Map<Int, Hit> = emptyMap()) : WishState
 }
 
 @Composable
@@ -63,19 +79,30 @@ fun WishPage(m: AppModel) {
     var words by rememberSaveable { mutableStateOf("") }
     var state by remember { mutableStateOf<WishState>(WishState.Idle) }
     val scope = rememberCoroutineScope()
+    var job by remember { mutableStateOf<Job?>(null) }
+    val res = LocalResources.current
+    val lang = LocalConfiguration.current.locales[0].language
+    fun cancel(next: WishState = WishState.Idle) { job?.cancel(); state = next }
     WishContent(
         words, state, service = m.ai?.takeIf { it.model.isNotBlank() }?.let { a -> Service.entries.first { it.holds(a) } },
-        onWords = { words = it; state = WishState.Idle },
+        onWords = { words = it; cancel() },
         onSend = {
             val account = m.ai ?: return@WishContent
-            state = WishState.Busy
-            scope.launch {
+            cancel(WishState.Busy)
+            job = scope.launch {
                 state = try {
-                    val w = withContext(Dispatchers.IO) { wish(account, words) }
-                    val place = w.destination?.let {
-                        try { m.core.search(SearchReq(it, m.here?.at, 1)).firstOrNull() } catch (_: CoreError) { null }
+                    val here = m.here?.at
+                    val near = here?.let {
+                        val now = System.currentTimeMillis() / 1000
+                        around(m.core, it, now, m.zone(it).offsetAt(now))
+                    }.orEmpty()
+                    val w = aiCall { on -> wish(account, words, near.map { Nearby(it.title(res), it.kind) }, on) }
+                    val place = w.destination?.let { d ->
+                        val local = try { m.core.search(SearchReq(d, here, 1)) } catch (_: CoreError) { emptyList() }
+                        val web = if (m.settings.onlineSearch && needsOnline(d, local)) askOnline(d, here, lang, local).hits.firstOrNull()?.hit else null
+                        web ?: local.firstOrNull()
                     }
-                    WishState.Ready(w, place)
+                    WishState.Ready(w, place, w.via.associateWith { near[it - 1].hit(res) })
                 } catch (e: AiException) {
                     WishState.Failed(e.error)
                 }
@@ -84,15 +111,18 @@ fun WishPage(m: AppModel) {
         onConfirm = confirm@{
             val ready = state as? WishState.Ready ?: return@confirm
             val w = ready.wish
+            val via = w.via.mapNotNull { ready.stops[it] }
             w.profile?.let { p -> m.update { it.copy(profile = p) } }
             when {
-                ready.place != null -> m.goTo(ready.place, w.minutes, w.likes)
+                ready.place != null -> m.goTo(ready.place, w.minutes, w.likes, via)
                 w.goal == Goal.ROUND -> {
                     m.pages.retainAll { it == Page.Home }
-                    m.roundTrip(w.minutes!!, w.likes)
+                    if (via.isEmpty()) m.roundTrip(w.minutes!!, w.likes) else m.tour(via, w.minutes, w.likes)
                 }
             }
         },
+        onRemove = { n -> (state as? WishState.Ready)?.let { state = it.copy(wish = it.wish.copy(via = it.wish.via - n)) } },
+        onCancel = { cancel() },
         onSearch = { m.searchText = (state as? WishState.Ready)?.wish?.destination; m.open(Page.Search()) },
         onKeys = { m.open(Page.Keys) },
         onBack = m::back,
@@ -111,6 +141,8 @@ fun WishContent(
     onSearch: () -> Unit = {},
     onKeys: () -> Unit = {},
     onBack: () -> Unit = {},
+    onRemove: (Int) -> Unit = {},
+    onCancel: () -> Unit = {},
 ) {
     ListPage(stringResource(R.string.ai_wish_title), onBack) {
         item {
@@ -131,9 +163,9 @@ fun WishContent(
                 Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     when (state) {
                         WishState.Idle -> Unit
-                        WishState.Busy -> Text(stringResource(R.string.ai_waiting), style = MaterialTheme.typography.titleMedium)
+                        WishState.Busy -> AiWaiting(onCancel)
                         is WishState.Failed -> Text(stringResource(state.error.text), color = Sign.rowan, style = MaterialTheme.typography.titleMedium)
-                        is WishState.Ready -> Preview(state, onConfirm, onSearch)
+                        is WishState.Ready -> Preview(state, onConfirm, onSearch, onRemove)
                     }
                 }
             }
@@ -142,7 +174,7 @@ fun WishContent(
 }
 
 @Composable
-private fun Preview(s: WishState.Ready, onConfirm: () -> Unit, onSearch: () -> Unit) {
+private fun Preview(s: WishState.Ready, onConfirm: () -> Unit, onSearch: () -> Unit, onRemove: (Int) -> Unit) {
     val w = s.wish
     val unsaid = stringResource(R.string.ai_wish_unsaid)
     Text(stringResource(R.string.ai_wish_understood), style = MaterialTheme.typography.titleLarge)
@@ -151,6 +183,17 @@ private fun Preview(s: WishState.Ready, onConfirm: () -> Unit, onSearch: () -> U
     Fact(R.string.ai_wish_to, w.destination ?: unsaid)
     val likes = w.likes.map { stringResource(it.label) }
     Fact(R.string.ai_wish_likes, likes.joinToString("\n").ifEmpty { unsaid })
+    val stops = w.via.filter { it in s.stops }
+    if (stops.isNotEmpty()) Column {
+        Text(stringResource(R.string.ai_wish_stops), style = MaterialTheme.typography.labelMedium, color = Sign.post)
+        stops.forEach { n ->
+            val name = s.stops.getValue(n).name
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                IconTap(R.drawable.ic_close, stringResource(R.string.ai_wish_remove_stop, name), { onRemove(n) })
+            }
+        }
+    }
     when {
         w.goal == Goal.NOTHING -> Text(stringResource(R.string.ai_wish_nothing), style = MaterialTheme.typography.bodyLarge)
         w.goal == Goal.PLACE && s.place == null -> {
@@ -174,26 +217,47 @@ private fun Fact(label: Int, value: String) = Row(Modifier.semantics(mergeDescen
     }
 }
 
+/** Zählt die Sekunden mit und lässt abbrechen. */
+@Composable
+internal fun AiWaiting(cancel: () -> Unit) {
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            seconds++
+        }
+    }
+    val spoken = stringResource(R.string.ai_waiting)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Waiting()
+        // Vorgelesen wird nur, dass gewartet wird, nicht jede Sekunde.
+        Text(stringResource(R.string.ai_waiting_s, seconds), Modifier.weight(1f).clearAndSetSemantics { contentDescription = spoken }, style = MaterialTheme.typography.titleMedium)
+        PlainButton(cancel) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
 /** Beschreibung erst auf Tipp. Die Antwort ist fremder Text und wird nur angezeigt. */
 @Composable
 internal fun DescribeWay(route: Route, describe: suspend (Route) -> String) {
     var text by remember(route) { mutableStateOf<String?>(null) }
     var error by remember(route) { mutableStateOf<AiError?>(null) }
+    var job by remember(route) { mutableStateOf<Job?>(null) }
     var busy by remember(route) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (text == null) {
-            PlainButton(
+            if (busy) AiWaiting { job?.cancel(); busy = false }
+            else PlainButton(
                 {
                     busy = true
                     error = null
-                    scope.launch {
+                    job = scope.launch {
                         try { text = describe(route) } catch (e: AiException) { error = e.error }
                         busy = false
                     }
                 },
-                Modifier.fillMaxWidth(), enabled = !busy,
-            ) { Text(stringResource(if (busy) R.string.ai_waiting else R.string.ai_describe)) }
+                Modifier.fillMaxWidth(),
+            ) { Text(stringResource(R.string.ai_describe)) }
             Text(stringResource(R.string.ai_describe_sends), style = MaterialTheme.typography.bodySmall, color = Sign.post)
         }
         Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {

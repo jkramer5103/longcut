@@ -48,7 +48,7 @@
     <string name="route_back">Terug bij start</string>
     <string name="route_highlights">Hoogtepunten</string>
     <string name="route_after">na %1$s</string>
-    <string name="route_climb">%1$d m omhoog, %2$d m omlaag</string>
+    <string name="route_climb">%1$s omhoog, %2$s omlaag</string>
     <string name="route_warn_danger">Delen lopen langs gevaarlijke wegen.</string>
     <string name="route_warn_dark">Delen zijn onverlicht en het wordt donker.</string>
     <string name="route_warn_stairs">Met trappen.</string>

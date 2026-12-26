@@ -48,7 +48,7 @@
     <string name="route_back">Z powrotem na starcie</string>
     <string name="route_highlights">Atrakcje</string>
     <string name="route_after">po %1$s</string>
-    <string name="route_climb">%1$d m w górę, %2$d m w dół</string>
+    <string name="route_climb">%1$s pod górę, %2$s w dół</string>
     <string name="route_warn_danger">Fragmenty biegną przy niebezpiecznych drogach.</string>
     <string name="route_warn_dark">Fragmenty są nieoświetlone, a będzie ciemno.</string>
     <string name="route_warn_stairs">Są schody.</string>

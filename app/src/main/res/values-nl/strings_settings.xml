@@ -33,7 +33,7 @@
     <string name="settings_regions_none">Nog niets gedownload</string>
     <string name="settings_language">App-taal</string>
     <string name="settings_privacy">Privacy</string>
-    <string name="settings_privacy_text">Alles blijft op je toestel. Longcut gaat alleen online als jij erom vraagt, bijvoorbeeld om een regio te downloaden.</string>
+    <string name="settings_privacy_text">Kaarten, routes en begeleiding draaien op je telefoon. Longcut gaat online om regio\'s te downloaden, voor online zoeken, foto\'s, beoordelingen, satellietbeelden en updates, en voor diensten die je met een sleutel instelt. Alles kan uit blijven.</string>
     <string name="settings_about">Over</string>
     <string name="settings_sources">Bronnen en licenties</string>
     <string name="settings_version">Versie</string>

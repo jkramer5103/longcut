@@ -48,7 +48,7 @@
     <string name="route_back">Yine başlangıçta</string>
     <string name="route_highlights">Öne çıkanlar</string>
     <string name="route_after">%1$s sonra</string>
-    <string name="route_climb">%1$d m çıkış, %2$d m iniş</string>
+    <string name="route_climb">%1$s yokuş yukarı, %2$s yokuş aşağı</string>
     <string name="route_warn_danger">Bazı kısımlar tehlikeli yolların yanından geçiyor.</string>
     <string name="route_warn_dark">Bazı kısımlar aydınlatmasız ve hava kararacak.</string>
     <string name="route_warn_stairs">Merdiven var.</string>

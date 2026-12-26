@@ -1,0 +1,23 @@
+# Alle Tests auf x86-64: die Auto-Tests (Robolectric) laufen auf ARM-Linux nicht.
+name: Tests
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['web/**', '**.md', 'docs/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --release --workspace
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: JAVA_HOME=$JAVA_HOME_21_X64 ./gradlew --console=plain :app:testDebugUnitTest

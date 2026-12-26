@@ -48,7 +48,7 @@
     <string name="route_back">De tornada a l’inici</string>
     <string name="route_highlights">Destacats</string>
     <string name="route_after">al cap de %1$s</string>
-    <string name="route_climb">%1$d m de pujada, %2$d m de baixada</string>
+    <string name="route_climb">%1$s de pujada, %2$s de baixada</string>
     <string name="route_warn_danger">Hi ha trams al costat de carreteres perilloses.</string>
     <string name="route_warn_dark">Hi ha trams sense llum i serà fosc.</string>
     <string name="route_warn_stairs">Té escales.</string>

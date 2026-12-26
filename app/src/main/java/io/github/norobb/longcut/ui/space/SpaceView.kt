@@ -1,0 +1,271 @@
+package io.github.norobb.longcut.ui.space
+
+import android.app.Activity
+import android.icu.text.CompactDecimalFormat
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.ui.sign.MapButton
+import io.github.norobb.longcut.ui.smallImperial
+import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.ln
+import kotlin.math.log10
+import kotlin.math.pow
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.launch
+
+private const val AU = 149.6e6
+private const val EARTH_R = 6371.0
+private const val MOON_D = 384_400.0
+
+/** Zehnerlogarithmus der Bildbreite in Kilometern: Anfang und Ende. */
+private val FROM = log10(30_000.0).toFloat()
+private const val TO = 24.4f
+
+/** Ort im Raum in Kilometern, die Erde im Ursprung, die Sonne eine AE rechts davon. */
+private class Body(val name: Int?, val proper: String, val x: Double, val y: Double, val radius: Double, val color: Color, val dot: Float)
+
+private fun around(name: Int?, proper: String, cx: Double, d: Double, deg: Double, radius: Double, color: Color, dot: Float = 3f) =
+    Body(name, proper, cx + d * cos(deg * PI / 180), -d * sin(deg * PI / 180), radius, color, dot)
+
+private val PLANETS = listOf(
+    Triple(R.string.space_mercury, 0.39 to 2440.0, Color(0xFFB7A894)), Triple(R.string.space_venus, 0.72 to 6052.0, Color(0xFFE6C78A)),
+    Triple(R.string.space_mars, 1.52 to 3390.0, Color(0xFFD9774F)), Triple(R.string.space_jupiter, 5.2 to 69911.0, Color(0xFFD8B48C)),
+    Triple(R.string.space_saturn, 9.54 to 58232.0, Color(0xFFE3CE97)), Triple(R.string.space_uranus, 19.2 to 25362.0, Color(0xFF9AD7D9)),
+    Triple(R.string.space_neptune, 30.07 to 24622.0, Color(0xFF6E8FE0)),
+)
+private val PLANET_ANGLES = listOf(310.0, 100.0, 40.0, 205.0, 330.0, 130.0, 70.0)
+
+private val GALAXY_X = AU + 26_000 * LIGHT_YEAR_KM * cos(0.8)
+private val GALAXY_Y = -26_000 * LIGHT_YEAR_KM * sin(0.8)
+
+private val BODIES: List<Body> = buildList {
+    add(around(R.string.space_moon, "", 0.0, MOON_D, 115.0, 1737.0, Color(0xFFCFCFCF)))
+    add(Body(R.string.space_sun, "", AU, 0.0, 696_000.0, Color(0xFFFFD34D), 6f))
+    PLANETS.forEachIndexed { i, (name, size, color) -> add(around(name, "", AU, size.first * AU, PLANET_ANGLES[i], size.second, color)) }
+    listOf(
+        Triple("Proxima Centauri", 4.24, 200.0), Triple("Sirius", 8.6, 320.0), Triple("Wolf 359", 7.9, 95.0), Triple("Vega", 25.0, 40.0), Triple("Arcturus", 37.0, 150.0),
+    ).forEach { (name, ly, deg) -> add(around(null, name, AU, ly * LIGHT_YEAR_KM, deg, 7e5, Color.White, 2.5f)) }
+    add(Body(R.string.space_milkyway, "", GALAXY_X, GALAXY_Y, 1.0, Color.White, 0f))
+    add(around(R.string.space_lmc, "", AU, 163_000 * LIGHT_YEAR_KM, 250.0, 7_000 * LIGHT_YEAR_KM, Color(0xFFB9C8FF), 3f))
+    add(around(R.string.space_andromeda, "", AU, 2.5e6 * LIGHT_YEAR_KM, 25.0, 110_000 * LIGHT_YEAR_KM, Color(0xFFCBB8FF), 4f))
+    add(around(R.string.space_virgo, "", AU, 54e6 * LIGHT_YEAR_KM, 140.0, 4e6 * LIGHT_YEAR_KM, Color(0xFFFFC8B0), 5f))
+}
+
+/** Grobe Umrisse (Breite, Länge) für die Erdkugel; mehr erkennt man in der Größe nicht. */
+private val LAND = listOf(
+    listOf(35.0, -6.0, 37.0, 10.0, 31.0, 32.0, 12.0, 43.0, 11.0, 51.0, -5.0, 39.0, -34.0, 20.0, -17.0, 12.0, 4.0, 9.0, 5.0, -8.0, 15.0, -17.0, 28.0, -13.0),
+    listOf(36.0, -9.0, 44.0, -9.0, 49.0, -4.0, 54.0, 8.0, 58.0, 6.0, 71.0, 25.0, 68.0, 60.0, 76.0, 105.0, 66.0, 180.0, 52.0, 140.0, 38.0, 122.0, 21.0, 108.0, 8.0, 105.0, 22.0, 90.0, 8.0, 77.0, 25.0, 62.0, 13.0, 45.0, 30.0, 33.0, 37.0, 27.0, 40.0, 0.0),
+    listOf(70.0, -165.0, 72.0, -95.0, 60.0, -65.0, 47.0, -53.0, 30.0, -81.0, 18.0, -88.0, 9.0, -80.0, 16.0, -97.0, 33.0, -118.0, 48.0, -125.0, 60.0, -145.0),
+    listOf(11.0, -72.0, 5.0, -52.0, -8.0, -35.0, -23.0, -42.0, -54.0, -68.0, -18.0, -71.0, -5.0, -81.0, 8.0, -78.0),
+    listOf(-12.0, 131.0, -11.0, 142.0, -28.0, 153.0, -38.0, 146.0, -32.0, 116.0, -20.0, 119.0),
+    listOf(83.0, -35.0, 76.0, -18.0, 60.0, -44.0, 70.0, -52.0, 78.0, -70.0),
+)
+
+private val FIELD = Random(7).let { r -> List(160) { Offset(r.nextFloat(), r.nextFloat()) } }
+
+/** Senkrecht auf den Globus: Punkte auf der Rückseite rücken an den Rand. */
+private fun globe(at: LatLon, lat: Double, lon: Double, c: Offset, r: Float): Offset {
+    val p = lat * PI / 180
+    val l = (lon - at[1]) * PI / 180
+    val p0 = at[0] * PI / 180
+    var x = cos(p) * sin(l)
+    var y = cos(p0) * sin(p) - sin(p0) * cos(p) * cos(l)
+    if (sin(p0) * sin(p) + cos(p0) * cos(p) * cos(l) < 0) hypot(x, y).coerceAtLeast(1e-6).let { x /= it; y /= it }
+    return c + Offset((x * r).toFloat(), (-y * r).toFloat())
+}
+
+/** 0 vor `a`, 1 nach `b`, dazwischen weich. */
+private fun ramp(v: Float, a: Float, b: Float) = ((v - a) / (b - a)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
+
+/**
+ * Hinter der Karte: Erde, Mond, Sonnensystem, Sterne, Milchstraße, Galaxien. Abstände maßstäblich,
+ * die Skala logarithmisch; wer weiter hineinzieht, ist wieder auf der Karte.
+ */
+@Composable
+fun SpacePage(at: LatLon, back: () -> Unit) {
+    val scale = remember { Animatable(FROM) }
+    // Der Weltraum ist immer dunkel, die Statuszeile darüber also hell.
+    val view = LocalView.current
+    DisposableEffect(view) {
+        val bars = (view.context as? Activity)?.let { WindowCompat.getInsetsController(it.window, view) }
+        val was = bars?.isAppearanceLightStatusBars == true
+        bars?.isAppearanceLightStatusBars = false
+        onDispose { bars?.isAppearanceLightStatusBars = was }
+    }
+    val scope = rememberCoroutineScope()
+    val measurer = rememberTextMeasurer()
+    val names = BODIES.map { b -> b.name?.let { stringResource(it) } ?: b.proper }
+    val earth = stringResource(R.string.space_earth)
+    val universe = stringResource(R.string.space_universe)
+    val label = MaterialTheme.typography.labelMedium.copy(color = Color(0xFFE8E6DF))
+    val e = scale.value
+    val span = 10.0.pow(e.toDouble())
+    val locale = LocalConfiguration.current.locales[0]
+    // Zwei Stellen genügen: „480 Tausend km“ statt „475 468 km“.
+    val compact = CompactDecimalFormat.getInstance(locale, CompactDecimalFormat.CompactStyle.LONG).apply { maximumSignificantDigits = 2 }
+    val miles = smallImperial(locale) != null
+    val across = if (span >= 1e11) stringResource(R.string.space_ly, compact.format(span / LIGHT_YEAR_KM))
+    else stringResource(if (miles) R.string.unit_mi else R.string.unit_km, compact.format(if (miles) span / 1.609344 else span))
+    val caption = stringResource(R.string.space_scale, across)
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF0B0E12)).pointerInput(Unit) {
+            detectTransformGestures { _, _, zoom, _ ->
+                // Zwei Finger bewegen logarithmisch, sonst wäre der Weg zur Milchstraße endlos.
+                val next = scale.value - (ln(zoom) * 2.2f)
+                if (next < FROM - 0.25f) back() else scope.launch { scale.snapTo(next.coerceAtMost(TO)) }
+            }
+        },
+    ) {
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = caption }) {
+            space(e, span, at, measurer, label, names, earth, universe)
+        }
+        Column(Modifier.align(Alignment.BottomStart).safeDrawingPadding().padding(16.dp)) {
+            Text(caption, color = Color(0xFFE8E6DF), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.space_note), color = Color(0xFF9A9C9A), style = MaterialTheme.typography.bodySmall)
+        }
+        Column(Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(12.dp)) {
+            MapButton(R.drawable.ic_back, stringResource(R.string.space_close), back)
+        }
+        Row(Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(start = 12.dp, end = 12.dp, bottom = 72.dp), Arrangement.spacedBy(12.dp)) {
+            MapButton(R.drawable.ic_zoom_out, stringResource(R.string.space_out), { scope.launch { scale.animateTo((scale.value + 1.2f).coerceAtMost(TO)) } })
+            MapButton(R.drawable.ic_zoom_in, stringResource(R.string.space_in), {
+                if (scale.value <= FROM + 0.05f) back() else scope.launch { scale.animateTo((scale.value - 1.2f).coerceAtLeast(FROM)) }
+            })
+        }
+    }
+}
+
+private fun DrawScope.space(e: Float, span: Double, at: LatLon, measurer: TextMeasurer, style: TextStyle, names: List<String>, earth: String, universe: String) {
+    val px = size.width / span
+    // Die Mitte wandert mit dem Maßstab: Erde, dann Sonne, dann Milchstraße, dann wieder wir.
+    val sun = ramp(e, 7f, 8.8f)
+    val galaxy = ramp(e, 16.4f, 17.6f) * (1 - ramp(e, 19.4f, 20.6f))
+    val cx = AU * sun + (GALAXY_X - AU) * galaxy
+    val cy = GALAXY_Y * galaxy
+    fun screen(x: Double, y: Double) = Offset((size.width / 2 + (x - cx) * px).toFloat(), (size.height / 2 + (y - cy) * px).toFloat())
+    val unit = density
+    for ((i, s) in FIELD.withIndex()) drawCircle(Color.White.copy(alpha = 0.12f + i % 5 * 0.06f), unit * (0.5f + i % 3 * 0.3f), Offset(s.x * size.width, s.y * size.height))
+
+    val far = size.width * 4
+    fun ring(x: Double, y: Double, r: Double, color: Color) {
+        val pr = (r * px).toFloat()
+        if (pr in 6f..far) drawCircle(color, pr, screen(x, y), style = Stroke(unit))
+    }
+    val orbit = Color(0x33FFFFFF)
+    ring(0.0, 0.0, MOON_D, orbit)
+    ring(AU, 0.0, AU, orbit)
+    PLANETS.forEach { ring(AU, 0.0, it.second.first * AU, orbit) }
+    ring(AU, 0.0, 46.5e9 * LIGHT_YEAR_KM, Color(0x88B9C8FF))
+
+    // Milchstraße: vier Spiralarme um ihr Zentrum, 50 000 Lichtjahre weit.
+    val disc = (50_000 * LIGHT_YEAR_KM * px).toFloat()
+    if (disc > 3f && disc < far) {
+        val mid = screen(GALAXY_X, GALAXY_Y)
+        drawCircle(Color(0x22E8D9B0), disc * 0.35f, mid)
+        for (arm in 0..3) for (k in 0..90) {
+            val t = k / 90f
+            val a = arm * PI / 2 + t * 4.2
+            val wobble = FIELD[(arm * 37 + k) % FIELD.size]
+            val r = disc * (0.12f + 0.88f * t)
+            val p = mid + Offset((r * cos(a)).toFloat(), (r * sin(a)).toFloat()) + Offset(wobble.x - 0.5f, wobble.y - 0.5f) * (disc * 0.09f)
+            drawCircle(Color(0xFFD9D4FF).copy(alpha = 0.75f - 0.5f * t), unit * 1.2f, p)
+        }
+    }
+
+    val taken = mutableListOf<Rect>()
+    fun name(text: String, p: Offset, gap: Float) {
+        val laid = measurer.measure(text, style)
+        val w = laid.size.width.toFloat()
+        val h = laid.size.height.toFloat()
+        // Rechts vom Punkt, sonst links davon.
+        val box = listOf(gap + 4 * unit, -gap - 4 * unit - w).map { Rect(p + Offset(it, -h / 2), androidx.compose.ui.geometry.Size(w, h)) }
+            .firstOrNull { b -> b.left >= 0 && b.right <= size.width && b.top >= 0 && b.bottom <= size.height && taken.none { it.overlaps(b) } } ?: return
+        taken += box
+        drawText(laid, topLeft = box.topLeft)
+    }
+
+    // Die Sonne bleibt markiert, bis die Milchstraße wieder schrumpft: „du bist hier“.
+    val sunShown = e in 6f..19.6f
+    // Ihr Punkt wird nicht überschrieben (Name der Erde weicht aus).
+    if (sunShown) taken += Rect(screen(AU, 0.0), 6 * unit)
+
+    // Die Erde, solange sie noch als Kugel zu sehen ist.
+    val here = screen(0.0, 0.0)
+    val er = (EARTH_R * px).toFloat()
+    if (er > 4 * unit) {
+        drawCircle(Color(0xFF2E6C8E), er, here)
+        val clip = Path().apply { addOval(Rect(here, er)) }
+        clipPath(clip) {
+            LAND.forEach { land ->
+                val path = Path()
+                // Lange Kanten in Stücken, damit sie der Wölbung folgen.
+                for (i in land.indices step 2) for (k in 0..4) {
+                    val j = (i + 2) % land.size
+                    var dl = land[j + 1] - land[i + 1]
+                    if (dl > 180) dl -= 360 else if (dl < -180) dl += 360
+                    val p = globe(at, land[i] + (land[j] - land[i]) * k / 5, land[i + 1] + dl * k / 5, here, er)
+                    if (i == 0 && k == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
+                }
+                drawPath(path, Color(0xFF5E8C4E))
+            }
+        }
+        // Wo die Karte war.
+        drawCircle(Color(0xFFF2C230), 4 * unit, here)
+    } else if (e < 10f) drawCircle(Color(0xFF5DA9E9), 3 * unit, here)
+    // Jenseits der Sterne heißt der Punkt in der Mitte wieder „Erde“: von hier ist alles gesehen.
+    if (e < 10f) name(earth, here, maxOf(er, 3 * unit).coerceAtMost(size.width / 3))
+
+    BODIES.forEachIndexed { i, b ->
+        val p = screen(b.x, b.y)
+        // Was noch am Elternkörper klebt, bekommt keinen eigenen Punkt.
+        val away = hypot(b.x - if (i == 0) 0.0 else AU, b.y) * px
+        val visible = if (b.name == R.string.space_milkyway) e in 17.2f..19.6f else away > 14 * unit && away < far
+        if (!visible && !(b.name == R.string.space_sun && sunShown)) return@forEachIndexed
+        val r = maxOf((b.radius * px).toFloat().coerceAtMost(size.width), b.dot * unit)
+        if (b.dot > 0) drawCircle(b.color, r, p)
+        name(names[i], p, r)
+    }
+    if (e > 22.5f) name(universe, screen(AU, -46.5e9 * LIGHT_YEAR_KM) + Offset(-60 * unit, 16 * unit), 0f)
+}

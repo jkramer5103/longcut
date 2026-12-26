@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nur für Englisch in den USA und Großbritannien, siehe smallImperial in Format.kt. -->
+<!-- Maßzeichen für Meilenmaße, siehe smallImperial in Format.kt. -->
 <resources>
     <string name="unit_ft" translatable="false">%1$s\u00A0ft</string>
     <string name="unit_yd" translatable="false">%1$s\u00A0yd</string>
     <string name="unit_mi" translatable="false">%1$s\u00A0mi</string>
     <string name="drive_speed_mph" translatable="false">mph</string>
-    <string name="guide_say_in_ft" translatable="false">In %1$d feet: %2$s</string>
-    <string name="guide_say_in_yd" translatable="false">In %1$d yards: %2$s</string>
-    <string name="guide_say_in_mi" translatable="false">In %1$s: %2$s</string>
 </resources>

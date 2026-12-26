@@ -3,6 +3,7 @@ package io.github.norobb.longcut.map
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -61,26 +62,31 @@ private fun rememberConnected(): Boolean {
 
 /** Über der Karte: wem die Kacheln gehören, und warum außerhalb der Regionen nichts kommt. */
 @Composable
-internal fun BoxScope.MapNotes(inset: IntArray, regions: Boolean, online: Boolean) {
+internal fun BoxScope.MapNotes(inset: IntArray, regions: Boolean, online: Boolean, imagery: List<String> = emptyList()) {
     val d = LocalDensity.current
     val bottom = with(d) { maxOf(inset[3], WindowInsets.navigationBars.getBottom(this)).toDp() }
     val credit = listOfNotNull(
         "© OpenStreetMap, Protomaps".takeIf { regions },
         "OpenFreeMap © OpenMapTiles Data from OpenStreetMap".takeIf { online },
-    )
+    ) + imagery
     if (credit.isNotEmpty()) Surface(
         Modifier.align(Alignment.BottomStart).padding(start = with(d) { inset[0].toDp() } + 8.dp, bottom = bottom + 4.dp, end = 8.dp),
         shape = RoundedCornerShape(6.dp),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
+        // Zur halb durchsichtigen Fläche kennt das Thema keine Schriftfarbe, im Dunkeln wäre sie schwarz.
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Text(credit.joinToString("\n"), Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
     }
-    if (online && !rememberConnected()) OfflineNote(Modifier.align(Alignment.Center).padding(start = with(d) { inset[0].toDp() }))
+    if ((online || imagery.isNotEmpty()) && !rememberConnected()) OfflineNote(
+        Modifier.align(Alignment.Center).padding(start = with(d) { inset[0].toDp() }),
+        if (imagery.isEmpty()) R.string.map_offline else R.string.map_satellite_offline,
+    )
 }
 
 @Composable
-fun OfflineNote(modifier: Modifier = Modifier) {
+fun OfflineNote(modifier: Modifier = Modifier, @StringRes text: Int = R.string.map_offline) {
     Surface(modifier.padding(20.dp).widthIn(max = 400.dp), shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Text(stringResource(R.string.map_offline), Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(text), Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodyLarge)
     }
 }

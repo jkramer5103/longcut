@@ -59,6 +59,8 @@ import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Err
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.Place
+import io.github.norobb.longcut.data.OnlineHit
+import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.ui.place.Categories
 import io.github.norobb.longcut.ui.place.Category
 import io.github.norobb.longcut.ui.place.Nearby
@@ -74,6 +76,9 @@ import io.github.norobb.longcut.ui.sign.Waiting
 /** Das Ergebnis zur Anfrage [q]; bei einem Fehler sind die Treffer leer. */
 data class Found(val q: String, val hits: List<Hit> = emptyList(), val err: Err? = null)
 
+/** Was die Onlinesuche zur Anfrage [q] sagt. */
+data class Web(val q: String, val hits: List<OnlineHit> = emptyList(), val busy: Boolean = false, val failed: Boolean = false)
+
 class SearchActions(
     val back: () -> Unit = {},
     /** Null = „Mein Standort“, nur beim Startpunkt. */
@@ -86,6 +91,9 @@ class SearchActions(
     val openNow: (Boolean) -> Unit = {},
     val place: (Place) -> Unit = {},
     val onMap: (List<Place>) -> Unit = {},
+    /** Gemerkten Ort antippen: hinfahren, oder festlegen, solange er leer ist. */
+    val spot: (Spot) -> Unit = {},
+    val editSpot: (Spot) -> Unit = {},
 )
 
 /** Ziele in der Landschaft: Sie haben keine Einzelheiten und laufen über die Textsuche. */
@@ -105,6 +113,13 @@ fun SearchContent(
     noRegion: Boolean,
     on: SearchActions,
     nearby: Nearby? = null,
+    spots: Map<Spot, Hit> = emptyMap(),
+    /** Gemerkte Orte, die zur Eingabe passen. */
+    matched: List<Spot> = emptyList(),
+    web: Web? = null,
+    /** Wird gerade dieser Ort festgelegt, gibt es weder die gemerkten noch die Arten. */
+    setting: Spot? = null,
+    online: Boolean = true,
 ) {
     val q = field.text.toString()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -112,7 +127,7 @@ fun SearchContent(
             Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)).imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Field(field, start, on)
+            Field(field, if (setting != null) R.string.search_hint_spot else if (start) R.string.search_hint_start else R.string.search_hint, on)
             Box(Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(min = 12.dp).padding(horizontal = 24.dp), Alignment.Center) {
                 // Alte Treffer bleiben stehen, während die neue Anfrage läuft.
                 if (q.isNotBlank() && found != null && found.q != q) Bar()
@@ -123,28 +138,87 @@ fun SearchContent(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 when {
-                    noRegion -> message(R.string.search_no_region, R.string.search_load_region, on.regions)
                     q.isBlank() && nearby != null -> nearbyList(nearby, on.openNow, on.place, on.onMap, on.retry)
-                    q.isBlank() -> idle(field, recents, start, on)
-                    found == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() } }
-                    found.err != null -> message(found.err.text, R.string.retry, on.retry)
-                    found.hits.isEmpty() -> if (found.q == q) message(R.string.search_none)
-                    else -> hits(found.hits, on.pick)
+                    q.isBlank() -> {
+                        idle(field, recents, start, setting, spots, on)
+                        // Ohne Region und ohne Onlinesuche findet die Seite nichts.
+                        if (noRegion) message(if (online) null else R.string.search_no_region, R.string.search_load_region, on.regions)
+                    }
+                    else -> {
+                        if (setting == null) spotRows(matched, spots, on)
+                        results(q, found, web, noRegion, online, on)
+                    }
                 }
             }
         }
     }
 }
 
+private fun LazyListScope.results(q: String, found: Found?, web: Web?, noRegion: Boolean, online: Boolean, on: SearchActions) {
+    if (found == null) {
+        item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() } }
+        return
+    }
+    if (found.err != null && !noRegion) return message(found.err.text, R.string.retry, on.retry)
+    found.hits.firstOrNull()?.missing?.let { note { stringResource(R.string.search_missing, it.uppercase()) } }
+    val w = web?.takeIf { it.q == q }
+    // Mit Treffern aus dem Netz passt das Eigene schlecht: nur die ersten, sonst läge das Netz weit unten.
+    hits(if (w?.hits.isNullOrEmpty()) found.hits else found.hits.take(3), on.pick)
+    when {
+        w == null -> {}
+        w.busy -> item {
+            Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Waiting()
+                Text(stringResource(R.string.search_online_asking), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        w.failed -> note { stringResource(R.string.search_online_failed) }
+        w.hits.isNotEmpty() -> {
+            note { stringResource(R.string.search_online) }
+            hits(w.hits.map { it.hit }, on.pick) { w.hits[it].source.title }
+        }
+    }
+    if (found.hits.isEmpty() && found.q == q && (w == null || !w.busy && w.hits.isEmpty())) {
+        if (noRegion) message(if (online) R.string.search_none else R.string.search_no_region, R.string.search_load_region, on.regions)
+        else message(R.string.search_none)
+    }
+}
+
+private fun LazyListScope.note(text: @Composable () -> String) = item {
+    Text(
+        text(),
+        Modifier.fillMaxWidth().padding(start = 4.dp, top = 12.dp, bottom = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+        style = MaterialTheme.typography.titleMediumEmphasized,
+    )
+}
+
+private fun LazyListScope.spotRows(list: List<Spot>, spots: Map<Spot, Hit>, on: SearchActions) {
+    itemsIndexed(list) { i, s ->
+        val set = spots[s]
+        val name = stringResource(s.label)
+        SegmentedListItem(
+            onClick = { on.spot(s) },
+            shapes = ListItemDefaults.segmentedShapes(i, list.size),
+            leadingContent = { Icon(painterResource(s.icon), null, tint = MaterialTheme.colorScheme.primary) },
+            supportingContent = { Text(set?.name ?: stringResource(R.string.spot_unset)) },
+            trailingContent = if (set == null) null else {
+                { IconButton({ on.editSpot(s) }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.spot_edit, name)) } }
+            },
+            verticalAlignment = Alignment.CenterVertically,
+            colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        ) { Text(name, style = MaterialTheme.typography.titleMedium) }
+    }
+}
+
 @Composable
-private fun Field(field: TextFieldState, start: Boolean, on: SearchActions) {
+private fun Field(field: TextFieldState, hint: Int, on: SearchActions) {
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     TextField(
         state = field,
         modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp).widthIn(max = 600.dp).fillMaxWidth().heightIn(min = 64.dp).focusRequester(focus),
         textStyle = MaterialTheme.typography.titleLarge,
-        placeholder = { Text(stringResource(if (start) R.string.search_hint_start else R.string.search_hint), style = MaterialTheme.typography.titleLarge) },
+        placeholder = { Text(stringResource(hint), style = MaterialTheme.typography.titleLarge) },
         leadingIcon = { IconButton(on.back) { Icon(painterResource(R.drawable.ic_back), stringResource(R.string.back)) } },
         trailingIcon = if (field.text.isEmpty()) null else {
             { IconButton({ field.clearText() }) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.search_clear)) } }
@@ -162,14 +236,17 @@ private fun Field(field: TextFieldState, start: Boolean, on: SearchActions) {
     )
 }
 
-private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start: Boolean, on: SearchActions) {
+private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start: Boolean, setting: Spot?, spots: Map<Spot, Hit>, on: SearchActions) {
     if (start) item {
         Plate(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { on.pick(null) }) {
             Icon(painterResource(R.drawable.ic_locate), null)
             Text(stringResource(R.string.search_my_location), Modifier.weight(1f))
         }
     }
-    item { Categories(on.category, SIGHTS.map { (label, _) -> stringResource(label) }) { field.setTextAndPlaceCursorAtEnd(it) } }
+    if (setting == null) {
+        spotRows(Spot.entries, spots, on)
+        item { Categories(on.category, SIGHTS.map { (label, _) -> stringResource(label) }) { field.setTextAndPlaceCursorAtEnd(it) } }
+    }
     if (recents.isEmpty()) return
     item {
         Row(Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -184,12 +261,12 @@ private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start:
     hits(recents, on.pick)
 }
 
-private fun LazyListScope.hits(hits: List<Hit>, pick: (Hit) -> Unit) {
+private fun LazyListScope.hits(hits: List<Hit>, pick: (Hit) -> Unit, source: (Int) -> String? = { null }) {
     itemsIndexed(hits) { i, h ->
         val distance = h.distM?.let { LocalResources.current.distance(it) }
         // Bei großer Schrift nähme die Entfernung rechts dem Namen den Platz.
         val below = LocalDensity.current.fontScale > 1.3f
-        val sub = listOfNotNull(h.area.ifEmpty { null }, distance.takeIf { below }).joinToString("\n")
+        val sub = listOfNotNull(h.area.ifEmpty { null }, source(i), distance.takeIf { below }).joinToString("\n")
         SegmentedListItem(
             onClick = { pick(h) },
             shapes = ListItemDefaults.segmentedShapes(i, hits.size),
@@ -202,14 +279,14 @@ private fun LazyListScope.hits(hits: List<Hit>, pick: (Hit) -> Unit) {
     }
 }
 
-private fun LazyListScope.message(text: Int, action: Int? = null, onAction: () -> Unit = {}) {
+private fun LazyListScope.message(text: Int?, action: Int? = null, onAction: () -> Unit = {}) {
     item {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 32.dp).semantics { liveRegion = LiveRegionMode.Polite },
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(stringResource(text), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            text?.let { Text(stringResource(it), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center) }
             action?.let { PlainButton(onAction, filled = true) { Text(stringResource(it)) } }
         }
     }

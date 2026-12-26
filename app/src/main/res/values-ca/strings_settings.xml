@@ -33,7 +33,7 @@
     <string name="settings_regions_none">Encara cap</string>
     <string name="settings_language">Idioma de l’app</string>
     <string name="settings_privacy">Privadesa</string>
-    <string name="settings_privacy_text">Tot es queda al teu aparell. Longcut només es connecta quan li ho demanes, per exemple per baixar una regió.</string>
+    <string name="settings_privacy_text">Mapes, rutes i guiatge funcionen al teu telèfon. Longcut es connecta per baixar regions, per a la cerca en línia, fotos, opinions, imatges de satèl·lit i actualitzacions, i per als serveis que configuris amb una clau. Tot es pot deixar desactivat.</string>
     <string name="settings_about">Quant a</string>
     <string name="settings_sources">Fonts i llicències</string>
     <string name="settings_version">Versió</string>

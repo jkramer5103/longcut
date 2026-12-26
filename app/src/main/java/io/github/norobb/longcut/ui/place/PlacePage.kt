@@ -1,6 +1,7 @@
 package io.github.norobb.longcut.ui.place
 
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,7 +31,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.norobb.longcut.App
+import io.github.norobb.longcut.MainActivity
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.data.commonsUrl
+import io.github.norobb.longcut.data.get
+import io.github.norobb.longcut.data.mangroveUrl
+import io.github.norobb.longcut.data.parseCommons
+import io.github.norobb.longcut.data.parseReviews
+import io.github.norobb.longcut.ui.Page
+import io.github.norobb.longcut.ui.home.contains
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Open
 import io.github.norobb.longcut.core.Place
@@ -47,17 +59,21 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import java.io.IOException
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 
 /** Alles zu einem Ort; `place` null = lädt noch oder gibt es nicht mehr. */
 data class PlaceUi(val loading: Boolean = true, val place: Place? = null, val week: List<Day> = emptyList(), val now: LocalDateTime = LocalDateTime.now())
 
+/** Mit Einzelheiten aus der Region (`id`) oder nur aus einem Treffer (`hit`), etwa aus dem Netz. */
 @Composable
-fun PlacePage(m: AppModel, id: String) {
-    var ui by remember { mutableStateOf(PlaceUi()) }
+fun PlacePage(m: AppModel, id: String, hit: Hit? = null) {
+    var ui by remember { mutableStateOf(if (id.isEmpty() && hit != null) PlaceUi(false, hit.asPlace()) else PlaceUi()) }
     val res = LocalResources.current
     val ctx = LocalContext.current
-    LaunchedEffect(id) {
+    if (id.isNotEmpty()) LaunchedEffect(id) {
         ui = try {
             val bare = m.core.place(PlaceReq(id))
             if (bare == null) PlaceUi(false) else {
@@ -73,13 +89,49 @@ fun PlacePage(m: AppModel, id: String) {
             PlaceUi(false)
         }
     }
+    val p = ui.place
+    val away = p != null && m.regions?.none { it.contains(p.at) } == true
+    val loader = (ctx.applicationContext as App).regionLoader
+    var media by remember { mutableStateOf<Media?>(null) }
+    val wanted = m.settings.onlinePlaces
+    LaunchedEffect(p?.at, wanted) {
+        if (p == null || !wanted) return@LaunchedEffect
+        val name = p.title(res)
+        media = Media()
+        fun <T> ask(url: String, read: (ByteArray) -> List<T>): List<T>? =
+            try { get(url, 2 * 1024 * 1024)?.let(read).orEmpty() } catch (_: IOException) { null }
+        val photos = async(Dispatchers.IO) { ask(commonsUrl(p.at), ::parseCommons) }
+        val reviews = async(Dispatchers.IO) { ask(mangroveUrl(p.at)) { parseReviews(it, name) } }
+        photos.await().let { media = media?.copy(photos = it, failed = it == null) }
+        reviews.await().let { media = media?.copy(reviews = it, failed = media?.failed == true || it == null) }
+    }
+
     PlaceContent(
         ui, back = m::back,
         go = { ui.place?.let { m.goTo(it.hit(res)) } },
         call = { open(ctx, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) },
         web = { open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
+        outside = if (away) Outside(loader.catalog, loader.offers.firstOrNull { !it.tooNew && it.covers(p!!.at) }) else null,
+        media = media,
+        extra = ExtraActions(
+            look = loader::refresh,
+            download = { loader.onChange = { m.reloadRegions() }; loader.start(it); m.open(Page.Regions) },
+            otherApp = {
+                val at = "${p!!.at[0]},${p.at[1]}"
+                val view = Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(p.title(res))})"))
+                // Nicht wieder bei sich selbst landen.
+                open(ctx, Intent.createChooser(view, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName(ctx, MainActivity::class.java))))
+            },
+            google = {
+                val q = if (p!!.name.isEmpty()) "${p.at[0]},${p.at[1]}" else listOf(p.title(res), p.addr, p.area).filter { it.isNotEmpty() }.joinToString(", ")
+                open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/maps/search/?api=1&query=" + Uri.encode(q))))
+            },
+            web = { open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
+        ),
     )
 }
+
+private fun Hit.asPlace() = Place(id = "", name = name, kind = kind, area = area, at = at, distM = distM)
 
 private fun meters(a: List<Double>, b: List<Double>) = FloatArray(1).also { android.location.Location.distanceBetween(a[0], a[1], b[0], b[1], it) }[0].toDouble()
 
@@ -127,7 +179,10 @@ fun closedText(next: String): String {
 private val WHEELCHAIR = mapOf("yes" to R.string.places_wheelchair_yes, "limited" to R.string.places_wheelchair_limited, "no" to R.string.places_wheelchair_no)
 
 @Composable
-fun PlaceContent(ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: (String) -> Unit = {}, web: (String) -> Unit = {}) {
+fun PlaceContent(
+    ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: (String) -> Unit = {}, web: (String) -> Unit = {},
+    outside: Outside? = null, media: Media? = null, extra: ExtraActions = ExtraActions(),
+) {
     val res = LocalResources.current
     val p = ui.place
     ListPage(p?.title(res).orEmpty(), back) {
@@ -153,7 +208,8 @@ fun PlaceContent(ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: 
                 }
             }
         }
-        item {
+        // Ohne Region gibt es keinen Weg dorthin.
+        if (outside != null) outside(outside, extra) else item {
             Plate(Modifier.fillMaxWidth().padding(vertical = 12.dp), onClick = go) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(R.string.places_route))
@@ -170,16 +226,21 @@ fun PlaceContent(ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: 
             PlainButton({ web(site) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.places_website, Uri.parse(site).host.orEmpty())) }
         }
         WHEELCHAIR[p.wheelchair]?.let { item { Text(stringResource(it), Modifier.padding(horizontal = 4.dp, vertical = 12.dp), style = MaterialTheme.typography.bodyLarge) } }
-        if (p.openingHours.isEmpty()) return@ListPage
-        header { stringResource(R.string.places_hours) }
-        val read = ui.week.any { it.spans != null }
-        if (read) ui.week.forEach { day -> item { DayRow(day, ui.now.toLocalDate()) } }
-        // Was der Kern nicht sicher liest, steht so da, wie es eingetragen ist.
-        if (!read || ui.week.any { it.spans == null } || p.open == Open.UNKNOWN) item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.places_hours_raw), style = MaterialTheme.typography.bodyMedium, color = Sign.post)
-                Text(p.openingHours, style = MaterialTheme.typography.bodyLarge)
-            }
+        if (p.openingHours.isNotEmpty()) hours(ui, p)
+        media?.let { photos(it, extra) }
+        reviews(media, extra)
+    }
+}
+
+private fun LazyListScope.hours(ui: PlaceUi, p: Place) {
+    header { stringResource(R.string.places_hours) }
+    val read = ui.week.any { it.spans != null }
+    if (read) ui.week.forEach { day -> item { DayRow(day, ui.now.toLocalDate()) } }
+    // Was der Kern nicht sicher liest, steht so da, wie es eingetragen ist.
+    if (!read || ui.week.any { it.spans == null } || p.open == Open.UNKNOWN) item {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+            Text(stringResource(R.string.places_hours_raw), style = MaterialTheme.typography.bodyMedium, color = Sign.post)
+            Text(p.openingHours, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

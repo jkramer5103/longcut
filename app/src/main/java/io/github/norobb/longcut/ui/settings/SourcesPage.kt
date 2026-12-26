@@ -28,6 +28,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.map.IMAGERY
 import io.github.norobb.longcut.ui.welcome.photoPairs
 import io.github.norobb.longcut.ui.AppModel
 import java.time.LocalDate
@@ -51,6 +52,9 @@ enum class License(val title: String, val asset: String) {
 
 /** Namen und vorgeschriebene Quellenvermerke bleiben im Original, nur die Erklärung wird übersetzt. */
 private class Source(val name: String, @StringRes val what: Int, val credit: String = "", val url: String = "", val license: License? = null)
+
+/** Der Vermerk steht bei den Bildern selbst, damit Karte und Quellenseite nie auseinanderlaufen. */
+private fun imagery(id: String, name: String, url: String) = Source(name, R.string.sources_aerial, IMAGERY.first { it.id == id }.credit, url)
 
 private val groups: List<Pair<Int, List<Source>>> = listOf(
     R.string.sources_map to listOf(
@@ -97,6 +101,22 @@ private val groups: List<Pair<Int, List<Source>>> = listOf(
             "MDT02 / MDT05, Instituto Geográfico Nacional", R.string.sources_dem_es, "CC-BY 4.0 scne.es",
             "https://centrodedescargas.cnig.es", License.CC_BY,
         ),
+    ),
+    R.string.sources_imagery to listOf(
+        imagery("s2", "Sentinel-2 cloudless", "https://s2maps.eu"),
+        imagery("es", "PNOA", "https://pnoa.ign.es"),
+        imagery("fr", "BD ORTHO", "https://geoservices.ign.fr/bdortho"),
+        imagery("nl", "PDOK Luchtfoto", "https://www.pdok.nl"),
+        imagery("us", "USGS Imagery", "https://basemap.nationalmap.gov"),
+        imagery("pl", "Geoportal Ortofotomapa", "https://www.geoportal.gov.pl"),
+        imagery("cz", "ČÚZK Ortofoto", "https://geoportal.cuzk.gov.cz"),
+        imagery("hh", "DOP Hamburg", "https://metaver.de"),
+    ),
+    R.string.sources_online_search to listOf(
+        Source("Photon", R.string.sources_online_search, "komoot. © OpenStreetMap contributors, ODbL 1.0", "https://photon.komoot.io", License.ODBL),
+        Source("CartoCiudad", R.string.sources_online_search, "CartoCiudad, CC BY 4.0 scne.es", "https://www.cartociudad.es", License.CC_BY),
+        Source("Wikimedia Commons", R.string.sources_commons, "Wikimedia Commons", "https://commons.wikimedia.org"),
+        Source("Mangrove", R.string.sources_mangrove, "Mangrove Reviews, CC BY 4.0", "https://mangrove.reviews", License.CC_BY),
     ),
     R.string.sources_software to listOf(
         Source("National Park", R.string.sources_font_ui, "Copyright 2025 The National Park Project Authors", "https://github.com/benhoepner/National-Park", License.OFL_PARK),
