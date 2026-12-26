@@ -28,7 +28,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - README images: `docs/readme/make.py` (header, signs, GeoJSON and STL block), `tools/readme-shots.sh` (screenshots; look at each before checking in for whether an address is on it).
 
 ## Open
-- Next release: raise `versionCode` and `versionName` in `app/build.gradle.kts`, then `git tag vX.Y.Z && git push origin vX.Y.Z`. CI signs and publishes; the key is in the repository secrets since 2026-12-26 (`tools/ci-secrets.sh`).
+- Next release: raise `versionCode` and `versionName` in `app/build.gradle.kts`, then `git tag -a vX.Y.Z` with the release notes as message (the updater shows them) and `git push origin vX.Y.Z`. CI signs and publishes; the key is in the repository secrets since 2026-12-26 (`tools/ci-secrets.sh`).
 - App Links: `.well-known/assetlinks.json` lives in the repo norobb.github.io. For a Play release, Google's signing certificate has to be added there.
 
 ## Unverified

@@ -134,7 +134,9 @@ jobs:
           done
           "$tools/apksigner" verify --print-certs "$name.apk"
           if [[ $GITHUB_REF == refs/tags/v* ]]; then
-            gh release create "$GITHUB_REF_NAME" "$name.apk" "$name-debug.apk" --verify-tag --generate-notes
+            # The updater shows these notes: they are the message of the annotated tag.
+            notes=$(gh api "repos/$GH_REPO/git/ref/tags/$GITHUB_REF_NAME" -q .object.url | xargs gh api -q .message)
+            gh release create "$GITHUB_REF_NAME" "$name.apk" "$name-debug.apk" --verify-tag --title "Longcut ${GITHUB_REF_NAME#v}" --notes "$notes"
             exit
           fi
           notes="Newest build of \`main\`, straight from CI and not tested by hand: ${GITHUB_SHA::7}, run $GITHUB_RUN_NUMBER."
