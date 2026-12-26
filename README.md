@@ -944,7 +944,7 @@ Each of the features that is on can be switched off in the settings. The voice o
 > Longcut reads a map, not the road. A way it suggests may be closed, locked or unpleasant today. Look up.
 
 - The app is Android only. Elsewhere there is the browser navigator, and browsers pause GPS as soon as the screen locks or the tab is hidden. It has been tested in Chromium with simulated GPS, not on an iPhone.
-- Trip links open the browser, not the app, until the signing certificate is published for the domain. The page has a button that opens the app.
+- Trip links open the app directly only in the APKs published here. In a build of your own they open the browser, and the page has a button that opens the app.
 - Not tried: Android Auto in a real car, battery drain over long distances, TalkBack.
 - Android Auto shows navigation apps that did not come from Google Play only in its test tool, the Desktop Head Unit, not in a real car. That is [Google's rule](https://developer.android.com/training/cars/testing).
 - AI and TomTom have not been run with real keys.

@@ -23,13 +23,13 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - After leaving the route, “Most scenic” may take at most 1.3 · remaining time + 3 min, otherwise “Balanced” is used.
 
 ## Publishing
-- Signing: `~/.config/longcut/signing.properties`; without the file an unsigned APK is produced. The key is only on the laptop.
+- Signing: `~/.config/longcut/signing.properties`; without the file an unsigned APK is produced. The key is on the laptop and, encrypted, in the repository secrets.
 - Regions: `CATALOG.md`. Website: `web/`, its data is built by `tools/site-data.sh`; `graph.bin`, `search.bin`, `map.pmtiles` and `web/wasm/` are checked in because the Action only uploads `web/`.
 - README images: `docs/readme/make.py` (header, signs, GeoJSON and STL block), `tools/readme-shots.sh` (screenshots; look at each before checking in for whether an address is on it).
 
 ## Open
-- Signing key: run `tools/ci-secrets.sh` once on the laptop. Until then CI builds the APKs but publishes nothing. Then `git tag v1.1.0 && git push origin v1.1.0` makes the first release.
-- App Links: `https://norobb.github.io/.well-known/assetlinks.json` (repo norobb.github.io) with the certificate's SHA-256, for Play also Google's signing certificate. Until then `https` trip links open the browser.
+- First release: `git tag v1.1.0 && git push origin v1.1.0`. CI signs and publishes it; the key is in the repository secrets since 2026-12-26 (`tools/ci-secrets.sh`).
+- App Links: `.well-known/assetlinks.json` lives in the repo norobb.github.io. For a Play release, Google's signing certificate has to be added there.
 
 ## Unverified
 - Android Auto on the Desktop Head Unit or in a car, battery on long distances, TalkBack. Android Auto shows apps from outside Google Play only in the Desktop Head Unit; a real car needs a Play install (internal testing is enough).
