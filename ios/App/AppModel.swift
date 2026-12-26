@@ -58,13 +58,19 @@ final class AppModel {
     private(set) var pushShown: Route?
     private var planning: Task<Void, Never>?
     var locationAsk = LocationAsk.none
+    /// A received trip that waits for the answer whether it may replace the running guidance.
+    var incoming: SharedTrip?
+    var linkBroken = false
+    /// A search text from a link; the search page takes it.
+    var searchText: String?
+    @ObservationIgnored private var resuming: Task<Void, Never>?
 
     private(set) var camera: CameraRequest?
     private var moves = 0
     @ObservationIgnored private(set) var guide: Guide!
     @ObservationIgnored private let activity = GuideActivity()
-    /// Traffic and closures along the way; stage 7.
-    @ObservationIgnored let live: (any LiveFeed)? = nil
+    /// Traffic and closures along the way; asked only while the user wants live traffic.
+    @ObservationIgnored let live = LiveRepository.standard(apiKey: { KeyVault.tomtom.loadText() ?? "" })
     /// The camera goes along while guided; a move of the map by hand ends it.
     var following = true
     /// What the controls cover: the plan keeps the route and the credit of the map clear of it.
@@ -195,7 +201,8 @@ final class AppModel {
         metas = (try? core.reload()) ?? []
         // Ids only hold until the next map package.
         mapPlaces = []
-        closePlan()
+        // A received trip holds no ids, and whoever just downloaded its map wants it back.
+        if plan?.received == nil { closePlan() }
         home()
     }
 
@@ -270,11 +277,7 @@ final class AppModel {
             picked = Picked(at: at)
             return
         }
-        Task {
-            var hit = await address(at) ?? Hit(name: text("map_point"), kind: "point", at: at)
-            hit.at = at
-            if guide.state == nil { goTo(hit) }
-        }
+        goTo(at)
     }
 
     func nearbyPlaces(_ cat: Category, around: LatLon) async throws -> [Place] {
@@ -322,7 +325,7 @@ final class AppModel {
     }
 
     func roundTrip(_ min: Int) { compute(Plan(roundMin: min)) }
-    private func change(_ make: (Plan) -> Plan) { if let plan { compute(make(plan)) } }
+    private func change(_ make: (Plan) -> Plan) { if let plan, plan.received == nil { compute(make(plan)) } }
     func otherRounds() { change { $0.otherRound() } }
     func roundFor(_ min: Int) { change { $0.round(for: min) } }
     func likeForTrip(_ like: Like) { change { $0.toggling(like) } }
@@ -499,7 +502,8 @@ final class AppModel {
             return
         }
         let via = plan.via.enumerated().filter { !plan.skipped.contains($0.offset) }.map(\.element.at)
-        guide.start(Session(route: route, profile: profile, to: plan.to, started: unixMs(), via: via, likes: plan.likes))
+        guide.start(Session(route: route, profile: plan.received ?? profile, to: plan.to, started: unixMs(), via: via,
+                            shared: plan.received != nil, likes: plan.likes))
         guard guide.state != nil else { return }
         guided()
         move(.center(location.at ?? route.line[0], zoom: 17))
@@ -512,14 +516,78 @@ final class AppModel {
     }
 
     /// When the app comes up: go on with an interrupted guidance.
-    func resume() {
-        guard guide.state == nil, let session = store.session() else { return }
-        Task {
+    func resume() { Task { await goOn() } }
+
+    /// One at a time; a link waits for it.
+    private func goOn() async {
+        if let resuming { return await resuming.value }
+        let task = Task {
+            guard guide.state == nil, let session = store.session() else { return }
             // The precise position granted for one use is gone after the app was killed.
             if !expired(session, unixMs()) && location.allowed && !location.precise { _ = await location.askPrecise() }
             let was = guide.state != nil
             guide.resume()
             if !was && guide.state != nil { guided() }
+        }
+        resuming = task
+        await task.value
+        resuming = nil
+    }
+
+    // MARK: Links
+
+    /// A trip or destination link from outside or pasted into the search; false if `s` is none.
+    @discardableResult func follow(_ s: String) -> Bool {
+        if let code = linkCode(s) {
+            path = []
+            openLink(code)
+            return true
+        }
+        guard let target = parseGeo(s.trimmingCharacters(in: .whitespacesAndNewlines)) else { return false }
+        path = []
+        if let at = target.at {
+            if let name = target.text { goTo(Hit(name: name, kind: "point", at: at)) } else { goTo(at) }
+        } else {
+            searchText = target.text
+            open(.search())
+        }
+        return true
+    }
+
+    func openLink(_ code: String) {
+        Task {
+            // An interrupted guidance goes on first, so that it is asked about and not silently replaced.
+            await goOn()
+            guard let trip = try? await core.openShare(code) else {
+                linkBroken = true
+                return
+            }
+            if guide.state != nil { incoming = trip } else { show(trip) }
+        }
+    }
+
+    /// The received trip on the plan page, in place of whatever was there.
+    func show(_ trip: SharedTrip) {
+        planning?.cancel()
+        guide.finished = nil
+        endPick()
+        closePlaces()
+        path = []
+        let blank = trip.title.trimmingCharacters(in: .whitespaces).isEmpty
+        let name = blank ? text("share_generic_name") : trip.title
+        // A round trip without a name stays one: it has no destination.
+        let to = blank && trip.route.kind == .round ? nil : trip.route.line.last.map { Hit(name: name, kind: "point", at: $0) }
+        plan = Plan(to: to, status: .ready, routes: [trip.route], received: trip.profile)
+        pushShown = nil
+        showPlan()
+    }
+
+    /// The destination at a point: named after what is there, else only the point.
+    func goTo(_ at: LatLon) {
+        Task {
+            var hit = await address(at) ?? Hit(name: text("map_point"), kind: "point", at: at)
+            hit.at = at
+            goTo(hit)
         }
     }
 

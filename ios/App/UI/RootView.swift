@@ -31,12 +31,18 @@ struct RootView: View {
                 model.updateRegions()
             }
         }
-        // A `.longcut` file opened from the Files app.
+        // A `.longcut` file opened from the Files app, a trip link or a destination.
         .onOpenURL { url in
             if url.isFileURL && url.pathExtension.lowercased() == "longcut" {
                 model.open(.regions)
                 importRegionFile(model, url)
+            } else {
+                model.follow(url.absoluteString)
             }
+        }
+        // The web page of a trip link; iOS hands it over only to an app of a paid account.
+        .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
+            if let url = activity.webpageURL { model.follow(url.absoluteString) }
         }
         // Arrived: the map is free again.
         .onChange(of: model.guide.state == nil) { model.home() }
@@ -49,6 +55,20 @@ struct RootView: View {
             }
             Button(text("cancel"), role: .cancel) { model.locationAsk = .none }
         }
+        .alert(text("link_broken"), isPresented: $model.linkBroken) {
+            Button(text("close"), role: .cancel) {}
+        }
+        .alert(text("link_replace"), isPresented: replacing, presenting: model.incoming) { trip in
+            Button(text("link_replace_yes")) {
+                model.guide.stop()
+                model.show(trip)
+            }
+            Button(text("cancel"), role: .cancel) {}
+        }
+    }
+
+    private var replacing: Binding<Bool> {
+        Binding(get: { model.incoming != nil }, set: { if !$0 { model.incoming = nil } })
     }
 
     private var asking: Binding<Bool> {

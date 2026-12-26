@@ -10,6 +10,7 @@ struct PlanView: View {
     /// Local time the destination opens again, if it is surely closed on arrival.
     @State private var closed: String? = nil
     @State private var naming = false
+    @State private var sharing = false
     @State private var headerHeight: CGFloat = 0
     @State private var buttonHeight: CGFloat = 0
     @State private var bodyHeight: CGFloat = 0
@@ -40,8 +41,17 @@ struct PlanView: View {
             closed = await model.closedAtArrival(id, route.durS, at: to.at)
         }
         .modifier(FavouriteDialog(model: model, hit: plan.to, open: $naming))
+        .sheet(isPresented: $sharing) { shareSheet }
         .onChange(of: plan.status) { _, status in
             if status == .ready { UIAccessibility.post(notification: .announcement, argument: text("route_found", plan.routes.count)) }
+        }
+    }
+
+    private var profile: Profile { plan.received ?? model.profile }
+
+    @ViewBuilder private var shareSheet: some View {
+        if let route = plan.route {
+            ShareSheet(core: model.guide.core, route: route, title: plan.to?.name ?? text("kind_round"), profile: profile)
         }
     }
 
@@ -166,6 +176,22 @@ struct PlanView: View {
     }
 
     @ViewBuilder private var ends: some View {
+        if let received = plan.received { receivedEnds(received) } else { chosenEnds }
+    }
+
+    /// A received trip has a fixed start and destination: nothing here can be changed.
+    private func receivedEnds(_ received: Profile) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(plan.to?.name ?? text("kind_round"))
+                .park(typeSize.isAccessibilitySize ? .headline : .title2, 800)
+                .accessibilityAddTraits(.isHeader)
+            Text(text("trip_shared", text(received.label))).park()
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder private var chosenEnds: some View {
         let from = plan.from?.name ?? text("route_my_location")
         if plan.roundMin != nil || plan.to == nil {
             Text(text("route_round_title"))
@@ -218,10 +244,22 @@ struct PlanView: View {
 
     private var content: some View {
         VStack(alignment: .leading, spacing: 16) {
-            if let min = plan.roundMin {
+            if plan.received != nil {
+                SharedBody(model: model, plan: plan, showPush: showPush)
+            } else if let min = plan.roundMin {
                 RoundChoice(min: min) { model.roundFor($0) }
                 TripLikes(standing: model.store.settings.likes, trip: plan.likes) { model.likeForTrip($0) }
             }
+            if plan.received == nil { asked }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+    }
+
+    /// Everything a way asked for has; a received one cannot be changed.
+    private var asked: some View {
+        VStack(alignment: .leading, spacing: 16) {
             AvoidRow(avoid: model.store.settings.avoid, profile: model.profile) { model.toggleAvoid($0) }
             if plan.to != nil || plan.roundMin != nil || !plan.via.isEmpty {
                 WayWishRow(model: model, plan: plan) { expanded = $0 }
@@ -238,9 +276,6 @@ struct PlanView: View {
             case .locating, .loading: loading
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 12)
     }
 
     private func saveButton(_ to: Hit) -> some View {
@@ -310,14 +345,19 @@ struct PlanView: View {
     private var startButton: some View {
         VStack(spacing: 0) {
             if plan.status == .ready && plan.route != nil {
-                Button { model.start() } label: {
-                    Plate {
-                        Icon("ic_play")
-                        Text(text(model.profile.go)).park(.title3, 750).frame(maxWidth: .infinity)
+                HStack(spacing: 12) {
+                    Button { model.start() } label: {
+                        Plate {
+                            Icon("ic_play")
+                            Text(text(profile.go)).park(.title3, 750).frame(maxWidth: .infinity)
+                        }
                     }
+                    .buttonStyle(PlateStyle())
+                    .accessibilityIdentifier("start")
+                    PlainButton(action: { sharing = true }) { Icon("ic_share", 24) }
+                        .accessibilityLabel(text("share_link"))
+                        .accessibilityIdentifier("share")
                 }
-                .buttonStyle(PlateStyle())
-                .accessibilityIdentifier("start")
                 .padding(.horizontal, 16)
                 .padding(.top, 8)
                 .padding(.bottom, 12)

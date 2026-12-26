@@ -55,6 +55,10 @@ targets:
           Guidance: Guidance needs your precise location to say the next turn in time.
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
+        # Trip links and destinations. The web page of a trip link needs a paid account to open the app.
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.norobb.longcut
+            CFBundleURLSchemes: [longcut, geo]
         # A region as a file: opened from the Files app and imported.
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:

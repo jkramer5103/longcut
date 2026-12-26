@@ -2,6 +2,11 @@
 import SwiftUI
 import UIKit
 
+private struct SharedRoute: Identifiable {
+    let id = UUID()
+    let route: Route
+}
+
 struct GuideView: View {
     let guide: Guide
     let state: GuideState
@@ -13,6 +18,7 @@ struct GuideView: View {
     @State private var bottom = CGSize.zero
     /// The first tap on "end" only changes the button, so that a pocket ends nothing.
     @State private var armed = false
+    @State private var sharing: SharedRoute? = nil
     @ScaledMetric private var bigIcon: CGFloat = 72
 
     var body: some View {
@@ -21,6 +27,10 @@ struct GuideView: View {
         }
         .onChange(of: state.offer) { if let offer = state.offer { announce(offerSentence(offer)) } }
         .onChange(of: state.alert?.stage) { if let a = state.alert, a.stage != .passed { announce(text("drive_camera")) } }
+        .sheet(item: $sharing) { shared in
+            ShareSheet(core: guide.core, route: shared.route, title: state.session.to?.name ?? text("kind_round"),
+                       profile: state.session.profile)
+        }
         .task(id: armed) {
             if !armed { return }
             // Whoever uses a screen reader needs longer than four seconds.
@@ -270,6 +280,8 @@ struct GuideView: View {
             }
             HStack(spacing: 12) {
                 voiceButton
+                // While "end now" waits for its second tap it needs the room.
+                if !armed { shareButton }
                 Spacer(minLength: 0)
                 endButton
             }
@@ -315,6 +327,25 @@ struct GuideView: View {
                 Button(text("drive_voice_\(mode.rawValue)")) { guide.voiceMode(mode) }
             }
         }
+    }
+
+    private var shareButton: some View {
+        PlainButton(action: { Task { await share() } }) { Icon("ic_share", 28) }
+            .accessibilityLabel(text("share_link"))
+            .accessibilityIdentifier("share")
+    }
+
+    /// The way there is this phone's own: what gets passed on is the shared route after it.
+    private func share() async {
+        let session = state.session
+        if session.lead <= 0 {
+            sharing = SharedRoute(route: session.route)
+            return
+        }
+        // A metre more, so the turn into the shared route stays behind.
+        guard let code = try? await guide.core.share(ShareReq(route: session.route, profile: session.profile, fromM: session.lead + 1)),
+              let trip = try? await guide.core.openShare(code) else { return }
+        sharing = SharedRoute(route: trip.route)
     }
 
     private var endButton: some View {

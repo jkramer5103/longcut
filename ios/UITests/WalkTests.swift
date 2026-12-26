@@ -16,6 +16,19 @@ final class WalkTests: XCTestCase {
     func testLightEnglish() throws { try walk("light-en", "en") }
     func testDarkGerman() throws { try walk("dark-de", "de") }
 
+    /// A link as it arrives from a message: the received way is shown, without any region for it.
+    func testTripLink() {
+        let code = "AQFLALT_AAAAC0JyeWFudCBQYXJrlAXtCgwIRgAGsMTxA6uShwfnAtsBhwT7Ar8C5AXwAYgE1AKYAgEAOKgKAAAB7wbXBKcEFAAEcGFyawEBb_Y"
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment = ["LONGCUT_RESET": "1"]
+        app.open(URL(string: "longcut://go/#\(code)")!)
+        allowLocation()
+        XCTAssert(app.buttons["start"].waitForExistence(timeout: 60), "no received plan")
+        sleep(6)
+        shot(app, "light-en-9-shared")
+    }
+
     private func walk(_ tag: String, _ language: String) throws {
         move(to: start)
         let app = XCUIApplication()

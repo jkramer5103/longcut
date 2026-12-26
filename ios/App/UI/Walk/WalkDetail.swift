@@ -7,6 +7,7 @@ struct WalkPage: View {
     @State private var walk: Walk? = nil
     @State private var map = MapState()
     @State private var confirm = false
+    @State private var sharing = false
 
     var body: some View {
         GeometryReader { box in
@@ -32,6 +33,7 @@ struct WalkPage: View {
             walk = model.store.walks().first { $0.id == id }
             if walk == nil { model.back() }
         }
+        .sheet(isPresented: $sharing) { shareSheet }
         .alert(text("walk_delete_title"), isPresented: $confirm) {
             Button(text("walk_delete"), role: .destructive) {
                 if let walk { model.store.delete(walk) }
@@ -40,6 +42,13 @@ struct WalkPage: View {
             Button(text("cancel"), role: .cancel) {}
         } message: {
             Text(text("walk_delete_text"))
+        }
+    }
+
+    /// Own ways: start and destination are hidden to begin with.
+    @ViewBuilder private var shareSheet: some View {
+        if let walk {
+            ShareSheet(core: model.guide.core, route: walk.route, title: walk.name, profile: walk.profile, hide: true)
         }
     }
 
@@ -78,6 +87,11 @@ struct WalkPage: View {
                     section("walk_question")
                     Rating(liked: walk.liked) { self.walk = model.rate(walk, liked: $0) }
                 }
+                PlainButton(filled: true, action: { sharing = true }) {
+                    Icon("ic_share")
+                    Text(text("share_open")).frame(maxWidth: .infinity)
+                }
+                .accessibilityIdentifier("walk.share")
                 PlainButton(danger: true, action: { confirm = true }) {
                     Icon("ic_delete")
                     Text(text("walk_delete")).frame(maxWidth: .infinity)

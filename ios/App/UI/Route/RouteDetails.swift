@@ -11,16 +11,21 @@ struct RouteBody: View {
         if let route = plan.route {
             if let closed { Text(closed).park(.headline, 700).foregroundStyle(Sign.rowan.color) }
             VStack(alignment: .leading, spacing: 8) {
-                choice
+                RouteChoice(model: model, plan: plan)
                 ArriveBy(by: plan.arriveBy) { model.arriveBy($0) }
             }
             Warnings(route: route, pushShown: model.pushShown == route, showPush: showPush)
             Details(route: route, round: false)
         }
     }
+}
 
-    /// Scenic, balanced, direct as plates on the post; the chosen one points on.
-    private var choice: some View {
+/// Scenic, balanced, direct as plates on the post; the chosen one points on.
+private struct RouteChoice: View {
+    let model: AppModel
+    let plan: Plan
+
+    var body: some View {
         PostColumn {
             ForEach(Array(plan.routes.enumerated()), id: \.offset) { i, route in
                 let on = i == plan.picked
@@ -32,6 +37,36 @@ struct RouteBody: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("route.\(route.kind.rawValue)")
             }
+        }
+    }
+}
+
+/// A received trip: the one route, and whether this phone has a map for it.
+struct SharedBody: View {
+    let model: AppModel
+    let plan: Plan
+    let showPush: () -> Void
+
+    private var noMap: Bool {
+        plan.route?.line.contains { p in !model.metas.contains { $0.covers(p) } } ?? false
+    }
+
+    var body: some View {
+        if let route = plan.route {
+            RouteChoice(model: model, plan: plan)
+            if noMap {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(text("trip_no_map")).park(.headline, 700)
+                    PlainButton(action: { model.open(.regions) }) {
+                        Icon("ic_download", 20)
+                        Text(text("trip_get_map"))
+                    }
+                    .accessibilityIdentifier("trip.map")
+                }
+                .padding(.horizontal, 4)
+            }
+            Warnings(route: route, pushShown: model.pushShown == route, showPush: showPush)
+            Details(route: route, round: route.kind == .round)
         }
     }
 }

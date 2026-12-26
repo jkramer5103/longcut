@@ -22,34 +22,66 @@ private let session: URLSession = {
     return URLSession(configuration: c)
 }()
 
-/// An answer from the network, over https only, with a time limit and a size cap; nil for 404.
-func get(_ url: String, max: Int = 512 * 1024) async throws -> Data? {
+/// An answer with its headers (names in lower case); the body only of a 2xx.
+struct HttpReply: Sendable {
+    var status: Int
+    var headers: [String: String] = [:]
+    var body = Data()
+}
+
+/// More came than the cap allows.
+struct HttpTooLarge: Error {}
+
+/// Over https only, with a time limit and a size cap.
+func request(_ url: String, headers: [String: String] = [:], max: Int, redirects: Bool = true) async throws -> HttpReply {
     guard url.hasPrefix("https://"), let address = URL(string: url) else { throw HttpError() }
     var request = URLRequest(url: address)
     request.setValue(AGENT, forHTTPHeaderField: "User-Agent")
     // The system would send the languages of the device.
     request.setValue("*", forHTTPHeaderField: "Accept-Language")
+    for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
     #if canImport(FoundationNetworking)
     let (data, response) = try await session.data(for: request)
     #else
-    let (bytes, response) = try await session.bytes(for: request)
+    let (bytes, response) = try await session.bytes(for: request, delegate: redirects ? nil : NoRedirect())
     #endif
-    switch (response as? HTTPURLResponse)?.statusCode {
-    case 200: break
+    let answer = response as? HTTPURLResponse
+    var reply = HttpReply(status: answer?.statusCode ?? 0)
+    for (name, value) in answer?.allHeaderFields ?? [:] { reply.headers["\(name)".lowercased()] = "\(value)" }
+    if !(200...299).contains(reply.status) { return reply }
+    #if canImport(FoundationNetworking)
+    guard data.count <= max else { throw HttpTooLarge() }
+    reply.body = data
+    #else
+    // A slow trickle never runs into the idle timeout.
+    let deadline = Date().addingTimeInterval(45)
+    var data = Data()
+    var block = [UInt8]()
+    block.reserveCapacity(1 << 16)
+    for try await byte in bytes {
+        block.append(byte)
+        if block.count < 1 << 16 { continue }
+        data.append(contentsOf: block)
+        block.removeAll(keepingCapacity: true)
+        // Leaving the loop early ends the transfer.
+        if data.count > max { throw HttpTooLarge() }
+        if Date() > deadline { throw URLError(.timedOut) }
+    }
+    data.append(contentsOf: block)
+    if data.count > max { throw HttpTooLarge() }
+    reply.body = data
+    #endif
+    return reply
+}
+
+/// An answer from the network; nil for 404.
+func get(_ url: String, max: Int = 512 * 1024) async throws -> Data? {
+    let reply = try await request(url, max: max)
+    switch reply.status {
+    case 200: return reply.body
     case 404: return nil
     default: throw HttpError()
     }
-    #if canImport(FoundationNetworking)
-    guard data.count <= max else { throw HttpError() }
-    #else
-    var data = Data()
-    for try await byte in bytes {
-        // Leaving the loop early ends the transfer.
-        if data.count >= max { throw HttpError() }
-        data.append(byte)
-    }
-    #endif
-    return data
 }
 
 /// A request that posts: the status of the answer. Redirects are not followed.

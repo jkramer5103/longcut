@@ -68,6 +68,8 @@ struct SearchPage: View {
             .task(id: nearKey) { await loadNearby() }
             .onAppear { recents = model.store.recents() }
             .onDisappear { entering?.cancel() }
+            .onChange(of: model.searchText, initial: true) { takeLinkText() }
+            .onChange(of: query) { old, new in pasted(old, new) }
             .confirmationDialog(dialog.map { text($0.label) } ?? "", isPresented: spotAsked, titleVisibility: .visible, presenting: dialog) { spot in
                 spotActions(spot)
             }
@@ -151,6 +153,20 @@ struct SearchPage: View {
 
     // MARK: Searching
 
+    private func takeLinkText() {
+        if let asked = model.searchText {
+            query = asked
+            model.searchText = nil
+        }
+    }
+
+    /// A destination link pasted while the destination is searched is followed at once; typed, it takes enter.
+    private func pasted(_ old: String, _ new: String) {
+        if !start && setting == nil && new.count - old.count > 1 && isGeo(new) { model.follow(new) }
+    }
+
+    private func isGeo(_ q: String) -> Bool { parseGeo(q.trimmingCharacters(in: .whitespacesAndNewlines)) != nil }
+
     private func run() async {
         let key = SearchKey(q: query, attempt: attempt, online: online)
         if done == key { return }
@@ -158,7 +174,9 @@ struct SearchPage: View {
         done = nil
         web = nil
         // A pasted trip link is never sent to a search service: it holds the whole route.
-        if blank || linkCode(key.q) != nil {
+        let link = linkCode(key.q)
+        if let link, !link.isEmpty { model.openLink(link) }
+        if blank || link != nil || isGeo(key.q) {
             found = nil
             done = key
             return
@@ -182,7 +200,11 @@ struct SearchPage: View {
 
     private func enter() {
         let q = query
-        if blank || linkCode(q) != nil { return }
+        if !start && setting == nil && isGeo(q) {
+            model.follow(q)
+            return
+        }
+        if blank || linkCode(q) != nil || isGeo(q) { return }
         entering?.cancel()
         entering = Task {
             if setting == nil {

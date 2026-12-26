@@ -26,6 +26,8 @@ struct Plan: Equatable {
     var via: [Hit] = []
     /// Numbers in `via` to which no way leads.
     var skipped: [Int] = []
+    /// A route received in a link, with the profile it was made for: shown as it is and never recalculated.
+    var received: Profile? = nil
 
     var route: Route? { routes.indices.contains(picked) ? routes[picked] : nil }
 

@@ -89,7 +89,7 @@ struct SharedTrip: Codable, Sendable, Equatable {
 }
 
 /// Without `fromM`/`toM` the whole route.
-struct ShareReq: Encodable, Sendable {
+struct ShareReq: Encodable, Sendable, Equatable {
     var route: Route
     var profile: Profile
     var title = ""

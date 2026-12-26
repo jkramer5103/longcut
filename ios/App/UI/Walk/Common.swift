@@ -33,6 +33,34 @@ struct RouteShape: View {
     }
 }
 
+/// What is shared on the whole way: the cut ends dashed, the rest solid.
+struct TrimPreview: View {
+    let full: [LatLon]
+    let shared: [LatLon]
+
+    var body: some View {
+        Canvas { context, size in
+            if full.count < 2 || shared.count < 2 { return }
+            let pad: CGFloat = 12
+            // Fitted together, so both lie in the same picture.
+            let p = fitLine(full + shared, Double(size.width - 2 * pad), Double(size.height - 2 * pad))
+                .map { CGPoint(x: CGFloat($0.x) + pad, y: CGFloat($0.y) + pad) }
+            var all = Path(), kept = Path()
+            all.addLines(Array(p[0..<full.count]))
+            kept.addLines(Array(p[full.count...]))
+            context.stroke(all, with: .color(Sign.post.color), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 6]))
+            context.stroke(kept, with: .color(Sign.ink.color), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+            dot(context, p[full.count], 8, Sign.ink.color)
+            dot(context, p[full.count], 4, Sign.ground.color)
+            dot(context, p[p.count - 1], 8, Sign.ink.color)
+        }
+    }
+
+    private func dot(_ context: GraphicsContext, _ at: CGPoint, _ r: CGFloat, _ color: Color) {
+        context.fill(Path(ellipseIn: CGRect(x: at.x - r, y: at.y - r, width: 2 * r, height: 2 * r)), with: .color(color))
+    }
+}
+
 /// The one question: two large answers, to be changed at any time.
 struct Rating: View {
     let liked: Bool?
