@@ -2,24 +2,6 @@
 import SwiftUI
 
 extension Turn {
-    var symbol: String {
-        switch self {
-        case .depart, .straight: "arrow.up"
-        case .slightLeft: "arrow.up.left"
-        case .left: "arrow.turn.up.left"
-        case .sharpLeft: "arrow.down.left"
-        case .slightRight: "arrow.up.right"
-        case .right: "arrow.turn.up.right"
-        case .sharpRight: "arrow.down.right"
-        case .uTurn: "arrow.uturn.down"
-        case .roundabout: "arrow.triangle.2.circlepath"
-        case .stepsUp, .stepsDown: "figure.stairs"
-        case .push: "figure.walk"
-        case .ride: "bicycle"
-        case .ferry: "ferry"
-        case .arrive: "flag"
-        }
-    }
     /// The plate points where one has to go.
     var point: Point {
         switch self {
@@ -33,6 +15,7 @@ extension Turn {
 struct GuideView: View {
     @Bindable var guide: Guide
     @Binding var panelHeight: CGFloat
+    @ScaledMetric var turnSize: CGFloat = 48
     let end: () -> Void
 
     var body: some View {
@@ -57,7 +40,7 @@ struct GuideView: View {
         let step = guide.step
         let kind = guide.arrived ? .arrive : step?.turn ?? .straight
         return Plate(point: kind.point) {
-            Image(systemName: kind.symbol).font(.system(size: 40, weight: .bold)).accessibilityHidden(true)
+            Icon(kind.icon, turnSize)
             VStack(alignment: .leading, spacing: 0) {
                 if guide.arrived {
                     Text(text("guide_say_arrived")).park(.title2, 800)
@@ -89,8 +72,8 @@ struct GuideView: View {
     private var numbers: some View {
         let s = guide.view?.leftS ?? guide.route.durS
         return HStack(spacing: 16) {
-            value(duration(s), "guide_left_time")
-            value(Date(timeIntervalSinceNow: s).formatted(date: .omitted, time: .shortened), "guide_arrival")
+            value(minutes(s), "guide_left_time")
+            value(clock(Int((Date().timeIntervalSince1970 + s) * 1000)), "guide_arrival")
             value(distance(guide.view?.leftM ?? guide.route.lenM), "guide_left_dist")
         }
     }
@@ -106,10 +89,10 @@ struct GuideView: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            MapButton(symbol: guide.muted ? "speaker.slash" : "speaker.wave.2", label: guide.muted ? "guide_voice_on" : "guide_voice_off") {
+            MapButton(icon: guide.muted ? "ic_mute" : "ic_voice", label: guide.muted ? "guide_voice_on" : "guide_voice_off") {
                 guide.muted.toggle()
             }
-            MapButton(symbol: "xmark", label: "guide_end", action: end)
+            MapButton(icon: "ic_close", label: "guide_end", action: end)
                 .accessibilityIdentifier("end")
         }
     }

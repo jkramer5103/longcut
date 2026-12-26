@@ -1,0 +1,10 @@
+<resources>
+    <string name="guide_turn_desc">%1$s, d’aquí a %2$s</string>
+    <string name="location_why">Per planificar des d’on ets i guiar-te. La teva ubicació es queda al telèfon.</string>
+    <string name="mic_why">Per dir una destinació o un desig en lloc d’escriure’l.</string>
+    <string name="speech_why">Per convertir en text el que dius.</string>
+    <string name="map_label">Mapa</string>
+    <string name="region_stop">Atura la baixada</string>
+    <string name="welcome_location_denied">No permesa. Tria tu la sortida o permet-la després a la configuració de l’iPhone. El guiatge necessita ubicació precisa.</string>
+    <string name="welcome_notify_denied">No permeses. Només veuràs els girs amb l’app oberta. Ho pots canviar a la configuració de l’iPhone.</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="guide_turn_desc">%1$s, over %2$s</string>
+    <string name="location_why">Om te plannen vanaf waar je bent en je de weg te wijzen. Je locatie blijft op je telefoon.</string>
+    <string name="mic_why">Om een bestemming of een wens te zeggen in plaats van te typen.</string>
+    <string name="speech_why">Om wat je zegt om te zetten in tekst.</string>
+    <string name="map_label">Kaart</string>
+    <string name="region_stop">Download stoppen</string>
+    <string name="welcome_location_denied">Niet toegestaan. Kies zelf je startpunt of sta het later toe in de iPhone-instellingen. Begeleiding vraagt precieze locatie.</string>
+    <string name="welcome_notify_denied">Niet toegestaan. Je ziet afslagen alleen met de app open. Wijzig dit in de iPhone-instellingen.</string>
+</resources>

@@ -1,0 +1,10 @@
+<resources>
+    <string name="guide_turn_desc">%1$s, em %2$s</string>
+    <string name="location_why">Para planear a partir de onde estás e guiar-te. A tua localização fica no telemóvel.</string>
+    <string name="mic_why">Para dizeres um destino ou um desejo em vez de o escreveres.</string>
+    <string name="speech_why">Para transformar em texto o que dizes.</string>
+    <string name="map_label">Mapa</string>
+    <string name="region_stop">Parar a transferência</string>
+    <string name="welcome_location_denied">Não permitida. Escolhe a partida, ou permite depois nas definições do iPhone. A navegação precisa da localização exata.</string>
+    <string name="welcome_notify_denied">Não permitidas. Só verás as curvas com a app aberta. Podes mudar isto nas definições do iPhone.</string>
+</resources>

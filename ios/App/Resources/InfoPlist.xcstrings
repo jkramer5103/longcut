@@ -1,22 +1,198 @@
 {
-  "sourceLanguage": "en",
-  "strings": {
-    "NSLocationWhenInUseUsageDescription": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Damit die Wege dort beginnen, wo du bist, und die Führung dich findet. Dein Standort bleibt auf dem Handy."
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "To plan from where you are and to guide you. Your location stays on your phone."
-          }
-        }
-      }
+ "sourceLanguage": "en",
+ "strings": {
+  "NSLocationWhenInUseUsageDescription": {
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Per planificar des d’on ets i guiar-te. La teva ubicació es queda al telèfon."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Damit die Wege dort beginnen, wo du bist, und die Führung dich findet. Dein Standort bleibt auf dem Handy."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "To plan from where you are and to guide you. Your location stays on your phone."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Para planificar desde donde estás y guiarte. Tu ubicación se queda en tu teléfono."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Pour partir de l’endroit où tu es et te guider. Ta position reste sur ton téléphone."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Per partire da dove sei e guidarti. La tua posizione resta sul telefono."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Om te plannen vanaf waar je bent en je de weg te wijzen. Je locatie blijft op je telefoon."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Aby planować z miejsca, w którym jesteś, i prowadzić cię. Twoja lokalizacja zostaje w telefonie."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Para planear a partir de onde estás e guiar-te. A tua localização fica no telemóvel."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Bulunduğun yerden plan yapmak ve sana yol göstermek için. Konumun telefonunda kalır."
+     }
     }
+   }
   },
-  "version": "1.0"
+  "NSMicrophoneUsageDescription": {
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Per dir una destinació o un desig en lloc d’escriure’l."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Damit du ein Ziel oder einen Wunsch sagen kannst, statt zu tippen."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "To say a destination or a wish instead of typing it."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Para decir un destino o un deseo en vez de escribirlo."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Pour dire une destination ou un souhait au lieu de l’écrire."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Per dire una destinazione o un desiderio invece di scriverlo."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Om een bestemming of een wens te zeggen in plaats van te typen."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Aby powiedzieć cel lub życzenie zamiast je wpisywać."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Para dizeres um destino ou um desejo em vez de o escreveres."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Bir hedefi ya da dileği yazmak yerine söylemek için."
+     }
+    }
+   }
+  },
+  "NSSpeechRecognitionUsageDescription": {
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Per convertir en text el que dius."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Damit aus dem, was du sagst, Text wird."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "To turn what you say into text."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Para convertir en texto lo que dices."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Pour transformer en texte ce que tu dis."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Per trasformare in testo quello che dici."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Om wat je zegt om te zetten in tekst."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Aby zamienić to, co mówisz, na tekst."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Para transformar em texto o que dizes."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Söylediklerini yazıya çevirmek için."
+     }
+    }
+   }
+  }
+ },
+ "version": "1.0"
 }

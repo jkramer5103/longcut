@@ -41,6 +41,7 @@ targets:
         CFBundleDisplayName: Longcut
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, de, es, fr, it, pt, nl, pl, tr, ca]
         UILaunchScreen: {}
         UIAppFonts: [NationalPark.ttf]
         UIBackgroundModes: [location, audio]

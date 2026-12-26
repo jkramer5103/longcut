@@ -26,7 +26,7 @@ final class Guide {
     }
 
     init?(core: Core, location: Location, route: Route, profile: Profile) {
-        do { view = try core.ask("nav_start", NavStart(route: route, profile: profile)) } catch { return nil }
+        do { view = try core.navStart(route, profile: profile) } catch { return nil }
         self.core = core
         self.location = location
         self.route = route
@@ -48,7 +48,7 @@ final class Guide {
         location.onFix = nil
         location.guide(false)
         voice.stop()
-        let _: Nothing? = try? core.ask("nav_stop", Nothing())
+        try? core.navStop()
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
@@ -79,11 +79,11 @@ final class Guide {
     }
 
     private func advance(_ fix: Fix) {
-        guard let next: NavView = try? core.ask("nav_fix", fix) else { return }
+        guard let next = try? core.navFix(fix) else { return }
         view = next
         for event in next.events {
             if event.e == "arrived" { arrived = true }
-            if let s = sentence(event, route) { say(s) }
+            if let s = spoken(event, route, profile, speed: fix.speed) { say(s) }
         }
     }
 }
@@ -91,7 +91,11 @@ final class Guide {
 /// The system voice; other audio gets quieter while it speaks.
 private final class Voice: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
     private let synthesizer = AVSpeechSynthesizer()
-    private let language = Bundle.main.preferredLocalizations.first == "de" ? "de-DE" : "en-US"
+    // One voice locale per language of the app.
+    private let language = [
+        "de": "de-DE", "es": "es-ES", "fr": "fr-FR", "it": "it-IT", "pt": "pt-PT", "nl": "nl-NL", "pl": "pl-PL",
+        "tr": "tr-TR", "ca": "ca-ES",
+    ][appLanguage] ?? "en-US"
 
     override init() {
         super.init()

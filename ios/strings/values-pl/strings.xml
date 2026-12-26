@@ -1,0 +1,10 @@
+<resources>
+    <string name="guide_turn_desc">%1$s, za %2$s</string>
+    <string name="location_why">Aby planować z miejsca, w którym jesteś, i prowadzić cię. Twoja lokalizacja zostaje w telefonie.</string>
+    <string name="mic_why">Aby powiedzieć cel lub życzenie zamiast je wpisywać.</string>
+    <string name="speech_why">Aby zamienić to, co mówisz, na tekst.</string>
+    <string name="map_label">Mapa</string>
+    <string name="region_stop">Zatrzymaj pobieranie</string>
+    <string name="welcome_location_denied">Bez zgody. Wybierz start samodzielnie albo zezwól później w ustawieniach iPhone’a. Prowadzenie wymaga dokładnej lokalizacji.</string>
+    <string name="welcome_notify_denied">Bez zgody. Skręty zobaczysz tylko przy otwartej aplikacji. Zmienisz to w ustawieniach iPhone’a.</string>
+</resources>

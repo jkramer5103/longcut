@@ -7,41 +7,45 @@ struct RegionsView: View {
     @State var doomed: Installed?
 
     var body: some View {
-        NavigationStack {
-            List {
-                if !store.installed.isEmpty {
-                    Section(text("region_installed")) {
-                        ForEach(store.installed) { installed($0) }
-                    }
-                }
-                Section {
-                    if let offers = store.offers {
-                        if offers.isEmpty { Text(text("region_none_offered")).park() }
-                        ForEach(offers.filter(isNews), id: \.id) { offer($0) }
-                    } else if store.asking {
-                        HStack { ProgressView(); Text(text("region_asking")).park() }
-                    } else {
-                        Button { store.refresh() } label: { Text(text("region_ask")).park(.headline, 700) }
-                            .accessibilityIdentifier("catalog.load")
-                        Text(text("region_ask_why")).park(.footnote).foregroundStyle(Sign.post.color)
-                    }
-                    if let error = store.listError {
-                        Text(text(error == .net ? "region_unreachable" : error.rawValue)).park().foregroundStyle(Sign.rowan.color)
-                    }
-                }
+        ListPage(title: text("region_title")) {
+            if !store.installed.isEmpty {
+                PageHeader(title: text("region_installed"))
+                ForEach(store.installed) { installed($0).row() }
             }
-            .navigationTitle(text("region_title"))
-            .toolbar {
+            PageHeader(title: "")
+            catalogue
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
                 Button(text("close")) { dismiss() }.accessibilityIdentifier("close")
             }
-            .confirmationDialog(text("region_delete_title", doomed?.info.label ?? ""), isPresented: Binding(
-                get: { doomed != nil }, set: { if !$0 { doomed = nil } }
-            ), titleVisibility: .visible) {
-                Button(text("delete"), role: .destructive) { if let doomed { store.delete(doomed.id) } }
-                Button(text("cancel"), role: .cancel) {}
-            } message: {
-                Text(text("region_delete_text", size(doomed?.info.size ?? 0)))
+        }
+        .confirmationDialog(text("region_delete_title", doomed?.info.label ?? ""), isPresented: Binding(
+            get: { doomed != nil }, set: { if !$0 { doomed = nil } }
+        ), titleVisibility: .visible) {
+            Button(text("delete"), role: .destructive) { if let doomed { store.delete(doomed.id) } }
+            Button(text("cancel"), role: .cancel) {}
+        } message: {
+            Text(text("region_delete_text", size(doomed?.info.size ?? 0)))
+        }
+    }
+
+    @ViewBuilder private var catalogue: some View {
+        if let offers = store.offers {
+            if offers.isEmpty { Text(text("region_none_offered")).park().row() }
+            ForEach(offers.filter(isNews), id: \.id) { offer($0).row() }
+        } else if store.asking {
+            HStack(spacing: 12) { Waiting(); Text(text("region_asking")).park() }.row()
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                PlainButton(action: { store.refresh() }) { Text(text("region_ask")) }
+                    .accessibilityIdentifier("catalog.load")
+                Text(text("region_ask_why")).park(.footnote).foregroundStyle(Sign.post.color)
             }
+            .row()
+        }
+        if let error = store.listError {
+            Text(text(error == .net ? "region_unreachable" : error.rawValue)).park().foregroundStyle(Sign.rowan.color).row()
         }
     }
 
@@ -62,12 +66,8 @@ struct RegionsView: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("installed.\(region.id)")
             Spacer()
-            Button { doomed = region } label: {
-                Image(systemName: "trash").foregroundStyle(Sign.rowan.color).frame(minWidth: 48, minHeight: 48)
-            }
-            .buttonStyle(.borderless)
-            .accessibilityLabel(text("delete"))
-            .accessibilityIdentifier("delete.\(region.id)")
+            IconTap(icon: "ic_delete", label: "delete", tint: Sign.rowan) { doomed = region }
+                .accessibilityIdentifier("delete.\(region.id)")
         }
     }
 
@@ -80,19 +80,16 @@ struct RegionsView: View {
                 }
                 Spacer()
                 if store.progress[offer.id] != nil {
-                    Button { store.stop(offer.id) } label: { Image(systemName: "stop.circle").font(.title2).frame(minWidth: 48, minHeight: 48) }
-                        .buttonStyle(.borderless)
-                        .accessibilityLabel(text("region_stop"))
+                    IconTap(icon: "ic_stop", label: "region_stop") { store.stop(offer.id) }
                 } else if offer.format <= Catalog.graphFormat {
-                    Button { store.download(offer) } label: {
-                        Text(text(store.installed.contains { $0.id == offer.id } ? "region_update" : "region_load")).park(.body, 700)
+                    PlainButton(action: { store.download(offer) }) {
+                        Text(text(store.installed.contains { $0.id == offer.id } ? "region_update" : "region_load"))
                     }
-                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("download.\(offer.id)")
                 }
             }
             if let done = store.progress[offer.id] {
-                ProgressView(value: Double(min(done, offer.size)), total: Double(max(offer.size, 1)))
+                Bar(progress: Double(done) / Double(max(offer.size, 1)))
                     .accessibilityLabel(text("region_progress_desc", offer.label))
                 Text(done >= offer.size ? text("region_checking") : text("region_progress", size(done), size(offer.size))).park(.footnote)
             }

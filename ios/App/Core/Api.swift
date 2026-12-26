@@ -1,95 +1,182 @@
-// The shapes of core/src/api.rs, as far as the iPhone app reads or sends them.
+// The shapes of core/src/api.rs, the twin of core/Api.kt.
 // Keys are snake_case on the wire; the coders in Core.swift convert them.
 import Foundation
 
+/// Latitude and longitude in degrees.
 typealias LatLon = [Double]
+
+// MARK: - Defaults
+
+/// A type whose empty value is the default of a field.
+protocol Blank: Codable, Equatable { init() }
+extension Bool: Blank {}
+extension Int: Blank {}
+extension Double: Blank {}
+extension String: Blank {}
+extension Array: Blank where Element: Codable & Equatable {}
+extension Set: Blank where Element: Codable & Hashable {}
+
+/// A field with a default: the core and older saved files may leave it out.
+@propertyWrapper struct Or<T: Blank & Sendable>: Codable, Sendable, Equatable {
+    var wrappedValue: T
+    init(wrappedValue: T) { self.wrappedValue = wrappedValue }
+    init(from decoder: Decoder) throws { wrappedValue = try decoder.singleValueContainer().decode(T.self) }
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.singleValueContainer()
+        try c.encode(wrappedValue)
+    }
+}
+
+extension Or: Hashable where T: Hashable {}
+
+extension KeyedDecodingContainer {
+    func decode<T: Blank & Sendable>(_ type: Or<T>.Type, forKey key: Key) throws -> Or<T> {
+        Or(wrappedValue: try decodeIfPresent(T.self, forKey: key) ?? T())
+    }
+
+    /// Keeps the value when the key is missing or cannot be read: one broken field never loses the rest.
+    func read<T: Decodable>(_ key: Key, into value: inout T) {
+        if let found = try? decodeIfPresent(T.self, forKey: key) { value = found }
+    }
+}
+
+// MARK: - Requests and answers
 
 enum Profile: String, Codable, CaseIterable, Sendable { case foot, bike, scooter, car }
 enum Kind: String, Codable, Sendable { case scenic, balanced, direct, round }
 
-struct Meta: Codable, Sendable, Equatable {
-    let id: String
-    let name: String
-    /// South, west, north, east.
-    let bbox: [Double]
-    var osmDate: String?
+/// Index of the features in `Seg.f` and in the taste, as `format::feat`.
+enum Feat {
+    static let sea = 0, water = 1, green = 2, forest = 3, historic = 4, view = 5
+    static let quiet = 6, treeShade = 7, canyon = 8, lively = 9, remote = 10, ugly = 11
+    static let count = 12
+}
 
-    func covers(_ at: LatLon) -> Bool {
-        (bbox[0]...bbox[2]).contains(at[0]) && (bbox[1]...bbox[3]).contains(at[1])
-    }
+/// Roads to stay off.
+enum Avoid: String, Codable, CaseIterable, Sendable {
+    case toll, motorway, ferry, unpaved
+    var carOnly: Bool { self == .toll || self == .motorway }
 }
 
 struct RouteReq: Encodable, Sendable {
-    let from: LatLon
-    let to: LatLon
-    let profile: Profile
-    let time: Int
-    var only: Kind?
+    var from: LatLon
+    var to: LatLon
+    var profile: Profile
+    var taste: [Float]
+    var time: Int
+    var maxS: Double? = nil
+    var only: Kind? = nil
+    var heading: Double? = nil
+    /// Current traffic, only affects cars.
+    var live: [Live] = []
+    /// Stops in this order, at most 10.
+    var via: [LatLon] = []
+    var avoid: [Avoid] = []
+}
+
+/// Jam or closure as a line in the direction of travel.
+struct Live: Codable, Sendable, Equatable {
+    var line: [LatLon]
+    @Or var closed = false
+    @Or var delayS = 0.0
+}
+
+/// A whole trip as it travels in a link. Its segments carry no scenery features.
+struct SharedTrip: Codable, Sendable, Equatable {
+    var route: Route
+    var profile: Profile
+    @Or var title = ""
+}
+
+/// Without `fromM`/`toM` the whole route.
+struct ShareReq: Encodable, Sendable {
+    var route: Route
+    var profile: Profile
+    var title = ""
+    var fromM: Double? = nil
+    var toM: Double? = nil
+}
+
+struct Code: Codable, Sendable { var code: String }
+
+/// Of the route only the line counts.
+struct Line: Codable, Sendable { var line: [LatLon] }
+
+struct CameraReq: Encodable, Sendable {
+    var bbox: [Double]? = nil
+    var route: Line? = nil
+}
+
+enum CameraType: String, Blank {
+    case fixed, redLight = "red_light", section
+    init() { self = .fixed }
+}
+
+/// `kmh` 0 = unknown, `m` from the start only for requests with a route.
+struct Camera: Codable, Sendable, Equatable {
+    var at: LatLon
+    @Or var kmh = 0
+    @Or var kind = CameraType.fixed
+    var dir: Int? = nil
+    var m: Double? = nil
+}
+
+/// `kmh` 255 = no limit, 0 = not given.
+struct Speed: Codable, Sendable, Equatable {
+    var m: Double
+    var kmh: Int
+    @Or var assumed = false
 }
 
 struct RoundReq: Encodable, Sendable {
-    let from: LatLon
-    let profile: Profile
-    let time: Int
-    let durS: Double
-    let seed: Int
+    var from: LatLon
+    var profile: Profile
+    var taste: [Float]
+    var time: Int
+    var durS: Double
+    var seed = 0
+    var live: [Live] = []
+    var avoid: [Avoid] = []
 }
 
-struct SearchReq: Encodable, Sendable {
-    let q: String
-    var near: LatLon?
-    var limit = 12
-}
-
-struct Hit: Codable, Sendable, Equatable {
-    var id: String?
-    let name: String
-    var area: String
-    let kind: String
-    let at: LatLon
-    var distM: Double?
-}
-
-struct Routes: Codable, Sendable { let routes: [Route] }
-
-// `nav_start` sends a route back to the core, so every field it needs is kept.
+// `nav_start` sends a route back to the core, so every field is kept.
 struct Route: Codable, Sendable, Equatable {
-    let kind: Kind
-    let durS: Double
-    let lenM: Double
-    let upM: Double
-    let downM: Double
-    let beauty: Double
-    let line: [LatLon]
-    let segs: [Seg]
-    let why: [Why]
-    let pois: [RoutePoi]
-    let steps: [Step]
-    let warn: [String]
+    var kind: Kind
+    var durS: Double
+    var lenM: Double
+    var upM: Double
+    var downM: Double
+    var beauty: Double
+    var line: [LatLon]
+    var segs: [Seg]
+    @Or var why = [Why]()
+    @Or var pois = [RoutePoi]()
+    @Or var steps = [Step]()
+    @Or var warn = [Warn]()
 }
 
 struct Seg: Codable, Sendable, Equatable {
-    let i: Int
-    let beauty: Int
-    let lenM: Double
-    let durS: Double
-    let push: Bool
-    let steps: Bool
-    let f: [Int]
+    var i: Int
+    var beauty: Int
+    var lenM: Double
+    var durS: Double
+    @Or var push = false
+    @Or var steps = false
+    var f: [Int]
 }
 
 struct Why: Codable, Sendable, Equatable {
-    let k: String
-    let m: Double
+    var k: String
+    var m: Double
 }
 
 struct RoutePoi: Codable, Sendable, Equatable {
-    let at: LatLon
-    let m: Double
-    let offM: Double
-    let kind: String
-    let name: String
-    let rank: Int
+    var at: LatLon
+    var m: Double
+    var offM: Double
+    var kind: String
+    var name: String
+    var rank: Int
 }
 
 enum Turn: String, Codable, Sendable {
@@ -100,55 +187,201 @@ enum Turn: String, Codable, Sendable {
 }
 
 struct Step: Codable, Sendable, Equatable {
-    let i: Int
-    let m: Double
-    let turn: Turn
-    let name: String
-    let `class`: Int
-    let exit: Int
-    var exitRef: String?
-    var destination: String?
-    var speeds: [Speed]?
+    var i: Int
+    var m: Double
+    var turn: Turn
+    @Or var name = ""
+    @Or var `class` = 0
+    @Or var exit = 0
+    /// Number of the motorway exit; only for cars.
+    var exitRef: String? = nil
+    /// Signpost, else empty.
+    @Or var destination = ""
+    /// Cars only: speed limits up to the next step.
+    @Or var speeds = [Speed]()
 }
 
-struct Speed: Codable, Sendable, Equatable {
-    let m: Double
-    let kmh: Int
-    let assumed: Bool
+enum Warn: String, Codable, Sendable {
+    case danger, dark, stairs, push, ferry, mountain, late
+    case farSnap = "far_snap"
 }
 
-struct NavStart: Encodable, Sendable {
-    let route: Route
-    let profile: Profile
+struct Routes: Codable, Sendable {
+    var routes: [Route]
+    @Or var gap = 0.0
+    @Or var ms = 0.0
+    @Or var region = ""
+    /// Indices in `via` of the stops that were left out.
+    @Or var skippedVia = [Int]()
+}
+
+enum Err: String, Codable, Sendable {
+    case outsideRegion = "outside_region", noWayStart = "no_way_start", noWayEnd = "no_way_end"
+    case noRoute = "no_route", tooClose = "too_close", tooFar = "too_far", badRequest = "bad_request"
+    case `internal`
+}
+
+struct SearchReq: Encodable, Sendable {
+    var q: String
+    var near: LatLon? = nil
+    var limit = 20
+}
+
+struct Hit: Codable, Sendable, Hashable {
+    var name: String
+    @Or var area = ""
+    @Or var kind = ""
+    var at: LatLon
+    var distM: Double? = nil
+    /// Id for `place`, only for entries with details; valid only for the loaded region.
+    var id: String? = nil
+    /// Part of the query the map lacks, such as the house number.
+    var missing: String? = nil
+    /// An essential query word matches nothing here.
+    @Or var partial = false
+}
+
+struct PlacesReq: Encodable, Sendable {
+    var at: LatLon
+    /// Category (`bakery`) or OSM value (`shop=convenience`), empty = all.
+    var cat = ""
+    var openAt: Int? = nil
+    var time: Int? = nil
+    var tzS = 0
+    var limit = 50
+    /// South, west, north, east.
+    var bbox: [Double]? = nil
+}
+
+struct PlaceReq: Encodable, Sendable {
+    var id: String
+    var time: Int? = nil
+    var tzS = 0
+}
+
+enum Open: String, Codable, Sendable { case open, closed, unknown }
+
+/// Empty texts: not given in OSM.
+struct Place: Codable, Sendable, Equatable {
+    var id: String
+    @Or var name = ""
+    @Or var kind = ""
+    @Or var sub = ""
+    @Or var area = ""
+    var at: LatLon
+    var distM: Double? = nil
+    @Or var addr = ""
+    @Or var brand = ""
+    @Or var openingHours = ""
+    @Or var phone = ""
+    @Or var website = ""
+    @Or var wheelchair = ""
+    var open: Open? = nil
+    /// Next change in local time, `YYYY-MM-DDThh:mm`.
+    var next: String? = nil
+}
+
+/// Of a loaded region.
+struct Meta: Codable, Sendable, Equatable {
+    var id: String
+    var name: String
+    @Or var country = ""
+    /// South, west, north, east.
+    var bbox: [Double]
+    @Or var osmDate = ""
+    @Or var attribution = [String]()
+
+    func covers(_ at: LatLon) -> Bool {
+        (bbox[0]...bbox[2]).contains(at[0]) && (bbox[1]...bbox[3]).contains(at[1])
+    }
+}
+
+struct Sun: Codable, Sendable {
+    var az: Double
+    var alt: Double
+    var sunset: Int? = nil
 }
 
 struct Fix: Encodable, Sendable {
-    let at: LatLon
+    var at: LatLon
     /// Meters.
-    let acc: Double
+    var acc: Double
     /// Unix time in milliseconds.
-    let t: Int
-    var speed: Double?
-    var bearing: Double?
+    var t: Int
+    var speed: Double? = nil
+    var bearing: Double? = nil
+    /// Monotonic time of the measurement, the wall clock can jump. Does not go to the core.
+    var elapsedMs = 0
+
+    private enum CodingKeys: String, CodingKey { case at, acc, t, speed, bearing }
+}
+
+struct NavStart: Encodable, Sendable {
+    var route: Route
+    var profile: Profile
+    var state: NavState? = nil
+}
+
+struct NavState: Blank {
+    var m = 0.0
+    var offSince: Int? = nil
+    var lastT = 0
+    var saidStep = 0
+    var saidStage = 0
+    var saidPoi = 0
+    var walkedM = 0.0
+    var started = 0
+    var arrived = false
+    var pace = 1.0
+    var lastAt: LatLon? = nil
+    var markT = 0
+    var markM = 0.0
+    var peakM = 0.0
+    var weak = false
+    /// Smoothed measured speed in m/s.
+    var speed: Double? = nil
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        c.read(.m, into: &m)
+        c.read(.offSince, into: &offSince)
+        c.read(.lastT, into: &lastT)
+        c.read(.saidStep, into: &saidStep)
+        c.read(.saidStage, into: &saidStage)
+        c.read(.saidPoi, into: &saidPoi)
+        c.read(.walkedM, into: &walkedM)
+        c.read(.started, into: &started)
+        c.read(.arrived, into: &arrived)
+        c.read(.pace, into: &pace)
+        c.read(.lastAt, into: &lastAt)
+        c.read(.markT, into: &markT)
+        c.read(.markM, into: &markM)
+        c.read(.peakM, into: &peakM)
+        c.read(.weak, into: &weak)
+        c.read(.speed, into: &speed)
+    }
 }
 
 /// `e`: `turn`, `poi`, `off_route`, `back_on_route`, `weak_gps`, `arrived`.
-struct NavEvent: Decodable, Sendable {
-    let e: String
-    var step: Int?
-    var stage: Int?
-    var distM: Double?
-    var idx: Int?
+struct NavEvent: Codable, Sendable, Equatable {
+    var e: String
+    var step: Int? = nil
+    var stage: Int? = nil
+    var distM: Double? = nil
+    var idx: Int? = nil
 }
 
-struct NavView: Decodable, Sendable {
-    let at: LatLon
-    let bearing: Double
-    let offRoute: Bool
-    /// Index of the next step.
-    let step: Int
-    let stepDistM: Double
-    let leftM: Double
-    let leftS: Double
-    let events: [NavEvent]
+struct NavView: Codable, Sendable {
+    var at: LatLon
+    var bearing: Double
+    @Or var offRoute = false
+    @Or var offM = 0.0
+    var step: Int
+    var stepDistM: Double
+    var leftM: Double
+    var leftS: Double
+    @Or var events = [NavEvent]()
+    @Or var state = NavState()
 }

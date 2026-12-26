@@ -11,6 +11,8 @@ on:
       - Cargo.*
       - rust-toolchain.toml
       - .github/workflows/ios.yml
+      - app/src/main/res/**
+      - tools/ios-*
   pull_request:
     paths:
       - ios/**
@@ -19,6 +21,8 @@ on:
       - Cargo.*
       - rust-toolchain.toml
       - .github/workflows/ios.yml
+      - app/src/main/res/**
+      - tools/ios-*
   workflow_dispatch:
 
 permissions:
@@ -39,6 +43,10 @@ jobs:
         with:
           path: ~/spm
           key: spm-${{ runner.os }}-${{ hashFiles('ios/project.yml') }}
+      - name: Texts and icons are up to date, all ten languages complete
+        run: |
+          tools/ios-strings.py --check
+          tools/ios-icons.py --check
       - name: Core, fixture and project
         run: |
           brew install xcodegen

@@ -25,8 +25,7 @@ enum MapStyle {
         let park = mix(land, mix(moss, 0x6DB33F, 0.35), dark ? 0.2 : 0.28)
         let road: UInt32 = dark ? on(0.16) : 0xFFFFFF
         let edge = on(dark ? 0.04 : 0.17)
-        let language = Bundle.main.preferredLocalizations.first ?? "en"
-        let name: [Any] = ["coalesce", e("get", "name:\(language)"), e("get", "name")]
+        let name: [Any] = ["coalesce", e("get", "name:\(appLanguage)"), e("get", "name")]
 
         func zoom(_ stops: Double...) -> [Any] {
             let head: [Any] = ["interpolate", e("exponential", 1.5), e("zoom")]

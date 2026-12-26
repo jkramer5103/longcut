@@ -1,23 +1,5 @@
-// What is shown and said; wording shared with nav/Phrases.kt of the Android app.
+// What is shown and said, the twin of nav/Phrases.kt.
 import Foundation
-
-/// A text of Localizable.xcstrings with its arguments.
-func text(_ key: String, _ args: CVarArg...) -> String {
-    let format = NSLocalizedString(key, comment: "")
-    return args.isEmpty ? format : String(format: format, locale: .current, arguments: args)
-}
-
-// shortcut: metric only; Android also speaks miles.
-func distance(_ m: Double) -> String {
-    if m < 1000 { return text("unit_m", String(Int((m / 10).rounded()) * 10)) }
-    return text("unit_km", (m / 1000).formatted(.number.precision(.fractionLength(m < 10_000 ? 1 : 0))))
-}
-
-func duration(_ s: Double) -> String {
-    let min = max(1, Int((s / 60).rounded()))
-    if min < 60 { return text("unit_min", min) }
-    return min % 60 == 0 ? text("unit_h", min / 60) : text("unit_h_min", min / 60, min % 60)
-}
 
 /// Way class as in `format::Class`.
 private let onto = [
@@ -30,28 +12,63 @@ func turnText(_ step: Step) -> String {
     return text("guide_\(step.turn.rawValue)")
 }
 
-func instruction(_ step: Step) -> String {
+/// "onto Carrer de la Mar" or "onto the footway"; empty where the instruction stands alone.
+func ontoText(_ step: Step) -> String {
     switch step.turn {
-    case .stepsUp, .stepsDown, .push, .ride, .ferry, .arrive: return turnText(step)
+    case .stepsUp, .stepsDown, .push, .ride, .ferry, .arrive: return ""
     default: break
     }
-    let way = !step.name.isEmpty ? text("guide_onto_named", step.name)
-        : onto.indices.contains(step.class) ? text("guide_onto_\(onto[step.class])") : ""
-    return "\(turnText(step)) \(way)".trimmingCharacters(in: .whitespaces)
+    if !step.name.trimmingCharacters(in: .whitespaces).isEmpty { return text("guide_onto_named", step.name) }
+    return onto.indices.contains(step.class) ? text("guide_onto_\(onto[step.class])") : ""
+}
+
+func instruction(_ step: Step) -> String {
+    "\(turnText(step)) \(ontoText(step))".trimmingCharacters(in: .whitespaces)
+}
+
+/// "a quarter mile" sounds more natural than "0.3 miles".
+private func spokenMiles(_ m: Double) -> String {
+    let q = Int((m / MILE * 4).rounded())
+    switch q {
+    case 1: return text("guide_mile_quarter")
+    case 2: return text("guide_mile_half")
+    case 3: return text("guide_mile_three_quarters")
+    case 4: return text("guide_mile_one")
+    default: return text("guide_miles", number(m / MILE, digits: q < 12 ? 1 : 0))
+    }
+}
+
+private func inDistance(_ m: Double, _ rest: String) -> String {
+    if let s = smallImperial(appLocale) {
+        if m < MILE / 4 { return text(s.feet ? "guide_say_in_ft" : "guide_say_in_yd", small(m, s.unit), rest) }
+        return text("guide_say_in_mi", spokenMiles(m), rest)
+    }
+    let v = spokenMeters(m)
+    if v < 1000 { return text("guide_say_in_m", v, rest) }
+    return text("guide_say_in_km", number(m / 1000, digits: 1), rest)
+}
+
+/// The turn announcement, cut down by `wording`.
+private func turnSentence(_ steps: [Step], _ k: Int, _ profile: Profile, now: Bool, speed: Double?) -> String {
+    let w = wording(profile, steps, k, now: now, speed: speed)
+    let step = steps[k]
+    let first = w.exit.map { text("guide_say_exit", $0) } ?? (w.onto ? instruction(step) : turnText(step))
+    return w.then.map { text("guide_say_then", first, turnText($0)) } ?? first
 }
 
 /// The sentence for one event of `nav_fix`; nil = stay quiet.
-func sentence(_ event: NavEvent, _ route: Route) -> String? {
+func spoken(_ event: NavEvent, _ route: Route, _ profile: Profile, speed: Double?) -> String? {
     switch event.e {
     case "turn":
         guard let k = event.step, route.steps.indices.contains(k) else { return nil }
-        if event.stage == 2 { return text("guide_say_now", instruction(route.steps[k])) }
-        let m = event.distM ?? 0
-        if m < 1000 { return text("guide_say_in_m", Int((m / 10).rounded()) * 10, instruction(route.steps[k])) }
-        return text("guide_say_in_km", (m / 1000).formatted(.number.precision(.fractionLength(1))), instruction(route.steps[k]))
+        let m = event.distM ?? 0, last = (event.stage ?? 0) >= 2
+        // The destination is reported by `arrived`; here only the announcement ahead.
+        if route.steps[k].turn == .arrive { return last ? nil : inDistance(m, text("guide_arrive")) }
+        if last { return text("guide_say_now", turnSentence(route.steps, k, profile, now: true, speed: speed)) }
+        return inDistance(m, turnSentence(route.steps, k, profile, now: false, speed: speed))
     case "poi":
-        guard let i = event.idx, route.pois.indices.contains(i), !route.pois[i].name.isEmpty else { return nil }
-        return text("guide_poi_in", route.pois[i].name)
+        guard let i = event.idx, route.pois.indices.contains(i), !route.pois[i].name.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return inDistance(event.distM ?? 0, route.pois[i].name)
     case "off_route": return text("guide_say_off")
     case "back_on_route": return text("guide_say_back")
     case "weak_gps": return text("guide_weak_gps")

@@ -1,9 +1,8 @@
-// The Rust core behind its C ABI (ffi/): JSON in, JSON out.
+// The Rust core behind its C ABI (ffi/): JSON in, JSON out. The twin of core/Core.kt.
 import Foundation
 import LongcutCore
 
-/// `code` is `Err` of core/src/api.rs in snake_case.
-struct CoreError: Error { let code: String }
+struct CoreError: Error { let err: Err }
 
 struct Nothing: Codable, Sendable {}
 
@@ -14,34 +13,83 @@ final class Core: Sendable {
     init(root: URL) { handle = longcut_open(root.path(percentEncoded: false)) }
     deinit { longcut_close(handle) }
 
+    // MARK: Methods
+
+    // Quick: the core only maps the files.
+    func regions() throws -> [Meta] { try need(ask("regions", Nothing())) }
+    func reload() throws -> [Meta] { try need(ask("reload", Nothing())) }
+
+    func search(_ r: SearchReq) async throws -> [Hit] { try await call("search", r) }
+    func places(_ r: PlacesReq) async throws -> [Place] { try await call("places", r) }
+    func place(_ r: PlaceReq) async throws -> Place? { try await maybe("place", r) }
+    func reverse(_ at: LatLon) async throws -> Hit? { try await maybe("reverse", At(at: at)) }
+    func sun(_ at: LatLon, time: Int) async throws -> Sun { try await call("sun", At(at: at, time: time)) }
+
+    // Guidance is quick and stays on the caller.
+    func navStart(_ route: Route, profile: Profile, state: NavState? = nil) throws -> NavView? {
+        try ask("nav_start", NavStart(route: route, profile: profile, state: state))
+    }
+    func navFix(_ fix: Fix) throws -> NavView { try need(ask("nav_fix", fix)) }
+    func navStop() throws { let _: Nothing? = try ask("nav_stop", Nothing()) }
+
+    func route(_ r: RouteReq) async throws -> Routes { try await call("route", r) }
+    func cameras(_ r: CameraReq) async throws -> [Camera] { try await call("cameras", r) }
+    func round(_ r: RoundReq) async throws -> Routes { try await call("round", r) }
+
+    /// The code for a link.
+    func share(_ r: ShareReq) async throws -> String {
+        let code: Code = try await call("share", r)
+        return code.code
+    }
+    /// Throws for anything damaged, cut off or from a newer version.
+    func openShare(_ code: String) async throws -> SharedTrip { try await call("open_share", Code(code: code)) }
+
+    // MARK: Wire
+
+    private struct At: Encodable, Sendable {
+        var at: LatLon
+        var time: Int? = nil
+    }
     private struct Request<P: Encodable>: Encodable { let m: String; let p: P }
     private struct Reply<R: Decodable>: Decodable { let ok: R?; let err: String? }
 
-    /// nil is a valid answer of some methods (`nav_start`, `nav_stop`).
+    /// nil is a valid answer of some methods (`nav_start`, `place`). What cannot be read, such as
+    /// a new value of a newer core, is a `CoreError` and no crash.
     static func decode<R: Decodable>(_ data: Data) throws -> R? {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         let reply: Reply<R>
-        do { reply = try decoder.decode(Reply<R>.self, from: data) } catch { throw CoreError(code: "internal") }
-        if let err = reply.err { throw CoreError(code: err) }
+        do { reply = try decoder.decode(Reply<R>.self, from: data) } catch { throw CoreError(err: .internal) }
+        if let err = reply.err { throw CoreError(err: Err(rawValue: err) ?? .internal) }
         return reply.ok
     }
 
-    /// Blocks: only for the quick calls of guidance.
-    func ask<P: Encodable, R: Decodable>(_ method: String, _ p: P) throws -> R? {
+    /// Android's wire format: defaults are sent, nulls are left out.
+    static func encode<P: Encodable>(_ method: String, _ p: P) throws -> String {
         let encoder = JSONEncoder()
         encoder.keyEncodingStrategy = .convertToSnakeCase
-        let request = String(decoding: try encoder.encode(Request(m: method, p: p)), as: UTF8.self)
-        guard let reply = longcut_call(handle, request) else { throw CoreError(code: "internal") }
+        return String(decoding: try encoder.encode(Request(m: method, p: p)), as: UTF8.self)
+    }
+
+    private func need<R>(_ answer: R?) throws -> R {
+        guard let answer else { throw CoreError(err: .internal) }
+        return answer
+    }
+
+    private func ask<P: Encodable, R: Decodable>(_ method: String, _ p: P) throws -> R? {
+        guard let reply = longcut_call(handle, try Self.encode(method, p)) else { throw CoreError(err: .internal) }
         defer { longcut_free(reply) }
         return try Self.decode(Data(bytes: reply, count: strlen(reply)))
     }
 
     /// Off the main thread; routing takes up to two seconds.
-    func call<P: Encodable & Sendable, R: Decodable & Sendable>(_ method: String, _ p: P) async throws -> R {
-        try await Task.detached(priority: .userInitiated) {
-            guard let ok: R = try self.ask(method, p) else { throw CoreError(code: "internal") }
-            return ok
+    private func maybe<P: Encodable & Sendable, R: Decodable & Sendable>(_ method: String, _ p: P) async throws -> R? {
+        try await Task.detached(priority: .userInitiated) { () throws -> R? in
+            try self.ask(method, p)
         }.value
+    }
+
+    private func call<P: Encodable & Sendable, R: Decodable & Sendable>(_ method: String, _ p: P) async throws -> R {
+        try need(await maybe(method, p))
     }
 }

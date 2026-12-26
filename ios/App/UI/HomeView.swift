@@ -2,14 +2,6 @@
 import SwiftUI
 
 extension Profile {
-    var symbol: String {
-        switch self {
-        case .foot: "figure.walk"
-        case .bike: "bicycle"
-        case .scooter: "scooter"
-        case .car: "car.fill"
-        }
-    }
     var go: String {
         switch self {
         case .foot: "route_go_foot"
@@ -36,7 +28,7 @@ struct HomeView: View {
                 Spacer(minLength: 0)
                 HStack {
                     Spacer()
-                    MapButton(symbol: "location", label: "home_locate") { model.locate() }
+                    MapButton(icon: "ic_locate", label: "home_locate") { model.locate() }
                 }
                 panel
             }
@@ -56,18 +48,16 @@ struct HomeView: View {
                     .submitLabel(.search)
                     .accessibilityIdentifier("search")
                 if !model.query.isEmpty {
-                    Button { model.query = "" } label: { Image(systemName: "xmark").frame(minWidth: 44, minHeight: 44) }
-                        .accessibilityLabel(text("search_clear"))
+                    IconTap(icon: "ic_close", label: "search_clear") { model.query = "" }
                 }
             }
             .foregroundStyle(Sign.ink.color)
             .padding(.leading, 14)
             .frame(minHeight: 48)
             .background {
-                RoundedRectangle(cornerRadius: 12).fill(Sign.sheet.color)
-                    .shadow(color: Sign.onBlaze.color.opacity(0.18), radius: 0, x: 0, y: 2)
+                RoundedRectangle(cornerRadius: 12).fill(Sign.sheet.color).hardShadow()
             }
-            MapButton(symbol: "square.and.arrow.down", label: "home_regions", action: regions)
+            MapButton(icon: "ic_map", label: "home_regions", action: regions)
                 .accessibilityIdentifier("regions")
         }
     }
@@ -122,6 +112,7 @@ struct HomeView: View {
                 Button(action: regions) {
                     Plate { Text(text("home_regions_show")).park(.title3, 750) }
                 }
+                .buttonStyle(PlateStyle())
             } else {
                 if let to = model.destination {
                     heading(to.name)
@@ -144,6 +135,7 @@ struct HomeView: View {
                     Button { model.startGuide() } label: {
                         Plate { Text(text(model.profile.go)).park(.title3, 750) }
                     }
+                    .buttonStyle(PlateStyle())
                     .accessibilityIdentifier("start")
                 } else if model.destination == nil {
                     rounds
@@ -161,26 +153,14 @@ struct HomeView: View {
         HStack {
             Text(title).park(.title3, 750).lineLimit(2)
             Spacer()
-            Button { model.clear() } label: { Image(systemName: "xmark").frame(minWidth: 48, minHeight: 48) }
-                .accessibilityLabel(text("close"))
+            IconTap(icon: "ic_close", label: "close") { model.clear() }
                 .accessibilityIdentifier("clear")
         }
     }
 
     private var profiles: some View {
-        HStack(spacing: 8) {
-            ForEach(Profile.allCases, id: \.self) { p in
-                Button { model.profile = p } label: {
-                    Image(systemName: p.symbol)
-                        .font(.title3)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .background(model.profile == p ? Sign.sheetHigh.color : .clear, in: RoundedRectangle(cornerRadius: 12))
-                        .overlay(RoundedRectangle(cornerRadius: 12).stroke(model.profile == p ? Sign.ink.color : Sign.post.color.opacity(0.4), lineWidth: model.profile == p ? 2 : 1))
-                }
-                .accessibilityLabel(text("profile_\(p.rawValue)"))
-                .accessibilityAddTraits(model.profile == p ? .isSelected : [])
-            }
-        }
+        let options = Profile.allCases.map { Option(value: $0, label: text($0.label), icon: $0.icon) }
+        return BoardPicker(options: options, selected: model.profile, iconsOnly: true) { model.profile = $0 }
     }
 
     private var rounds: some View {
@@ -203,14 +183,14 @@ struct HomeView: View {
     }
 
     private var plates: some View {
-        VStack(spacing: 8) {
+        PostColumn {
             ForEach(Array(model.routes.enumerated()), id: \.offset) { i, route in
                 let on = i == model.selected
                 Button { model.select(i) } label: {
-                    Plate(point: on ? .right : .none, fill: on ? Sign.blaze : Sign.sheetHigh, ink: on ? Sign.onBlaze : Sign.ink) {
-                        RouteLines(route: route, warnings: on)
-                    }
+                    KindPlate(kind: route.kind, on: on) { RouteLines(route: route, warnings: on) }
                 }
+                .buttonStyle(PlateStyle())
+                .swingIn(i)
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("route.\(route.kind.rawValue)")
             }
@@ -225,24 +205,23 @@ private struct RouteLines: View {
     let warnings: Bool
 
     var body: some View {
-        Blaze(kind: route.kind)
         VStack(alignment: .leading, spacing: 1) {
             // Side by side, or stacked when the text is large: the time never breaks.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) { time; kind }
                 VStack(alignment: .leading, spacing: 0) { time; kind }
             }
-            Text("\(distance(route.lenM))  ↑ \(distance(route.upM))").park(.subheadline)
+            Text("\(distance(route.lenM))  ↑ \(height(route.upM))").park(.subheadline)
             let why = route.why.prefix(2).map { text("route_why_\($0.k)", distance($0.m)) }.joined(separator: " · ")
             if !why.isEmpty { Text(why).park(.subheadline, 600) }
             if warnings {
-                ForEach(route.warn, id: \.self) { Text(text("route_warn_\($0)")).park(.footnote) }
+                ForEach(route.warn, id: \.self) { Text(text("route_warn_\($0.rawValue)")).park(.footnote) }
             }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var time: some View { Text(duration(route.durS)).park(.title2, 800).monospacedDigit().lineLimit(1) }
-    private var kind: some View { Text(text("kind_\(route.kind.rawValue)")).park(.headline, 600) }
+    private var time: some View { Text(minutes(route.durS)).park(.title2, 800).monospacedDigit().lineLimit(1) }
+    private var kind: some View { Text(text(route.kind.label)).park(.headline, 600) }
 }

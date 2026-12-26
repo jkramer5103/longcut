@@ -1,0 +1,10 @@
+<resources>
+    <string name="guide_turn_desc">%1$s, in %2$s</string>
+    <string name="location_why">To plan from where you are and to guide you. Your location stays on your phone.</string>
+    <string name="mic_why">To say a destination or a wish instead of typing it.</string>
+    <string name="speech_why">To turn what you say into text.</string>
+    <string name="map_label">Map</string>
+    <string name="region_stop">Stop download</string>
+    <string name="welcome_location_denied">Not allowed. Pick your starting point yourself, or allow it later in the iPhone settings. Guidance needs precise location.</string>
+    <string name="welcome_notify_denied">Not allowed. You will only see turns with the app open. You can change this in the iPhone settings.</string>
+</resources>

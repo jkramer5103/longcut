@@ -4,17 +4,26 @@ import Observation
 
 @MainActor @Observable
 final class AppModel {
+    let store = Store()
     let regions = RegionStore()
     let location = Location()
     private let core: Core
 
     private(set) var metas: [Meta] = []
-    var profile: Profile = Profile(rawValue: UserDefaults.standard.string(forKey: "profile") ?? "") ?? .foot {
-        didSet {
-            UserDefaults.standard.set(profile.rawValue, forKey: "profile")
+    var profile: Profile {
+        get { store.settings.profile }
+        set {
+            var s = store.settings
+            s.profile = newValue
+            store.save(s)
             plan()
         }
     }
+    /// Full pages over the map; empty = the map itself.
+    var path: [Page] = []
+    var pages: [Page] { [.home] + path }
+    func open(_ page: Page) { if pages.last != page { path.append(page) } }
+    func back() { if !path.isEmpty { path.removeLast() } }
     var query = ""
     private(set) var hits: [Hit] = []
     private(set) var searched = false
@@ -42,7 +51,7 @@ final class AppModel {
         reload()
     }
 
-    private func move(_ to: Camera) {
+    private func move(_ to: MapMove) {
         camera = CameraRequest(id: (camera?.id ?? 0) + 1, camera: to)
     }
 
@@ -62,7 +71,7 @@ final class AppModel {
 
     private func reload() {
         // Quick: the core only maps the files.
-        metas = (try? core.ask("reload", Nothing())) ?? []
+        metas = (try? core.reload()) ?? []
         clear()
     }
 
@@ -73,7 +82,7 @@ final class AppModel {
         try? await Task.sleep(for: .milliseconds(200))
         if Task.isCancelled { return }
         let near = location.at ?? metas.first.map { [($0.bbox[0] + $0.bbox[2]) / 2, ($0.bbox[1] + $0.bbox[3]) / 2] }
-        let found: [Hit]? = try? await core.call("search", SearchReq(q: q, near: near))
+        let found = try? await core.search(SearchReq(q: q, near: near, limit: 12))
         if Task.isCancelled { return }
         hits = found ?? []
         searched = true
@@ -125,28 +134,26 @@ final class AppModel {
         }
         busy = true
         let time = Int(Date().timeIntervalSince1970)
-        let to = destination?.at, minutes = roundMinutes, profile = profile, core = core
+        let to = destination?.at, minutes = roundMinutes, core = core
+        let settings = store.settings, profile = settings.profile
         planning = Task {
             do {
                 let answer: Routes
                 if let to {
-                    answer = try await core.call("route", RouteReq(from: from, to: to, profile: profile, time: time))
+                    answer = try await core.route(RouteReq(from: from, to: to, profile: profile, taste: settings.taste, time: time,
+                                                           avoid: settings.avoiding(profile)))
                 } else {
-                    let req = RoundReq(from: from, profile: profile, time: time, durS: Double(minutes ?? 30) * 60, seed: .random(in: 0..<10_000))
-                    answer = try await core.call("round", req)
+                    let req = RoundReq(from: from, profile: profile, taste: settings.taste, time: time, durS: Double(minutes ?? 30) * 60,
+                                       seed: .random(in: 0..<10_000), avoid: settings.avoiding(profile))
+                    answer = try await core.round(req)
                 }
                 if Task.isCancelled { return }
                 routes = answer.routes
                 show()
             } catch {
                 if Task.isCancelled { return }
-                let code = (error as? CoreError)?.code ?? "internal"
-                switch code {
-                case "outside_region": problem = "err_outside"
-                case "no_route" where to == nil: problem = "route_err_round"
-                case "no_way_start", "no_way_end", "no_route", "too_close", "too_far": problem = "err_\(code)"
-                default: problem = "err_internal"
-                }
+                let err = (error as? CoreError)?.err ?? .internal
+                problem = err == .noRoute && to == nil ? "route_err_round" : err.textKey
             }
             busy = false
         }

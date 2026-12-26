@@ -1,7 +1,7 @@
 import MapLibre
 import SwiftUI
 
-enum Camera: Equatable {
+enum MapMove: Equatable {
     case center(LatLon, zoom: Double)
     case fit([LatLon])
 }
@@ -9,7 +9,7 @@ enum Camera: Equatable {
 /// A new `id` moves the camera, else the user keeps it.
 struct CameraRequest: Equatable {
     let id: Int
-    let camera: Camera
+    let camera: MapMove
 }
 
 struct MapView: UIViewRepresentable {
@@ -78,7 +78,7 @@ struct MapView: UIViewRepresentable {
         }
     }
 
-    private func apply(_ camera: Camera, to map: MLNMapView) {
+    private func apply(_ camera: MapMove, to map: MLNMapView) {
         switch camera {
         case .center(let at, let zoom):
             map.setCenter(CLLocationCoordinate2D(latitude: at[0], longitude: at[1]), zoomLevel: zoom, animated: false)
