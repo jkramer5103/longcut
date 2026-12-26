@@ -227,9 +227,10 @@ private struct RouteLines: View {
     var body: some View {
         Blaze(kind: route.kind)
         VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(duration(route.durS)).park(.title2, 800).monospacedDigit()
-                Text(text("kind_\(route.kind.rawValue)")).park(.headline, 600)
+            // Side by side, or stacked when the text is large: the time never breaks.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { time; kind }
+                VStack(alignment: .leading, spacing: 0) { time; kind }
             }
             Text("\(distance(route.lenM))  ↑ \(distance(route.upM))").park(.subheadline)
             let why = route.why.prefix(2).map { text("route_why_\($0.k)", distance($0.m)) }.joined(separator: " · ")
@@ -241,4 +242,7 @@ private struct RouteLines: View {
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
     }
+
+    private var time: some View { Text(duration(route.durS)).park(.title2, 800).monospacedDigit().lineLimit(1) }
+    private var kind: some View { Text(text("kind_\(route.kind.rawValue)")).park(.headline, 600) }
 }

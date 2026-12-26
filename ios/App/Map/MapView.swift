@@ -53,6 +53,8 @@ struct MapView: UIViewRepresentable {
         map.tintColor = UIColor(hex: Sign.water.hex(key.dark))
         if map.showsUserLocation != showsUser { map.showsUserLocation = showsUser }
         map.attributionButtonMargins = CGPoint(x: 16, y: inset + 14)
+        // Without a region there is no map to credit.
+        map.attributionButton.isHidden = regions.isEmpty
         if let camera, !following {
             // A route is fitted again when the panel has grown around it.
             let refit = if case .fit = camera.camera { inset != state.inset } else { false }

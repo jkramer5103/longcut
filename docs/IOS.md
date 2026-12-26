@@ -1,8 +1,8 @@
 # Longcut on the iPhone
 
-A first skeleton in `ios/`: SwiftUI, MapLibre Native iOS 7.1.0 and the same Rust core as on Android (`ffi/`, a C ABI with JSON in and out). iOS 17 or newer.
+A first, small app in `ios/`: SwiftUI, MapLibre Native iOS 7.1.0 and the same Rust core as on Android (`ffi/`, a C ABI with JSON in and out). iOS 17 or newer.
 
-**Not tried on a real iPhone.** Everything below that says it works was seen in the iPhone simulator in CI.
+**Not tried on a real iPhone.** What CI has seen is listed under "Checked"; everything else is written but untested.
 
 ## What stands
 | Area | Does | Code |
@@ -15,12 +15,22 @@ A first skeleton in `ios/`: SwiftUI, MapLibre Native iOS 7.1.0 and the same Rust
 
 German and English, light and dark, Dynamic Type, VoiceOver labels.
 
+## Checked
+In the iPhone simulator, with the region `web/data/new-york` and a simulated position, once in light/English and once in dark/German:
+
+- Catalogue from disk, download with size and SHA-256 check, delete
+- Map and own position, search, routes on foot, start of guidance with turn plate and remaining time and distance
+- A round trip of 30 minutes and the screens after it at a large text size
+- The Swift types against the core, and that the catalogue refuses file names that are paths
+
+**Not checked:** a real download over the network, stopping one or a damaged file; cycling, e-scooter and car; spoken guidance; location with the screen off; arriving and leaving the way; landscape; VoiceOver itself.
+
 ## Building without a Mac
 `.github/workflows/ios.yml` does it on a macOS runner (free for public repositories), for pushes to `ios` and for changes of `ios/`, `ffi/` or `core/` on `main` and in pull requests:
 
 1. `ios/build.sh`: core for `aarch64-apple-ios` and `aarch64-apple-ios-sim` as `LongcutCore.xcframework`, the test fixture, then XcodeGen (`ios/project.yml`; no `.xcodeproj` in git).
-2. Tests in the iPhone simulator. Unit test: the Swift types against the core. UI test: install the region of `web/data/new-york` through a catalogue on disk, search, routes, guidance, round trip at large text, in light/English and dark/German.
-3. Artifacts: `screenshots` and `Longcut-unsigned-ipa`.
+2. Tests in the iPhone simulator (see "Checked"); the workflow switches the simulator between light and dark.
+3. Artifacts: `screenshots` and `Longcut-unsigned-ipa` (about 5 MB).
 
 On a Mac: `brew install xcodegen`, `ios/build.sh`, open `ios/Longcut.xcodeproj`.
 

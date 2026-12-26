@@ -262,9 +262,9 @@ final class RegionStore {
     func delete(_ id: String) {
         let old = Self.root.appending(path: ".\(id).old")
         try? FileManager.default.moveItem(at: Self.root.appending(path: id), to: old)
-        scan()
-        // The core lets go of the files first, then they are removed.
-        onChange()
+        // Gone before the core looks again: it would load the hidden folder too. Mapped files survive removal.
         try? FileManager.default.removeItem(at: old)
+        scan()
+        onChange()
     }
 }

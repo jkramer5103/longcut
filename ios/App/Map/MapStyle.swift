@@ -78,9 +78,9 @@ enum MapStyle {
 
         // The yellow core grows with the beauty, as in the app.
         func beauty(_ plus: Double) -> [Any] {
-            var width: [Any] = ["interpolate", e("linear"), e("zoom")]
-            for (z, k) in [(11.0, 0.6), (15.0, 1.0), (18.0, 1.8)] {
-                width += [z, e("*", k, e("+", plus, e("interpolate", e("linear"), e("get", "b"), 20, 0, 45, 2.5, 80, 7)))]
+            var width: [Any] = ["interpolate", e("exponential", 1.4), e("zoom")]
+            for (z, k) in [(11.0, 0.65), (15.0, 1.0), (18.0, 1.9)] {
+                width += [z, e("*", k, e("+", plus, e("interpolate", e("linear"), e("get", "b"), 20, 3, 45, 5, 80, 10)))]
             }
             return width
         }
@@ -92,7 +92,7 @@ enum MapStyle {
             route("r-other-edge", "other", land, zoom(11, 5, 15, 8)),
             route("r-other", "other", post, zoom(11, 2, 15, 4)),
             route("r-edge", "main", dark ? 0 : ink, beauty(4.5)),
-            route("r-main", "main", blaze, beauty(0.5)),
+            route("r-main", "main", blaze, beauty(0)),
             ["id": "r-to", "type": "circle", "source": routeSource, "filter": e("==", e("get", "role"), "to"),
              "paint": ["circle-color": css(blaze), "circle-radius": 9, "circle-stroke-color": css(dark ? 0 : ink), "circle-stroke-width": 3]],
         ]

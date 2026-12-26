@@ -82,6 +82,8 @@ final class WalkTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'delete.new-york'", word)).firstMatch.tap()
         XCTAssert(app.descendants(matching: .any)["installed.new-york"].waitForNonExistence(timeout: 20), "region not deleted")
         app.buttons["close"].tap()
+        // The core has let go of it: no round trip is offered any more.
+        XCTAssert(app.buttons["round.30"].waitForNonExistence(timeout: 20), "the core still holds the region")
         sleep(3)
         shot(app, "\(tag)-8-deleted-large-text")
     }
