@@ -4,13 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import androidx.car.app.AppManager
+import androidx.car.app.CarContext
 import androidx.car.app.CarToast
 import androidx.car.app.Screen
 import androidx.car.app.ScreenManager
 import androidx.car.app.Session
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.NavigationManagerCallback
+import androidx.car.app.model.Action
+import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import io.github.norobb.longcut.R
@@ -40,7 +46,13 @@ class LongcutCarSession(
         carContext.getCarService(AppManager::class.java).setSurfaceCallback(surface)
         // Muss vor navigationStarted stehen.
         navigation.setNavigationManagerCallback(object : NavigationManagerCallback {
-            override fun onStopNavigation() = Guide.stop(carContext)
+            override fun onStopNavigation() {
+                // The library also reports this when the session dies; guidance then stays on the phone.
+                if (lifecycle.currentState != Lifecycle.State.DESTROYED) Guide.stop(carContext)
+            }
+
+            // Test drive for the store review (NF-7): `adb shell dumpsys activity service … AUTO_DRIVE`.
+            override fun onAutoDriveEnabled() { Guide.simulating = true }
         })
         Guide.resume(carContext)
         // Nicht „immediate“: erst wenn der erste Bildschirm liegt.
@@ -48,11 +60,17 @@ class LongcutCarSession(
         val home = CarHomeScreen(carContext, trips)
         val target = target(intent) ?: return home
         screens.push(home)
+        // Already guiding on the phone: the guidance stays underneath the new target.
+        if (Guide.state.value != null) screens.push(CarGuideScreen(carContext))
         return target
     }
 
     override fun onNewIntent(intent: Intent) {
-        target(intent)?.let { screens.popToRoot(); screens.push(it) }
+        target(intent)?.let {
+            if (screens.screenStack.any { s -> s is CarGuideScreen }) while (screens.top !is CarGuideScreen) screens.pop()
+            else screens.popToRoot()
+            screens.push(it)
+        }
     }
 
     /** Ziel aus `geo:`, auch von der Sprachsteuerung des Autos. */
@@ -68,7 +86,7 @@ class LongcutCarSession(
             if (!navigating) {
                 navigating = true
                 navigation.navigationStarted()
-                if (screens.top !is CarGuideScreen) { screens.popToRoot(); screens.push(CarGuideScreen(carContext)) }
+                if (screens.screenStack.none { it is CarGuideScreen }) { screens.popToRoot(); screens.push(CarGuideScreen(carContext)) }
             }
             (screens.top as? CarGuideScreen)?.invalidate()
             trip(carContext, state)?.let(navigation::updateTrip)
@@ -90,6 +108,12 @@ class LongcutCarSession(
         val surface = map ?: return
         map = null
         surface.close()
+        carPreview.value = emptyList()
+        // A test drive ends with the car; a real one goes on.
+        if (Guide.simulating) {
+            Guide.stop(carContext)
+            Guide.simulating = false
+        }
         // Der Host kann schon weg sein.
         runCatching {
             if (navigating) navigation.navigationEnded()
@@ -98,4 +122,31 @@ class LongcutCarSession(
         }
         navigating = false
     }
+}
+
+/** The instrument cluster: map and route only (NF-9). It never talks to the navigation service. */
+class LongcutClusterSession(private val pane: (Context) -> MapPane = ::MapLibrePane) : Session(), DefaultLifecycleObserver {
+    private var map: CarMapSurface? = null
+
+    init { lifecycle.addObserver(this) }
+
+    override fun onCreateScreen(intent: Intent): Screen {
+        val surface = CarMapSurface(carContext, pane, cluster = true) { carContext.isDarkMode }
+        map = surface
+        carContext.getCarService(AppManager::class.java).setSurfaceCallback(surface)
+        return CarClusterScreen(carContext)
+    }
+
+    override fun onCarConfigurationChanged(newConfiguration: Configuration) { map?.restyle() }
+
+    override fun onDestroy(owner: LifecycleOwner) {
+        map?.close()
+        map = null
+    }
+}
+
+class CarClusterScreen(ctx: CarContext) : Screen(ctx) {
+    // The template insists on an action strip; the cluster shows no buttons.
+    override fun onGetTemplate(): Template =
+        NavigationTemplate.Builder().setActionStrip(ActionStrip.Builder().addAction(Action.APP_ICON).build()).build()
 }

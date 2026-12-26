@@ -45,4 +45,6 @@
     <string name="drive_law_fixed">Els radars fixos es poden anunciar (%1$s).</string>
     <string name="drive_law_forbidden">Els avisos conduint estan prohibits (%1$s).</string>
     <string name="drive_law_unknown">Aquí no hem comprovat la llei.</string>
+    <string name="car_phone_safe">Mira el mòbil només quan sigui segur.</string>
+    <string name="car_saved">Llocs desats</string>
 </resources>

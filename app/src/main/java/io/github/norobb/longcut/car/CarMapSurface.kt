@@ -9,18 +9,22 @@ import android.view.Surface
 import android.view.View
 import androidx.car.app.SurfaceCallback
 import androidx.car.app.SurfaceContainer
+import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.nav.GuideState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 /** Inhalt der Kartenfläche. Getrennt, damit Aufbau und Abbau ohne MapLibre prüfbar sind. */
 interface MapPane {
     val view: View
-    /** [area] ist der von der Bedienung des Autos freie Ausschnitt. */
-    fun show(state: GuideState?, area: Rect)
+    /** [area] ist der von der Bedienung des Autos freie Ausschnitt; [preview] zählt nur ohne Führung. */
+    fun show(state: GuideState?, area: Rect, preview: List<Route>)
     fun style(dark: Boolean)
     /** Von Hand verschoben, Strecke wie bei `GestureDetector.onScroll`. */
     fun scroll(dx: Float, dy: Float)
@@ -28,8 +32,18 @@ interface MapPane {
     fun close()
 }
 
+/** Routes the car map shows while the driver chooses; nothing is being driven then. */
+internal val carPreview = MutableStateFlow<List<Route>>(emptyList())
+/** Zoom buttons of the car templates, as a factor like a pinch. */
+internal val carZoom = MutableSharedFlow<Float>(extraBufferCapacity = 4)
+
 /** Zeichnet in die Fläche des Autos: virtuelles Display mit Presentation darauf. */
-class CarMapSurface(private val car: Context, private val pane: (Context) -> MapPane, private val dark: () -> Boolean) : SurfaceCallback {
+class CarMapSurface(
+    private val car: Context,
+    private val pane: (Context) -> MapPane,
+    private val cluster: Boolean = false,
+    private val dark: () -> Boolean,
+) : SurfaceCallback {
     private var display: VirtualDisplay? = null
     private var window: Presentation? = null
     internal var shown: MapPane? = null
@@ -38,6 +52,9 @@ class CarMapSurface(private val car: Context, private val pane: (Context) -> Map
     private var area = Rect()
     private var following: Job? = null
     private val scope = MainScope()
+    private val preview get() = if (cluster) emptyList() else carPreview.value
+
+    init { if (!cluster) scope.launch { carZoom.collect { shown?.zoom(it) } } }
 
     override fun onSurfaceAvailable(surfaceContainer: SurfaceContainer) {
         show(surfaceContainer.surface ?: return, surfaceContainer.width, surfaceContainer.height, surfaceContainer.dpi)
@@ -59,12 +76,12 @@ class CarMapSurface(private val car: Context, private val pane: (Context) -> Map
         window = p
         shown = content
         content.style(dark())
-        following = scope.launch { Guide.state.collect { content.show(it, area) } }
+        following = scope.launch { combine(Guide.state, carPreview) { s, _ -> s }.collect { content.show(it, area, preview) } }
     }
 
     override fun onVisibleAreaChanged(visibleArea: Rect) {
         area = Rect(visibleArea)
-        shown?.show(Guide.state.value, area)
+        shown?.show(Guide.state.value, area, preview)
     }
 
     override fun onScroll(distanceX: Float, distanceY: Float) { shown?.scroll(distanceX, distanceY) }

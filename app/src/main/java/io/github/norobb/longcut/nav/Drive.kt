@@ -9,6 +9,7 @@ import io.github.norobb.longcut.core.Profile
 import kotlinx.coroutines.withTimeoutOrNull
 import io.github.norobb.longcut.core.Camera
 import io.github.norobb.longcut.core.CameraType
+import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.core.Live
 import io.github.norobb.longcut.core.Meta
@@ -23,7 +24,9 @@ import io.github.norobb.longcut.live.LiveKind
 import io.github.norobb.longcut.map.SpeedCamera
 import io.github.norobb.longcut.map.Traffic
 import io.github.norobb.longcut.map.TrafficKind
+import io.github.norobb.longcut.map.pointAt
 import io.github.norobb.longcut.map.running
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.max
@@ -135,6 +138,16 @@ val MPH = setOf("US", "GB")
 fun countryAt(regions: List<Meta>, at: LatLon) = regions.firstOrNull { r ->
     r.bbox.size == 4 && at[0] in r.bbox[0]..r.bbox[2] && at[1] in r.bbox[1]..r.bbox[3]
 }?.country.orEmpty()
+
+/** Test drive for the car review (NF-7): where a car on [route] is after [m] metres. */
+fun simulatedFix(route: Route, m: Double, t: Long, elapsedMs: Long): Fix {
+    val at = running(route.line)
+    val here = m.coerceIn(0.0, at.last())
+    val a = pointAt(route.line, at, here)
+    val b = pointAt(route.line, at, minOf(here + 5, at.last()))
+    val bearing = if (a == b) null else (Math.toDegrees(atan2((b[1] - a[1]) * cos(Math.toRadians(a[0])), b[0] - a[0])) + 360) % 360
+    return Fix(a, 5.0, t, (route.lenM / route.durS).takeIf { it.isFinite() && it > 0 } ?: 13.9, bearing, elapsedMs)
+}
 
 /** Für die Karte. */
 fun GuideState.mapTraffic() = traffic.map {

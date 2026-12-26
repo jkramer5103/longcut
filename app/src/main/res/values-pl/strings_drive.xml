@@ -46,4 +46,6 @@
     <string name="drive_law_fixed">Stałe fotoradary wolno zapowiadać (%1$s).</string>
     <string name="drive_law_forbidden">Ostrzeżenia w czasie jazdy są zakazane (%1$s).</string>
     <string name="drive_law_unknown">Tutejszego prawa nie sprawdziliśmy.</string>
+    <string name="car_phone_safe">Patrz na telefon tylko wtedy, gdy jest to bezpieczne.</string>
+    <string name="car_saved">Zapisane miejsca</string>
 </resources>

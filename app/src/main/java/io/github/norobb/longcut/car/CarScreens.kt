@@ -1,6 +1,7 @@
 package io.github.norobb.longcut.car
 
 import android.Manifest
+import android.os.Build
 import androidx.activity.OnBackPressedCallback
 import androidx.annotation.StringRes
 import androidx.car.app.CarContext
@@ -10,7 +11,9 @@ import androidx.car.app.ScreenManager
 import androidx.car.app.constraints.ConstraintManager
 import androidx.car.app.model.Action
 import androidx.car.app.model.ActionStrip
+import androidx.car.app.model.CarColor
 import androidx.car.app.model.CarIcon
+import androidx.car.app.model.Header
 import androidx.car.app.model.ItemList
 import androidx.car.app.model.ListTemplate
 import androidx.car.app.model.MessageTemplate
@@ -19,20 +22,31 @@ import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.SectionedItemList
 import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.MapController
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.core.graphics.drawable.IconCompat
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.Kind
+import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.data.OnlineHit
 import io.github.norobb.longcut.data.Session
+import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.nav.Guide
 import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.label
 import io.github.norobb.longcut.ui.minutes
+import io.github.norobb.longcut.ui.search.icon
+import io.github.norobb.longcut.ui.search.label
+import io.github.norobb.longcut.ui.search.matchSpots
+import io.github.norobb.longcut.ui.search.words
 import io.github.norobb.longcut.ui.text
 import io.github.norobb.longcut.widget.ROUND_MINUTES
 import kotlinx.coroutines.Job
@@ -41,34 +55,97 @@ import kotlinx.coroutines.launch
 
 private val CarContext.app get() = applicationContext as App
 
-private fun CarContext.icon(res: Int) = CarIcon.Builder(IconCompat.createWithResource(this, res)).build()
+private fun CarContext.icon(res: Int, tint: CarColor? = null) =
+    CarIcon.Builder(IconCompat.createWithResource(this, res)).apply { tint?.let(::setTint) }.build()
 
 private fun row(title: String, onClick: () -> Unit) = Row.Builder().setTitle(title).setOnClickListener(onClick)
 
-/** Start: letzte Ziele, Rundwege, Suche in der Leiste. */
-class CarHomeScreen(ctx: CarContext, private val trips: CarTrips) : Screen(ctx) {
-    override fun onGetTemplate(): Template {
-        if (!canLocate(carContext)) return permission()
-        val list = ListTemplate.Builder().setTitle(carContext.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON)
-            .setActionStrip(
-                ActionStrip.Builder().addAction(
-                    Action.Builder().setIcon(carContext.icon(R.drawable.ic_search))
-                        .setOnClickListener { screenManager.push(CarSearchScreen(carContext, trips)) }.build(),
-                ).build(),
-            )
-        // Das Auto zeigt nur wenige Zeilen; die Rundwege bleiben immer drin.
-        val limit = if (carContext.carAppApiLevel >= 2) {
-            carContext.getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST)
-        } else 6
-        val recents = carContext.app.store.recents().take((limit - ROUND_MINUTES.size).coerceAtLeast(0))
-        if (recents.isNotEmpty()) list.section(R.string.search_recents, recents.map { place(it) })
-        list.section(
-            R.string.home_round,
-            ROUND_MINUTES.map { min ->
-                row(carContext.getString(R.string.home_minutes, min)) { screenManager.push(CarRouteScreen(carContext, trips, null, min)) }.build()
-            },
-        )
+/** What the host shows at once; hosts before API 2 cannot say. */
+private val CarContext.listLimit
+    get() = if (carAppApiLevel >= 2) getCarService(ConstraintManager::class.java).getContentLimit(ConstraintManager.CONTENT_LIMIT_TYPE_LIST) else 6
+
+/** A list, from API 7 over the map; older hosts get the list alone. */
+private fun CarContext.mapList(title: String, back: Action, actions: ActionStrip? = null, fill: ListTemplate.Builder.() -> Unit): Template {
+    val list = ListTemplate.Builder().apply(fill)
+    if (carAppApiLevel < 7) {
+        list.setTitle(title).setHeaderAction(back)
+        actions?.let(list::setActionStrip)
         return list.build()
+    }
+    list.setHeader(Header.Builder().setTitle(title).setStartHeaderAction(back).build())
+    val map = MapWithContentTemplate.Builder().setContentTemplate(list.build())
+        .setMapController(MapController.Builder().setMapActionStrip(mapButtons(this)).build())
+    actions?.let(map::setActionStrip)
+    return map.build()
+}
+
+/** Without location nothing works; the dialog opens on the phone. */
+private fun Screen.permission(granted: () -> Unit = {}): Template =
+    MessageTemplate.Builder("${carContext.getString(R.string.home_ask)} ${carContext.getString(R.string.car_phone_safe)}")
+        .setHeaderAction(Action.APP_ICON)
+        .addAction(
+            Action.Builder().setTitle(carContext.getString(R.string.home_allow)).setOnClickListener(
+                // Der Dialog erscheint auf dem Handy, deshalb nur im Stand.
+                ParkedOnlyOnClickListener.create {
+                    // Android ignores a request for the precise location alone. Notifications carry the turns.
+                    val wanted = listOfNotNull(
+                        Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION,
+                        if (Build.VERSION.SDK_INT >= 33) Manifest.permission.POST_NOTIFICATIONS else null,
+                    )
+                    carContext.requestPermissions(wanted) { _, _ ->
+                        if (canLocate(carContext)) granted()
+                        invalidate()
+                    }
+                },
+            ).build(),
+        ).build()
+
+/** Start: gemerkte Orte, letzte Ziele, Rundwege, Suche in der Leiste. */
+class CarHomeScreen(ctx: CarContext, private val trips: CarTrips) : Screen(ctx) {
+    private var noRegion = false
+
+    init {
+        // A region may have been loaded on the phone meanwhile.
+        lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = check()
+        })
+    }
+
+    private fun check() {
+        lifecycleScope.launch {
+            val none = !trips.hasRegion()
+            if (none != noRegion) {
+                noRegion = none
+                invalidate()
+            }
+        }
+    }
+
+    override fun onGetTemplate(): Template {
+        carPreview.value = emptyList()
+        if (!canLocate(carContext)) return permission()
+        if (noRegion) return MessageTemplate.Builder("${carContext.getString(R.string.home_no_region)} ${carContext.getString(R.string.car_phone_safe)}")
+            .setTitle(carContext.getString(R.string.app_name)).setHeaderAction(Action.APP_ICON)
+            .addAction(Action.Builder().setTitle(carContext.getString(R.string.retry)).setOnClickListener { check() }.build())
+            .build()
+        val search = ActionStrip.Builder().addAction(
+            Action.Builder().setIcon(carContext.icon(R.drawable.ic_search))
+                .setOnClickListener { screenManager.push(CarSearchScreen(carContext, trips)) }.build(),
+        ).build()
+        return carContext.mapList(carContext.getString(R.string.app_name), Action.APP_ICON, search) {
+            val spots = carContext.app.store.spots()
+            val saved = Spot.entries.mapNotNull { spot -> spots[spot]?.let { savedPlace(spot, it) } }
+            // Das Auto zeigt nur wenige Zeilen; gemerkte Orte und Rundwege bleiben immer drin.
+            val recents = carContext.app.store.recents().take((carContext.listLimit - ROUND_MINUTES.size - saved.size).coerceAtLeast(0))
+            if (saved.isNotEmpty()) section(R.string.car_saved, saved)
+            if (recents.isNotEmpty()) section(R.string.search_recents, recents.map { place(it) })
+            section(
+                R.string.home_round,
+                ROUND_MINUTES.map { min ->
+                    row(carContext.getString(R.string.home_minutes, min)) { screenManager.push(CarRouteScreen(carContext, trips, null, min)) }.build()
+                },
+            )
+        }
     }
 
     private fun ListTemplate.Builder.section(@StringRes header: Int, rows: List<Row>) {
@@ -76,22 +153,18 @@ class CarHomeScreen(ctx: CarContext, private val trips: CarTrips) : Screen(ctx) 
         addSectionedList(SectionedItemList.create(items, carContext.getString(header)))
     }
 
+    private fun savedPlace(spot: Spot, hit: Hit) = row(carContext.getString(spot.label)) { screenManager.push(CarRouteScreen(carContext, trips, hit)) }
+        .addText(hit.name).setImage(carContext.icon(spot.icon, CarColor.DEFAULT)).build()
+
     private fun place(hit: Hit) = row(hit.name) { screenManager.push(CarRouteScreen(carContext, trips, hit)) }
         .apply { if (hit.area.isNotBlank()) addText(hit.area) }.build()
-
-    private fun permission(): Template = MessageTemplate.Builder(carContext.getString(R.string.home_ask))
-        .setHeaderAction(Action.APP_ICON)
-        .addAction(
-            Action.Builder().setTitle(carContext.getString(R.string.home_allow)).setOnClickListener(
-                // Der Dialog erscheint auf dem Handy, deshalb nur im Stand.
-                ParkedOnlyOnClickListener.create { carContext.requestPermissions(listOf(Manifest.permission.ACCESS_FINE_LOCATION)) { _, _ -> invalidate() } },
-            ).build(),
-        ).build()
 }
 
 class CarSearchScreen(ctx: CarContext, private val trips: CarTrips, private var query: String = "") : Screen(ctx) {
     private var hits = emptyList<Hit>()
+    private var web = emptyList<OnlineHit>()
     private var message = R.string.search_none
+    private var loading = false
     private var searching: Job? = null
 
     init { if (query.isNotBlank()) search(query) }
@@ -99,7 +172,10 @@ class CarSearchScreen(ctx: CarContext, private val trips: CarTrips, private var 
     private fun search(text: String) {
         query = text
         searching?.cancel()
-        searching = if (text.isBlank()) null else lifecycleScope.launch {
+        web = emptyList()
+        loading = text.isNotBlank()
+        if (text.isBlank()) hits = emptyList()
+        else searching = lifecycleScope.launch {
             delay(250)
             hits = try {
                 message = R.string.search_none
@@ -108,10 +184,11 @@ class CarSearchScreen(ctx: CarContext, private val trips: CarTrips, private var 
                 message = e.err.text
                 emptyList()
             }
-            searching = null
+            loading = false
             invalidate()
+            web = trips.online(text, hits)
+            if (web.isNotEmpty()) invalidate()
         }
-        if (text.isBlank()) hits = emptyList()
         invalidate()
     }
 
@@ -120,15 +197,24 @@ class CarSearchScreen(ctx: CarContext, private val trips: CarTrips, private var 
             override fun onSearchTextChanged(searchText: String) { if (searchText != query) search(searchText) }
             override fun onSearchSubmitted(searchText: String) { if (searchText != query) search(searchText) }
         }).setHeaderAction(Action.BACK).setSearchHint(carContext.getString(R.string.search_hint)).setInitialSearchText(query)
-        if (searching != null) return b.setLoading(true).build()
+        if (loading) return b.setLoading(true).build()
+        val spots = carContext.app.store.spots()
+        // Empty field: saved places and recents. Typed: "home" and the like find the saved place, then the web, then the map.
+        val found: List<Pair<Hit, String?>> = if (query.isBlank()) (spots.values + carContext.app.store.recents()).map { it to null } else {
+            val names = Spot.entries.associateWith { carContext.getString(it.label) + " " + carContext.getString(it.words) }
+            matchSpots(query, names).mapNotNull { spots[it] }.map { it to null } + web.map { it.hit to it.source.title } + hits.map { it to null }
+        }
         val list = ItemList.Builder()
         if (query.isNotBlank()) list.setNoItemsMessage(carContext.getString(message))
-        hits.forEach { hit ->
+        found.distinctBy { it.first.at }.take(carContext.listLimit).forEach { (hit, source) ->
             list.addItem(
                 row(hit.name) {
                     carContext.app.store.remember(hit)
                     screenManager.push(CarRouteScreen(carContext, trips, hit))
-                }.apply { if (hit.area.isNotBlank()) addText(hit.area) }.build(),
+                }.apply {
+                    if (hit.area.isNotBlank()) addText(hit.area)
+                    source?.let(::addText)
+                }.build(),
             )
         }
         return b.setItemList(list.build()).build()
@@ -140,7 +226,7 @@ class CarRouteScreen(ctx: CarContext, private val trips: CarTrips, private val t
     private var routes: List<Route>? = null
     private var failed: Int? = null
 
-    init { load() }
+    init { if (canLocate(ctx)) load() }
 
     private fun load() {
         routes = null
@@ -161,13 +247,15 @@ class CarRouteScreen(ctx: CarContext, private val trips: CarTrips, private val t
     private val title get() = to?.name ?: carContext.getString(R.string.route_round_title)
 
     override fun onGetTemplate(): Template {
+        // A "navigate to" from outside can land here before the phone app was ever opened.
+        if (!canLocate(carContext)) return permission { load() }
+        carPreview.value = routes.orEmpty()
         failed?.let {
             return MessageTemplate.Builder(carContext.getString(it)).setTitle(title).setHeaderAction(Action.BACK)
                 .addAction(Action.Builder().setTitle(carContext.getString(R.string.retry)).setOnClickListener { load(); invalidate() }.build())
                 .build()
         }
-        val b = ListTemplate.Builder().setTitle(title).setHeaderAction(Action.BACK)
-        val found = routes ?: return b.setLoading(true).build()
+        val found = routes ?: return carContext.mapList(title, Action.BACK) { setLoading(true) }
         val base = (found.firstOrNull { it.kind == Kind.DIRECT } ?: found.minBy { it.durS }).durS
         val res = carContext.resources
         val list = ItemList.Builder()
@@ -181,13 +269,14 @@ class CarRouteScreen(ctx: CarContext, private val trips: CarTrips, private val t
             }
             list.addItem(item.build())
         }
-        return b.setSingleList(list.build()).build()
+        return carContext.mapList(title, Action.BACK) { setSingleList(list.build()) }
     }
 
     private fun start(route: Route) {
         // Eine laufende Führung erst abschließen, damit sie im Rückblick bleibt.
         if (Guide.state.value != null) Guide.stop(carContext)
-        Guide.start(carContext, Session(route, carContext.app.store.settings().profile, to, null, System.currentTimeMillis()))
+        // In the car it is a car, whatever the phone was last set to: rerouting, cameras and traffic depend on it.
+        Guide.start(carContext, Session(route, Profile.CAR, to, null, System.currentTimeMillis()))
         // Ohne Standortrecht oder wenn Android den Dienst verweigert, bleibt die Führung aus.
         if (Guide.state.value == null) return CarToast.makeText(carContext, R.string.route_no_location, CarToast.LENGTH_LONG).show()
         val screens = carContext.getCarService(ScreenManager::class.java)

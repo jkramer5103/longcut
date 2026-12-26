@@ -1,6 +1,7 @@
 package io.github.norobb.longcut.car
 
 import android.Manifest
+import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.graphics.Rect
@@ -16,10 +17,12 @@ import androidx.car.app.model.MessageTemplate
 import androidx.car.app.model.Row
 import androidx.car.app.model.SearchTemplate
 import androidx.car.app.model.Template
+import androidx.car.app.navigation.model.MapWithContentTemplate
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.MessageInfo
 import androidx.car.app.navigation.model.NavigationTemplate
 import androidx.car.app.navigation.model.RoutingInfo
+import androidx.car.app.notification.CarAppExtender
 import androidx.car.app.testing.SessionController
 import androidx.car.app.testing.TestCarContext
 import androidx.car.app.testing.TestScreenManager
@@ -33,6 +36,10 @@ import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.core.NavView
+import io.github.norobb.longcut.core.Profile
+import io.github.norobb.longcut.data.OnlineHit
+import io.github.norobb.longcut.data.Source
+import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
@@ -42,6 +49,9 @@ import io.github.norobb.longcut.live.CameraDirection
 import io.github.norobb.longcut.live.CameraKind
 import io.github.norobb.longcut.live.CameraPoint
 import io.github.norobb.longcut.nav.Guide
+import io.github.norobb.longcut.nav.GuideService
+import io.github.norobb.longcut.nav.instruction
+import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.nav.GuideState
 import io.github.norobb.longcut.nav.Offer
 import org.junit.After
@@ -68,6 +78,10 @@ private fun route(kind: Kind, min: Int, steps: List<Step> = listOf(Step(0, 0.0, 
     Route(kind, min * 60.0, min * 80.0, 0.0, 0.0, 50.0, listOf(HERE, PLACE.at), emptyList(), steps = steps)
 
 private class Trips(var at: LatLon? = HERE, var fail: Err? = null) : CarTrips {
+    var region = true
+    var web = emptyList<OnlineHit>()
+    override suspend fun online(text: String, local: List<Hit>) = web
+    override suspend fun hasRegion() = region
     override suspend fun here() = at
     override suspend fun search(text: String, near: LatLon?): List<Hit> {
         fail?.let { throw CoreError(it) }
@@ -84,7 +98,8 @@ private class Pane(ctx: Context) : MapPane {
     var closed = false
     var dark: Boolean? = null
     var shown: GuideState? = null
-    override fun show(state: GuideState?, area: Rect) { shown = state }
+    var preview = emptyList<Route>()
+    override fun show(state: GuideState?, area: Rect, preview: List<Route>) { shown = state; this.preview = preview }
     override fun style(dark: Boolean) { this.dark = dark }
     override fun scroll(dx: Float, dy: Float) {}
     override fun zoom(factor: Float) {}
@@ -129,6 +144,9 @@ class CarTest {
         car.updateHandshakeInfo(androidx.car.app.HandshakeInfo("test", 5))
         Guide.state.value = null
         Guide.finished.value = null
+        Guide.simulating = false
+        carPreview.value = emptyList()
+        Spot.entries.forEach { app.store.setSpot(it, null) }
         app.store.clearRecents()
         app.store.save(null as io.github.norobb.longcut.data.Session?)
     }
@@ -140,7 +158,7 @@ class CarTest {
 
     private fun text(res: Int) = app.getString(res)
     private fun rows(t: Template): List<Row> {
-        val l = t as ListTemplate
+        val l = ((t as? MapWithContentTemplate)?.contentTemplate ?: t) as ListTemplate
         return (l.singleList?.items ?: l.sectionedLists.flatMap { it.itemList.items }).map { it as Row }
     }
     private fun click(row: Row) { row.onClickDelegate!!.sendClick(object : androidx.car.app.OnDoneCallback {}); idle() }
@@ -157,7 +175,9 @@ class CarTest {
     @Test fun `without location permission the start asks for it`() {
         shadowOf(app).denyPermissions(Manifest.permission.ACCESS_FINE_LOCATION)
         connect()
-        assertEquals(text(R.string.home_ask), (template() as MessageTemplate).message.toString())
+        assertEquals("${text(R.string.home_ask)} ${text(R.string.car_phone_safe)}", (template() as MessageTemplate).message.toString())
+        session.onNewIntent(Intent(androidx.car.app.CarContext.ACTION_NAVIGATE, Uri.parse("geo:38.8436,0.1108")))
+        assertTrue(template() is MessageTemplate)
     }
 
     @Test fun `search lists hits and opens the route choice`() {
@@ -289,5 +309,120 @@ class CarTest {
         controller.moveToState(Lifecycle.State.DESTROYED)
         assertNotNull(Guide.state.value)
         assertEquals(1, car.getCarService(TestNavigationManager::class.java).navigationEndedCount)
+    }
+
+    @Test fun `without a region the start says so until one is there`() {
+        trips.region = false
+        connect()
+        assertEquals("${text(R.string.home_no_region)} ${text(R.string.car_phone_safe)}", (template() as MessageTemplate).message.toString())
+        trips.region = true
+        (template() as MessageTemplate).actions.single().onClickDelegate!!.sendClick(object : androidx.car.app.OnDoneCallback {})
+        idle()
+        assertTrue(template() is ListTemplate)
+    }
+
+    @Test fun `newer hosts show home and routes over the map`() {
+        car.updateHandshakeInfo(androidx.car.app.HandshakeInfo("test", 7))
+        app.store.setSpot(Spot.HOME, PLACE)
+        connect()
+        val home = template() as MapWithContentTemplate
+        assertEquals(3, home.mapController!!.mapActionStrip!!.actions.size)
+        assertEquals(1, home.actionStrip!!.actions.size)
+        val saved = rows(home).first()
+        assertEquals(listOf(text(R.string.spot_home), PLACE.name), listOf(saved.title.toString(), saved.texts.first().toString()))
+
+        click(saved)
+        val routes = template() as MapWithContentTemplate
+        assertEquals(3, rows(routes).size)
+        assertEquals(Kind.SCENIC, carPreview.value.first().kind)
+        val surface = car.getCarService(androidx.car.app.testing.TestAppManager::class.java).surfaceCallback as CarMapSurface
+        surface.onSurfaceAvailable(SurfaceContainer(Surface(SurfaceTexture(0)), 800, 480, 160))
+        idle()
+        assertEquals(3, panes.last().preview.size)
+    }
+
+    @Test fun `search offers saved places, their words and web hits`() {
+        val web = Hit("Carrer del Web 1", "Dénia", "address", listOf(38.84, 0.11))
+        trips.web = listOf(OnlineHit(web, Source.PHOTON))
+        app.store.setSpot(Spot.HOME, PLACE)
+        connect()
+        fun names() = (template() as SearchTemplate).itemList!!.items.map { (it as Row).title.toString() }
+        screens.push(CarSearchScreen(car, trips))
+        assertEquals(listOf(PLACE.name), names())
+        screens.push(CarSearchScreen(car, trips, "home"))
+        idle()
+        assertEquals(listOf(PLACE.name, web.name), names())
+    }
+
+    @Test fun `in the car guidance is by car`() {
+        connect()
+        screens.push(CarRouteScreen(car, trips, PLACE))
+        idle()
+        click(rows(template()).first())
+        assertEquals(Profile.CAR, Guide.state.value!!.session.profile)
+    }
+
+    @Test fun `a target while guiding lies on top of the guidance`() {
+        Guide.state.value = GuideState(io.github.norobb.longcut.data.Session(route(Kind.SCENIC, 18), Profile.CAR, PLACE, null, 1))
+        connect(Intent(androidx.car.app.CarContext.ACTION_NAVIGATE, Uri.parse("geo:38.8436,0.1108")))
+        assertTrue(top is CarRouteScreen)
+        session.onNewIntent(Intent(androidx.car.app.CarContext.ACTION_NAVIGATE, Uri.parse("geo:0,0?q=Castell")))
+        assertTrue(top is CarSearchScreen)
+        screens.pop()
+        assertTrue(top is CarGuideScreen)
+    }
+
+    @Test fun `while a new route is computed the trip is loading`() {
+        connect()
+        val view = NavView(HERE, 0.0, step = 0, stepDistM = 40.0, leftM = 1500.0, leftS = 600.0)
+        val s = GuideState(io.github.norobb.longcut.data.Session(route(Kind.DIRECT, 10), Profile.CAR, PLACE, null, 1), view = view)
+        assertEquals(1, trip(car, s)!!.steps.size)
+        val loading = trip(car, s.copy(rerouting = true))!!
+        assertTrue(loading.isLoading)
+        assertTrue(loading.steps.isEmpty())
+    }
+
+    @Test fun `the test drive stores nothing and ends with the car`() {
+        connect()
+        car.getCarService(TestNavigationManager::class.java).navigationManagerCallback!!.onAutoDriveEnabled()
+        assertTrue(Guide.simulating)
+        screens.push(CarRouteScreen(car, trips, PLACE))
+        idle()
+        click(rows(template()).first())
+        assertNotNull(Guide.state.value)
+        assertNull(app.store.session())
+        controller.moveToState(Lifecycle.State.DESTROYED)
+        assertNull(Guide.state.value)
+        assertTrue(!Guide.simulating)
+    }
+
+    @Test fun `the cluster gets the map and no navigation`() {
+        val cluster = LongcutClusterSession { Pane(it).also(panes::add) }
+        car.lifecycleOwner.registry.currentState = Lifecycle.State.RESUMED
+        controller = SessionController(cluster, car, Intent()).moveToState(Lifecycle.State.RESUMED)
+        assertNotNull((template() as NavigationTemplate).actionStrip)
+        val surface = car.getCarService(androidx.car.app.testing.TestAppManager::class.java).surfaceCallback as CarMapSurface
+        surface.onSurfaceAvailable(SurfaceContainer(Surface(SurfaceTexture(0)), 400, 240, 160))
+        carPreview.value = listOf(route(Kind.DIRECT, 10))
+        idle()
+        assertTrue(panes.single().preview.isEmpty())
+        controller.moveToState(Lifecycle.State.DESTROYED)
+        assertTrue(panes.single().closed)
+        assertEquals(0, car.getCarService(TestNavigationManager::class.java).navigationStartedCount)
+    }
+
+    @Test fun `guidance posts a turn-by-turn notification for the car`() {
+        val view = NavView(HERE, 0.0, step = 0, stepDistM = 40.0, leftM = 1500.0, leftS = 600.0)
+        val way = route(Kind.DIRECT, 10)
+        Guide.state.value = GuideState(io.github.norobb.longcut.data.Session(way, Profile.CAR, PLACE, null, 1), view = view)
+        val service = org.robolectric.Robolectric.buildService(GuideService::class.java).create().startCommand(0, 0).get()
+        val n = shadowOf(service).lastForegroundNotification
+        assertTrue(CarAppExtender.isExtended(n))
+        assertEquals(Notification.CATEGORY_NAVIGATION, n.category)
+        assertTrue(n.flags and Notification.FLAG_ONGOING_EVENT != 0)
+        val shown = CarAppExtender(n)
+        assertEquals(app.resources.distance(40.0), shown.contentTitle.toString())
+        assertEquals(app.resources.instruction(way.steps[0]), shown.contentText.toString())
+        assertNotNull(shown.contentIntent)
     }
 }

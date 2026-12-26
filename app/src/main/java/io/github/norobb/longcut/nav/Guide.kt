@@ -43,6 +43,8 @@ object Guide {
     val finished = MutableStateFlow<Walk?>(null)
     /** Kamera führt mit. Die Karte setzt false, sobald sie von Hand bewegt wird. */
     val following = MutableStateFlow(true)
+    /** The car's test drive: positions come from the route, nothing is stored. */
+    @Volatile var simulating = false
 
     /** Nur aus dem Vordergrund aufrufen, sonst verweigert Android den Standortdienst. */
     fun start(ctx: Context, session: Session) {
@@ -51,7 +53,7 @@ object Guide {
         finished.value = null
         following.value = true
         state.value = GuideState(session, voice = store.settings().voice)
-        store.save(session)
+        if (!simulating) store.save(session)
         // Scheitert der Start, bleibt die Session liegen und `resume` versucht es beim nächsten Öffnen.
         runCatching { ctx.startForegroundService(Intent(ctx, GuideService::class.java)) }.onFailure { state.value = null }
     }
@@ -83,6 +85,7 @@ object Guide {
     }
 
     private fun record(ctx: Context, s: Session, arrived: Boolean, end: Long): Walk? {
+        if (simulating) return null
         val store = (ctx.applicationContext as App).store
         val walk = if (s.walkedM > 100) Walk(s.started, end, s.profile, s.to?.name.orEmpty(), joined(s.done, s.route), s.walkedM, arrived) else null
         // Die Session geht erst, wenn der Rückblick auf der Platte liegt.

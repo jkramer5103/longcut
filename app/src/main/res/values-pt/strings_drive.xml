@@ -45,4 +45,6 @@
     <string name="drive_law_fixed">Os radares fixos podem ser anunciados (%1$s).</string>
     <string name="drive_law_forbidden">Avisos durante a condução são proibidos (%1$s).</string>
     <string name="drive_law_unknown">Não verificámos a lei aqui.</string>
+    <string name="car_phone_safe">Olha para o telemóvel apenas quando for seguro.</string>
+    <string name="car_saved">Locais guardados</string>
 </resources>

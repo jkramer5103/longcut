@@ -44,4 +44,6 @@
     <string name="drive_law_fixed">Sabit kameralar duyurulabilir (%1$s).</string>
     <string name="drive_law_forbidden">Sürüş sırasında uyarı yasak (%1$s).</string>
     <string name="drive_law_unknown">Buradaki yasayı kontrol etmedik.</string>
+    <string name="car_phone_safe">Telefonuna yalnızca güvenli olduğunda bak.</string>
+    <string name="car_saved">Kayıtlı yerler</string>
 </resources>

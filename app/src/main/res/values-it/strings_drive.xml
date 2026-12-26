@@ -45,4 +45,6 @@
     <string name="drive_law_fixed">Gli autovelox fissi si possono annunciare (%1$s).</string>
     <string name="drive_law_forbidden">Gli avvisi durante la guida sono vietati (%1$s).</string>
     <string name="drive_law_unknown">Qui non abbiamo controllato la legge.</string>
+    <string name="car_phone_safe">Guarda il telefono solo quando è sicuro.</string>
+    <string name="car_saved">Luoghi salvati</string>
 </resources>

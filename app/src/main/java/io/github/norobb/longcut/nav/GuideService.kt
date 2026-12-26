@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
@@ -12,8 +13,12 @@ import android.os.Build
 import android.os.Bundle
 import android.os.IBinder
 import android.os.SystemClock
+import androidx.car.app.CarContext
+import androidx.car.app.notification.CarAppExtender
+import androidx.car.app.notification.CarPendingIntent
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.car.LongcutCarService
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.NavEvent
@@ -136,7 +141,22 @@ class GuideService : Service() {
                     update(s)
                 }
             }
-            fixes(this@GuideService, 1_000).collect { onFix(it) }
+            launch { simulate() }
+            fixes(this@GuideService, 1_000).collect { if (!Guide.simulating) onFix(it) }
+        }
+    }
+
+    /** Stands in for the receiver while [Guide.simulating]. */
+    private suspend fun simulate() {
+        var route: Route? = null
+        var m = 0.0
+        while (true) {
+            delay(1_000)
+            val r = Guide.state.value?.session?.route?.takeIf { Guide.simulating } ?: continue
+            if (r !== route) { route = r; m = 0.0 }
+            val fix = simulatedFix(r, m, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+            m += fix.speed ?: 0.0
+            onFix(fix)
         }
     }
 
@@ -170,7 +190,7 @@ class GuideService : Service() {
             Guide.state.value = next
             val warning = watch(next)
             if (view.step != old.view?.step) prepareTurn(view.step)
-            if (view.step != old.view?.step || lastFix - lastSave >= 10_000) {
+            if (!Guide.simulating && (view.step != old.view?.step || lastFix - lastSave >= 10_000)) {
                 app.store.save(next.session)
                 lastSave = lastFix
             }
@@ -235,7 +255,7 @@ class GuideService : Service() {
                 }
                 baselineS = ahead(cur.traffic, route.line, 0.0).delayS
                 Guide.state.value = cur.copy(session = session, view = view, rerouting = false, heading = view.bearing, cameras = emptyList(), alert = null, offer = null)
-                app.store.save(session)
+                if (!Guide.simulating) app.store.save(session)
                 if (cur.voice) announcer.say(getString(R.string.guide_new_route))
                 announcer.buzz(Buzz.TICK)
             }
@@ -353,13 +373,31 @@ class GuideService : Service() {
 
     private fun update(s: GuideState?) {
         if (s == null) return
-        val key = describe(s).let { "${it.title}|${it.text}|${it.short}|${it.progress / 20}|${s.voice}|${s.offer}" }
+        val key = describe(s).let { "${it.title}|${it.text}|${it.short}|${it.progress / 20}|${s.voice}|${s.offer}|${s.view?.step}" }
         if (key == shown) return
         shown = key
-        getSystemService(NotificationManager::class.java).notify(ID, notification(s))
+        // A new turn may pop up in the car; the same turn coming closer only updates it.
+        val turn = s.view?.step ?: -1
+        getSystemService(NotificationManager::class.java).notify(ID, notification(s, newTurn = turn != shownTurn))
+        shownTurn = turn
     }
 
-    private class Lines(val title: String, val text: String, val short: String, val icon: Int, val progress: Int, val total: Int)
+    private var shownTurn = -1
+
+    /** [car] is title and text in the car: the distance, then what to do. */
+    private class Lines(val title: String, val text: String, val short: String, val icon: Int, val progress: Int, val total: Int, val car: Pair<String, String> = title to text)
+
+    /** Turn-by-turn notification for the car (NF-3), shown while another app is in front. */
+    private fun forCar(b: Notification.Builder, l: Lines, newTurn: Boolean) {
+        val open = CarPendingIntent.getCarApp(
+            this, 0, Intent(CarContext.ACTION_NAVIGATE).setComponent(ComponentName(this, LongcutCarService::class.java)), PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        CarAppExtender.Builder().setContentTitle(l.car.first).setContentText(l.car.second).setSmallIcon(l.icon).setContentIntent(open)
+            .setImportance(if (newTurn) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_LOW)
+            .build().extend(b)
+        // The phone channel stays silent either way.
+        b.setOnlyAlertOnce(!newTurn)
+    }
 
     private fun describe(s: GuideState): Lines {
         val v = s.view ?: return Lines(getString(R.string.guide_waiting), "", "", R.drawable.ic_gps, 0, s.session.route.lenM.toInt())
@@ -378,10 +416,12 @@ class GuideService : Service() {
         val text = s.offer?.let { resources.offerSentence(it) } ?: if (s.weakGps) getString(R.string.guide_weak_gps) else rest
         val icon = if (v.offRoute) R.drawable.ic_warning else step?.turn?.icon ?: R.drawable.ic_t_straight
         val short = if (v.offRoute) "" else if (v.stepDistM < 20) getString(R.string.guide_now) else resources.distance(v.stepDistM)
-        return Lines(title, text, short, icon, (total - v.leftM.toInt()).coerceIn(0, total), total)
+        val progress = (total - v.leftM.toInt()).coerceIn(0, total)
+        return if (s.rerouting || v.offRoute || step == null) Lines(title, text, short, icon, progress, total)
+        else Lines(title, text, short, icon, progress, total, short to resources.instruction(step))
     }
 
-    private fun notification(s: GuideState?): Notification {
+    private fun notification(s: GuideState?, newTurn: Boolean = false): Notification {
         val open = PendingIntent.getActivity(this, 0, packageManager.getLaunchIntentForPackage(packageName), PendingIntent.FLAG_IMMUTABLE)
         val b = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mark)
@@ -394,6 +434,7 @@ class GuideService : Service() {
         if (s == null) return b.setContentTitle(getString(R.string.guide_waiting)).build()
         val l = describe(s)
         b.setSmallIcon(l.icon).setContentTitle(l.title).setContentText(l.text)
+        if (s.view != null) forCar(b, l, newTurn)
         fun action(a: String, icon: Int, label: Int) = b.addAction(
             Notification.Action.Builder(
                 Icon.createWithResource(this, icon), getString(label),

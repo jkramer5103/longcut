@@ -44,4 +44,6 @@
     <string name="drive_law_fixed">Feste Anlagen dürfen angesagt werden (%1$s).</string>
     <string name="drive_law_forbidden">Warnen während der Fahrt ist verboten (%1$s).</string>
     <string name="drive_law_unknown">Das Recht hier haben wir nicht geprüft.</string>
+    <string name="car_phone_safe">Schau nur aufs Handy, wenn es sicher ist.</string>
+    <string name="car_saved">Gemerkte Orte</string>
 </resources>

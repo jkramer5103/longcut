@@ -45,4 +45,6 @@
     <string name="drive_law_fixed">Les radars fixes peuvent être annoncés (%1$s).</string>
     <string name="drive_law_forbidden">Les alertes au volant sont interdites (%1$s).</string>
     <string name="drive_law_unknown">Nous n’avons pas vérifié la loi ici.</string>
+    <string name="car_phone_safe">Ne regarde ton téléphone que quand c’est sans danger.</string>
+    <string name="car_saved">Lieux enregistrés</string>
 </resources>

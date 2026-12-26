@@ -44,4 +44,6 @@
     <string name="drive_law_fixed">Fixed cameras may be announced (%1$s).</string>
     <string name="drive_law_forbidden">Warnings while driving are forbidden (%1$s).</string>
     <string name="drive_law_unknown">We have not checked the law here.</string>
+    <string name="car_phone_safe">Only look at your phone when it is safe to do so.</string>
+    <string name="car_saved">Saved places</string>
 </resources>

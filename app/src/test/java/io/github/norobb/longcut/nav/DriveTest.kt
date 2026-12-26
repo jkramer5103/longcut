@@ -108,4 +108,17 @@ class DriveTest {
         assertEquals(listOf(25, 40, 55, 65, 70), listOf(40, 64, 89, 105, 113).map { shown(it, true) })
         assertEquals(50, shown(50, false))
     }
+
+    @Test fun testDriveFollowsTheRoute() {
+        // 2,2 km in 160 s, also knapp 14 m/s nach Norden.
+        val route = Route(Kind.DIRECT, 160.0, 2224.0, 0.0, 0.0, 50.0, line, emptyList())
+        val start = simulatedFix(route, 0.0, 1, 2)
+        assertEquals(line.first(), start.at)
+        assertEquals(13.9, start.speed!!, 0.1)
+        assertEquals(0.0, start.bearing!!, 0.1)
+        assertEquals(53.51, simulatedFix(route, 1112.0, 1, 2).at[0], 0.0001)
+        val end = simulatedFix(route, 9_999.0, 1, 2)
+        assertEquals(53.52, end.at[0], 0.000001)
+        assertNull(end.bearing)
+    }
 }

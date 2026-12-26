@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.car.app.CarContext
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +65,7 @@ class MainActivity : ComponentActivity() {
                 home()
                 model.roundTrip(min)
             }
-            Intent.ACTION_VIEW -> {
+            Intent.ACTION_VIEW, CarContext.ACTION_NAVIGATE, "android.intent.action.NAVIGATE" -> {
                 val target = intent.dataString?.let(::parseGeo) ?: return
                 val at = target.at
                 home()

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Without this file (and its meta-data) Android Auto does not list the app at all. -->
+<automotiveApp>
+    <uses name="template" />
+</automotiveApp>

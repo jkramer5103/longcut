@@ -82,9 +82,20 @@ internal fun trip(ctx: CarContext, s: GuideState): Trip? {
     val step = s.session.route.steps.getOrNull(view.step) ?: return null
     val name = s.session.to?.name?.ifBlank { null } ?: ctx.getString(R.string.kind_round)
     val pace = if (view.leftM > 0) view.leftS / view.leftM else 0.0
-    return Trip.Builder()
-        .addDestination(Destination.Builder().setName(name).build(), estimate(view.leftM, view.leftS))
-        .addStep(carStep(ctx, step), estimate(view.stepDistM, view.stepDistM * pace))
+    val b = Trip.Builder().addDestination(Destination.Builder().setName(name).build(), estimate(view.leftM, view.leftS))
+    // While a new route is computed the old turn would be wrong, also on the cluster.
+    if (s.rerouting) return b.setLoading(true).build()
+    return b.addStep(carStep(ctx, step), estimate(view.stepDistM, view.stepDistM * pace)).build()
+}
+
+/** Pan and zoom, also for cars without a touch screen. */
+internal fun mapButtons(ctx: CarContext): ActionStrip {
+    fun zoom(icon: Int, factor: Float) = Action.Builder()
+        .setIcon(CarIcon.Builder(IconCompat.createWithResource(ctx, icon)).build())
+        .setOnClickListener { carZoom.tryEmit(factor) }.build()
+    return ActionStrip.Builder()
+        // Ohne diesen Knopf reicht das Auto keine Gesten weiter.
+        .addAction(Action.PAN).addAction(zoom(R.drawable.ic_zoom_in, 2f)).addAction(zoom(R.drawable.ic_zoom_out, 0.5f))
         .build()
 }
 
@@ -144,8 +155,7 @@ internal fun guideTemplate(ctx: CarContext, s: GuideState?): NavigationTemplate 
     }
     val end = Action.Builder().setTitle(ctx.getString(R.string.guide_end)).setOnClickListener { Guide.stop(ctx) }.build()
     val b = NavigationTemplate.Builder().setNavigationInfo(info).setActionStrip(ActionStrip.Builder().addAction(end).build())
-        // Ohne diesen Knopf reicht das Auto keine Gesten weiter.
-        .setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build())
+        .setMapActionStrip(mapButtons(ctx))
     if (view != null) b.setDestinationTravelEstimate(estimate(view.leftM, view.leftS))
     return b.build()
 }

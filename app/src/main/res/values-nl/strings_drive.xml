@@ -44,4 +44,6 @@
     <string name="drive_law_fixed">Vaste flitsers mogen gemeld worden (%1$s).</string>
     <string name="drive_law_forbidden">Waarschuwen tijdens het rijden is verboden (%1$s).</string>
     <string name="drive_law_unknown">De wet hier hebben we niet nagekeken.</string>
+    <string name="car_phone_safe">Kijk alleen op je telefoon als dat veilig is.</string>
+    <string name="car_saved">Bewaarde plaatsen</string>
 </resources>
