@@ -572,8 +572,10 @@ fn car_tunnel() {
         let (r, truth, truth_m) = drive(&pts, &[22.2, 13.9]);
         let mut f = fixes(&truth, 10.0, &mut Rng(seed));
         let (from, to) = (truth_m.iter().position(|m| *m > 900.0).unwrap(), truth_m.iter().position(|m| *m > 2700.0).unwrap());
+        // Through JSON there is no NaN: the app sends a place outside the world.
+        let (at, acc) = if seed % 2 == 0 { ([f64::NAN; 2], f64::NAN) } else { ([999.0; 2], 0.0) };
         for x in &mut f[from..to] {
-            *x = Fix { at: [f64::NAN; 2], acc: f64::NAN, t: x.t, ..Fix::default() };
+            *x = Fix { at, acc, t: x.t, ..Fix::default() };
         }
         let v = run(&mut car(r), &f);
         assert_eq!((count(&v, |e| *e == NavEvent::WeakGps), off(&v), arrived(&v)), (1, 0, 1), "seed {seed}");

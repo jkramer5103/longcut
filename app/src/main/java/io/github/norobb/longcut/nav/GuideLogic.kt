@@ -1,5 +1,6 @@
 package io.github.norobb.longcut.nav
 
+import io.github.norobb.longcut.core.Fix
 import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.core.NavEvent
@@ -23,6 +24,11 @@ import kotlin.math.roundToInt
 private const val RESUME_MS = 6 * 3_600_000L
 const val REROUTE_MS = 15_000L
 const val NO_GPS_MS = 15_000L
+/** From here on a car's position is estimated: fixes come every second. */
+const val COAST_AFTER_MS = 3_000L
+
+/** A fix without a place, [now] in `elapsedRealtime`: the core then goes on from the last one by itself, as in a tunnel. */
+fun placeless(last: Fix, now: Long) = Fix(listOf(999.0, 999.0), 0.0, last.t + (now - last.elapsedMs))
 
 /** Zuletzt gelaufen, nicht nur gestartet: eine lange Tour bleibt fortsetzbar. */
 fun lastActive(s: Session) = maxOf(s.started, s.state?.lastT ?: 0)

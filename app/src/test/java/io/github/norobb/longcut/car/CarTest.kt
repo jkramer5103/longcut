@@ -249,6 +249,14 @@ class CarTest {
         assertNull(next(2000.0))
     }
 
+    @Test fun `in a tunnel the turn stays, without any position it does not`() {
+        connect()
+        val session = io.github.norobb.longcut.data.Session(route(Kind.DIRECT, 10), io.github.norobb.longcut.core.Profile.CAR, PLACE, null, 1)
+        val s = GuideState(session, view = NavView(HERE, 0.0, step = 0, stepDistM = 40.0, leftM = 1500.0, leftS = 600.0), weakGps = true)
+        assertTrue(guideTemplate(car, s.copy(coasting = true)).navigationInfo is RoutingInfo)
+        assertTrue(guideTemplate(car, s).navigationInfo is MessageInfo)
+    }
+
     @Test fun `guidance from the phone appears and ends in the car`() {
         connect()
         Guide.state.value = GuideState(io.github.norobb.longcut.data.Session(route(Kind.ROUND, 30), app.store.settings().profile, null, null, 1))

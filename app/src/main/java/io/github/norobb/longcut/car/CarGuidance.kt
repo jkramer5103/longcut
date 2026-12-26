@@ -148,7 +148,7 @@ internal fun guideTemplate(ctx: CarContext, s: GuideState?): NavigationTemplate 
     val message = when {
         s?.approaching == true -> R.string.guide_to_start
         view?.offRoute == true && !s.rerouting -> R.string.guide_off_route
-        s?.weakGps == true -> R.string.guide_weak_gps
+        s?.weakGps == true && !s.coasting -> R.string.guide_weak_gps
         else -> null
     }
     val info = when {

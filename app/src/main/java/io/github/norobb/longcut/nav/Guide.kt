@@ -22,6 +22,8 @@ data class GuideState(
     /** Neue Route wird gerade gerechnet. */
     val rerouting: Boolean = false,
     val weakGps: Boolean = false,
+    /** No GPS, but the core goes on with the last speed (car, tunnel): turns still count. */
+    val coasting: Boolean = false,
     /** Letzter Standort, ungeglättet: neben der Route zählt er, nicht der Punkt auf der Linie. */
     val fix: Fix? = null,
     /** Blickrichtung für Kamera und Rückweg-Pfeil in Grad. */

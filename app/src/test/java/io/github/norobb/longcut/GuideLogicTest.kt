@@ -184,4 +184,11 @@ class GuideLogicTest {
         // On the way there that was computed, it is guided like any route.
         assertFalse(s.copy(session = session.copy(done = route.copy(line = emptyList()))).approaching)
     }
+
+    @Test fun `without GPS the clock goes on from the last fix, the place counts as none`() {
+        val f = placeless(Fix(listOf(38.8, 0.1), 5.0, 1_000_000, speed = 20.0, elapsedMs = 50_000), 57_000)
+        assertEquals(1_007_000L, f.t)
+        assertTrue(f.at[0] > 90)
+        assertNull(f.speed)
+    }
 }

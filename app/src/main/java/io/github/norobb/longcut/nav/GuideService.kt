@@ -147,6 +147,7 @@ class GuideService : Service() {
             launch {
                 while (true) {
                     delay(1_000)
+                    if (SystemClock.elapsedRealtime() - lastFix > COAST_AFTER_MS) coast()
                     val s = Guide.state.value ?: continue
                     if (!s.weakGps && SystemClock.elapsedRealtime() - lastFix > NO_GPS_MS) {
                         Guide.state.value = s.copy(weakGps = true)
@@ -181,6 +182,19 @@ class GuideService : Service() {
         }
     }
 
+    /** Without GPS a car goes on by estimate, so that the turn behind the tunnel is still announced. */
+    private suspend fun coast(): Unit = nav.withLock {
+        val old = Guide.state.value ?: return
+        val before = old.view ?: return
+        val last = old.fix ?: return
+        if (old.session.profile != Profile.CAR || old.aside) return
+        val view = try { app.core.navFix(placeless(last, SystemClock.elapsedRealtime())) } catch (_: CoreError) { return }
+        val moves = view.leftM < before.leftM
+        Guide.state.value = old.copy(view = view, coasting = moves, heading = if (moves) view.bearing else old.heading, weakGps = old.weakGps || NavEvent.WeakGps in view.events)
+        if (view.step != before.step) prepareTurn(view.step)
+        announce(view.events.filter { it != NavEvent.WeakGps || !old.weakGps })
+    }
+
     private suspend fun restart() {
         val s = Guide.state.value?.session ?: return
         try { app.core.navStart(s.route, s.profile, s.state) } catch (_: CoreError) {}
@@ -206,6 +220,7 @@ class GuideService : Service() {
                 view = view,
                 fix = fix,
                 heading = moving ?: if (view.offRoute) old.heading else view.bearing,
+                coasting = false,
                 weakGps = NavEvent.WeakGps in view.events || (old.weakGps && fix.acc > 30),
             )
             Guide.state.value = next
