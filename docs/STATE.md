@@ -15,7 +15,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - Trip links (`core/src/share.rs`), opened by the app and by the navigator `web/go/`. A shared route is never swapped for another one: after leaving it, both lead back to it.
 - Every release has a normal and a debug APK; the `ci` prerelease always holds the newest build of `main`. The updater offers both choices. All builds carry the same signature.
 - `-Pplay`: variant without the self-updater, for Google Play.
-- Real cars without Google Play: Settings → Android Auto (`CarInstall.kt`). Android Auto wants the system installer as initiator and Play as installer; through Shizuku the app starts that installer over itself. An ordinary update loses it again, one through Shizuku keeps it.
+- Real cars without Google Play: Settings → Android Auto (`CarInstall.kt`). Android Auto wants the system installer as initiator and Play as installer; through Shizuku the app starts that installer over itself. An ordinary update loses it again, one through Shizuku keeps it. Where Shizuku runs as root, the service becomes the shell user first: the installer closes at once for uid 0 ("Invalid URI: content").
 - Reports without a GitHub account go to the public ntfy topic `longcut-app-reports`; `.github/workflows/reports.yml` turns them into issues labelled `from-app` every two hours. ntfy keeps them for 12 hours.
 - House numbers of Dénia and Barcelona come from the official register besides OSM (`tools/addresses.py`, steps in `CATALOG.md`).
 - Places come from Overture Maps besides OSM (`tools/places.py`). In a sample of Dénia, 16 % lay more than 250 m from their registered address.
@@ -45,7 +45,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - App Links: `.well-known/assetlinks.json` lives in the repo norobb.github.io. For a Play release, Google's signing certificate has to be added there.
 
 ## Unverified
-- Android Auto on the Desktop Head Unit or in a car, battery on long distances, TalkBack. The way through Shizuku has only been seen to set the right install source on a simulator (Android 15).
+- A whole drive guided in Android Auto, battery on long distances, TalkBack. Longcut has opened in a real car (Android 17, 2026-12-26) after the installer was started as the shell user by hand; the button itself has not been tried again on a rooted phone since it does the same.
 - AI and TomTom with a real key.
 - Route time on a phone.
 - No lawyer has checked whether Copernicus and WorldCover are compatible with the ODbL. Sources and terms are in the `NOTICE` of each region.

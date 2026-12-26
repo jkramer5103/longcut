@@ -10,6 +10,8 @@ import android.os.Binder
 import android.os.Build
 import android.os.IBinder
 import android.os.Parcel
+import android.os.Process
+import android.system.Os
 import androidx.core.content.FileProvider
 import java.io.File
 import kotlin.system.exitProcess
@@ -130,6 +132,11 @@ class InstallService : Binder() {
         START -> {
             val uri = data.readString().orEmpty()
             val installer = data.readString().orEmpty()
+            // Shizuku on a rooted phone runs as root, and the installer silently turns away a caller without a package.
+            if (Process.myUid() == Process.ROOT_UID) {
+                Os.setgid(Process.SHELL_UID)
+                Os.setuid(Process.SHELL_UID)
+            }
             @Suppress("DEPRECATION")
             val am = ProcessBuilder(
                 "am", "start", "-a", Intent.ACTION_INSTALL_PACKAGE, "-d", uri, "-t", APK, "-n", installer,

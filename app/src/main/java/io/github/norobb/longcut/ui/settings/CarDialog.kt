@@ -39,6 +39,8 @@ fun CarDialog(step: CarStep, updater: Updater, close: () -> Unit) {
     val web = LocalUriHandler.current
     val scope = rememberCoroutineScope()
     var failed by remember(step) { mutableStateOf(false) }
+    // Nothing shows for a second or two; a second tap would end the installation the first one started.
+    var busy by remember { mutableStateOf(false) }
     val guiding = Guide.state.collectAsState().value != null
     fun openShizuku() {
         ctx.packageManager.getLaunchIntentForPackage(SHIZUKU_APP)?.let { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
@@ -69,11 +71,18 @@ fun CarDialog(step: CarStep, updater: Updater, close: () -> Unit) {
                         CarStep.GET_SHIZUKU -> runCatching { web.openUri(GET_SHIZUKU) }
                         CarStep.START_SHIZUKU, CarStep.ALLOW_THERE -> openShizuku()
                         CarStep.ALLOW -> CarInstall.askPermission()
-                        CarStep.READY -> scope.launch { failed = !updater.enableForCar() }
+                        CarStep.READY -> {
+                            busy = true
+                            failed = false
+                            scope.launch {
+                                failed = !updater.enableForCar()
+                                busy = false
+                            }
+                        }
                         CarStep.ON -> {}
                     }
                 },
-                enabled = step != CarStep.READY || !guiding,
+                enabled = step != CarStep.READY || !guiding && !busy,
             ) { Text(stringResource(button)) }
         },
         dismissButton = { TextButton(close) { Text(stringResource(R.string.close)) } },
