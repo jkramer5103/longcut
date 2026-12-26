@@ -294,6 +294,9 @@ pub struct Hit {
     /// Gefragte Hausnummer, die diese Straße in der Karte nicht hat; die App kann online nachfragen.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub missing: Option<String>,
+    /// An essential query word matches nothing here ("Hamburg" for a town hall in Dénia).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub partial: bool,
 }
 
 // ---- Orte ----

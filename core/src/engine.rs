@@ -178,7 +178,7 @@ impl Engine {
                 if let Some(at) = coordinate(&r.q) {
                     let area = self.all().iter().filter(|l| l.region.contains(at)).find_map(|l| l.search.as_ref()?.reverse(at)).map(|h| h.area).unwrap_or_default();
                     let name = format!("{:.5}, {:.5}", at[0], at[1]);
-                    return ok([Hit { id: None, name, area, kind: "coordinate".into(), at, dist_m: r.near.map(|n| dist(n, at)), missing: None }]);
+                    return ok([Hit { id: None, name, area, kind: "coordinate".into(), at, dist_m: r.near.map(|n| dist(n, at)), missing: None, partial: false }]);
                 }
                 let mut hits: Vec<_> = self.all().iter().flat_map(|l| {
                     let id = &l.region.g.meta.id;
@@ -187,8 +187,8 @@ impl Engine {
                     found
                 }).collect();
                 if r.near.is_some() && self.all().len() > 1 {
-                    // Mehrere Regionen: die eigene zuerst (stabil, Rangfolge darin bleibt).
-                    hits.sort_by_key(|h| h.dist_m.is_some_and(|d| d > 100_000.0));
+                    // Several regions: full matches first, then the own region (stable, ranking inside stays).
+                    hits.sort_by_key(|h| (h.partial, h.dist_m.is_some_and(|d| d > 100_000.0)));
                 }
                 hits.truncate(r.limit.clamp(1, 50) as usize);
                 ok(hits)

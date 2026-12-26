@@ -53,7 +53,7 @@ pub const KINDS: &[(&str, &str)] = &[
     ("pharmacy", "apotheke farmacia pharmacy chemist drugstore pharmacie apotheek apteka eczane"),
     ("hospital", "krankenhaus klinik klinikum notaufnahme hospital clinica clinic urgencias urgencies hopital urgences ospedale pronto_soccorso ziekenhuis spoedeisende_hulp szpital hastane acil_servis"),
     ("doctor", "arzt arztin praxis zahnarzt medico metge dentista doctor dentist centro_de_salud centro_salud centre_de_salut medecin dentiste dokter tandarts lekarz dentysta doktor disci"),
-    ("toilets", "toilette toiletten wc klo aseo aseos servicios lavabo lavabos banos toilet toilets restroom toilettes bagni gabinetti casa_de_banho banheiro toaleta tuvalet"),
+    ("toilets", "toilette toiletten wc klo aseo aseos servicios lavabo lavabos banos toilet toilets restroom toilettes bagni gabinetti casa_de_banho banheiro toaleta tuvalet bano_publico banos_publicos aseo_publico aseos_publicos public_toilet public_toilets offentliche_toilette toilettes_publiques bagno_pubblico toaleta_publiczna"),
     ("drinking_water", "trinkwasser trinkbrunnen wasser agua potable aigua drinking water fuente font drinking_water eau_potable acqua_potabile fontanella agua_potavel drinkwater woda_pitna icme_suyu"),
     ("fountain", "brunnen springbrunnen fuente font fountain fontaine fontana fontein fontanna cesme"),
     ("museum", "museum museo museu ausstellung musee musea muzeum muze"),
@@ -756,7 +756,7 @@ impl Search {
         if best.len() < 3 && need > 1 {
             let full: Vec<usize> = best.iter().map(|b| b.1).collect();
             let more = self.collect(req, &scores, need - 1);
-            best.extend(more.into_iter().filter(|m| !full.contains(&m.1)).map(|(score, i)| (score - 2.0, i)));
+            best.extend(more.into_iter().filter(|m| !full.contains(&m.1)).map(|(score, i, partial)| (score - 2.0, i, partial)));
         }
 
         let ground = |k: u8| ["street", "square"].contains(&KINDS[k as usize].0);
@@ -768,9 +768,10 @@ impl Search {
         // Steht die Zahl im Namen dieser Straße („Carrer 24“), ist sie nirgends eine Hausnummer.
         let taken = first.map_or_else(Vec::new, |b| words(self.string(entries[b.1].name)));
         let mut hits: Vec<(f32, Hit)> = vec![];
-        for &(score, i) in &best {
+        for &(score, i, partial) in &best {
             let e = &entries[i];
             let mut hit = self.hit(e, req.near);
+            hit.partial = partial;
             hit.id = self.info(i).map(|_| i.to_string());
             // Zahlen aus dem Namen („Carrer 9 d'Octubre“) sind keine Hausnummer.
             let named = words(&hit.name);
@@ -797,7 +798,7 @@ impl Search {
                 same => {
                     // Erst dieselbe Nummer mit anderem Zusatz, dann die Straße selbst.
                     if let Some(h) = same {
-                        hits.push((score + 0.4 * strong, address(h, &hit)));
+                        hits.push((score + 0.4 * strong, Hit { missing: Some(label(num, sfx)), ..address(h, &hit) }));
                     }
                     if !list.is_empty() || ground(e.kind) {
                         hit.missing = Some(label(num, sfx));
@@ -866,7 +867,7 @@ impl Search {
     }
 
     /// Beste Einträge, bei denen mindestens `need` Pflichtwörter passen.
-    fn collect(&self, req: &SearchReq, scores: &[Scores], need: usize) -> Vec<(f32, usize)> {
+    fn collect(&self, req: &SearchReq, scores: &[Scores], need: usize) -> Vec<(f32, usize, bool)> {
         let entries = self.entries();
         let specific = scores.iter().any(|s| s.weight == 1.0);
         let total: f32 = scores.iter().map(|s| s.weight).sum();
@@ -877,7 +878,7 @@ impl Search {
             if !scores.iter().any(|s| s.name[i] > 0.0 || s.kind[k] > 0.0 || trade(s)) {
                 continue;
             }
-            let (mut text, mut found, mut own, mut by_kind) = (0.0, 0, 0.0f32, false);
+            let (mut text, mut found, mut own, mut by_kind, mut partial) = (0.0, 0, 0.0f32, false, false);
             for s in scores {
                 let mut v = s.name[i];
                 if s.kind[k] * 0.95 > v {
@@ -897,6 +898,7 @@ impl Search {
                     v = v.max(s.name[p as usize] * share);
                     p = up.place;
                 }
+                partial |= v == 0.0 && s.weight == 1.0 && !s.optional;
                 text += v * s.weight;
                 found += (v > 0.0 && !s.optional) as usize;
             }
@@ -912,7 +914,7 @@ impl Search {
             } else {
                 text * (0.8 + 0.2 * cover) + 0.3 * e.rank as f32 / 255.0 + 0.2 * near
             };
-            out.push((score, i));
+            out.push((score, i, partial));
         }
         let keep = 200.min(out.len());
         if keep > 0 {
@@ -932,6 +934,7 @@ impl Search {
             at,
             dist_m: near.map(|n| dist(n, at)),
             missing: None,
+            partial: false,
         }
     }
 
@@ -1207,7 +1210,7 @@ mod tests {
         }
         // Zusatz fehlt: erst ohne Zusatz, dann die Straße, die nach der Nummer fragt.
         for q in ["sender exemple 10d", "Cami Sender Exemple 10 D"] {
-            assert_eq!(all(&s, q), [hit("Sender Exemple 10", None), hit("Sender Exemple", Some("10d"))], "{q}");
+            assert_eq!(all(&s, q), [hit("Sender Exemple 10", Some("10d")), hit("Sender Exemple", Some("10d"))], "{q}");
         }
         assert_eq!(all(&s, "sender exemple 99"), [hit("Sender Exemple", Some("99"))]);
         assert_eq!(all(&s, "Camí sender exemple"), [hit("Sender Exemple", None)]);
@@ -1216,6 +1219,19 @@ mod tests {
         assert_eq!(all(&s, "carrer 9 d'octubre 5")[0].0, "Carrer 9 d'Octubre 5");
         let s = streets(&[("Sector Carrer 24", 0, &[]), ("Sector Carrer 4", 10_000, &[(24, 0)])]);
         assert_eq!(all(&s, "sector carrer 24")[0], ("Sector Carrer 24".into(), "street".into(), None));
+    }
+
+    #[test]
+    fn partial_hits() {
+        let s = streets(&[("Sender Exemple", 0, &[(2, 0)])]);
+        let partial = |q: &str| s.find(&SearchReq { q: q.into(), near: None, limit: 5 }).first().map(|h| h.partial);
+        // A typo, a generic word the name lacks and a missing house number are not partial.
+        for q in ["sender exemple", "sendr exmple", "calle sender exemple", "sender exemple 7"] {
+            assert_eq!(partial(q), Some(false), "{q}");
+        }
+        for q in ["sender exemple hamburg", "madrid exemple"] {
+            assert_eq!(partial(q), Some(true), "{q}");
+        }
     }
 
     #[test]
