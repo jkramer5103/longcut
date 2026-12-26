@@ -12,6 +12,9 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 
 ## New in 1.1
 - Units (metric, miles with feet or yards), home, work and school, online search (Photon, CartoCiudad), AI wish with waypoints, self-update, satellite imagery, photos (Wikimedia Commons) and reviews (Mangrove), easter eggs, e-scooter is pushed where riding is forbidden.
+- Trip links (`core/src/share.rs`), opened by the app and by the navigator `web/go/`. A shared route is never swapped for another one: after leaving it, both lead back to it.
+- Every release has a normal and a debug APK; the `ci` prerelease always holds the newest build of `main`. The updater offers both choices. All builds carry the same signature.
+- `-Pplay`: variant without the self-updater, for Google Play and thereby for real cars.
 - On by default: online search, photos and reviews, update check. Everything else on the network is off by default. README and website say so; update them there when this changes.
 
 ## Route selection
@@ -25,7 +28,8 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - README images: `docs/readme/make.py` (header, signs, GeoJSON and STL block), `tools/readme-shots.sh` (screenshots; look at each before checking in for whether an address is on it).
 
 ## Open
-- First signed release v1.1.0 (on the laptop). Until then there is no APK.
+- Signing key: run `tools/ci-secrets.sh` once on the laptop. Until then CI builds the APKs but publishes nothing. Then `git tag v1.1.0 && git push origin v1.1.0` makes the first release.
+- App Links: `https://norobb.github.io/.well-known/assetlinks.json` (repo norobb.github.io) with the certificate's SHA-256, for Play also Google's signing certificate. Until then `https` trip links open the browser.
 
 ## Unverified
 - Android Auto on the Desktop Head Unit or in a car, battery on long distances, TalkBack. Android Auto shows apps from outside Google Play only in the Desktop Head Unit; a real car needs a Play install (internal testing is enough).
@@ -36,4 +40,4 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 ## Before the first release of the app (v1.1.0)
 - Updater (install, wrong checksum, wrong certificate, same version, interrupted download) and minified release APK were tried on the simulator on 2026-12-26. Not yet on a phone.
 - On ARM Linux, without `-Pandroid.enableResourceOptimizations=false` the release APK lacks manifest and resources, although the build reports success.
-- Sign with the key from the laptop, tag `v1.1.0`, attach the APK to the release as a file. The app looks there for updates.
+- `versionCode` must rise with every release and never be higher in a release than in a later CI build: Android refuses to go back.

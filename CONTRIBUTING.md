@@ -12,6 +12,7 @@ Run what your change touches, on x86-64 (the car tests do not run on ARM Linux):
 ```bash
 cargo test --release --workspace
 ./gradlew :app:testDebugUnitTest
+node --test tools/*-test.mjs
 ```
 
 ## No private data

@@ -21,7 +21,7 @@
 
 Longcut is an Android navigation app that finds the prettiest way instead of the fastest. On foot, by bike, by e-scooter or by car. Once a region is on the phone, map, search, routing and guidance work without a connection. No account, no server of its own.
 
-**[Try the router in your browser](https://norobb.github.io/longcut/).** Same routing core, compiled to WebAssembly, on a map of New York.
+**[Navigate in your browser](https://norobb.github.io/longcut/go/)**, on an iPhone too, in all 13 regions. Or [open a trip somebody shared](https://norobb.github.io/longcut/go/#AV1T30tUQRQ-Z-b-3Lt3jfyRGtY1izDdStAsipBYafuJVBQEEaNO3sndudu9cxOFiqi3MJEgosBefIhIxIIgrJck6K23CnrqUSiiPyDp7rZGNi9nzpzvm_PNdxgAaD7FlM_iyFOB118YLPmi4LOwGEjBnzgzbn3LCe3I08-T-u2VcTtDNLfBqXPseZwjPVHrjov7zS32pt7BWkIDuoj1oC_gFkqnscmo3dy7saa2o8Fu2tC-71xrB7VNuq-jo2UKd6HRqlPi1KFGCcIdbMNmXofO5k8UIWt1GaAhQRNMQAqgEQsMHUhzm4YpalHLMdqtbVaXlU2Z6cO9_ak977AZ9n4kRt8NMnAG87E2cATzd4nWfYGkS2TrHpJ7Td0eA7sJ9mjYN0u049-QdG_Dzl6t3cR1JnUtTAursw27t-PeLswdIAPfsQ4A0lVziiwcVQCUJHoMaDgcBkuPuXc08JmUIopUyJKcUjuBlBcCoFGNFNxDgS-5XIMyIX1u6WVhkIeREnykAtXLFLNCcfJB6RKXlbYVApKkppcxkM5xMeT_vc0CcJ1yUwCyGqsaSFXDam5U61rqT3R12DhQYGrCG-ahl-OxioZ8Lr1-IX0uVIVDzaqomgoFNNDHmOLhVwssX0QqCMXQBxv0yGfD_JYGdikMilwmyQqmG2NohxRTidYhJQIJZtXPV3j-OvSBEV2JWcjJA7y2hHAQKAsV1OTHRwQXLHsojGXi2z3c-ZY0djrQkOdCJu38bHnDszkuR4uscHleW6ZzNJ2B9afVTu-kGA0KTHgn4ojHRdXivqAtDjQeE2H5bWGcML1_cM9x0xv8RUkG6s8KHhaWZmVihpCr3dky_qQPDchYj_AHncT3lpEB93SpPIPy8NiwmsZFlDftAxmoXXNerCh4hl_IlH7fbcpAzX__awF3t824u8C-KvhYKRBSgZ7MY4Jd-g1krw): from Hamburg's town hall to the Elbphilharmonie, the whole route is in that link. The [website](https://norobb.github.io/longcut/) shows how the router thinks.
 
 > [!IMPORTANT]
 > There is no app release yet. The first signed version will be v1.1.0. Until then you can [build it yourself](#build) or use the website. The [region downloads](#regions) are already there.
@@ -157,6 +157,7 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 | **Time of day** | Sun position, computed offline: shade in summer, sunsets at viewpoints, lit streets at night. |
 | **Four ways to travel** | Foot, bike, e-scooter, car. The scooter is pushed where riding it is banned and walking is allowed. |
 | **Guidance** | Turns on screen, by voice and by vibration. The map tilts and buildings stand up. Android Auto. |
+| **Trip links** | Share a way as a link. Whoever opens it is guided along exactly the same route, turn for turn, in the app or [in the browser](https://norobb.github.io/longcut/go/). |
 | **Search** | Places, addresses, shops with opening hours, coordinates. Offline first. |
 | **Offline** | Regions carry map, relief, routing graph and search index. |
 
@@ -172,6 +173,9 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 - The app looks for its own updates and installs them on a tap.
 - Satellite view from public orthophoto services.
 - Photos from Wikimedia Commons and open reviews from Mangrove on place pages.
+- Trip links, and a navigator in the browser that opens them.
+- Choose what the updater fetches: normal releases or the newest CI build, release or debug.
+- Report a problem from the settings. You see what goes along before anything is sent.
 - Some signs point further than the map goes.
 
 </details>
@@ -215,12 +219,12 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 
 No release yet, see above. Once there is one:
 
-1. Download the APK from [the latest release](https://github.com/norobb/longcut/releases/latest). Android 10 or newer, arm64.
+1. Download the APK from [the latest release](https://github.com/norobb/longcut/releases/latest). Android 10 or newer, arm64. Each release also has a `-debug` APK: larger, slower, for hunting faults. The newest untested build of `main` is in the [`ci` prerelease](https://github.com/norobb/longcut/releases/tag/ci). All of them can replace each other, except that Android never goes back to an older version.
 2. Open it and allow your browser or file manager to install it. It does not come from the Play Store.
 3. Answer the first questions, then download the region you are in.
 
 > [!TIP]
-> Android Auto only shows apps from outside the Play Store after you unlock its developer settings and allow unknown sources.
+> In a real car, Android Auto only shows navigation apps that came from Google Play. An APK from here appears only in Google's test tool, the Desktop Head Unit, once unknown sources are allowed in Android Auto's developer settings.
 
 ## How it works
 
@@ -921,6 +925,8 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | Spanish house numbers, part of online search | on | [CartoCiudad](https://www.cartociudad.es) | What you typed, sometimes with the town |
 | Photos and reviews, when a place page opens | on | [Wikimedia Commons](https://commons.wikimedia.org), [Mangrove](https://mangrove.reviews) | The place's coordinates |
 | Update check, at most daily at start | on | GitHub | An ordinary request |
+| Trip link | when you share it | Whoever you send it to | The route, its name and the way of travelling, start and end cut off if you like. It sits behind the `#`, which browsers do not send to the server |
+| Report a problem | when you send it | GitHub, in your browser | What you wrote, app version, phone model, Android version, regions. Public. Shown to you first |
 | Region list and downloads | on request | GitHub | An ordinary request |
 | Natural voice | on request | GitHub (sherpa-onnx release) | An ordinary request |
 | Reviews on Google Maps | on tap | Google, in your browser | The place's name and address |
@@ -937,7 +943,8 @@ Each of the features that is on can be switched off in the settings. The voice o
 > [!WARNING]
 > Longcut reads a map, not the road. A way it suggests may be closed, locked or unpleasant today. Look up.
 
-- Android only.
+- The app is Android only. Elsewhere there is the browser navigator, and browsers pause GPS as soon as the screen locks or the tab is hidden. It has been tested in Chromium with simulated GPS, not on an iPhone.
+- Trip links open the browser, not the app, until the signing certificate is published for the domain. The page has a button that opens the app.
 - Not tried: Android Auto in a real car, battery drain over long distances, TalkBack.
 - Android Auto shows navigation apps that did not come from Google Play only in its test tool, the Desktop Head Unit, not in a real car. That is [Google's rule](https://developer.android.com/training/cars/testing).
 - AI and TomTom have not been run with real keys.
@@ -959,7 +966,9 @@ tools/app-native.sh               # Rust library into app/src/main/jniLibs
 ./gradlew :app:assembleDebug      # the APK
 ```
 
-A release build is signed only if `~/.config/longcut/signing.properties` exists.
+A release build is signed only if `~/.config/longcut/signing.properties` exists. `-Pplay` builds the variant for Google Play, without the self-updater.
+
+[CI](.github/workflows/ci.yml) tests what a push touched and publishes signed APKs: every push to `main` replaces the `ci` prerelease, a tag `v1.2.3` creates the release. It needs the signing key once, see [`tools/ci-secrets.sh`](tools/ci-secrets.sh).
 
 <details>
 <summary>Website, regions, README art</summary>
@@ -968,7 +977,8 @@ A release build is signed only if `~/.config/longcut/signing.properties` exists.
 
 ```sh
 npx http-server web                              # needs range requests, python -m http.server has none
-node --test tools/site-test.mjs                  # website tests
+node --test tools/*-test.mjs                     # website, navigator and trip link tests
+PMTILES=pmtiles tools/web-regions.sh denia       # region data for web/go/, from the release
 tools/site-data.sh                               # rebuild website data and Wasm, needs the raw data
 uv run --with fonttools python docs/readme/make.py   # hero, signs, map and 3D block
 tools/readme-shots.sh                            # phone screenshots into this README
@@ -987,7 +997,7 @@ Region packages are built by [`packer/`](packer/), see [`docs/CATALOG.md`](docs/
 | [`ml/`](ml/) | Training and testing of the beauty model |
 | [`jni/`](jni/), [`wasm/`](wasm/) | Thin shells around the core |
 | [`app/`](app/) | The Android app |
-| [`web/`](web/) | The website, with the router in the browser |
+| [`web/`](web/) | The website; [`web/go/`](web/go/) is the navigator |
 | [`brand/`](brand/) | Mark, icon, font |
 | [`tools/`](tools/) | Build and test scripts |
 | [`docs/`](docs/) | [Architecture](docs/ARCHITECTURE.md), [design language](docs/DESIGN-LANGUAGE.md), [engineering journal](docs/ENGINEERING_JOURNAL.md), [risks](docs/RISKS.md) |
