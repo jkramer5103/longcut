@@ -82,8 +82,14 @@
 }
 
 @media (min-width: 60rem) {
+  /* Without a map yet there is nothing to put beside the form. */
+  body.go:not(.guiding):has(#map:not(.on)) { grid-template-columns: minmax(0, 1fr); }
+  .go:not(.guiding):has(#map:not(.on)) main { grid-column: 1; }
   body.go:not(.guiding) { display: grid; grid-template-columns: minmax(0, 1fr) 30rem; grid-template-rows: auto 1fr; height: 100svh; }
   .go:not(.guiding) header { grid-column: 1 / -1; max-width: none; }
   .go:not(.guiding) #map { grid-area: 2 / 1; height: 100%; }
   .go:not(.guiding) main { grid-area: 2 / 2; overflow: auto; width: 100%; }
 }
+
+.go .made { margin-top: 1.5rem; color: var(--ink); }
+.go .norobb { height: 1.6rem; }

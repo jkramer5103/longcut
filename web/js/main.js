@@ -35,6 +35,7 @@ function setLang(next) {
   for (const [attr, key, read, write] of [
     ['data-de', 'en', (el) => el.textContent, (el, v) => { el.textContent = v; }],
     ['data-de-html', 'enHtml', (el) => el.innerHTML, (el, v) => { el.innerHTML = v; }],
+    ['data-de-alt', 'enAlt', (el) => el.alt, (el, v) => { el.alt = v; }],
     ['data-de-aria-label', 'enAria', (el) => el.getAttribute('aria-label'), (el, v) => el.setAttribute('aria-label', v)],
   ]) {
     for (const el of $$(`[${attr}]`)) {
@@ -194,6 +195,7 @@ function hours(route) {
   dot.setAttribute('cx', 30 + (state.hour / 23) * 340);
   dot.setAttribute('cy', Math.max(24, Math.min(96, 90 - alt * 1.6)));
   dot.classList.toggle('down', alt < 0);
+  $('#hour').classList.toggle('night', alt < 0);
   const noon = isDefault() ? pick(data.sets[state.profile]?.[12] ?? view.routes, state.kind) : null;
   const moved = noon && JSON.stringify(noon.line) !== JSON.stringify(route.line);
   $('#sun').textContent = [

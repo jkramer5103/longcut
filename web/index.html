@@ -7,6 +7,12 @@
   <meta name="description" content="Longcut finds the prettiest way on foot, by bike, e-scooter or car. An Android app that works offline, and a navigator in your browser.">
   <meta name="theme-color" content="#EDF0EA" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#111412" media="(prefers-color-scheme: dark)">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://norobb.github.io/longcut/">
+  <meta property="og:title" content="Take the long way.">
+  <meta property="og:description" content="Longcut finds the prettiest way through town and guides you offline.">
+  <meta property="og:image" content="https://norobb.github.io/longcut/og.png">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="brand/icon.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/national-park.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
@@ -109,7 +115,7 @@
       </div>
     </section>
 
-    <section class="hour wrap" id="hour" aria-labelledby="hour-h">
+    <section class="hour" id="hour" aria-labelledby="hour-h"><div class="wrap">
       <div class="hour-text">
         <h2 id="hour-h" data-de="Um elf Uhr nachts ist schön etwas anderes.">Pretty at noon is not pretty at midnight.</h2>
         <p data-de="Der Kern kennt den Sonnenstand. Nach Einbruch der Dunkelheit meidet er unbeleuchtete Wege.">The router knows where the sun is. After dark it steers away from unlit paths.</p>
@@ -122,56 +128,73 @@
         <svg class="sunpath" viewBox="0 0 400 120" aria-hidden="true"><path class="horizon" d="M0 90H400"/><circle id="sun-dot" cx="200" cy="30" r="20"/></svg>
         <div class="map" id="map-hour" role="img" aria-label="The same route at the chosen hour" data-de-aria-label="Dieselbe Route zur gewählten Uhrzeit"></div>
       </div>
-    </section>
+    </div></section>
 
     <section class="rows wrap" id="app" aria-labelledby="app-h">
       <h2 id="app-h" data-de="Was die App dazu kann.">What the app adds.</h2>
-      <dl>
-        <div><dt data-de="Läden finden">Find shops</dt><dd data-de="Cafés, Supermärkte und mehr, mit Öffnungszeiten, soweit OpenStreetMap sie kennt. Gesucht wird zuerst auf dem Gerät. Findet es nichts Passendes, fragt die App einen Onlinedienst, abschaltbar.">Cafés, supermarkets and more, with opening hours where OpenStreetMap has them. Search runs on the phone first. If nothing fits, the app asks an online service, which you can switch off.</dd></div>
-        <div><dt data-de="Mit Ansage führen">Talk you through it</dt><dd data-de="Mit der Stimme des Systems oder einer natürlichen, weiblich oder männlich. Die lädst du einmal, etwa 129 MB, und sie spricht offline. Katalanisch kann sie nicht.">With the system voice or a natural one, female or male. You download that once, about 129 MB, and it speaks offline. It does not do Catalan.</dd></div>
-        <div><dt data-de="In 3D abbiegen">Turn in 3D</dt><dd data-de="Beim Führen kippt die Karte und die Häuser stehen auf.">While guiding, the map tilts and the buildings stand up.</dd></div>
-        <div><dt data-de="Im Auto mitfahren">Ride in the car</dt><dd data-de="Android Auto mit Suche, Routenwahl und Führung. In echten Autos zeigt Google nur Navigations-Apps aus dem Play Store. Longcut richtet sich mit der kostenlosen Hilfs-App Shizuku selbst dafür ein; in einem echten Auto ist das noch nicht erprobt.">Android Auto with start, route choice and guidance. In real cars Google only shows navigation apps from the Play Store. Longcut sets itself up for that with the free helper app Shizuku; no real car has confirmed it yet.</dd></div>
-        <div><dt data-de="Baustellen und Staus zeigen">Show jams and roadworks</dt><dd data-de="Nur beim Autofahren und erst, wenn du es einschaltest. Meldungen für deutsche Autobahnen, Spanien und die Niederlande, Tempodaten für New York, mehr mit eigenem TomTom-Schlüssel.">Car only, and off until you switch it on. Reports for German motorways, Spain and the Netherlands, speed data for New York, more with your own TomTom key.</dd></div>
-        <div><dt data-de="Vor festen Blitzern warnen">Warn about fixed cameras</dt><dd data-de="Die Standorte stecken im Regionspaket. In Deutschland, Frankreich, der Schweiz und Italien ist die Warnung ab Werk aus, weil sie dort verboten ist. Was du einschaltest, verantwortest du.">Positions come with the region. In Germany, France, Switzerland and Italy the warning is off out of the box, because it is banned there. What you switch on is your responsibility.</dd></div>
-        <div><dt data-de="13 Regionen">13 regions</dt><dd id="regions">Amsterdam, Barcelona, Cinque Terre, Dénia &amp; Costa Blanca, Edinburgh, Hamburg, Istanbul, Kraków, Lisbon, New York, Paris, Prague, San Francisco</dd></div>
-      </dl>
+      <ul class="shots" tabindex="0" aria-label="Screenshots" data-de-aria-label="Bilder aus der App">
+        <li><img src="shots/home.webp" width="480" height="955" loading="lazy" alt="Map of Dénia with the sign “Where to?” on top" data-de-alt="Karte von Dénia, oben das Schild „Wohin?“"><span data-de="Frag nach einem Ort.">Ask for a place.</span></li>
+        <li><img src="shots/three-routes.webp" width="480" height="955" loading="lazy" alt="Three routes on signs: scenic 42 min, balanced 20 min, direct 20 min" data-de-alt="Drei Wege auf Schildern: Schönste 42 min, Ausgewogen 20 min, Direkt 20 min"><span data-de="Nimm eines von drei Schildern.">Pick one of three signs.</span></li>
+        <li><img src="shots/guidance.webp" width="480" height="955" loading="lazy" alt="Guidance: bear left in 550 m, buildings in 3D" data-de-alt="Führung: in 550 m links halten, Häuser in 3D"><span data-de="Folge dem Schild.">Follow the sign.</span></li>
+        <li><img src="shots/dark-home.webp" width="480" height="955" loading="lazy" alt="The map in its dark version" data-de-alt="Die Karte in der dunklen Fassung"><span data-de="Nachts wird sie dunkel.">It goes dark at night.</span></li>
+      </ul>
+      <div class="folds">
+        <details><summary data-de="Läden finden">Find shops</summary><p data-de="Cafés, Supermärkte und mehr, mit Öffnungszeiten, soweit OpenStreetMap sie kennt. Gesucht wird zuerst auf dem Gerät. Findet es nichts Passendes, fragt die App einen Onlinedienst, abschaltbar.">Cafés, supermarkets and more, with opening hours where OpenStreetMap has them. Search runs on the phone first. If nothing fits, the app asks an online service, which you can switch off.</p></details>
+        <details><summary data-de="Mit Ansage führen">Talk you through it</summary><p data-de="Mit der Stimme des Systems oder einer natürlichen, weiblich oder männlich. Die lädst du einmal, etwa 129 MB, und sie spricht offline. Katalanisch kann sie nicht.">With the system voice or a natural one, female or male. You download that once, about 129 MB, and it speaks offline. It does not do Catalan.</p></details>
+        <details><summary data-de="In 3D abbiegen">Turn in 3D</summary><p data-de="Beim Führen kippt die Karte und die Häuser stehen auf.">While guiding, the map tilts and the buildings stand up.</p></details>
+        <details><summary data-de="Im Auto mitfahren">Ride in the car</summary><p data-de="Android Auto mit Suche, Routenwahl und Führung. In echten Autos zeigt Google nur Navigations-Apps aus dem Play Store. Longcut richtet sich mit der kostenlosen Hilfs-App Shizuku selbst dafür ein; in einem echten Auto ist das noch nicht erprobt.">Android Auto with start, route choice and guidance. In real cars Google only shows navigation apps from the Play Store. Longcut sets itself up for that with the free helper app Shizuku; no real car has confirmed it yet.</p></details>
+        <details><summary data-de="Baustellen und Staus zeigen">Show jams and roadworks</summary><p data-de="Nur beim Autofahren und erst, wenn du es einschaltest. Meldungen für deutsche Autobahnen, Spanien und die Niederlande, Tempodaten für New York, mehr mit eigenem TomTom-Schlüssel.">Car only, and off until you switch it on. Reports for German motorways, Spain and the Netherlands, speed data for New York, more with your own TomTom key.</p></details>
+        <details><summary data-de="Vor festen Blitzern warnen">Warn about fixed cameras</summary><p data-de="Die Standorte stecken im Regionspaket. In Deutschland, Frankreich, der Schweiz und Italien ist die Warnung ab Werk aus, weil sie dort verboten ist. Was du einschaltest, verantwortest du.">Positions come with the region. In Germany, France, Switzerland and Italy the warning is off out of the box, because it is banned there. What you switch on is your responsibility.</p></details>
+      </div>
+      <div class="regions">
+        <h3 data-de="13 Regionen">13 regions</h3>
+        <p id="regions">Amsterdam, Barcelona, Cinque Terre, Dénia &amp; Costa Blanca, Edinburgh, Hamburg, Istanbul, Kraków, Lisbon, New York, Paris, Prague, San Francisco</p>
+      </div>
     </section>
 
     <section class="rows wrap" id="limits" aria-labelledby="limits-h">
       <h2 id="limits-h" data-de="Was es nicht kann.">What it cannot do.</h2>
-      <dl>
-        <div><dt data-de="Gesperrte Parktore sehen">See a locked park gate</dt><dd data-de="Die Karte ist ein Stand von OpenStreetMap, keine Kamera.">The map is a snapshot of OpenStreetMap, not a camera.</dd></div>
-        <div><dt data-de="Geschmack haben">Have taste</dt><dd data-de="Schönheit kommt aus Daten und einem Modell. Manchmal findet es eine Mauer hübsch.">Scenery scores come from data and a model. Now and then it likes a wall.</dd></div>
-        <div><dt data-de="Im Browser bei gesperrtem Telefon führen">Guide from a locked phone’s browser</dt><dd data-de="Der Navigator braucht die Seite offen und den Bildschirm an. Ist er aus, kann die Seite dich nicht mehr finden.">The <a href="go/">navigator</a> needs its page open and the screen on. When the screen is off, the page cannot find you any more. Only the Android app guides with the screen off.</dd></div>
-        <div><dt data-de="Als App auf dem iPhone laufen">Run as an app on an iPhone</dt><dd data-de="Die App gibt es nur für Android. Auf dem iPhone führt der Navigator im Browser, mit der Grenze oben.">The app is Android only. On an iPhone the navigator guides you in the browser, with the limit above.</dd></div>
-      </dl>
+      <div class="folds">
+        <details><summary data-de="Gesperrte Parktore sehen">See a locked park gate</summary><p data-de="Die Karte ist ein Stand von OpenStreetMap, keine Kamera.">The map is a snapshot of OpenStreetMap, not a camera.</p></details>
+        <details><summary data-de="Geschmack haben">Have taste</summary><p data-de="Schönheit kommt aus Daten und einem Modell. Manchmal findet es eine Mauer hübsch.">Scenery scores come from data and a model. Now and then it likes a wall.</p></details>
+        <details><summary data-de="Im Browser bei gesperrtem Telefon führen">Guide from a locked phone’s browser</summary><p data-de-html="Der &lt;a href=&quot;go/&quot;&gt;Navigator&lt;/a&gt; braucht die Seite offen und den Bildschirm an. Ist er aus, kann die Seite dich nicht mehr finden. Nur die Android-App führt mit ausgeschaltetem Bildschirm.">The <a href="go/">navigator</a> needs its page open and the screen on. When the screen is off, the page cannot find you any more. Only the Android app guides with the screen off.</p></details>
+        <details><summary data-de="Als App auf dem iPhone laufen">Run as an app on an iPhone</summary><p data-de="Die App gibt es nur für Android. Auf dem iPhone führt der Navigator im Browser, mit der Grenze oben.">The app is Android only. On an iPhone the navigator guides you in the browser, with the limit above.</p></details>
+      </div>
     </section>
 
-    <section class="get wrap" id="get" aria-labelledby="get-h">
-      <div>
+    <section class="get" id="get" aria-labelledby="get-h">
+      <div class="wrap">
         <h2 id="get-h" data-de="Nimm sie mit.">Take it with you.</h2>
         <p data-de="Das APK für Android 10 und neuer (arm64) steht unter Releases. Ohne Play Store. Regionen lädst du in der App.">The APK for Android 10 and newer (arm64) is on the releases page. No Play Store. You download regions inside the app.</p>
         <p><a class="btn solid" href="https://github.com/norobb/longcut/releases/latest" data-de="Zu den Releases">Go to the releases</a></p>
       </div>
-      <div>
-        <h2 data-de="Was diese Seite über dich weiß.">What this page knows about you.</h2>
-        <p data-de="Alles kommt von hier: keine Tracker, keine Cookies, keine Fremdabrufe. Die Routen rechnet dein Browser. Wie jeder Webserver sieht GitHub deine IP-Adresse.">Everything is served from here: no trackers, no cookies, no outside requests. Your browser does the routing. Like any web host, GitHub sees your IP address.</p>
-        <p data-de="Die App hat kein Konto und keinen eigenen Server. Ab Werk an sind Onlinesuche, Fotos und Bewertungen zu Orten und die Suche nach Updates, jedes abschaltbar. Netzkarte, Satellitenbild, Verkehr und KI bleiben aus, bis du sie wählst.">The app has no account and no server of its own. Online search, photos and reviews for places and the update check are on out of the box, and each can be switched off. The streamed map, satellite view, traffic and AI stay off until you choose them.</p>
-      </div>
+    </section>
+
+    <section class="know wrap" aria-labelledby="know-h">
+      <h2 id="know-h" data-de="Was diese Seite über dich weiß.">What this page knows about you.</h2>
+      <p data-de="Alles kommt von hier: keine Tracker, keine Cookies, keine Fremdabrufe. Die Routen rechnet dein Browser. Wie jeder Webserver sieht GitHub deine IP-Adresse.">Everything is served from here: no trackers, no cookies, no outside requests. Your browser does the routing. Like any web host, GitHub sees your IP address.</p>
+      <p data-de="Die App hat kein Konto und keinen eigenen Server. Ab Werk an sind Onlinesuche, Fotos und Bewertungen zu Orten und die Suche nach Updates, jedes abschaltbar. Netzkarte, Satellitenbild, Verkehr und KI bleiben aus, bis du sie wählst.">The app has no account and no server of its own. Online search, photos and reviews for places and the update check are on out of the box, and each can be switched off. The streamed map, satellite view, traffic and AI stay off until you choose them.</p>
     </section>
   </main>
 
   <footer class="wrap">
-    <p><a href="https://github.com/norobb/longcut" data-de="Quellcode auf GitHub">Source code on GitHub</a>. <a href="https://github.com/norobb/longcut/issues/new/choose" data-de="Problem melden">Report a problem</a>. <a href="https://norobb.github.io/" data-de="Mehr von norobb">More by norobb</a>.</p>
-    <h2 data-de="Woher alles kommt">Where it all comes from</h2>
+    <p class="made"><a href="https://norobb.github.io/"><span lang="en">Made by</span> <svg class="norobb" viewBox="60 -723 3223 737" role="img" aria-label="norobb"><path d="M318 -371Q261 -371 232 -331Q202 -291 202 -230V0H60V-247Q60 -361 127 -435Q194 -509 318 -509Q443 -509 510 -435Q578 -361 578 -247V0H436V-230Q436 -291 406 -331Q376 -371 318 -371ZM642 -249Q642 -357 720 -434Q797 -510 910 -510Q1024 -510 1102 -434Q1179 -357 1179 -249Q1179 -140 1101 -64Q1023 13 910 13Q797 13 720 -64Q642 -140 642 -249ZM820 -158Q856 -120 910 -120Q964 -120 1000 -158Q1037 -195 1037 -248Q1037 -301 1000 -338Q964 -376 910 -376Q856 -376 820 -338Q784 -301 784 -248Q784 -195 820 -158ZM1385 0H1243V-284Q1243 -384 1300 -446Q1356 -508 1462 -508Q1515 -508 1554 -491V-353Q1518 -374 1475 -374Q1433 -374 1409 -348Q1385 -323 1385 -279ZM1545 -249Q1545 -357 1622 -434Q1700 -510 1813 -510Q1927 -510 2004 -434Q2082 -357 2082 -249Q2082 -140 2004 -64Q1926 13 1813 13Q1700 13 1622 -64Q1545 -140 1545 -249ZM1723 -158Q1759 -120 1813 -120Q1867 -120 1904 -158Q1940 -195 1940 -248Q1940 -301 1904 -338Q1867 -376 1813 -376Q1759 -376 1723 -338Q1687 -301 1687 -248Q1687 -195 1723 -158ZM2414 14Q2298 14 2222 -60Q2146 -135 2146 -247V-723H2288V-463Q2349 -509 2422 -509Q2537 -509 2610 -436Q2682 -363 2682 -247Q2682 -139 2605 -62Q2528 14 2414 14ZM2324 -157Q2360 -120 2414 -120Q2468 -120 2504 -157Q2540 -194 2540 -247Q2540 -300 2504 -338Q2468 -375 2414 -375Q2360 -375 2324 -338Q2288 -300 2288 -247Q2288 -194 2324 -157ZM3015 14Q2899 14 2823 -60Q2747 -135 2747 -247V-723H2889V-463Q2950 -509 3023 -509Q3138 -509 3210 -436Q3283 -363 3283 -247Q3283 -139 3206 -62Q3129 14 3015 14ZM2925 -157Q2961 -120 3015 -120Q3069 -120 3105 -157Q3141 -194 3141 -247Q3141 -300 3105 -338Q3069 -375 3015 -375Q2961 -375 2925 -338Q2889 -300 2889 -247Q2889 -194 2925 -157Z"/></svg></a></p>
+    <ul class="links">
+      <li><a href="go/" data-de="Navigator">Navigator</a></li>
+      <li><a href="https://github.com/norobb/longcut" data-de="Quellcode auf GitHub">Source code on GitHub</a></li>
+      <li><a href="https://github.com/norobb/longcut/issues/new/choose" data-de="Problem melden">Report a problem</a></li>
+    </ul>
+    <p class="osm">Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="licenses/ODbL-1.0.txt">ODbL 1.0</a>. Map tiles: Protomaps basemap.</p>
+    <details>
+      <summary data-de="Woher alles andere kommt">Where the rest comes from</summary>
     <ul id="attribution">
-      <li>Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, <a href="licenses/ODbL-1.0.txt">ODbL 1.0</a>. Map tiles: Protomaps basemap.</li>
     </ul>
     <ul>
       <li><a href="licenses/maplibre-gl.txt">MapLibre GL JS</a>, <a href="licenses/three.txt">three.js</a>, <a href="licenses/pmtiles.txt">PMTiles</a></li>
-      <li><a href="fonts/OFL-NationalPark.txt">National Park, SIL Open Font License</a></li>
-      <li data-de-html="Kern und Seite: &lt;a href=&quot;licenses/MITNC-1.0.txt&quot;&gt;MITNC 1.0&lt;/a&gt;. Terme der Daten: &lt;a href=&quot;licenses/CC-BY-4.0.txt&quot;&gt;CC BY 4.0&lt;/a&gt;, &lt;a href=&quot;licenses/MIT-fst.txt&quot;&gt;fst (MIT)&lt;/a&gt;.">Core and site: <a href="licenses/MITNC-1.0.txt">MITNC 1.0</a>. Also used: <a href="licenses/CC-BY-4.0.txt">CC BY 4.0</a> data, <a href="licenses/MIT-fst.txt">fst (MIT)</a>.</li>
+      <li><a href="fonts/OFL-NationalPark.txt">National Park, SIL Open Font License</a>. norobb: Chillax, Indian Type Foundry.</li>
+      <li data-de-html="Kern und Seite: &lt;a href=&quot;licenses/MITNC-1.0.txt&quot;&gt;MITNC 1.0&lt;/a&gt;. Außerdem verwendet: Daten unter &lt;a href=&quot;licenses/CC-BY-4.0.txt&quot;&gt;CC BY 4.0&lt;/a&gt;, &lt;a href=&quot;licenses/MIT-fst.txt&quot;&gt;fst (MIT)&lt;/a&gt;.">Core and site: <a href="licenses/MITNC-1.0.txt">MITNC 1.0</a>. Also used: <a href="licenses/CC-BY-4.0.txt">CC BY 4.0</a> data, <a href="licenses/MIT-fst.txt">fst (MIT)</a>.</li>
     </ul>
+    </details>
   </footer>
 
   <script src="vendor/maplibre-gl.js" defer></script>

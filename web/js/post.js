@@ -74,12 +74,12 @@ export function createPost(root) {
   const stone = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
   const mark = new THREE.MeshBasicMaterial();
   const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); scene.add(m); return m; };
-  add(new THREE.CylinderGeometry(0.15, 0.18, 5.3, 24), wood, 0, -0.65, 0);
+  add(new THREE.CylinderGeometry(0.15, 0.18, 4.4, 24), wood, 0, -0.2, 0);
   add(new THREE.ConeGeometry(0.22, 0.3, 4), wood, 0, 2.13, 0).rotation.y = Math.PI / 4;
-  add(new THREE.DodecahedronGeometry(0.42), stone, -0.3, -3.2, 0.1).scale.y = 0.55;
-  add(new THREE.DodecahedronGeometry(0.3), stone, 0.34, -3.26, 0.25).scale.y = 0.6;
-  add(new THREE.DodecahedronGeometry(0.2), stone, 0.05, -3.3, 0.5);
-  add(new THREE.PlaneGeometry(0.15, 0.15), mark, 0, -2.3, 0.175).rotation.z = Math.PI / 4;
+  add(new THREE.DodecahedronGeometry(0.42), stone, -0.3, -2.3, 0.1).scale.y = 0.55;
+  add(new THREE.DodecahedronGeometry(0.3), stone, 0.34, -2.36, 0.25).scale.y = 0.6;
+  add(new THREE.DodecahedronGeometry(0.2), stone, 0.05, -2.4, 0.5);
+  add(new THREE.PlaneGeometry(0.15, 0.15), mark, 0, -1.97, 0.18).rotation.z = Math.PI / 4;
 
   const shape = plateShape();
   const body = new THREE.ExtrudeGeometry(shape, { depth: 0.14, bevelEnabled: false });
@@ -158,7 +158,7 @@ export function createPost(root) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const cx = 2.05, cy = -0.55, dist = Math.max(6 / 2 / tan, 5.4 / 2 / tan / camera.aspect);
+    const cx = 2.05, cy = -0.1, dist = Math.max(5.2 / 2 / tan, 5.4 / 2 / tan / camera.aspect);
     camera.position.set(cx + 0.6, cy - 0.5, dist);
     camera.lookAt(cx, cy, 0);
     camera.updateProjectionMatrix();
