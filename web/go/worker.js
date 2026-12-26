@@ -1,4 +1,5 @@
 // The core in a worker: route and search take up to seconds. Regions are downloaded here as well.
+import { planner } from './cells.js';
 import { createEngine } from '../js/engine.js';
 
 const base = new URL('../', import.meta.url);
@@ -6,6 +7,7 @@ const engine = fetch(new URL('wasm/longcut_wasm.wasm', base))
   .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`HTTP ${r.status}`))))
   .then(createEngine);
 const loaded = new Set();
+let roads;
 
 /** graph + search of a region, kept in the Cache API under its data date; older dates are dropped. */
 async function load(e, { id, osm_date, size }, progress) {
@@ -50,10 +52,17 @@ async function load(e, { id, osm_date, size }, progress) {
   await drop(false);
 }
 
-onmessage = async ({ data: { id, m, p } }) => {
+onmessage = async ({ data: { id, m, p, regions } }) => {
   try {
     const e = await engine.catch(() => { throw new Error('no_core'); });
-    const ok = m === 'load' ? await load(e, p, (progress) => postMessage({ id, progress })) : e.call(m, p);
+    let ok;
+    if (regions) {
+      roads ??= planner(e);
+      if (m === 'warm') await roads.warm(p.at, regions);
+      else ok = await roads.plan(m, p, regions);
+    } else if (m === 'load') {
+      await load(e, p, (progress) => postMessage({ id, progress }));
+    } else ok = e.call(m, p);
     postMessage({ id, ok });
   } catch (err) {
     postMessage({ id, err: err.message });

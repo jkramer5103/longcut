@@ -6,7 +6,8 @@ export const go = {
   en: {
     ...texts.en,
     title: 'Longcut navigator',
-    errors: { ...texts.en.errors, too_far: 'Too far to work out in the browser.' },
+    address: 'Address or place, city', searching: 'Searching…',
+    errors: { ...texts.en.errors, bad_cells: 'Road data could not be read. Reload and try again.', unavailable: 'Online service unavailable. Please try again.', too_far: 'Too far to work out in the browser.' },
     profile: { foot: 'On foot', bike: 'By bike', scooter: 'By e-scooter', car: 'By car' },
     shared: 'Shared trip', roundTrip: 'Round trip', roundN: (n) => `Round trip ${n}`,
     turn: {
@@ -58,7 +59,8 @@ export const go = {
   de: {
     ...texts.de,
     title: 'Longcut Navigator',
-    errors: { ...texts.de.errors, too_far: 'Zu weit, um es im Browser zu berechnen.' },
+    address: 'Adresse oder Ort, Stadt', searching: 'Suche läuft…',
+    errors: { ...texts.de.errors, bad_cells: 'Straßendaten konnten nicht gelesen werden. Bitte neu laden.', unavailable: 'Onlinedienst nicht erreichbar. Bitte erneut versuchen.', too_far: 'Zu weit, um es im Browser zu berechnen.' },
     profile: { foot: 'Zu Fuß', bike: 'Mit dem Rad', scooter: 'Mit dem E-Scooter', car: 'Mit dem Auto' },
     shared: 'Geteilte Tour', roundTrip: 'Rundweg', roundN: (n) => `Rundweg ${n}`,
     turn: {

@@ -87,8 +87,14 @@ impl Engine {
         if graph.meta.id != id {
             return Err(io::Error::new(io::ErrorKind::InvalidData, "region ID does not match the graph"));
         }
-        let search = Search::from_bytes(search)?;
-        let loaded = Arc::new(Loaded { region: Region::new(graph, self.max_nodes), search: Some(search) });
+        self.install_graph(graph, Some(Search::from_bytes(search)?));
+        Ok(())
+    }
+
+    /// The tiled web planner supplies a graph without a regional geocoder.
+    pub fn install_graph(&self, graph: Graph, search: Option<Search>) {
+        let id = graph.meta.id.clone();
+        let loaded = Arc::new(Loaded { region: Region::new(graph, self.max_nodes), search });
         let mut regions = self.regions.write().unwrap_or_else(|e| e.into_inner());
         if let Some(old) = regions.iter_mut().find(|r| r.region.g.meta.id == id) {
             *old = loaded;
@@ -96,7 +102,6 @@ impl Engine {
             regions.push(loaded);
         }
         regions.sort_by(|a, b| a.region.g.meta.id.cmp(&b.region.g.meta.id));
-        Ok(())
     }
 
     /// Damaged or half-loaded regions are skipped, the rest stays usable.

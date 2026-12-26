@@ -9,6 +9,7 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const base = new URL('../', location.href);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const landscape = matchMedia('(orientation: landscape) and (max-height: 34rem)');   // as in go.css
+const canLocate = window.isSecureContext && !!navigator.geolocation;
 const RESUME_MS = 6 * 3_600_000;
 
 const store = {
@@ -29,10 +30,29 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
 const waiting = new Map();
 let calls = 0;
-const call = (m, p = {}, progress) => new Promise((ok, fail) => {
-  waiting.set(++calls, { ok, fail, progress });
-  worker.postMessage({ id: calls, m, p });
-});
+async function addressSearch({ q, near, lang }) {
+  const coords = q.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (coords && Math.abs(+coords[1]) <= 85 && Math.abs(+coords[2]) <= 180) {
+    return [{ name: q, at: coords.slice(1).map(Number) }];
+  }
+  const res = await fetch(new URL('search', base), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ q, lang, near: near?.map((n) => +n.toFixed(2)) }),
+    signal: pendingSearch.signal,
+  });
+  if (!res.ok) throw new Error('unavailable');
+  return res.json();
+}
+
+function call(m, p = {}, progress) {
+  const world = list?.[0]?.online;
+  if (world && m === 'search') return addressSearch(p);
+  const regions = world && ['route', 'round', 'warm'].includes(m) ? list[0].regions : undefined;
+  return new Promise((ok, fail) => {
+    waiting.set(++calls, { ok, fail, progress });
+    worker.postMessage({ id: calls, m, p, regions });
+  });
+}
 worker.onmessage = ({ data }) => {
   const w = waiting.get(data.id);
   if ('progress' in data) return w.progress?.(data.progress);
@@ -53,7 +73,11 @@ async function regions() {
   if (!list) {
     try {
       const r = await fetch(new URL('regions/index.json', base));
-      if (r.ok) list = await r.json();
+      if (r.ok) {
+        list = await r.json();
+        document.body.classList.toggle('world', !!list[0]?.online);
+        $('#online-info').hidden = !list[0]?.online;
+      }
     } catch { /* offline: try again next time */ }
   }
   return list ?? [];
@@ -70,7 +94,7 @@ function load(region, progress) {
   }
   return loads.get(region.id);
 }
-const tilesOf = (r) => (r ? new URL(`regions/${r.id}/map.pmtiles`, base).href : null);
+const tilesOf = (r) => r?.online ? 'world' : (r ? new URL(`regions/${r.id}/map.pmtiles`, base).href : null);
 const mb = (r) => Math.ceil(r.size / 1e6);
 
 let map = null, noMap = false, pins = [];
@@ -94,8 +118,8 @@ function showMap(region, view) {
   }
   map.setTiles(tilesOf(region));
   const sources = $('#sources');
-  sources.hidden = !region;
-  if (region) sources.href = new URL(`regions/${region.id}/NOTICE.txt`, base).href;
+  sources.hidden = !region || !!region.online;
+  if (region && !region.online) sources.href = new URL(`regions/${region.id}/NOTICE.txt`, base).href;
   return map;
 }
 const clearPins = () => { pins.forEach((p) => p.remove()); pins = []; marks = {}; };
@@ -122,6 +146,11 @@ function section(name) {
 
 function actions() {
   $('#actions').hidden = !current || view === 'broken';
+  if (!current) {
+    $('#link').hidden = true;
+    $('#share-state').textContent = '';
+  }
+  $('#go').hidden = !!list?.[0]?.online && !canLocate;
   $('#share').disabled = !current?.code;
   const app = $('#app-link');
   app.hidden = !current?.code || !/android/i.test(navigator.userAgent);
@@ -149,6 +178,8 @@ async function showTrip() {
   const region = L.regionFor(await regions(), route.line);
   if (current !== trip || g) return;
   trip.region = region;
+  $('#trip-about').hidden = !!region?.online;
+  actions();
   // Name the start where that costs no download.
   trip.from = route.steps[0]?.name || (region && inWorker.has(region.id) ? (await call('reverse', { at: route.line[0] }).catch(() => null))?.name : '') || '';
   if (current !== trip || g) return;
@@ -164,6 +195,8 @@ async function showTrip() {
 
 async function fromHash() {
   const code = location.hash.slice(1);
+  cancelSearch();
+  asked++;
   message('');
   current = null;
   document.title = t.title;
@@ -191,9 +224,16 @@ let active = 'from';             // which end a tap on the map sets
 let options = [], chosen = 0, asked = 0, seed = 0, searching = 0;
 const mode = () => $('input[name=mode]:checked').value;
 const profile = () => $('input[name=profile]:checked').value;
-const ready = () => region && inWorker.has(region.id);
+const ready = () => region && (region.online || inWorker.has(region.id));
 
 function regionList() {
+  const world = list?.[0]?.online;
+  $('#region-controls').hidden = !!world;
+  $('#here').hidden = !!world && !canLocate;
+  if (world) {
+    for (const id of ['from', 'to']) $(`#${id}`).placeholder = t.address;
+    return;
+  }
   const select = $('#region');
   select.replaceChildren(
     el('option', { value: '', textContent: t.regions, disabled: true }),
@@ -210,6 +250,13 @@ async function showPlan() {
   if (view !== 'plan' || g) return;
   regionList();
   if (!list) return message(t.noRegions);
+  if (list[0]?.online) {
+    region = list[0];
+    $('#fields').disabled = false;
+    planMap();
+    if (ends.to && !options.length) compute();
+    return;
+  }
   if (region) return choose(region);
   const last = list.find((r) => r.id === store.get('go.region'));
   // Only a position the browser hands out without asking; where you are beats where you were.
@@ -241,14 +288,16 @@ async function nearMe() {
 const boxOf = ({ bbox: [s, w, n, e] }) => [[s, w], [n, e]];
 
 function planMap() {
-  if (!showMap(region, bounds(boxOf(region)))) return;
+  const points = [ends.from?.at, ends.to?.at].filter(Boolean);
+  const overview = region.online ? [[46, 3], [55, 17]] : boxOf(region);
+  if (!showMap(region, bounds(overview))) return;
   map.map.resize();
   clearPins();
   for (const end of ['from', 'to']) if (ends[end]) mark(end);
   if (options.length) select(chosen);
   else {
     map.show([], '');
-    fit(boxOf(region), 8);
+    fit(points.length ? points : overview, points.length ? 48 : 8);
   }
 }
 
@@ -269,7 +318,7 @@ async function choose(next) {
   planMap();
   $('#fields').disabled = !ready();
   $('#load').hidden = true;
-  $('#load-state').textContent = ready() ? t.loaded : '';
+  $('#load-state').textContent = ready() && !region.online ? t.loaded : '';
   if (ready()) return !options.length && ends.to ? compute() : undefined;
   const cache = await self.caches?.open('longcut-region').catch(() => null);
   const dir = new URL(`regions/${next.id}/`, base).href;
@@ -315,14 +364,14 @@ function mark(end) {
   pins.push(marks[end]);
 }
 
-async function setEnd(end, at, name) {
-  const item = (ends[end] = { at, name: name ?? t.pin });
+async function setEnd(end, at, name, country) {
+  cancelSearch();
+  const item = (ends[end] = { at, country, name: name ?? t.pin });
   $(`#${end}`).value = item.name;
-  $('#hits').replaceChildren();
-  if (end === 'from') $('#from-note').textContent = '';
   mark(end);
-  if (end === 'from') active = 'to';
-  if (!name) {
+  active = end === 'from' ? 'to' : 'from';
+  if (region.online && mode() !== 'round' && !ends[active]) call('warm', { at }).catch(() => {});
+  if (!name && !region.online) {
     const hit = await call('reverse', { at }).catch(() => null);
     if (ends[end] !== item) return;
     if (hit?.name) $(`#${end}`).value = item.name = hit.name;
@@ -332,29 +381,55 @@ async function setEnd(end, at, name) {
 
 function tap(at) {
   if (g || view !== 'plan' || !ready()) return;
-  setEnd(mode() === 'round' ? 'from' : active, at);
+  setEnd(mode() === 'round' ? 'from' : active, [at[0], ((at[1] + 540) % 360) - 180]);
 }
 
-async function search(input) {
-  const q = input.value.trim(), token = ++searching;
-  if (q.length < 2) return $('#hits').replaceChildren();
+let typing, pendingSearch;
+function cancelSearch() {
+  clearTimeout(typing);
+  pendingSearch?.abort();
+  searching++;
+  $('#hits').replaceChildren();
+}
+
+async function search(input, submit = false) {
+  cancelSearch();
+  const q = input.value.trim(), token = searching;
+  if (q.length < 2) return;
   const center = map?.map.getCenter();
-  const near = ends.from?.at ?? (center && [center.lat, center.lng]);
-  const hits = await call('search', { q, near, limit: 6 }).catch(() => []);
+  const other = ends[input.id === 'from' ? 'to' : 'from'];
+  const focus = center && [center.lat, center.lng];
+  const near = region.online ? other?.at ?? (map?.map.getZoom() >= 10 ? focus : undefined) : ends.from?.at ?? focus;
+  const hitsList = $('#hits');
+  (input.id === 'from' ? $('#from-note') : $('#to-row')).after(hitsList);
+  pendingSearch = new AbortController();
+  hitsList.replaceChildren(el('li', {}, el('p', { textContent: t.searching })));
+  let hits;
+  try {
+    hits = await call('search', { q, near, limit: 6, lang });
+  } catch {
+    if (token === searching) hitsList.replaceChildren(el('li', {}, el('p', { textContent: t.errors.unavailable })));
+    return;
+  }
   // Two hits of one name: the address next to each tells them apart.
-  await Promise.all(hits.filter((h) => hits.some((o) => o !== h && o.name === h.name)).map(async (h) => {
-    const by = (await call('reverse', { at: h.at }).catch(() => null))?.name;
-    if (by && by !== h.name) h.street = by;
-  }));
+  if (!region.online) {
+    await Promise.all(hits.filter((h) => hits.some((o) => o !== h && o.name === h.name)).map(async (h) => {
+      const by = (await call('reverse', { at: h.at }).catch(() => null))?.name;
+      if (by && by !== h.name) h.street = by;
+    }));
+  }
   if (token !== searching) return;
   $('#hits').replaceChildren(...(hits.length ? hits.map((h) => {
     const b = el('button', { type: 'button' }, h.name, el('small', { textContent: [h.street, h.area, h.dist_m != null ? dist(h.dist_m) : ''].filter(Boolean).join(' · ') }));
     b.addEventListener('click', () => {
-      setEnd(input.id, h.at, h.name);
+      setEnd(input.id, h.at, h.name, h.country);
+      if (input.id === 'from' && !ends.to && mode() !== 'round') $('#to').focus({ preventScroll: true });
       fit([ends.from?.at, ends.to?.at].filter(Boolean), 64);
     });
     return el('li', {}, b);
   }) : [el('li', {}, el('p', { textContent: t.noHit }))]));
+  if (submit) $('#hits button')?.click();
+  else if (region.online) hitsList.firstElementChild?.scrollIntoView({ block: 'nearest' });
 }
 
 function plates() {
@@ -379,7 +454,8 @@ async function select(i) {
   chosen = i;
   $$('#plates .plate').forEach((p, k) => p.classList.toggle('on', k === i));
   const route = options[i];
-  const trip = (current = { route, profile: profile(), title: route.kind === 'round' ? t.roundTrip : ends.to?.name ?? '', region, code: null });
+  if (region.online) $('#plan-state').textContent = route.warn.map((k) => t.warn[k]).filter(Boolean).join(' ');
+  const trip = (current = { route, country: ends.from?.country ?? ends.to?.country, profile: profile(), title: route.kind === 'round' ? t.roundTrip : ends.to?.name ?? '', region, code: null });
   actions();
   if (map) {
     // The map draws by kind; two round trips share one.
@@ -406,7 +482,7 @@ async function compute() {
   if (!ready() || (!round && !ends.to)) return;
   if (!ends.from) return needStart(token);
   $('#plan-state').textContent = t.working;
-  const req = { from: ends.from.at, profile: profile(), time: Math.round(Date.now() / 1000) };
+  const req = { from: ends.from.at, country: ends.from.country ?? ends.to?.country, profile: profile(), time: Math.round(Date.now() / 1000) };
   try {
     const res = round
       ? await call('round', { ...req, dur_s: Number($('#dur').value), seed })
@@ -417,6 +493,10 @@ async function compute() {
     $('#plan-state').textContent = '';
     plates();
     select(0);
+    if (region.online && matchMedia('(max-width: 59.99rem)').matches) {
+      document.activeElement?.blur();
+      $('#map').scrollIntoView({ block: 'start' });
+    }
   } catch (err) {
     if (token === asked) $('#plan-state').textContent = t.errors[err.message] ?? t.errors.internal;
   }
@@ -428,7 +508,7 @@ async function needStart(token) {
     $('#from-note').textContent = text;
     $('#from').focus();
   };
-  if ($('#from').value) return ask(t.whereStart);
+  if ($('#from').value || !canLocate) return ask(t.whereStart);
   $('#from-note').textContent = t.locating;
   const at = (await position().catch(() => null))?.at;
   if (token !== asked || $('#from').value) return;
@@ -450,20 +530,42 @@ $('#here').addEventListener('click', async () => {
     $('#plan-state').textContent = t.noPosition;
   }
 });
-let typing;
 for (const input of [$('#from'), $('#to')]) {
-  input.addEventListener('focus', () => { active = input.id; });
+  input.addEventListener('focus', () => {
+    if (active !== input.id) cancelSearch();
+    active = input.id;
+  });
   input.addEventListener('input', () => {
-    ends[input.id] = null;
-    clearTimeout(typing);
-    typing = setTimeout(() => search(input), 200);
+    cancelSearch();
+    active = input.id;
+    if (input.id === 'from') $('#from-note').textContent = '';
+    if (ends[input.id]) {
+      ends[input.id] = null;
+      clearPins();
+      for (const end of ['from', 'to']) if (ends[end]) mark(end);
+      asked++;
+      options = [];
+      current = null;
+      plates();
+      actions();
+      map?.show([], '');
+      $('#plan-state').textContent = '';
+    }
+    if (input.value.trim().length >= 2) typing = setTimeout(() => search(input), 220);
+  });
+  input.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') cancelSearch();
+    if (ev.key === 'ArrowDown') $('#hits button')?.focus();
   });
 }
 $('#form').addEventListener('submit', (ev) => {
   ev.preventDefault();
-  $('#hits button')?.click();
+  const first = $('#hits button');
+  if (first) first.click();
+  else if (document.activeElement?.type === 'search') search(document.activeElement, true);
 });
 function showMode() {
+  cancelSearch();
   $('#to-row').hidden = mode() === 'round';
   $('#round-row').hidden = mode() !== 'round';
 }
@@ -618,7 +720,7 @@ async function start(trip, saved) {
     pins = [dot(map.map, 'pin pin-to', trip.route.line.at(-1))];
     paint(s);
     if (!s.me) fit(s.route.line);
-    if (trip.region) keep(tilesOf(trip.region), L.tilesAlong(s.route.line));
+    if (trip.region && !trip.region.online) keep(tilesOf(trip.region), L.tilesAlong(s.route.line));
   }
   render();
 }
@@ -787,7 +889,7 @@ function render() {
 
   const kind = offer(s), button = $('#g-offer');
   button.hidden = !kind;
-  if (kind && !s.busy) button.textContent = (kind === 'start' ? t.toStartButton : t.newWay) + (inWorker.has(s.trip.region.id) ? '' : t.costs(mb(s.trip.region)));
+  if (kind && !s.busy) button.textContent = (kind === 'start' ? t.toStartButton : t.newWay) + (s.trip.region.online || inWorker.has(s.trip.region.id) ? '' : t.costs(mb(s.trip.region)));
   $('#g-mute').textContent = muted ? t.unmute : t.mute;
   $('#g-end').textContent = s.done ? t.done : s.sure ? t.endSure : t.end;
 }
@@ -797,7 +899,7 @@ $('#g-offer').addEventListener('click', async () => {
   s.busy = true;
   button.disabled = true;
   try {
-    if (!inWorker.has(here.id)) await load(here, (p) => { button.textContent = t.loading(Math.round(p * 100)); });
+    if (!here.online && !inWorker.has(here.id)) await load(here, (p) => { button.textContent = t.loading(Math.round(p * 100)); });
   } catch {
     note(t.loadFailed);
     s.busy = false;
@@ -812,7 +914,7 @@ $('#g-offer').addEventListener('click', async () => {
     const toStart = !s.joined;
     const line = s.trip.route.line;
     const res = await call('route', {
-      from: s.me, to: toStart ? line[0] : line.at(-1), profile: s.trip.profile,
+      from: s.me, country: s.trip.country, to: toStart ? line[0] : line.at(-1), profile: s.trip.profile,
       only: toStart ? 'direct' : s.route.kind, heading: s.course, time: Math.round(Date.now() / 1000),
     });
     const route = res.routes[0];
@@ -829,7 +931,7 @@ $('#g-offer').addEventListener('click', async () => {
     $('#g-centre').hidden = true;
     say(t.newRoute);
     note('');
-    keep(tilesOf(here), L.tilesAlong(route.line));
+    if (!here.online) keep(tilesOf(here), L.tilesAlong(route.line));
     // The new way shows at once, not only with the next fix.
     await step(s, s.fix);
   });
@@ -911,7 +1013,7 @@ function online() {
 
 function resume() {
   const saved = store.json('go.trip'), last = store.json('go.state');
-  const fresh = saved?.trip && last && !last.state?.arrived && Date.now() - last.t < RESUME_MS;
+  const fresh = canLocate && saved?.trip && last && !last.state?.arrived && Date.now() - last.t < RESUME_MS;
   $('#resume').hidden = !fresh;
   online();
   if (!fresh) return;
@@ -950,9 +1052,11 @@ $$('input[name=lang]').forEach((r) => r.addEventListener('change', () => {
   resume();
   if (view === 'trip') tripText();
   if (view === 'plan') {
+    if (region?.online && current) $('#plan-state').textContent = current.route.warn.map((k) => t.warn[k]).filter(Boolean).join(' ');
+    cancelSearch();
     regionList();
     plates();
-    $('#load-state').textContent = ready() ? t.loaded : '';
+    $('#load-state').textContent = ready() && !region.online ? t.loaded : '';
   }
 }));
 addEventListener('online', online);

@@ -11,6 +11,14 @@ export async function createEngine(wasmBytes) {
     return [ptr, bytes.length];
   };
   return {
+    setCells(data) {
+      const [ptr, len] = put(data);
+      try {
+        if (w.set_cells(ptr, len) !== 0) throw new Error('bad_cells');
+      } finally {
+        w.free(ptr, len);
+      }
+    },
     addRegion(id, graph, search) {
       const slots = [put(enc.encode(id)), put(graph), put(search)];
       const rc = w.add_region(...slots.flat());

@@ -18,7 +18,7 @@ function mix(a, b, t) {
   return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join('');
 }
 
-/** `tiles`: URL of the PMTiles file; without one only the route on plain ground. */
+/** `tiles`: a PMTiles URL, 'world' for viewport tiles, or null for a bare route. */
 function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
   const dark = matchMedia('(prefers-color-scheme: dark)').matches;
   const [land, ink, water, moss, post, blaze] = ['--ground', '--ink', '--water', '--moss', '--post', '--blaze'].map(token);
@@ -48,8 +48,9 @@ function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
     layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width },
   });
   // The yellow core grows with the beauty, as in the app.
+  const [low, mid] = tiles === 'world' ? [3, 4] : [0, 2.5];
   const beauty = (plus) => ['interpolate', ['linear'], ['zoom'],
-    ...[[11, 0.6], [15, 1], [18, 1.8]].flatMap(([z, k]) => [z, ['*', k, ['+', plus, ['interpolate', ['linear'], ['get', 'b'], 20, 0, 45, 2.5, 80, 7]]]])];
+    ...[[11, 0.6], [15, 1], [18, 1.8]].flatMap(([z, k]) => [z, ['*', k, ['+', plus, ['interpolate', ['linear'], ['get', 'b'], 20, low, 45, mid, 80, 7]]]])];
   const small = ['all', kind('minor_road', 'other'), ['!', ['in', ['coalesce', ['get', 'kind_detail'], ''], ['literal', ['service', 'alley', 'driveway', 'parking_aisle']]]]];
 
   const spec = {
@@ -92,6 +93,38 @@ function style(lang, extrude, tiles = 'data/new-york/map.pmtiles') {
       label('l-town', 'places', kind('locality'), 16, ink, 8, 'Bold'),
     ],
   };
+  if (tiles === 'world') {
+    // OpenFreeMap publishes TileJSON pointing at versioned OpenMapTiles vector tiles.
+    // MapLibre requests only the zoom and area in view and reads attribution from TileJSON.
+    spec.sources.map = { type: 'vector', url: 'https://tiles.openfreemap.org/planet' };
+    const classes = (...values) => ['in', ['get', 'class'], ['literal', values]];
+    const minor = classes('minor', 'service', 'raceway');
+    const major = classes('motorway', 'trunk', 'primary', 'secondary', 'tertiary');
+    spec.layers = [
+      spec.layers[0],
+      fill('forest', 'landcover', classes('wood', 'grass', 'scrub'), park),
+      fill('green', 'landuse', classes('park', 'cemetery', 'recreation_ground', 'garden', 'grass'), park),
+      fill('park', 'park', ['==', ['geometry-type'], 'Polygon'], park, { minzoom: 10 }),
+      fill('sand', 'landuse', classes('pedestrian', 'beach'), mix(land, '#E2B94A', 0.18)),
+      fill('sea', 'water', ['==', ['geometry-type'], 'Polygon'], mix(land, water, 0.42)),
+      line('river', 'waterway', classes('river', 'canal', 'stream'), mix(land, water, 0.48), zoom(8, 0.6, 16, 5), 7),
+      line('border', 'boundary', ['<=', ['get', 'admin_level'], 4], on(0.35), 1, 0, { 'line-dasharray': [3, 3] }),
+      fill('building', 'building', ['==', ['geometry-type'], 'Polygon'], on(0.10), { minzoom: 13.5 }),
+      line('rail', 'transportation', classes('rail'), on(0.25), 1.5, 11),
+      line('minor-edge', 'transportation', minor, edge, zoom(12, 0.9, 14, 4, 18, 19), 12),
+      line('minor', 'transportation', minor, road, zoom(12, 0.5, 14, 2.5, 18, 17), 12),
+      line('major-edge', 'transportation', major, edge, zoom(8, 1, 14, 6, 18, 24), 7),
+      line('major', 'transportation', major, road, zoom(8, 0.5, 14, 4, 18, 22), 6),
+      line('path', 'transportation', classes('path', 'track'), path, zoom(13, 0.5, 16, 1.6), 13, { 'line-dasharray': [2, 2], 'line-opacity': 0.65 }),
+      ...spec.layers.filter((l) => l.source === 'routes'),
+      label('l-water', 'water_name', ['==', ['geometry-type'], 'Point'], 13, mix(water, ink, 0.3), 5),
+      label('l-park', 'park', ['==', ['geometry-type'], 'Point'], 13, mix(moss, ink, 0.3), 13, 'Bold'),
+      label('l-street', 'transportation_name', classes('minor', 'primary', 'secondary', 'tertiary', 'path'), 12, ink, 13, 'Regular', { 'symbol-placement': 'line' }),
+      label('l-quarter', 'place', classes('neighbourhood', 'suburb', 'village'), 13, post, 11),
+      label('l-town', 'place', classes('city', 'town'), 15, ink, 4, 'Bold'),
+      label('l-country', 'place', classes('country'), 17, ink, 0, 'Bold'),
+    ];
+  }
   if (!tiles) {
     delete spec.sources.map;
     spec.layers = spec.layers.filter((l) => l.source !== 'map');
