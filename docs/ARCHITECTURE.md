@@ -60,8 +60,13 @@ Request `{"m":"<method>","p":{…}}`, response `{"ok":…}` or `{"err":"<Err>"}`
 | `nav_start` | `{"route":Route,"profile":…,"state":NavState?}` | `NavView` or `null` |
 | `nav_fix` | `Fix` | `NavView` |
 | `nav_stop` | `{}` | `null` |
+| `share` | `{"route":Route,"profile":…,"title":"…","from_m":…?,"to_m":…?}`; the metres cut off the ends (hiding home) | `{"code":"…"}`; `too_close` if the cut leaves under 50 m |
+| `open_share` | `{"code":"…"}` | `{"route":Route,"profile":…,"title":"…"}`; `bad_request` for anything damaged, cut off or from a newer version |
 
 `route` and `round` compute for 0.1–2 s: never on the main thread, and only the latest request counts.
+
+## Trip links
+`https://norobb.github.io/longcut/go/#<code>`, in the app also `longcut://go/#<code>`. The code (`core/src/share.rs`) holds the complete route, so the receiver needs neither the region nor the same data version and is guided the same way, turn for turn (`tools/share-test.mjs`). It sits behind the `#`, which browsers do not send to the server. A shared route carries no scenery features (`Seg.f` is zero): never learn taste from it. A new layout gets a new version byte; old codes have to stay readable.
 
 ## App
 - Package `io.github.norobb.longcut`, minSdk 29, targetSdk 37, only `arm64-v8a` (release) and additionally `x86_64` (debug, emulator).

@@ -8,4 +8,5 @@ pub mod route;
 pub mod solve;
 pub mod sun;
 pub mod search;
+pub mod share;
 pub mod nav;

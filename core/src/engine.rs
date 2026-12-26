@@ -6,6 +6,7 @@ use crate::nav::Nav;
 use crate::route::Region;
 use crate::cost::dist;
 use crate::search::{Search, coordinate};
+use crate::share::{self, ShareReq, Trip};
 use crate::sun;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
@@ -247,6 +248,18 @@ impl Engine {
             "nav_stop" => {
                 *nav() = None;
                 Ok(Value::Null)
+            }
+            "share" => {
+                let s: ShareReq = arg(c.p)?;
+                let r = &s.trip.route;
+                r.line.iter().try_for_each(|&p| valid(p))?;
+                let route = share::crop(r, s.from_m.unwrap_or(0.0), s.to_m.unwrap_or(f64::MAX)).ok_or(Err::TooClose)?;
+                ok(json!({ "code": share::encode(&Trip { route, ..s.trip }).ok_or(Err::BadRequest)? }))
+            }
+            "open_share" => {
+                #[derive(Deserialize)]
+                struct Code { code: String }
+                ok(share::decode(&arg::<Code>(c.p)?.code).ok_or(Err::BadRequest)?)
             }
             _ => Err(Err::BadRequest),
         }
