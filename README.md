@@ -945,7 +945,7 @@ Each of the features that is on can be switched off in the settings. The voice o
 - Catalan, French, Italian, Portuguese, Dutch, Polish and Turkish have not been read by a native speaker.
 - The beauty model learned in Great Britain. Elsewhere it has only been judged by eye.
 - Scenery scores come from data and a model. Now and then it likes a wall.
-- Code comments and most internal documents are in German.
+- Code comments are mostly in German.
 
 ## Build
 
