@@ -76,3 +76,23 @@ func spoken(_ event: NavEvent, _ route: Route, _ profile: Profile, speed: Double
     default: return nil
     }
 }
+
+/// The spoken camera warning; `near` is the second, short one.
+func cameraSentence(near: Bool, _ m: Double, _ limitKmh: Int, speeding: Bool) -> String {
+    let base: String
+    if near {
+        base = text("drive_say_camera_now")
+    } else if smallImperial(appLocale) != nil {
+        base = inDistance(m, text("drive_camera") + (limitKmh > 0 ? ", \(text("drive_limit")) \(shown(limitKmh))" : ""))
+    } else if limitKmh > 0 {
+        base = text("drive_say_camera_limit", spokenMeters(m), shown(limitKmh))
+    } else {
+        base = text("drive_say_camera", spokenMeters(m))
+    }
+    return speeding ? "\(base) \(text("drive_say_slow"))" : base
+}
+
+/// Only words of our own: texts of traffic messages come from foreign sources and are never read aloud.
+func offerSentence(_ o: Offer) -> String {
+    o.closed ? text("drive_offer_closed") : text("drive_offer_jam", o.savedS / 60)
+}

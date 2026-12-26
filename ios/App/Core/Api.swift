@@ -302,7 +302,7 @@ struct Sun: Codable, Sendable {
     var sunset: Int? = nil
 }
 
-struct Fix: Encodable, Sendable {
+struct Fix: Encodable, Sendable, Equatable {
     var at: LatLon
     /// Meters.
     var acc: Double
@@ -373,7 +373,7 @@ struct NavEvent: Codable, Sendable, Equatable {
     var idx: Int? = nil
 }
 
-struct NavView: Codable, Sendable {
+struct NavView: Codable, Sendable, Equatable {
     var at: LatLon
     var bearing: Double
     @Or var offRoute = false

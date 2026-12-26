@@ -13,7 +13,8 @@ extension Turn {
 }
 
 struct GuideView: View {
-    @Bindable var guide: Guide
+    let guide: Guide
+    let state: GuideState
     /// What the plate on top and the panel below cover of the map.
     @Binding var inset: MapInset
     @Binding var following: Bool
@@ -23,8 +24,8 @@ struct GuideView: View {
     var body: some View {
         VStack(spacing: 8) {
             turn.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { inset.top = $0 + 8 }
-            if guide.view?.offRoute == true {
-                Text(text("guide_off_route"))
+            if let note {
+                Text(text(note))
                     .park(.headline, 700)
                     .foregroundStyle(Sign.ground.color)
                     .padding(.horizontal, 14)
@@ -46,16 +47,20 @@ struct GuideView: View {
         .padding(.vertical, 8)
     }
 
+    private var note: String? {
+        if state.rerouting { return "guide_rerouting" }
+        if state.view?.offRoute == true && !state.approaching { return "guide_off_route" }
+        return state.weakGps ? "guide_weak_gps" : nil
+    }
+
     private var turn: some View {
-        let step = guide.step
-        let kind = guide.arrived ? .arrive : step?.turn ?? .straight
+        let step = state.step
+        let kind = step?.turn ?? .straight
         return Plate(point: kind.point) {
             Icon(kind.icon, turnSize)
             VStack(alignment: .leading, spacing: 0) {
-                if guide.arrived {
-                    Text(text("guide_say_arrived")).park(.title2, 800)
-                } else if let step {
-                    if let m = guide.view?.stepDistM {
+                if let step {
+                    if let m = state.view?.stepDistM {
                         Text(distance(m)).park(.largeTitle, 800).monospacedDigit()
                     }
                     Text(instruction(step)).park(.headline, 600)
@@ -80,11 +85,11 @@ struct GuideView: View {
     }
 
     private var numbers: some View {
-        let s = guide.view?.leftS ?? guide.route.durS
+        let s = state.view?.leftS ?? state.session.route.durS
         return HStack(spacing: 16) {
             value(minutes(s), "guide_left_time")
             value(clock(Int((Date().timeIntervalSince1970 + s) * 1000)), "guide_arrival")
-            value(distance(guide.view?.leftM ?? guide.route.lenM), "guide_left_dist")
+            value(distance(state.view?.leftM ?? state.session.route.lenM), "guide_left_dist")
         }
     }
 
@@ -99,8 +104,8 @@ struct GuideView: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            MapButton(icon: guide.muted ? "ic_mute" : "ic_voice", label: guide.muted ? "guide_voice_on" : "guide_voice_off") {
-                guide.muted.toggle()
+            MapButton(icon: state.voice ? "ic_voice" : "ic_mute", label: state.voice ? "guide_voice_off" : "guide_voice_on") {
+                guide.voice(!state.voice)
             }
             MapButton(icon: "ic_close", label: "guide_end", action: end)
                 .accessibilityIdentifier("end")

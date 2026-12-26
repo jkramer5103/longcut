@@ -306,7 +306,8 @@ final class Store {
         return all.sorted { $0.id > $1.id }
     }
 
-    func save(_ w: Walk) { write(walksDir.appendingPathComponent("\(w.id).json"), w) }
+    @discardableResult
+    func save(_ w: Walk) -> Bool { write(walksDir.appendingPathComponent("\(w.id).json"), w) }
     func delete(_ w: Walk) { try? FileManager.default.removeItem(at: walksDir.appendingPathComponent("\(w.id).json")) }
 
     private static func read<T: Decodable>(_ url: URL) -> T? {

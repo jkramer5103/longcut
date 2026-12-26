@@ -57,8 +57,9 @@ final class AppModel {
 
     private(set) var camera: CameraRequest?
     private var moves = 0
-    private(set) var guide: Guide?
-    private var guideTo: Hit?
+    @ObservationIgnored private(set) var guide: Guide!
+    /// Traffic and closures along the way; stage 7.
+    @ObservationIgnored let live: (any LiveFeed)? = nil
     /// The camera goes along while guided; a move of the map by hand ends it.
     var following = true
     /// What the controls cover: the plan keeps the route and the credit of the map clear of it.
@@ -67,48 +68,52 @@ final class AppModel {
     var mapFiles: [MapFiles] { regions.installed.compactMap(\.files) }
 
     var mapRoutes: [MapRoute] {
-        if let guide { return [MapRoute(route: guide.route, selected: true, from: guide.view?.state.m ?? 0)] }
+        if let g = guide.state { return [MapRoute(route: g.session.route, selected: true, from: g.view?.state.m ?? 0)] }
         guard let plan else { return [] }
         return plan.routes.enumerated().map { i, r in MapRoute(route: r, selected: i == plan.picked, push: r == pushShown) }
     }
 
     /// The places on the map, only while nothing else is going on.
-    var browsingPlaces: [Place] { guide == nil && plan == nil && picking == nil ? mapPlaces : [] }
+    var browsingPlaces: [Place] { guide.state == nil && plan == nil && picking == nil ? mapPlaces : [] }
 
     var mapMarks: [Mark] {
-        let shown = guide?.route ?? plan?.route
-        let to = guide != nil ? guideTo : plan?.to
-        var marks = routeMarks(shown?.pois ?? [], passed: guide?.view?.state.m)
+        let g = guide.state
+        let shown = g?.session.route ?? plan?.route
+        let to = g != nil ? g?.session.to : plan?.to
+        var marks = routeMarks(shown?.pois ?? [], passed: g?.view?.state.m)
         if let at = to?.at ?? picked?.at { marks.append(Mark(at: at, icon: "pin", pin: true)) }
         marks += browsingPlaces.map(placeMark)
-        marks += (guide != nil ? [] : plan?.via ?? []).map { Mark(at: $0.at, icon: "poi-attraction", name: $0.name) }
+        marks += (g != nil ? [] : plan?.via ?? []).map { Mark(at: $0.at, icon: "poi-attraction", name: $0.name) }
         return marks
     }
 
     /// The own position: while guided the point on the route, off it the receiver's.
     var me: Me? {
-        if let guide, let view = guide.view {
-            return Me(at: view.offRoute ? guide.fixed?.at ?? view.at : view.at, acc: guide.fixed?.acc ?? 0, bearing: guide.heading,
-                      vehicle: guide.profile == .car)
+        if let g = guide.state, let view = g.view {
+            return Me(at: g.aside ? g.fix?.at ?? view.at : view.at, acc: g.fix?.acc ?? 0, bearing: g.heading,
+                      vehicle: g.session.profile == .car)
         }
         guard location.allowed, let fix = location.last, let at = location.at else { return nil }
         return Me(at: at, acc: max(fix.horizontalAccuracy, 0), bearing: fix.course >= 0 ? fix.course : nil)
     }
 
     var follow: Follow? {
-        guard let guide, let view = guide.view else { return nil }
-        let steps = guide.route.steps
-        let turn = steps.indices.contains(view.step) ? steps[view.step].turn : nil
-        let plain = view.offRoute || turn == nil || turn == .straight || turn == .depart
+        guard let g = guide.state, let view = g.view else { return nil }
+        let turn = g.step?.turn
+        let plain = g.aside || turn == nil || turn == .straight || turn == .depart
         let set = store.settings
-        return Follow(at: view.offRoute ? guide.fixed?.at ?? view.at : view.at, heading: guide.heading, speed: guide.fixed?.speed,
-                      turnM: plain ? nil : view.stepDistM, step: view.step, travel: Travel.of(guide.profile),
+        return Follow(at: g.aside ? g.fix?.at ?? view.at : view.at, heading: g.heading, speed: g.fix?.speed,
+                      turnM: plain ? nil : view.stepDistM, step: view.step, travel: Travel.of(g.session.profile),
                       tilted: set.mapTilt, headingUp: set.headingUp, autoZoom: set.autoZoom)
     }
+
+    var mapTrafficLines: [Traffic] { mapTraffic(guide.state?.traffic ?? []) }
+    var mapCameras: [SpeedCamera] { (guide.state?.cameras ?? []).map { SpeedCamera(at: $0.at) } }
 
     init() {
         // After RegionStore has tidied up.
         core = Core(root: RegionStore.root)
+        guide = Guide(core: core, store: store, platform: GuideHost(location: location, store: store), live: live)
         regions.onChange = { [weak self] in self?.reload() }
         reload()
     }
@@ -120,7 +125,7 @@ final class AppModel {
 
     /// The own position if a region holds it, else the first region.
     func home() {
-        guard plan == nil, guide == nil, picking == nil, mapPlaces.isEmpty else { return }
+        guard plan == nil, guide.state == nil, picking == nil, mapPlaces.isEmpty else { return }
         if let at = location.at, metas.contains(where: { $0.covers(at) }) {
             move(.center(at, zoom: 14))
         } else if let b = metas.first?.bbox {
@@ -212,7 +217,7 @@ final class AppModel {
 
     /// A long press: the destination, or while picking the point itself.
     func longPress(_ at: LatLon) {
-        if guide != nil { return }
+        if guide.state != nil { return }
         if picking != nil {
             picked = Picked(at: at)
             return
@@ -220,7 +225,7 @@ final class AppModel {
         Task {
             var hit = await address(at) ?? Hit(name: text("map_point"), kind: "point", at: at)
             hit.at = at
-            if guide == nil { goTo(hit) }
+            if guide.state == nil { goTo(hit) }
         }
     }
 
@@ -369,7 +374,27 @@ final class AppModel {
             }
             plan = done
             showPlan()
+            await avoidJams(done, from: from, settings: settings, now: now)
         }
+    }
+
+    /// Once more with the traffic along the ways found; the first suggestion stays if that brings nothing.
+    private func avoidJams(_ p: Plan, from: LatLon, settings: Settings, now: Int) async {
+        let core = core
+        let better = try? await withTraffic(live, settings, settings.profile, p.routes) { jams in
+            if p.roundMin != nil {
+                var request = p.roundRequest(from: from, settings: settings, now: now)
+                request.live = jams
+                return try await core.round(request).routes
+            }
+            var request = p.routeRequest(from: from, settings: settings, now: now)
+            request.live = jams
+            return try await core.route(request).routes
+        }
+        guard let better, !Task.isCancelled, var shown = plan else { return }
+        shown.routes = better
+        shown.picked = min(shown.picked, better.count - 1)
+        plan = shown
     }
 
     func sunset(_ at: LatLon) async -> Int? {
@@ -425,19 +450,44 @@ final class AppModel {
             }
             return
         }
-        guard let started = Guide(core: core, location: location, route: route, profile: profile) else { return }
-        guideTo = plan.to
-        guide = started
-        following = true
-        closePlan()
-        mapInset = MapInset()
+        let via = plan.via.enumerated().filter { !plan.skipped.contains($0.offset) }.map(\.element.at)
+        guide.start(Session(route: route, profile: profile, to: plan.to, started: unixMs(), via: via, likes: plan.likes))
+        guard guide.state != nil else { return }
+        guided()
         move(.center(location.at ?? route.line[0], zoom: 17))
     }
 
+    private func guided() {
+        following = true
+        closePlan()
+        mapInset = MapInset()
+    }
+
+    /// When the app comes up: go on with an interrupted guidance.
+    func resume() {
+        guard guide.state == nil, let session = store.session() else { return }
+        Task {
+            // The precise position granted for one use is gone after the app was killed.
+            if !expired(session, unixMs()) && location.allowed && !location.precise { _ = await location.askPrecise() }
+            let was = guide.state != nil
+            guide.resume()
+            if !was && guide.state != nil { guided() }
+        }
+    }
+
     func stopGuide() {
-        guide?.stop()
-        guide = nil
-        guideTo = nil
+        guide.stop()
         home()
+    }
+
+    /// Saves the answer and learns from it; a changed answer replaces the old one.
+    @discardableResult
+    func rate(_ walk: Walk, liked: Bool) -> Walk {
+        if walk.liked == liked { return walk }
+        var next = walk
+        next.liked = liked
+        store.save(next)
+        update { $0.learned = learn(forget($0.learned, walk), next) }
+        return next
     }
 }

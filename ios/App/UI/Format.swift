@@ -8,6 +8,8 @@ let MILE = 1609.344
 @Observable final class UnitChoice: @unchecked Sendable {
     static let shared = UnitChoice()
     var value = Units.auto
+    /// The signs where one drives are in mph, see Drive.swift.
+    var signsMph = false
 }
 
 /// The chosen units; only `Store` sets them.

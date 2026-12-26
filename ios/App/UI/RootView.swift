@@ -7,9 +7,10 @@ private enum Mode { case browse, plan, guide }
 struct RootView: View {
     @Bindable var model: AppModel
     @Environment(\.openURL) var openURL
+    @Environment(\.scenePhase) var scenePhase
     @State private var map = MapState()
 
-    private var mode: Mode { model.guide != nil ? .guide : model.plan != nil ? .plan : .browse }
+    private var mode: Mode { model.guide.state != nil ? .guide : model.plan != nil ? .plan : .browse }
 
     var body: some View {
         NavigationStack(path: $model.path) {
@@ -21,6 +22,10 @@ struct RootView: View {
             model.location.start()
             model.home()
         }
+        // Also the first time: guidance that the end of the app interrupted goes on.
+        .onChange(of: scenePhase, initial: true) { if scenePhase == .active { model.resume() } }
+        // Arrived: the map is free again.
+        .onChange(of: model.guide.state == nil) { model.home() }
         // The first fix.
         .onChange(of: model.location.last != nil) { model.home() }
         .alert(text("guide_needs_location"), isPresented: asking) {
@@ -47,6 +52,7 @@ struct RootView: View {
                         follow: model.follow, following: model.following, me: model.me,
                         vehicle: model.store.settings.vehicle, vehicleColour: model.store.settings.vehicleColour,
                         satellite: model.store.settings.satellite, onlineMap: model.store.settings.onlineMap,
+                        traffic: model.mapTrafficLines, cameras: model.mapCameras,
                         onMoved: { model.following = false },
                         // The way to space; its page is not built yet.
                         onSpace: {},
@@ -72,8 +78,8 @@ struct RootView: View {
         case .plan:
             if let plan = model.plan { PlanView(model: model, plan: plan) }
         case .guide:
-            if let guide = model.guide {
-                GuideView(guide: guide, inset: $model.mapInset, following: $model.following) { model.stopGuide() }
+            if let state = model.guide.state {
+                GuideView(guide: model.guide, state: state, inset: $model.mapInset, following: $model.following) { model.stopGuide() }
             }
         }
     }

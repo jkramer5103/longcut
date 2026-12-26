@@ -1,134 +1,163 @@
-// Guidance: fixes go into `nav_fix`, what comes back is shown and spoken.
-import AVFoundation
-import CoreLocation
+// The twin of nav/Guide.kt: what the running guidance shows, its start, its end and the way back into it.
+import Foundation
 import Observation
-import UIKit
+
+/// What the running guidance shows. `view` is nil until the first position.
+struct GuideState: Equatable {
+    var session: Session
+    var view: NavView? = nil
+    var voice = true
+    /// A new route is being computed.
+    var rerouting = false
+    var weakGps = false
+    /// No GPS, but the core goes on with the last speed (car, tunnel): turns still count.
+    var coasting = false
+    /// The last position, unsmoothed: beside the route it counts, not the point on the line.
+    var fix: Fix? = nil
+    /// Where one looks, for the camera and the way-back arrow, in degrees.
+    var heading = 0.0
+    /// Only in the car and with live data on.
+    var traffic: [LiveEvent] = []
+    /// Cameras along the route; empty where the warning is off.
+    var cameras: [Camera] = []
+    var alert: CameraAlert? = nil
+    var offer: Offer? = nil
+
+    /// A shared route that has not been reached yet: guidance only shows the way to its start.
+    var approaching: Bool {
+        guard let view else { return false }
+        return session.shared && session.done == nil && view.state.saidStage == 0 && !view.state.arrived
+    }
+
+    /// Straight-line metres from the last position to the start of the route.
+    var toStart: Double {
+        guard let fix, let first = session.route.line.first else { return 0 }
+        return meters(fix.at, first)
+    }
+
+    /// Not on the route: the position is the measured one, not a point on the line.
+    var aside: Bool { approaching || view?.offRoute == true }
+
+    /// The next turn.
+    var step: Step? {
+        let i = view?.step ?? 0
+        return session.route.steps.indices.contains(i) ? session.route.steps[i] : nil
+    }
+
+    /// The speed limit here; only cars have them.
+    var limit: Speed? { view.flatMap { limitAt(session.route, $0.state.m) } }
+    var kmh: Int { Int((fix?.speed ?? 0) * 3.6) }
+    /// Faster than the sign says, as the speed plate of ui/guide shows it.
+    var speeding: Bool { limit.limitKmh > 0 && kmh > limit.limitKmh + 1 }
+}
+
+/// A suggestion for another way; it is only taken on approval.
+struct Offer: Equatable {
+    var savedS: Int
+    var closed: Bool
+}
+
+/// What guidance says and shakes, see Announcer.swift.
+@MainActor protocol Announcing: AnyObject {
+    func say(_ text: String, urgent: Bool)
+    /// Computes the next line ahead, so that the natural voice is ready in time.
+    func prepare(_ text: String)
+    /// Muting works at once.
+    func hush()
+    func buzz(_ b: Buzz)
+}
+
+/// What guidance needs of the phone, see GuideHost.swift.
+@MainActor protocol GuidePlatform: AnyObject {
+    /// The precise position is allowed.
+    var canLocate: Bool { get }
+    var announcer: any Announcing { get }
+    /// Positions go to `fix`, and `tick` comes every second, also with the screen off.
+    func begin(_ profile: Profile, fix: @escaping @MainActor (Fix) -> Void, tick: @escaping @MainActor () -> Void)
+    func end()
+}
 
 @MainActor @Observable
 final class Guide {
-    let route: Route
-    /// nil until the first fix: the core has nothing to say before.
-    private(set) var view: NavView?
-    /// The last position of the receiver, unsmoothed: beside the route it counts, not the point on the line.
-    var fixed: Fix? { last?.fix }
-    /// Where one looks, for the camera and the own mark, in degrees.
-    private(set) var heading = 0.0
-    private(set) var arrived = false
-    var muted = false {
-        didSet { if muted { voice.stop() } }
-    }
-    private let core: Core
-    private let location: Location
-    private let voice = Voice()
-    let profile: Profile
-    private var last: (fix: Fix, at: ContinuousClock.Instant)?
-    private var clock: Task<Void, Never>?
+    var state: GuideState?
+    /// The way just ended, until arrival and feedback are closed. Already saved in the store.
+    var finished: Walk?
+    @ObservationIgnored private(set) var service: GuideService?
+    @ObservationIgnored let core: Core
+    @ObservationIgnored let store: Store
+    @ObservationIgnored let platform: any GuidePlatform
+    /// Traffic and closures; stage 7.
+    @ObservationIgnored let live: (any LiveFeed)?
+    /// Monotonic milliseconds, the clock of `Fix.elapsedMs`.
+    @ObservationIgnored let now: () -> Int
+    /// Unix milliseconds.
+    @ObservationIgnored let wall: () -> Int
 
-    var step: Step? {
-        let i = view?.step ?? 0
-        return route.steps.indices.contains(i) ? route.steps[i] : nil
-    }
-
-    init?(core: Core, location: Location, route: Route, profile: Profile) {
-        do { view = try core.navStart(route, profile: profile) } catch { return nil }
+    init(core: Core, store: Store, platform: any GuidePlatform, live: (any LiveFeed)? = nil,
+         now: @escaping () -> Int = uptimeMs, wall: @escaping () -> Int = unixMs) {
         self.core = core
-        self.location = location
-        self.route = route
-        self.profile = profile
-        UIApplication.shared.isIdleTimerDisabled = true
-        location.guide(true)
-        location.onFix = { [weak self] in self?.fix($0) }
-        if let step { say(instruction(step)) }
-        if let last = location.last { fix(last) }
-        if profile == .car {
-            clock = Task { [weak self] in
-                while (try? await Task.sleep(for: .seconds(1))) != nil { self?.coast() }
-            }
+        self.store = store
+        self.platform = platform
+        self.live = live
+        self.now = now
+        self.wall = wall
+    }
+
+    /// Only from the foreground, iOS grants background positions no other way.
+    func start(_ session: Session) {
+        if !platform.canLocate { return }
+        service?.close()
+        finished = nil
+        state = GuideState(session: session, voice: store.settings.voice)
+        store.save(session)
+        service = GuideService(self)
+        service?.run()
+    }
+
+    /// When the app comes up: go on with an interrupted guidance or close a stale one.
+    func resume() {
+        if state != nil { return }
+        guard let session = store.session() else { return }
+        // Arrived but still there: the look back could not be saved last time.
+        let arrived = session.state?.arrived == true
+        if !arrived && !expired(session, wall()) { return start(session) }
+        _ = record(session, arrived: arrived, end: lastActive(session))
+    }
+
+    func stop() { end(arrived: false) }
+
+    /// The answer to `GuideState.offer`.
+    func answer(_ take: Bool) { service?.answer(take) }
+
+    /// The mute button; kept for the next time.
+    func voice(_ on: Bool) {
+        state?.voice = on
+        if !on { platform.announcer.hush() }
+        var s = store.settings
+        s.voice = on
+        store.save(s)
+    }
+
+    func end(arrived: Bool) {
+        guard let s = state else { return }
+        if let walk = record(s.session, arrived: arrived, end: wall()) { finished = walk }
+        state = nil
+        service?.close()
+        service = nil
+    }
+
+    private func record(_ s: Session, arrived: Bool, end: Int) -> Walk? {
+        var walk: Walk? = nil
+        if s.walkedM > 100 {
+            walk = Walk(id: s.started, end: end, profile: s.profile, to: s.to?.name ?? "", route: joined(s.done, s.route),
+                        walkedM: s.walkedM, arrived: arrived, passedM: passed(s), shared: s.shared)
         }
-    }
-
-    func stop() {
-        clock?.cancel()
-        location.onFix = nil
-        location.guide(false)
-        voice.stop()
-        try? core.navStop()
-        UIApplication.shared.isIdleTimerDisabled = false
-    }
-
-    private func say(_ s: String) {
-        if !muted { voice.say(s) }
-    }
-
-    private func fix(_ l: CLLocation) {
-        guard l.horizontalAccuracy >= 0, !arrived else { return }
-        let fix = Fix(
-            at: [l.coordinate.latitude, l.coordinate.longitude],
-            acc: l.horizontalAccuracy,
-            t: Int(l.timestamp.timeIntervalSince1970 * 1000),
-            speed: l.speed >= 0 ? l.speed : nil,
-            bearing: l.course >= 0 ? l.course : nil
-        )
-        last = (fix, .now)
-        advance(fix)
-    }
-
-    /// Without GPS a car goes on by estimate, so that the turn behind the tunnel is still announced.
-    private func coast() {
-        guard let last, !arrived, view?.offRoute != true else { return }
-        let gone = last.at.duration(to: .now)
-        guard gone > .seconds(3) else { return }
-        // A place outside the world: the core goes on from the last fix by itself.
-        advance(Fix(at: [999, 999], acc: 0, t: last.fix.t + Int(gone / .milliseconds(1))))
-    }
-
-    private func advance(_ fix: Fix) {
-        guard let next = try? core.navFix(fix) else { return }
-        view = next
-        if let bearing = fix.bearing, (fix.speed ?? 0) > 0.7 {
-            heading = bearing
-        } else if !next.offRoute {
-            heading = next.bearing
-        }
-        for event in next.events {
-            if event.e == "arrived" { arrived = true }
-            if let s = spoken(event, route, profile, speed: fix.speed) { say(s) }
-        }
+        // The session only goes once the look back is on the disk.
+        if walk.map({ store.save($0) }) ?? true { store.save(nil as Session?) }
+        return walk
     }
 }
 
-/// The system voice; other audio gets quieter while it speaks.
-private final class Voice: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
-    private let synthesizer = AVSpeechSynthesizer()
-    // One voice locale per language of the app.
-    private let language = [
-        "de": "de-DE", "es": "es-ES", "fr": "fr-FR", "it": "it-IT", "pt": "pt-PT", "nl": "nl-NL", "pl": "pl-PL",
-        "tr": "tr-TR", "ca": "ca-ES",
-    ][appLanguage] ?? "en-US"
-
-    override init() {
-        super.init()
-        synthesizer.delegate = self
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-    }
-
-    func say(_ s: String) {
-        try? AVAudioSession.sharedInstance().setActive(true)
-        let utterance = AVSpeechUtterance(string: s)
-        utterance.voice = AVSpeechSynthesisVoice(language: language)
-        synthesizer.speak(utterance)
-    }
-
-    func stop() {
-        synthesizer.stopSpeaking(at: .immediate)
-        release()
-    }
-
-    private func release() {
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-    }
-
-    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        if !synthesizer.isSpeaking { release() }
-    }
-}
+private let launched = ContinuousClock.now
+func uptimeMs() -> Int { Int(launched.duration(to: .now) / .milliseconds(1)) }
+func unixMs() -> Int { Int(Date().timeIntervalSince1970 * 1000) }

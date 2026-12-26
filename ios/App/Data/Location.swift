@@ -70,9 +70,18 @@ final class Location: NSObject, CLLocationManagerDelegate {
         return nil
     }
 
-    /// Guidance goes on with the screen off; "while using" is enough for that.
-    func guide(_ on: Bool) {
+    /// Guidance goes on with the screen off, "while using" is enough for that; nil ends it.
+    func guide(_ profile: Profile?) {
+        let on = profile != nil
         manager.desiredAccuracy = on ? kCLLocationAccuracyBestForNavigation : kCLLocationAccuracyNearestTenMeters
+        // Every fix, as Android asks: each second, no minimum distance.
+        manager.distanceFilter = kCLDistanceFilterNone
+        switch profile {
+        case .car: manager.activityType = .automotiveNavigation
+        case .foot, .bike: manager.activityType = .fitness
+        case .scooter: manager.activityType = .otherNavigation
+        case nil: manager.activityType = .other
+        }
         manager.pausesLocationUpdatesAutomatically = !on
         manager.allowsBackgroundLocationUpdates = on
         manager.showsBackgroundLocationIndicator = on
@@ -99,4 +108,19 @@ final class Location: NSObject, CLLocationManagerDelegate {
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+}
+
+extension CLLocation {
+    /// What the core gets; nil for a position the receiver calls invalid.
+    var fix: Fix? {
+        guard horizontalAccuracy >= 0 else { return nil }
+        return Fix(
+            at: [coordinate.latitude, coordinate.longitude],
+            acc: horizontalAccuracy,
+            t: Int(timestamp.timeIntervalSince1970 * 1000),
+            speed: speed >= 0 ? speed : nil,
+            bearing: course >= 0 ? course : nil,
+            elapsedMs: uptimeMs() - Int(max(-timestamp.timeIntervalSinceNow, 0) * 1000)
+        )
+    }
 }
