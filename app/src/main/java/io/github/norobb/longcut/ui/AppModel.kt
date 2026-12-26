@@ -30,6 +30,8 @@ import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.data.Settings
 import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.canLocate
+import io.github.norobb.longcut.data.forgetCrash
+import io.github.norobb.longcut.data.lastCrash
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.data.mapFiles
 import io.github.norobb.longcut.map.MapFiles
@@ -58,6 +60,8 @@ sealed interface Page {
     data object Regions : Page
     data object Settings : Page
     data object Sources : Page
+    /** Report a problem; `route` = profile and kind of the route it is about. */
+    data class Report(val route: String? = null) : Page
     /** `id` aus der Region, oder nur ein Treffer ohne Einzelheiten. */
     data class Place(val id: String = "", val hit: Hit? = null) : Page
     data object Drive : Page
@@ -131,6 +135,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
     fun saveAi(a: AiAccount?) { if (a == null) aiVault.delete() else aiVault.save(a); ai = a }
     fun saveTomtom(key: String?) { if (key == null) tomtomVault.delete() else tomtomVault.saveText(key); tomtom = key }
+
+    /** The trace of the last crash, and whether to still hint at it on the home screen. */
+    val crash = lastCrash(app.filesDir)
+    var crashHint by mutableStateOf(crash != null)
+    /** Dismissed or sent: not to be offered again after this run. */
+    fun crashHandled() {
+        forgetCrash(getApplication<App>().filesDir)
+        crashHint = false
+    }
 
     val settings get() = store.settings()
     fun update(f: (Settings) -> Settings) = store.save(f(settings))

@@ -4,6 +4,15 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -69,19 +78,48 @@ internal fun BoxScope.MapNotes(inset: IntArray, regions: Boolean, online: Boolea
         "© OpenStreetMap, Protomaps".takeIf { regions },
         "OpenFreeMap © OpenMapTiles Data from OpenStreetMap".takeIf { online },
     ) + imagery
-    if (credit.isNotEmpty()) Surface(
+    if (credit.isNotEmpty()) Credit(
+        credit.joinToString("\n"),
         Modifier.align(Alignment.BottomStart).padding(start = with(d) { inset[0].toDp() } + 8.dp, bottom = bottom + 4.dp, end = 8.dp),
-        shape = RoundedCornerShape(6.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.85f),
-        // Zur halb durchsichtigen Fläche kennt das Thema keine Schriftfarbe, im Dunkeln wäre sie schwarz.
-        contentColor = MaterialTheme.colorScheme.onSurface,
-    ) {
-        Text(credit.joinToString("\n"), Modifier.padding(horizontal = 6.dp, vertical = 2.dp), style = MaterialTheme.typography.labelSmall)
-    }
+    )
     if ((online || imagery.isNotEmpty()) && !rememberConnected()) OfflineNote(
         Modifier.align(Alignment.Center).padding(start = with(d) { inset[0].toDp() }),
         if (imagery.isEmpty()) R.string.map_offline else R.string.map_satellite_offline,
     )
+}
+
+private const val CREDIT_MS = 5_000L
+
+/** The attribution the licences ask for: in words for a few seconds, then a small © that brings them back. */
+@Composable
+private fun Credit(text: String, modifier: Modifier) {
+    var taps by remember { mutableIntStateOf(0) }
+    var open by remember { mutableStateOf(true) }
+    // Other sources, such as aerial images switched on, are named in words again.
+    LaunchedEffect(text, taps) {
+        open = true
+        delay(CREDIT_MS)
+        open = false
+    }
+    Box(
+        // Folded, the touch target is larger than what is seen.
+        if (open) modifier else modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(interactionSource = null, indication = null, role = Role.Button) { taps++ }
+            .semantics { contentDescription = text },
+        Alignment.BottomStart,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(4.dp),
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.6f),
+            // Zur halb durchsichtigen Fläche kennt das Thema keine Schriftfarbe, im Dunkeln wäre sie schwarz.
+            contentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+        ) {
+            Text(
+                if (open) text else "©", (if (open) Modifier else Modifier.clearAndSetSemantics {}).padding(horizontal = 4.dp, vertical = 1.dp),
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+            )
+        }
+    }
 }
 
 @Composable

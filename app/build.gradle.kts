@@ -13,6 +13,8 @@ val signing = File(System.getProperty("user.home"), ".config/longcut/signing.pro
 
 // `-Pplay`: the build for Google Play, which only there shows up in real cars and may not update itself.
 val play = providers.gradleProperty("play").isPresent
+// `-PciRun=<number>`: a build of main from CI, which the updater tells apart from a release.
+val ciRun = providers.gradleProperty("ciRun").orNull?.toInt() ?: 0
 
 android {
     namespace = "io.github.norobb.longcut"
@@ -23,9 +25,10 @@ android {
         minSdk = 29
         targetSdk = 37
         versionCode = 2
-        versionName = "1.1.0"
+        versionName = "1.1.0" + if (ciRun > 0) "-ci.$ciRun" else ""
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("boolean", "PLAY", "$play")
+        buildConfigField("int", "CI_RUN", "$ciRun")
     }
     signing?.let { s ->
         signingConfigs.create("release") {

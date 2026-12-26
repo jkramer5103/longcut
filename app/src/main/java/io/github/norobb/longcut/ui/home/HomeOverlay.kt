@@ -65,7 +65,7 @@ fun HomeOverlay(m: AppModel, map: MapState) {
     }
 
     HomeContent(
-        HomeUi(m.settings.profile, notice, m.regions?.isEmpty() != true, here?.acc ?: 0.0, access == Access.FOUND, m.ai != null, m.store.spots(), m.settings.satellite),
+        HomeUi(m.settings.profile, notice, m.regions?.isEmpty() != true, here?.acc ?: 0.0, access == Access.FOUND, m.ai != null, m.store.spots(), m.settings.satellite, m.crashHint),
         HomeActions(
             search = { m.open(Page.Search()) },
             profile = { p -> m.update { it.copy(profile = p) } },
@@ -81,6 +81,8 @@ fun HomeOverlay(m: AppModel, map: MapState) {
             inset = { map.inset = it; inset = it.toList() },
             spot = { m.goTo(it) },
             satellite = { m.update { it.copy(satellite = !it.satellite) } },
+            report = { m.crashHint = false; m.open(Page.Report()) },
+            dismissCrash = m::crashHandled,
         ),
     )
 }

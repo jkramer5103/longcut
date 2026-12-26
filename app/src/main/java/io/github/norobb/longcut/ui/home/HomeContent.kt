@@ -98,6 +98,8 @@ data class HomeUi(
     /** Die gemerkten Orte, die es gibt. */
     val spots: Map<Spot, Hit> = emptyMap(),
     val satellite: Boolean = false,
+    /** The app crashed last time and that has not been answered yet. */
+    val crashed: Boolean = false,
 )
 
 class HomeActions(
@@ -112,6 +114,8 @@ class HomeActions(
     val inset: (IntArray) -> Unit = {},
     val spot: (Hit) -> Unit = {},
     val satellite: () -> Unit = {},
+    val report: () -> Unit = {},
+    val dismissCrash: () -> Unit = {},
 )
 
 /** Bedienung über der Karte. Hochkant oben Suche und unten Werkzeuge, ab 600 dp Breite alles links. */
@@ -138,6 +142,7 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
                 Text(stringResource(R.string.ai_wish_title))
             }
             NoticeBar(ui, on)
+            if (ui.crashed) Note(stringResource(R.string.crash_hint), stringResource(R.string.crash_report), on.report, on.dismissCrash)
         }
         val toolbar: @Composable () -> Unit = {
             Toolbar(ui.profile, on, Modifier.padding(start = if (wide) 0.dp else 12.dp, end = if (wide) 0.dp else 12.dp, bottom = 12.dp))
@@ -265,19 +270,33 @@ private fun NoticeBar(ui: HomeUi, on: HomeActions) {
                 Text(stringResource(n.text()), style = MaterialTheme.typography.labelLarge)
             }
         } else {
-            Row(base.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 12.dp)) {
-                Column(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(
-                        if (n == Notice.INACCURATE) stringResource(n.text(), res.distance(ui.accuracy)) else stringResource(n.text()),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    n.action()?.let { a -> PlainButton({ on.act(n) }, filled = true) { Text(stringResource(a)) } }
-                }
+            NoteRow(
+                base,
+                if (n == Notice.INACCURATE) stringResource(n.text(), res.distance(ui.accuracy)) else stringResource(n.text()),
+                n.action()?.let { stringResource(it) }, { on.act(n) },
                 // Ohne Region geht nichts, dieser Hinweis bleibt.
-                if (n != Notice.NO_REGION) IconTap(R.drawable.ic_close, stringResource(R.string.close), { on.dismiss(n) })
-                else Spacer(Modifier.width(12.dp))
-            }
+                if (n != Notice.NO_REGION) ({ on.dismiss(n) }) else null,
+            )
         }
+    }
+}
+
+/** A hint on a board of its own: one sentence, what can be done about it, and away with it. */
+@Composable
+private fun Note(text: String, action: String, onAct: () -> Unit, onClose: () -> Unit) {
+    val board = RoundedCornerShape(14.dp)
+    NoteRow(Modifier.widthIn(max = 600.dp).fillMaxWidth().hardShadow(board).clip(board).background(Sign.sheet), text, action, onAct, onClose, filled = false)
+}
+
+@Composable
+private fun NoteRow(modifier: Modifier, text: String, action: String?, onAct: () -> Unit, onClose: (() -> Unit)?, filled: Boolean = true) {
+    Row(modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 12.dp)) {
+        Column(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyLarge)
+            action?.let { PlainButton(onAct, filled = filled) { Text(it) } }
+        }
+        if (onClose != null) IconTap(R.drawable.ic_close, stringResource(R.string.close), onClose)
+        else Spacer(Modifier.width(12.dp))
     }
 }
 

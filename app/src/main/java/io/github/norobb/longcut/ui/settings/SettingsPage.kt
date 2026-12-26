@@ -35,7 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import io.github.norobb.longcut.BuildConfig
 import io.github.norobb.longcut.UpdateState
+import io.github.norobb.longcut.data.Channel
+import io.github.norobb.longcut.data.SHOWN_VERSION
+import io.github.norobb.longcut.data.channel
 import io.github.norobb.longcut.data.Units
+import io.github.norobb.longcut.ui.Sign
+import io.github.norobb.longcut.ui.title
+import androidx.compose.foundation.layout.Arrangement
 import io.github.norobb.longcut.ui.UpdateDialog
 import io.github.norobb.longcut.ui.text
 import io.github.norobb.longcut.R
@@ -90,7 +96,9 @@ fun SettingsPage(m: AppModel) {
         onKeys = { m.open(Page.Keys) },
         onIntro = { m.update { it.copy(welcomed = false) } },
         update = m.updater.state,
-        onUpdate = { m.updater.check(manual = true, auto = m.settings.autoUpdate) },
+        onUpdate = { m.updater.check(manual = true, m.settings) },
+        onChannel = { c -> m.update { it.copy(ci = c.ci, debugApk = c.debug) }; m.updater.check(manual = true, m.settings) },
+        onReport = { m.open(Page.Report()) },
         onEgg = { m.open(Page.Egg) },
     )
     UpdateDialog(m.updater)
@@ -115,6 +123,8 @@ fun SettingsContent(
     update: UpdateState = UpdateState.Idle,
     onUpdate: () -> Unit = {},
     onEgg: () -> Unit = {},
+    onChannel: (Channel) -> Unit = {},
+    onReport: () -> Unit = {},
 ) {
     var confirm by rememberSaveable { mutableStateOf(askReset) }
     val (more, less) = learnedFeats(settings.learned.zip(settings.pictures) { a, b -> a + b / 2 })
@@ -257,44 +267,69 @@ fun SettingsContent(
                 shapes = ListItemDefaults.segmentedShapes(0, 1),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_lock), null) },
-            ) { Text(stringResource(R.string.settings_privacy_text), style = MaterialTheme.typography.bodyLarge) }
+            ) { Text(stringResource(if (BuildConfig.PLAY) R.string.settings_privacy_text_play else R.string.settings_privacy_text), style = MaterialTheme.typography.bodyLarge) }
+        }
+
+        if (!BuildConfig.PLAY) {
+            header { stringResource(R.string.update_section) }
+            val want = settings.channel()
+            item {
+                Choice(
+                    R.string.update_channel, R.string.update_channel_hint,
+                    listOf(Option(false, stringResource(R.string.update_channel_normal)), Option(true, "CI")), want.ci,
+                ) { onChannel(want.copy(ci = it)) }
+            }
+            item {
+                Choice(R.string.update_variant, R.string.update_variant_hint, listOf(Option(false, "Release"), Option(true, "Debug")), want.debug) {
+                    onChannel(want.copy(debug = it))
+                }
+            }
+            item {
+                SegmentedListItem(
+                    onClick = onUpdate,
+                    shapes = ListItemDefaults.segmentedShapes(0, 1),
+                    colors = rowColors(),
+                    leadingContent = { Icon(painterResource(R.drawable.ic_download), null) },
+                    supportingContent = when (update) {
+                        UpdateState.Idle -> null
+                        UpdateState.Checking -> ({ Text(stringResource(R.string.update_checking)) })
+                        UpdateState.Current -> ({ Text(stringResource(R.string.update_current)) })
+                        UpdateState.NextRelease -> ({ Text(stringResource(R.string.update_next_release)) })
+                        is UpdateState.Available -> ({ Text(update.release.title()) })
+                        is UpdateState.Downloading -> ({ Text(stringResource(R.string.update_downloading)) })
+                        is UpdateState.Ready -> ({ Text(update.release.title()) })
+                        is UpdateState.Failed -> ({ Text(stringResource(update.error.text)) })
+                    },
+                ) { Text(stringResource(R.string.update_check)) }
+            }
         }
 
         header { stringResource(R.string.settings_about) }
         item {
             SegmentedListItem(
                 onClick = onSources,
-                shapes = ListItemDefaults.segmentedShapes(0, if (BuildConfig.PLAY) 2 else 3),
+                shapes = ListItemDefaults.segmentedShapes(0, 3),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_info), null) },
             ) { Text(stringResource(R.string.settings_sources)) }
         }
-        if (!BuildConfig.PLAY) item {
+        item {
             SegmentedListItem(
-                onClick = onUpdate,
+                onClick = onReport,
                 shapes = ListItemDefaults.segmentedShapes(1, 3),
                 colors = rowColors(),
-                leadingContent = { Icon(painterResource(R.drawable.ic_download), null) },
-                supportingContent = when (update) {
-                    UpdateState.Idle -> null
-                    UpdateState.Checking -> ({ Text(stringResource(R.string.update_checking)) })
-                    UpdateState.Current -> ({ Text(stringResource(R.string.update_current)) })
-                    is UpdateState.Available -> ({ Text(stringResource(R.string.update_available, update.release.version)) })
-                    is UpdateState.Downloading -> ({ Text(stringResource(R.string.update_downloading)) })
-                    is UpdateState.Ready -> ({ Text(stringResource(R.string.update_available, update.release.version)) })
-                    is UpdateState.Failed -> ({ Text(stringResource(update.error.text)) })
-                },
-            ) { Text(stringResource(R.string.update_check)) }
+                leadingContent = { Icon(painterResource(R.drawable.ic_warning), null) },
+            ) { Text(stringResource(R.string.report_title)) }
         }
         item {
             // Siebenmal antippen öffnet den Wegweiser zu den Sternen.
             var taps by remember { mutableIntStateOf(0) }
             SegmentedListItem(
                 onClick = { if (++taps >= 7) { taps = 0; onEgg() } },
-                shapes = ListItemDefaults.segmentedShapes(if (BuildConfig.PLAY) 1 else 2, if (BuildConfig.PLAY) 2 else 3),
+                shapes = ListItemDefaults.segmentedShapes(2, 3),
                 colors = rowColors(),
                 leadingContent = { Icon(painterResource(R.drawable.ic_route), null) },
-                supportingContent = { Text(BuildConfig.VERSION_NAME) },
+                supportingContent = { Text(SHOWN_VERSION) },
             ) { Text(stringResource(R.string.settings_version)) }
         }
     }
@@ -307,6 +342,16 @@ fun SettingsContent(
         },
         dismissButton = { TextButton({ confirm = false }) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** One of two kinds of build, explained in a sentence. */
+@Composable
+private fun Choice(label: Int, hint: Int, options: List<Option<Boolean>>, selected: Boolean, set: (Boolean) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(label), style = MaterialTheme.typography.titleMedium)
+        Picker(options, selected, set, Modifier.fillMaxWidth())
+        Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium, color = Sign.post)
+    }
 }
 
 @Composable

@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Segnala un problema</string>
+    <string name="report_way">Qualcosa non va in questo percorso?</string>
+    <string name="report_bug">Qualcosa non funziona</string>
+    <string name="report_route">Percorso sbagliato o luogo errato</string>
+    <string name="report_idea">Un’idea</string>
+    <string name="report_what_bug">Che cosa è successo?</string>
+    <string name="report_what_route">Che cosa non va?</string>
+    <string name="report_what_idea">Che cosa vorresti fare?</string>
+    <string name="report_attach">Allega il rapporto di arresto</string>
+    <string name="report_attach_hint">In quale punto del codice è avvenuto l’ultimo arresto, senza alcun testo.</string>
+    <string name="report_added">Aggiunto automaticamente</string>
+    <string name="report_public">Quello che invii su GitHub può leggerlo chiunque: non indicare il tuo indirizzo. Per inviare serve un account GitHub.</string>
+    <string name="report_where">GitHub chiederà anche dove è successo.</string>
+    <string name="report_github">Apri su GitHub</string>
+    <string name="report_share">Condividi come testo</string>
+    <string name="crash_hint">L’ultima volta Longcut si è arrestata. Segnalarlo?</string>
+    <string name="crash_report">Segnala</string>
+</resources>

@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Sorun bildir</string>
+    <string name="report_way">Bu yolda bir sorun mu var?</string>
+    <string name="report_bug">Bir şey çalışmıyor</string>
+    <string name="report_route">Kötü rota veya yanlış yer</string>
+    <string name="report_idea">Bir fikir</string>
+    <string name="report_what_bug">Ne oldu?</string>
+    <string name="report_what_route">Sorun ne?</string>
+    <string name="report_what_idea">Ne yapabilmek istersiniz?</string>
+    <string name="report_attach">Çökme raporunu ekle</string>
+    <string name="report_attach_hint">Son çökmenin kodun neresinde olduğu; içindeki metinler eklenmez.</string>
+    <string name="report_added">Kendiliğinden eklenenler</string>
+    <string name="report_public">GitHub’a gönderdiğinizi herkes okuyabilir, ev adresinizi yazmayın. Göndermek için GitHub hesabı gerekir.</string>
+    <string name="report_where">GitHub ayrıca nerede olduğunu soracak.</string>
+    <string name="report_github">GitHub’da aç</string>
+    <string name="report_share">Metin olarak paylaş</string>
+    <string name="crash_hint">Longcut geçen sefer çöktü. Bildirilsin mi?</string>
+    <string name="crash_report">Bildir</string>
+</resources>

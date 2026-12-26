@@ -37,4 +37,5 @@
     <string name="settings_about">Quant a</string>
     <string name="settings_sources">Fonts i llicències</string>
     <string name="settings_version">Versió</string>
+    <string name="settings_privacy_text_play">Mapes, rutes i guiatge funcionen al teu telèfon. Longcut es connecta per baixar regions, per a la cerca en línia, fotos, opinions i imatges de satèl·lit, i per als serveis que configuris amb una clau. Tot es pot deixar desactivat.</string>
 </resources>

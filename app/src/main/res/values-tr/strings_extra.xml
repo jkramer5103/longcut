@@ -109,4 +109,13 @@
     <string name="search_partial">İndirdiğin haritada yok. Bunlar yalnızca kısmen uyuyor.</string>
     <string name="place_photos_nearby">Yakından fotoğraflar</string>
     <string name="place_photo_source">Wikimedia Commons’taki kaynak</string>
+    <string name="update_section">Güncellemeler</string>
+    <string name="update_channel">Kanal</string>
+    <string name="update_channel_normal">Normal</string>
+    <string name="update_channel_hint">Normal yayımlanan sürümdür; CI ise elle denenmemiş en yeni derlemedir.</string>
+    <string name="update_variant">Sürüm türü</string>
+    <string name="update_variant_hint">Debug daha büyük ve yavaştır, hataları bulmaya yarar.</string>
+    <string name="update_ci">CI derlemesi %1$d</string>
+    <string name="update_next_release">Android daha eski bir derlemeye dönmez. Normal sürüm bir sonraki yayımla gelir.</string>
+    <string name="update_err_older">Bu derleme sizdekinden eski ve Android geriye dönmez.</string>
 </resources>

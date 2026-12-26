@@ -37,4 +37,5 @@
     <string name="settings_about">Informazioni</string>
     <string name="settings_sources">Fonti e licenze</string>
     <string name="settings_version">Versione</string>
+    <string name="settings_privacy_text_play">Mappe, percorsi e guida funzionano sul telefono. Longcut va online per scaricare regioni, per ricerca online, foto, recensioni e immagini satellitari, e per i servizi configurati con una chiave. Tutto si può lasciare spento.</string>
 </resources>

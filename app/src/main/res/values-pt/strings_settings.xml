@@ -37,4 +37,5 @@
     <string name="settings_about">Sobre</string>
     <string name="settings_sources">Fontes e licenças</string>
     <string name="settings_version">Versão</string>
+    <string name="settings_privacy_text_play">Mapas, rotas e orientação funcionam no seu telemóvel. O Longcut liga-se para transferir regiões, para pesquisa online, fotos, avaliações e imagens de satélite, e para os serviços que configurar com uma chave. Tudo pode ficar desligado.</string>
 </resources>

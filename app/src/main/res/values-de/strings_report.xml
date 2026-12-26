@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Problem melden</string>
+    <string name="report_way">Stimmt etwas an diesem Weg nicht?</string>
+    <string name="report_bug">Etwas funktioniert nicht</string>
+    <string name="report_route">Schlechter Weg oder falscher Ort</string>
+    <string name="report_idea">Eine Idee</string>
+    <string name="report_what_bug">Was ist passiert?</string>
+    <string name="report_what_route">Was stimmt daran nicht?</string>
+    <string name="report_what_idea">Was möchtest du tun können?</string>
+    <string name="report_attach">Absturzbericht anhängen</string>
+    <string name="report_attach_hint">Wo im Programm der letzte Absturz passiert ist, ohne Texte daraus.</string>
+    <string name="report_added">Wird automatisch ergänzt</string>
+    <string name="report_public">Was du auf GitHub sendest, kann jeder lesen, also lass deine Adresse weg. Zum Senden brauchst du ein GitHub-Konto.</string>
+    <string name="report_where">GitHub fragt außerdem, wo es war.</string>
+    <string name="report_github">Auf GitHub öffnen</string>
+    <string name="report_share">Stattdessen als Text teilen</string>
+    <string name="crash_hint">Longcut ist beim letzten Mal abgestürzt. Melden?</string>
+    <string name="crash_report">Melden</string>
+</resources>

@@ -57,6 +57,7 @@ import io.github.norobb.longcut.ui.search.SearchPage
 import io.github.norobb.longcut.nav.mapCameras
 import io.github.norobb.longcut.nav.mapTraffic
 import io.github.norobb.longcut.ui.settings.DrivePage
+import io.github.norobb.longcut.ui.settings.ReportPage
 import io.github.norobb.longcut.ui.settings.SettingsPage
 import io.github.norobb.longcut.ui.settings.SourcesPage
 import io.github.norobb.longcut.ui.space.EggPage
@@ -107,8 +108,9 @@ fun Root(m: AppModel) {
 
     AskLocation(m)
     TripDialogs(m)
-    LaunchedEffect(Unit) { m.updater.check(manual = false, auto = m.settings.autoUpdate) }
-    if (mode == Mode.BROWSE) UpdateDialog(m.updater)
+    LaunchedEffect(Unit) { m.updater.check(manual = false, m.settings) }
+    // The settings page shows the dialog itself; two would lie on top of each other.
+    if (mode == Mode.BROWSE && m.pages.last() != Page.Settings) UpdateDialog(m.updater)
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
         LongcutMap(
@@ -151,6 +153,7 @@ fun Root(m: AppModel) {
                     Page.Regions -> RegionsPage(m)
                     Page.Settings -> SettingsPage(m)
                     Page.Sources -> SourcesPage(m)
+                    is Page.Report -> ReportPage(m, page.route)
                     is Page.Place -> PlacePage(m, page.id, page.hit)
                     Page.Drive -> DrivePage(m)
                     Page.Keys -> KeysPage(m, m::back)

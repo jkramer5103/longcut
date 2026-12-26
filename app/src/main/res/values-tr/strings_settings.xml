@@ -37,4 +37,5 @@
     <string name="settings_about">Hakkında</string>
     <string name="settings_sources">Veri kaynakları ve lisanslar</string>
     <string name="settings_version">Sürüm</string>
+    <string name="settings_privacy_text_play">Haritalar, rotalar ve yönlendirme telefonunuzda çalışır. Longcut; bölge indirmek, çevrimiçi arama, fotoğraflar, yorumlar ve uydu görüntüleri ile anahtarla kurduğunuz hizmetler için internete çıkar. Hepsi kapalı bırakılabilir.</string>
 </resources>

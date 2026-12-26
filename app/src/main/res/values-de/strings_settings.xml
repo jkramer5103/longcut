@@ -36,4 +36,5 @@
     <string name="settings_about">Über Longcut</string>
     <string name="settings_sources">Datenquellen und Lizenzen</string>
     <string name="settings_version">Version</string>
+    <string name="settings_privacy_text_play">Karten, Routen und Führung laufen auf deinem Handy. Ins Netz geht Longcut zum Laden von Regionen, für Onlinesuche, Fotos, Bewertungen und Satellitenbilder sowie für Dienste, die du mit einem Schlüssel einrichtest. Alles lässt sich weglassen.</string>
 </resources>

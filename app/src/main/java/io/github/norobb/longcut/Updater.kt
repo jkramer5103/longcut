@@ -12,7 +12,14 @@ import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.norobb.longcut.data.CI_URL
+import io.github.norobb.longcut.data.INSTALLED
+import io.github.norobb.longcut.data.LATEST_URL
 import io.github.norobb.longcut.data.Release
+import io.github.norobb.longcut.data.Settings
+import io.github.norobb.longcut.data.channel
+import io.github.norobb.longcut.data.installable
+import io.github.norobb.longcut.data.waitsForRelease
 import io.github.norobb.longcut.data.RegionException
 import io.github.norobb.longcut.data.fetch
 import io.github.norobb.longcut.data.latest
@@ -26,13 +33,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
-/** NET: GitHub nicht erreichbar. BAD: Datei passt nicht. INSTALL: Android hat abgelehnt. */
-enum class UpdateError { NET, BAD, INSTALL }
+/** NET: GitHub nicht erreichbar. BAD: Datei passt nicht. OLDER: lower versionCode. INSTALL: Android hat abgelehnt. */
+enum class UpdateError { NET, BAD, OLDER, INSTALL }
 
 sealed interface UpdateState {
     data object Idle : UpdateState
     data object Checking : UpdateState
     data object Current : UpdateState
+    /** The normal build is older than the installed CI build: it comes with the next release. */
+    data object NextRelease : UpdateState
     data class Available(val release: Release) : UpdateState
     data class Downloading(val release: Release) : UpdateState
     data class Ready(val release: Release) : UpdateState
@@ -46,8 +55,8 @@ private const val DAY_MS = 24 * 3600_000L
 class Updater(private val app: Context) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val dir = File(app.cacheDir, "update")
-    /** Die letzte Antwort; ihr Alter sagt, wann zuletzt gefragt wurde. */
-    private val cache = File(dir, "latest.json")
+    /** Counts checks: what an earlier one, for another kind of build, still finds or loads no longer matters. */
+    @Volatile private var turn = 0
 
     var state by mutableStateOf<UpdateState>(UpdateState.Idle)
         private set
@@ -59,27 +68,34 @@ class Updater(private val app: Context) {
     private fun bad(r: Release) = File(dir, "${r.sha256}.bad")
 
     /** `manual` = auf Tipp; sonst höchstens einmal am Tag und nur mit eingeschaltetem „automatisch“. */
-    fun check(manual: Boolean, auto: Boolean) {
+    fun check(manual: Boolean, settings: Settings) {
         // Play updates the app itself; without a check nothing else here can be reached.
         if (BuildConfig.PLAY) return
-        if (state is UpdateState.Checking || state is UpdateState.Downloading || Guide.state.value != null) return
-        if (!manual && !auto) return
+        val auto = settings.autoUpdate
+        val want = settings.channel()
+        val busy = state
+        if (Guide.state.value != null || busy is UpdateState.Downloading && busy.release.channel == want) return
+        if (!manual && (!auto || busy is UpdateState.Checking)) return
+        val mine = ++turn
         if (manual) { dismissed = false; state = UpdateState.Checking }
         scope.launch {
             dir.mkdirs()
+            /** Die letzte Antwort; ihr Alter sagt, wann zuletzt gefragt wurde. */
+            val cache = File(dir, if (want.ci) "ci.json" else "latest.json")
             val age = System.currentTimeMillis() - cache.lastModified()
             val bytes = try {
-                if (manual || !cache.exists() || age !in 0 until DAY_MS) latest().also { cache.writeBytes(it ?: ByteArray(0)) }
+                if (manual || !cache.exists() || age !in 0 until DAY_MS) latest(if (want.ci) CI_URL else LATEST_URL).also { cache.writeBytes(it ?: ByteArray(0)) }
                 else cache.readBytes()
             } catch (_: IOException) {
-                if (manual) state = UpdateState.Failed(UpdateError.NET)
+                if (manual && mine == turn) state = UpdateState.Failed(UpdateError.NET)
                 return@launch
             }
-            val release = bytes?.let { parseRelease(it, BuildConfig.VERSION_NAME) }
+            if (mine != turn) return@launch
+            val release = bytes?.let { parseRelease(it, want, INSTALLED) }
             // Alte Pakete wegräumen.
-            dir.listFiles()?.filter { it != cache && it.nameWithoutExtension != release?.sha256 }?.forEach { it.delete() }
+            dir.listFiles()?.filter { it.extension != "json" && it.nameWithoutExtension != release?.sha256 }?.forEach { it.delete() }
             state = when {
-                release == null -> UpdateState.Current
+                release == null -> if (waitsForRelease(release, want, INSTALLED)) UpdateState.NextRelease else UpdateState.Current
                 apk(release).length() == release.size -> UpdateState.Ready(release)
                 else -> UpdateState.Available(release)
             }
@@ -90,36 +106,43 @@ class Updater(private val app: Context) {
 
     fun download(r: Release) {
         if (state is UpdateState.Downloading || Guide.state.value != null) return
+        val mine = turn
         state = UpdateState.Downloading(r)
         scope.launch {
             val part = File(dir, "${r.sha256}.part")
-            state = try {
+            val result = try {
                 dir.mkdirs()
-                fetch(r.url, part, r.size, {}, {})
-                if (sha256(part) != r.sha256 || !fits(part) || !part.renameTo(apk(r))) {
+                fetch(r.url, part, r.size, { if (mine != turn) throw IOException("superseded") }, {})
+                val wrong = if (sha256(part) != r.sha256) UpdateError.BAD else misfit(part, r.sameCode)
+                if (wrong != null || !part.renameTo(apk(r))) {
                     part.delete()
                     bad(r).createNewFile()
-                    UpdateState.Failed(UpdateError.BAD, r)
+                    UpdateState.Failed(wrong ?: UpdateError.BAD, r)
                 } else UpdateState.Ready(r)
             } catch (_: RegionException) {
                 UpdateState.Failed(UpdateError.BAD, r)
             } catch (_: IOException) {
                 UpdateState.Failed(UpdateError.NET, r)
             }
+            if (mine == turn) state = result
         }
     }
 
-    /** Dieselbe App, eine höhere Nummer und dasselbe Zertifikat wie installiert. */
-    private fun fits(f: File): Boolean {
+    /** Dieselbe App und dasselbe Zertifikat wie installiert, und eine Nummer, die Android nimmt; null = passt. */
+    private fun misfit(f: File, sameCode: Boolean): UpdateError? {
         @Suppress("DEPRECATION")
         val flags = PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
         val pm = app.packageManager
         val old = pm.getPackageInfo(app.packageName, flags)
-        val new = pm.getPackageArchiveInfo(f.path, flags) ?: return false
+        val new = pm.getPackageArchiveInfo(f.path, flags) ?: return UpdateError.BAD
         @Suppress("DEPRECATION")
         fun signers(p: PackageInfo) = (p.signingInfo?.apkContentsSigners ?: p.signatures).orEmpty().map { it.toCharsString() }.toSet()
-        return new.packageName == app.packageName && new.longVersionCode > old.longVersionCode &&
-            signers(new).isNotEmpty() && signers(new) == signers(old)
+        return when {
+            new.packageName != app.packageName || signers(new).isEmpty() || signers(new) != signers(old) -> UpdateError.BAD
+            installable(new.longVersionCode, old.longVersionCode, sameCode) -> null
+            new.longVersionCode < old.longVersionCode -> UpdateError.OLDER
+            else -> UpdateError.BAD
+        }
     }
 
     fun install(r: Release) {

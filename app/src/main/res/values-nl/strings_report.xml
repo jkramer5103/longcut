@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Probleem melden</string>
+    <string name="report_way">Klopt er iets niet aan deze route?</string>
+    <string name="report_bug">Iets werkt niet</string>
+    <string name="report_route">Slechte route of verkeerde plek</string>
+    <string name="report_idea">Een idee</string>
+    <string name="report_what_bug">Wat gebeurde er?</string>
+    <string name="report_what_route">Wat is er mis mee?</string>
+    <string name="report_what_idea">Wat zou je willen kunnen?</string>
+    <string name="report_attach">Crashrapport meesturen</string>
+    <string name="report_attach_hint">Waar in de code de laatste crash gebeurde, zonder tekst eruit.</string>
+    <string name="report_added">Automatisch toegevoegd</string>
+    <string name="report_public">Iedereen kan lezen wat je op GitHub plaatst, dus laat je adres weg. Om te versturen heb je een GitHub-account nodig.</string>
+    <string name="report_where">GitHub vraagt ook waar het was.</string>
+    <string name="report_github">Openen op GitHub</string>
+    <string name="report_share">Als tekst delen</string>
+    <string name="crash_hint">Longcut is de vorige keer gecrasht. Melden?</string>
+    <string name="crash_report">Melden</string>
+</resources>

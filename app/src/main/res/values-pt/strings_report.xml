@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Comunicar um problema</string>
+    <string name="report_way">Há algo errado neste caminho?</string>
+    <string name="report_bug">Algo não funciona</string>
+    <string name="report_route">Mau caminho ou local errado</string>
+    <string name="report_idea">Uma ideia</string>
+    <string name="report_what_bug">O que aconteceu?</string>
+    <string name="report_what_route">O que está errado?</string>
+    <string name="report_what_idea">O que gostaria de fazer?</string>
+    <string name="report_attach">Anexar relatório de falha</string>
+    <string name="report_attach_hint">Em que ponto do código ocorreu a última falha, sem qualquer texto dela.</string>
+    <string name="report_added">Acrescentado automaticamente</string>
+    <string name="report_public">Todos podem ler o que envia no GitHub, por isso não indique a sua morada. Para enviar precisa de uma conta GitHub.</string>
+    <string name="report_where">O GitHub também vai perguntar onde foi.</string>
+    <string name="report_github">Abrir no GitHub</string>
+    <string name="report_share">Partilhar como texto</string>
+    <string name="crash_hint">O Longcut falhou da última vez. Comunicar?</string>
+    <string name="crash_report">Comunicar</string>
+</resources>

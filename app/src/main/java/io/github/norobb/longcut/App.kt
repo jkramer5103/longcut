@@ -5,6 +5,7 @@ import io.github.norobb.longcut.core.Core
 import io.github.norobb.longcut.data.Store
 import io.github.norobb.longcut.data.regionRoot
 import io.github.norobb.longcut.data.KeyVault
+import io.github.norobb.longcut.data.keepCrashes
 import io.github.norobb.longcut.live.AutobahnSource
 import io.github.norobb.longcut.live.DgtSource
 import io.github.norobb.longcut.live.LiveRepository
@@ -40,6 +41,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        keepCrashes(filesDir)
         // Auch Auto und Widget zeigen Entfernungen: die gewählten Einheiten gelten ab dem Start.
         store
         MapLibre.getInstance(this)

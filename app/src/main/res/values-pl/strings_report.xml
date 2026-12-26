@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Zgłoś problem</string>
+    <string name="report_way">Coś nie tak z tą trasą?</string>
+    <string name="report_bug">Coś nie działa</string>
+    <string name="report_route">Zła trasa lub błędne miejsce</string>
+    <string name="report_idea">Pomysł</string>
+    <string name="report_what_bug">Co się stało?</string>
+    <string name="report_what_route">Co jest nie tak?</string>
+    <string name="report_what_idea">Co chcesz móc robić?</string>
+    <string name="report_attach">Dołącz raport o awarii</string>
+    <string name="report_attach_hint">Miejsce w kodzie, w którym nastąpiła ostatnia awaria, bez żadnych treści.</string>
+    <string name="report_added">Dodawane automatycznie</string>
+    <string name="report_public">To, co wyślesz na GitHubie, może przeczytać każdy, więc nie podawaj adresu domowego. Do wysłania potrzebne jest konto GitHub.</string>
+    <string name="report_where">GitHub zapyta też, gdzie to było.</string>
+    <string name="report_github">Otwórz na GitHubie</string>
+    <string name="report_share">Udostępnij jako tekst</string>
+    <string name="crash_hint">Longcut ostatnio uległ awarii. Zgłosić?</string>
+    <string name="crash_report">Zgłoś</string>
+</resources>

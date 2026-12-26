@@ -15,7 +15,21 @@ import io.github.norobb.longcut.Updater
 import io.github.norobb.longcut.data.Release
 
 val UpdateError.text: Int
-    get() = when (this) { UpdateError.NET -> R.string.update_err_net; UpdateError.BAD -> R.string.update_err_bad; UpdateError.INSTALL -> R.string.update_err_install }
+    get() = when (this) {
+        UpdateError.NET -> R.string.update_err_net; UpdateError.BAD -> R.string.update_err_bad
+        UpdateError.OLDER -> R.string.update_err_older; UpdateError.INSTALL -> R.string.update_err_install
+    }
+
+/** What is offered: a newer version, a CI run, or another kind of the version at hand. */
+@Composable
+fun Release.title(): String {
+    val name = when {
+        run > 0 -> stringResource(R.string.update_ci, run)
+        sameCode -> "Longcut $version"
+        else -> stringResource(R.string.update_available, version)
+    }
+    return if (debug) "$name · Debug" else name
+}
 
 /** Meldet eine neue Fassung mit ihren Anmerkungen; installiert wird auf Tipp. */
 @Composable
@@ -32,7 +46,7 @@ fun UpdateDialog(u: Updater) {
     }
     AlertDialog(
         onDismissRequest = { u.dismissed = true },
-        title = { Text(stringResource(R.string.update_available, r.version)) },
+        title = { Text(r.title()) },
         text = { Text(if (state is UpdateState.Failed) stringResource(state.error.text) else r.notes, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             when (state) {
@@ -41,7 +55,7 @@ fun UpdateDialog(u: Updater) {
                 is UpdateState.Failed -> when (state.error) {
                     UpdateError.NET -> TextButton({ u.download(r) }) { Text(stringResource(R.string.update_download)) }
                     UpdateError.INSTALL -> TextButton({ u.install(r) }) { Text(stringResource(R.string.update_install)) }
-                    UpdateError.BAD -> {}
+                    UpdateError.BAD, UpdateError.OLDER -> {}
                 }
                 else -> TextButton({ u.download(r) }) { Text(stringResource(R.string.update_download)) }
             }

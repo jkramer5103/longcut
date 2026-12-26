@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Informa d’un problema</string>
+    <string name="report_way">Hi ha alguna cosa malament en aquest camí?</string>
+    <string name="report_bug">Alguna cosa no funciona</string>
+    <string name="report_route">Mala ruta o lloc erroni</string>
+    <string name="report_idea">Una idea</string>
+    <string name="report_what_bug">Què ha passat?</string>
+    <string name="report_what_route">Què hi falla?</string>
+    <string name="report_what_idea">Què t’agradaria fer?</string>
+    <string name="report_attach">Adjunta l’informe de fallada</string>
+    <string name="report_attach_hint">En quin punt del codi es va produir l’última fallada, sense cap text.</string>
+    <string name="report_added">S’afegeix automàticament</string>
+    <string name="report_public">Tothom pot llegir el que enviïs a GitHub, així que no hi posis la teva adreça. Per enviar-ho cal un compte de GitHub.</string>
+    <string name="report_where">GitHub també preguntarà on va ser.</string>
+    <string name="report_github">Obre a GitHub</string>
+    <string name="report_share">Comparteix com a text</string>
+    <string name="crash_hint">Longcut va fallar l’última vegada. Vols informar-ne?</string>
+    <string name="crash_report">Informa</string>
+</resources>

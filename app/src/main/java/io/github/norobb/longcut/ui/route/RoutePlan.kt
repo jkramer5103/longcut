@@ -44,10 +44,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -98,6 +100,7 @@ import io.github.norobb.longcut.ui.label
 import io.github.norobb.longcut.ui.walk.ShareSheet
 import io.github.norobb.longcut.ui.text
 import kotlin.coroutines.coroutineContext
+import java.util.Locale
 import kotlinx.coroutines.delay
 import io.github.norobb.longcut.ui.sign.Plate
 import io.github.norobb.longcut.ui.sign.PlainButton
@@ -117,6 +120,8 @@ class PlanActions(
     val like: (Like) -> Unit = {},
     val share: () -> Unit = {},
     val regions: () -> Unit = {},
+    /** Report a problem with the chosen way. */
+    val report: () -> Unit = {},
     /** Null = kein KI-Konto, dann gibt es den Knopf nicht. */
     val describe: (suspend (Route) -> String)? = null,
 )
@@ -144,6 +149,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
             arriveBy = { m.arriveBy(it) }, start = m::start, round = m::roundFor, otherRounds = m::otherRounds, like = m::likeForTrip,
             showPush = { m.pushShown = m.plan?.route.takeIf { it !== m.pushShown } },
             share = { sharing = true }, regions = { m.open(Page.Regions) },
+            report = { m.plan?.route?.let { r -> m.open(Page.Report("$profile, ${r.kind}".lowercase(Locale.ROOT))) } },
             describe = account?.let { a -> { r: Route -> aiCall { describe(a, r, profile, language, it) } } },
         )
     }
@@ -193,7 +199,10 @@ fun PlanContent(
         val statusTop = WindowInsets.statusBars.getTop(density)
         // In landscape the navigation bar stands at the side and covers that edge of the map.
         val sideRight = WindowInsets.safeDrawing.getRight(density, LocalLayoutDirection.current)
-        var expanded by rememberSaveable { mutableStateOf(startExpanded) }
+        // Another received trip starts at its top, or its "no map" line stays scrolled out of sight.
+        val trip = plan.route.takeIf { plan.received != null }
+        var expanded by rememberSaveable(trip) { mutableStateOf(startExpanded) }
+        val scroll = key(trip) { rememberScrollState() }
         var headerH by remember { mutableIntStateOf(0) }
         var panelH by remember { mutableIntStateOf(0) }
         var panelW by remember { mutableIntStateOf(0) }
@@ -227,7 +236,7 @@ fun PlanContent(
                 Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))) {
                     // Quer mit großer Schrift fräße ein fester Knopf den halben Platz: dann scrollt er mit, direkt unter Start und Ziel.
                     val pinned = density.fontScale <= 1.3f
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+                    Column(Modifier.weight(1f).verticalScroll(scroll)) {
                         Header(plan, actions)
                         if (!pinned) StartButton(plan, profile, actions)
                         Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap)
@@ -246,8 +255,7 @@ fun PlanContent(
                 }
             }
             val max = if (expanded) maxHeight - with(density) { headerH.toDp() } - 8.dp else maxHeight * 0.55f
-            val scroll = rememberScrollState()
-            val pull = remember {
+            val pull = remember(trip) {
                 object : NestedScrollConnection {
                     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                         if (expanded || available.y >= 0 || source != NestedScrollSource.UserInput) return Offset.Zero
@@ -370,6 +378,7 @@ private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, st
                 status == PlanStatus.FAILED -> Failed(plan, actions)
                 else -> Loading(plan)
             }
+            if (status == PlanStatus.READY && status == plan.status) TextButton(actions.report) { Text(stringResource(R.string.report_way)) }
         }
     }
 }

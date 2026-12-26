@@ -36,4 +36,5 @@
     <string name="settings_about">About</string>
     <string name="settings_sources">Data sources and licences</string>
     <string name="settings_version">Version</string>
+    <string name="settings_privacy_text_play">Maps, routes and guidance run on your phone. Longcut goes online to download regions, for online search, photos, reviews and satellite images, and for the services you set up with a key. Each can be left off.</string>
 </resources>

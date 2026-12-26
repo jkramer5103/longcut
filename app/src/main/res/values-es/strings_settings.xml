@@ -36,4 +36,5 @@
     <string name="settings_about">Acerca de</string>
     <string name="settings_sources">Fuentes de datos y licencias</string>
     <string name="settings_version">Versión</string>
+    <string name="settings_privacy_text_play">Mapas, rutas y guiado funcionan en tu teléfono. Longcut se conecta para descargar regiones, para la búsqueda en línea, fotos, opiniones e imágenes de satélite, y para los servicios que configures con una clave. Todo se puede dejar desactivado.</string>
 </resources>

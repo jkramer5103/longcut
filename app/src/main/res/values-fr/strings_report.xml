@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Signaler un problème</string>
+    <string name="report_way">Un problème sur ce trajet ?</string>
+    <string name="report_bug">Quelque chose ne marche pas</string>
+    <string name="report_route">Mauvais trajet ou lieu erroné</string>
+    <string name="report_idea">Une idée</string>
+    <string name="report_what_bug">Que s’est-il passé ?</string>
+    <string name="report_what_route">Qu’est-ce qui ne va pas ?</string>
+    <string name="report_what_idea">Qu’aimeriez-vous pouvoir faire ?</string>
+    <string name="report_attach">Joindre le rapport de plantage</string>
+    <string name="report_attach_hint">L’endroit du code du dernier plantage, sans aucun texte issu de celui-ci.</string>
+    <string name="report_added">Ajouté automatiquement</string>
+    <string name="report_public">Tout le monde peut lire ce que vous envoyez sur GitHub : n’indiquez pas votre adresse. L’envoi demande un compte GitHub.</string>
+    <string name="report_where">GitHub demandera aussi où c’était.</string>
+    <string name="report_github">Ouvrir sur GitHub</string>
+    <string name="report_share">Partager en texte</string>
+    <string name="crash_hint">Longcut a planté la dernière fois. Le signaler ?</string>
+    <string name="crash_report">Signaler</string>
+</resources>

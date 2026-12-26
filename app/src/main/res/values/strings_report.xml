@@ -1,0 +1,19 @@
+<resources>
+    <string name="report_title">Report a problem</string>
+    <string name="report_way">Something wrong with this way?</string>
+    <string name="report_bug">Something is wrong</string>
+    <string name="report_route">Bad route or wrong place</string>
+    <string name="report_idea">An idea</string>
+    <string name="report_what_bug">What happened?</string>
+    <string name="report_what_route">What is wrong with it?</string>
+    <string name="report_what_idea">What would you like to do?</string>
+    <string name="report_attach">Attach crash report</string>
+    <string name="report_attach_hint">Where in the code the last crash happened, without any text from it.</string>
+    <string name="report_added">Added automatically</string>
+    <string name="report_public">Everybody can read what you send on GitHub, so leave out your home address. Sending there needs a GitHub account.</string>
+    <string name="report_where">GitHub will also ask where it was.</string>
+    <string name="report_github">Open on GitHub</string>
+    <string name="report_share">Share as text instead</string>
+    <string name="crash_hint">Longcut crashed last time. Report it?</string>
+    <string name="crash_report">Report</string>
+</resources>

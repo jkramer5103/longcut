@@ -37,4 +37,5 @@
     <string name="settings_about">Over</string>
     <string name="settings_sources">Bronnen en licenties</string>
     <string name="settings_version">Versie</string>
+    <string name="settings_privacy_text_play">Kaarten, routes en begeleiding draaien op je telefoon. Longcut gaat online om regio’s te downloaden, voor online zoeken, foto’s, beoordelingen en satellietbeelden, en voor diensten die je met een sleutel instelt. Alles kan uit blijven.</string>
 </resources>

@@ -55,6 +55,9 @@ data class Settings(
     val onlineSearch: Boolean = true,
     val onlinePlaces: Boolean = true,
     val autoUpdate: Boolean = true,
+    /** Which builds the updater offers: from CI, and debug ones. Null = the kind that is installed. */
+    val ci: Boolean? = null,
+    val debugApk: Boolean? = null,
     /** Alles Folgende geht ins Netz oder ist rechtlich heikel und bleibt ab Werk aus. */
     val onlineMap: Boolean = false,
     val liveTraffic: Boolean = false,
