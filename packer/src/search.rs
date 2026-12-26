@@ -1,10 +1,12 @@
 //! Builds `search.bin` from OSM: places, streets with house numbers, squares and points by category.
-//! House numbers may also come from a `.tsv` address list (`tools/addresses.py`).
+//! House numbers may also come from a `.tsv` address list (`tools/addresses.py`), more places from a
+//! `.places.tsv` list (`tools/places.py`); where both know a place, OSM wins.
 
 use crate::osm::{Bbox, Osm, Tags, tag};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
+use std::sync::LazyLock;
 use longcut_core::format::{self, Node};
 use longcut_core::search::{Entry, House, Info, NONE, Raw, WHEELCHAIR, house_number, index_words, is_core, kind, words};
 
@@ -306,6 +308,143 @@ fn listed(line: &str) -> Option<(Node, &str, (u16, u8))> {
     Some((at, street, num))
 }
 
+/// One line of a place list: `lat lon key=value name phone website address brand`, separated by tabs; the last
+/// four may be empty. Comes back as the tags OSM would use.
+fn listed_place(line: &str) -> Option<(Node, Tags)> {
+    let f: Vec<&str> = line.split('\t').collect();
+    let [lat, lon, kind, name, phone, web, address, brand] = f[..] else { return None };
+    let coord = |v: &str| v.parse::<f64>().ok().filter(|v| v.abs() <= 180.0).map(|v| (v * 1e7).round() as i32);
+    let at = Node { lat: coord(lat)?, lon: coord(lon)? };
+    let kind = kind.split_once('=')?;
+    let tags = [kind, ("name", name), ("phone", phone), ("website", web), ("addr:street", address), ("brand", brand)];
+    (!name.is_empty()).then(|| (at, tags.iter().filter(|t| !t.1.is_empty()).map(|&(k, v)| (k.into(), v.into())).collect()))
+}
+
+/// A category or named point before merging.
+struct Spot<'a> {
+    at: Node,
+    kind: u8,
+    rank: u8,
+    names: Vec<&'a str>,
+    place: u32,
+    detail: Detail,
+}
+
+/// Words that say what a business is, not which one.
+static GENERIC: LazyLock<HashSet<String>> = LazyLock::new(|| {
+    words(
+        "restaurante restaurant ristorante bar cafe cafeteria cerveceria pizzeria gastrobar tapas grill bistro farmacia \
+        pharmacy apotheke peluqueria perruqueria friseur salon supermercado supermercados supermarket hotel hostal tienda \
+        shop store taller talleres panaderia bakery estacion servicio gasolinera tankstelle station clinica centro the and",
+    )
+    .into_iter()
+    .collect()
+});
+
+/// The words that tell one business from another, in one spelling: without generic words and the town's name.
+fn core_name(name: &str, town: &HashSet<String>) -> Vec<String> {
+    // The first of the equivalent spellings stands for all of them.
+    let all: Vec<String> = words(name).iter().filter_map(|w| index_words(w).into_iter().next()).collect();
+    let mut core: Vec<String> = all.iter().filter(|w| is_core(w) && !GENERIC.contains(*w) && !town.contains(*w)).cloned().collect();
+    if core.is_empty() {
+        core = all;
+    }
+    core.sort();
+    core.dedup();
+    core
+}
+
+/// Kinds under which the two sources may file the same business.
+fn same_trade(a: &str, b: &str) -> bool {
+    let family = |k| match k {
+        "restaurant" | "cafe" | "bar" | "fast_food" | "ice_cream" => "food",
+        "shop" | "supermarket" | "bakery" | "mall" | "market" | "bike_shop" | "poi" => "shop",
+        k => k,
+    };
+    family(a) == family(b) || (a == "bakery" && family(b) == "food") || (b == "bakery" && family(a) == "food")
+}
+
+/// Adds the listed places that are not there yet. A duplicate only fills an empty phone, website and address.
+fn merge<'a>(kept: &mut Vec<(&'a Spot<'a>, Detail)>, rows: &'a [Spot<'a>], town: impl Fn(u32) -> HashSet<String>) {
+    // Cells of at least 260 m × 440 m.
+    let grid = |p: Node| (p.lat.div_euclid(40_000), p.lon.div_euclid(40_000));
+    let mut cells: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    for (i, (s, _)) in kept.iter().enumerate() {
+        cells.entry(grid(s.at)).or_default().push(i);
+    }
+    let digits = |p: &str| {
+        let d: Vec<char> = p.chars().filter(char::is_ascii_digit).collect();
+        d[d.len().saturating_sub(9)..].iter().collect::<String>()
+    };
+    // The row that says most comes first and stays.
+    let mut order: Vec<&Spot> = rows.iter().collect();
+    order.sort_by_key(|s| {
+        let d = &s.detail;
+        let said = [&d.phone, &d.web, &d.addr].iter().filter(|v| !v.is_empty()).count();
+        (std::cmp::Reverse(said), s.at.lat, s.at.lon, s.names.first().copied())
+    });
+    for row in order {
+        let kind = longcut_core::search::KINDS[row.kind as usize].0;
+        let ignore = town(row.place);
+        let own = core_name(row.names.first().unwrap_or(&""), &ignore);
+        let phone = digits(&row.detail.phone);
+        // Some(true): surely the same, so its contact details may be taken over.
+        let twin = |i: usize| -> Option<(usize, bool)> {
+            let (other, detail) = &kept[i];
+            let theirs = longcut_core::search::KINDS[other.kind as usize].0;
+            let far = metres(other.at, row.at);
+            let near = far < if matches!(kind, "hotel" | "campsite" | "mall" | "supermarket") { 300.0 } else { 150.0 };
+            // A hotel or a mall has no second branch round the corner, and their points are often a kilometre off.
+            let alone = matches!(kind, "hotel" | "campsite" | "mall");
+            if !(near || alone && far < 1500.0) || !same_trade(kind, theirs) {
+                return None;
+            }
+            if near && phone.len() >= 7 && phone == digits(&detail.phone) {
+                return Some((i, true));
+            }
+            let mut sure = None;
+            for name in &other.names {
+                let name = core_name(name, &ignore);
+                if !near && name.len().min(own.len()) < 2 {
+                    continue;
+                }
+                if name == own || name.concat() == own.concat() {
+                    return Some((i, true));
+                }
+                if !name.is_empty() && (name.iter().all(|w| own.contains(w)) || own.iter().all(|w| name.contains(w))) {
+                    sure = Some((i, false));
+                }
+            }
+            // Two filling stations side by side are one; so is an unnamed point right there.
+            sure.or_else(|| (kind == theirs && (kind == "fuel" && far < 100.0 || other.names.is_empty() && far < 50.0)).then_some((i, false)))
+        };
+        // As many rings of cells as the reach above needs.
+        let (y, x) = grid(row.at);
+        let r = if matches!(kind, "hotel" | "campsite" | "mall") { 6 } else { 2 };
+        let found = (y - r..=y + r)
+            .flat_map(|y| (x - r..=x + r).map(move |x| (y, x)))
+            .filter_map(|c| cells.get(&c))
+            .flatten()
+            .filter_map(|&i| twin(i))
+            .max_by_key(|t| t.1);
+        match found {
+            Some((i, true)) => {
+                let d = &mut kept[i].1;
+                for (a, b) in [(&mut d.phone, &row.detail.phone), (&mut d.web, &row.detail.web), (&mut d.addr, &row.detail.addr)] {
+                    if a.is_empty() {
+                        a.clone_from(b);
+                    }
+                }
+            }
+            Some(_) => {}
+            None => {
+                cells.entry(grid(row.at)).or_default().push(kept.len());
+                kept.push((row, row.detail.clone()));
+            }
+        }
+    }
+}
+
 struct Place {
     at: Node,
     entry: u32,
@@ -363,6 +502,8 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     };
     let wide = [bbox[0] - PAD, bbox[1] - PAD, bbox[2] + PAD, bbox[3] + PAD];
     let (lists, files): (Vec<PathBuf>, Vec<PathBuf>) = files.iter().cloned().partition(|f| f.extension().is_some_and(|x| x == "tsv"));
+    let (place_lists, lists): (Vec<PathBuf>, Vec<PathBuf>) =
+        lists.into_iter().partition(|f| f.to_string_lossy().ends_with(".places.tsv"));
     let osm = Osm::read(
         &files,
         wide,
@@ -626,7 +767,6 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
     }
 
     // 4. Categories and named points.
-    struct Spot<'a> { at: Node, kind: u8, rank: u8, names: Vec<&'a str>, place: u32, detail: Detail }
     let spot = |at: Node, t: &'_ Tags, size: f64| -> Option<(Node, u8, u8)> {
         let (k, base, unnamed) = classify(t).filter(|_| inside(at))?;
         if !unnamed && tag(t, "name").is_none() && tag(t, "brand").is_none() {
@@ -687,6 +827,30 @@ pub fn build(files: &[PathBuf], bbox: Bbox) -> Result<Vec<u8>, Box<dyn std::erro
         at.push((f.at, kept.len()));
         kept.push((f, f.detail.clone()));
     }
+    let mut rows: Vec<(Node, Tags)> = vec![];
+    for file in &place_lists {
+        for (i, line) in std::fs::read_to_string(file)?.lines().enumerate() {
+            rows.push(listed_place(line).ok_or_else(|| format!("{}:{}: not a place: {line}", file.display(), i + 1))?);
+        }
+    }
+    let rows: Vec<Spot> = rows.par_iter().filter_map(|(at, t)| {
+        let (at, kind, rank) = spot(*at, t, 0.0)?;
+        // Below the same place from OSM.
+        Some(Spot { at, kind, rank: rank.saturating_sub(20), names: all_names(t), place: place_of(at), detail: Detail::of(t) })
+    }).collect();
+    let mapped = kept.len();
+    merge(&mut kept, &rows, |mut p| {
+        let mut town = HashSet::new();
+        for _ in 0..4 {
+            if p == NONE {
+                break;
+            }
+            town.extend(index_words(b.raw_name(p)));
+            p = b.out.entries[p as usize].place;
+        }
+        town
+    });
+    eprintln!("{} of {} listed places are new", kept.len() - mapped, rows.len());
     for (f, d) in kept {
         let id = b.push(f.kind, f.rank, f.at, &f.names);
         b.out.entries[id as usize].place = f.place;
@@ -795,6 +959,49 @@ mod tests {
         assert_eq!(listed("38.5\t-0.25\tS-N\t\tCalle Mar"), None);
         assert_eq!(key("Calle del Mar"), key("Carrer de la Mar"));
         assert_eq!(key("Avenida"), "avenida");
+    }
+
+    #[test]
+    fn listed_places_merge() {
+        let line = "38.5\t0.1\tamenity=restaurant\tCasa Pepe\t965 123 456\thttps://pepe.example/\tCalle Mar 1\t";
+        let (at, t) = listed_place(line).unwrap();
+        assert_eq!((at, tag(&t, "amenity"), tag(&t, "brand")), (n(385_000_000, 1_000_000), Some("restaurant"), None));
+        assert!(listed_place("38.5\t0.1\tamenity=bar\t\t\t\t\t").is_none() && listed_place("38.5\t0.1\tbar").is_none());
+
+        // About 11 m per 1000 units of latitude.
+        let spot = |lat: i32, k: &str, name: &'static str, phone: &str| Spot {
+            at: n(385_000_000 + lat, 1_000_000),
+            kind: kind(k),
+            rank: 50,
+            names: if name.is_empty() { vec![] } else { vec![name] },
+            place: NONE,
+            detail: Detail { phone: phone.into(), ..Detail::default() },
+        };
+        let osm = [
+            spot(0, "restaurant", "Restaurante Casa Pepe", ""),
+            spot(200_000, "pharmacy", "", ""),
+            spot(400_000, "cafe", "Sol", "+34 965 00 00 01"),
+            spot(800_000, "hotel", "Hotel Marriott La Sella", ""),
+        ];
+        let rows = [
+            spot(9000, "bar", "Casa Pepe Dénia", "965 123 456"),
+            spot(9000, "shop", "Casa Pepe", ""),
+            spot(20_000, "restaurant", "Casa Pepe", ""),
+            spot(200_100, "pharmacy", "Farmacia Tomás", "1"),
+            spot(400_100, "restaurant", "Otro Nombre", "965000001"),
+            spot(600_000, "restaurant", "Nuevo", ""),
+            spot(600_100, "bar", "Bar Nuevo", "965 77 77 77"),
+            // 1.1 km off: still the same hotel, but a second bar of that name would be another one.
+            spot(900_000, "hotel", "Marriott La Sella Golf Resort", ""),
+        ];
+        let mut kept: Vec<(&Spot, Detail)> = osm.iter().map(|s| (s, s.detail.clone())).collect();
+        merge(&mut kept, &rows, |_| index_words("Dénia").into_iter().collect());
+        let new: Vec<(u8, &str)> = kept[osm.len()..].iter().map(|k| (k.0.kind, k.0.names[0])).collect();
+        // The shop next door, the namesake 220 m away and one of the two "Nuevo".
+        assert_eq!(new, [(kind("bar"), "Bar Nuevo"), (kind("shop"), "Casa Pepe"), (kind("restaurant"), "Casa Pepe")]);
+        assert_eq!(kept[0].1.phone, "965 123 456");
+        // An unnamed OSM point swallows the row but takes nothing from it.
+        assert_eq!(kept[1].1.phone, "");
     }
 
     #[test]

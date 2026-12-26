@@ -85,6 +85,38 @@ fn addresses(id: &str) -> &'static str {
     }
 }
 
+/// Regions whose search.bin also holds places from Overture Maps (`tools/places.py` prints the sources). The
+/// licences want their texts, Foursquare's notice and a word on the changes passed on with the data.
+fn places(id: &str) -> String {
+    // Who is in one region's rows and not in all of them.
+    let more = match id {
+        "denia" => "",
+        "barcelona" => ", OpenTravel Alliance",
+        "hamburg" => ", Krick",
+        _ => return String::new(),
+    };
+    format!(
+        "
+Places: Overture Maps Foundation, overturemaps.org (https://docs.overturemaps.org/attribution/).
+Data from Meta, Microsoft, BrightQuery, DAC, PinMeTo, Uberall{more}. Available under CDLA Permissive 2.0.
+Data from AllThePlaces. Available under CC0 1.0. https://creativecommons.org/publicdomain/zero/1.0/
+Data from Foursquare. Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under Apache 2.0.
+Changed by Longcut: filtered, names, kinds and addresses rewritten, merged with OpenStreetMap into search.bin.
+
+--- NOTICE.txt of Foursquare ---
+
+{}
+--- Community Data License Agreement - Permissive, Version 2.0 ---
+
+{}
+--- Apache License, Version 2.0 ---
+{}",
+        include_str!("../../licences/Foursquare-NOTICE.txt"),
+        include_str!("../../licences/CDLA-Permissive-2.0.txt"),
+        include_str!("../../licences/Apache-2.0.txt"),
+    )
+}
+
 fn notice(id: &str) -> Res<String> {
     Ok(format!(
         "graph.bin and search.bin are made available under the Open Database License (ODbL) 1.0.
@@ -108,9 +140,10 @@ CC BY 4.0, sampled along paths. https://creativecommons.org/licenses/by/4.0/
 
 Map tiles: Protomaps Basemap, © OpenStreetMap, Natural Earth, ESA WorldCover. https://protomaps.com
 Relief: Mapterhorn. https://mapterhorn.com/attribution
-{}",
+{}{}",
         addresses(id),
-        terrain(id)?
+        terrain(id)?,
+        places(id)
     ))
 }
 
@@ -343,6 +376,9 @@ mod tests {
             fs::write(dir.join(f), f).unwrap();
         }
         assert!(notice("denia").unwrap().contains("scne.es (Instituto") && !notice("hamburg").unwrap().contains("House numbers"));
+        let has = |id: &str, what: &str| notice(id).unwrap().contains(what);
+        assert!(has("hamburg", "Data from Foursquare") && has("hamburg", "Apache License") && has("hamburg", "Krick"));
+        assert!(!has("denia", "Krick") && !has("prague", "Foursquare"));
         region("denia", &dir, "2026-01-01").unwrap();
         catalog(&out, &[dir.to_string_lossy().into_owned()]).unwrap();
         let cat = out.join("catalog.json");

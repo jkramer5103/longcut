@@ -20,6 +20,14 @@ tools/addresses.py <id> <id>.tsv        # pip install duckdb; prints datasets an
 cargo run --release -p longcut-packer --bin search -- build <S,W,N,E> <regions>/<id>/search.bin <extract>.osm.pbf… <id>.tsv
 ```
 
+`search.bin` of `denia`, `barcelona` and `hamburg` also holds places from Overture Maps. Their `NOTICE` names the sources and carries the licence texts and Foursquare's notice (`packer/licences/`); after a change of release or region, compare the sources the tool prints with `places()` in `packer/src/bin/release.rs`.
+
+```
+tools/places.py <id> <id>.places.tsv    # pip install duckdb; prints datasets and licences
+```
+
+Pass it to `search build` beside the other files.
+
 Then, for every region:
 
 ```
