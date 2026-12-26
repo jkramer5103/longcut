@@ -46,6 +46,20 @@ test('a fix leaves unknown speed and heading out', () => {
   assert.deepEqual(L.toFix({ coords: { ...coords, speed: 0, heading: 90 }, timestamp: 4 }), { at: [1, 2], acc: 3, t: 4, speed: 0, bearing: 90 });
 });
 
+test('without GPS a car goes on, and the next fix still counts', async () => {
+  const e = await createEngine(readFileSync(new URL('../web/wasm/longcut_wasm.wasm', import.meta.url)));
+  const line = Array.from({ length: 21 }, (_, i) => [38.84 + i * 0.0009, 0.1]);
+  const route = { kind: 'direct', line, len_m: 2001, dur_s: 100, up_m: 0, down_m: 0, beauty: 0, segs: [], why: [], pois: [], steps: [], warn: [] };
+  e.call('nav_start', { route, profile: 'car' });
+  let v, fix;
+  for (let i = 0; i <= 5; i++) v = e.call('nav_fix', (fix = { at: line[i], acc: 5, t: 1_766_750_400_000 + i * 5000, speed: 20 }));
+  const before = v.left_m;
+  v = e.call('nav_fix', L.placeless(fix, 10000));
+  assert.ok(Math.abs(before - v.left_m - 200) < 20, `${before} ${v.left_m}`);
+  v = e.call('nav_fix', { ...fix, at: line[8], t: fix.t + 15000 });
+  assert.ok(Math.abs(v.left_m - 1200) < 30, `${v.left_m}`);
+});
+
 test('distances and times to read', () => {
   assert.equal(L.distance(444, 'en'), '440 m');
   assert.equal(L.distance(1549, 'de'), '1,5 km');

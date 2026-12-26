@@ -83,6 +83,9 @@ export function toFix({ coords: c, timestamp }) {
   return fix;
 }
 
+/** A fix without a place, `gone` ms after the last one: the core lets a car go on by itself, as in a tunnel. */
+export const placeless = (last, gone) => ({ at: [999, 999], acc: 0, t: last.t + gone });
+
 const number = (v, lang, digits = 0) => v.toLocaleString(lang, { maximumFractionDigits: digits });
 const feet = (m) => { const v = m / 0.3048; return v < 300 ? Math.round(v / 10) * 10 : Math.round(v / 50) * 50; };
 

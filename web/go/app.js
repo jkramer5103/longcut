@@ -734,7 +734,11 @@ async function start(trip, saved) {
     },
     { enableHighAccuracy: true, maximumAge: 1000, timeout: 30000 },
   );
-  s.timer = setInterval(() => { if (s.fixed && Date.now() - s.fixed > 20000) note(t.noFix); }, 5000);
+  s.timer = setInterval(() => {
+    const gone = s.fixed ? Date.now() - s.fixed : 0;
+    if (gone > 20000) note(t.noFix);
+    if (gone > 3000 && s.trip.profile === 'car') enqueue(s, () => coast(s));
+  }, 1000);
   trip.region = L.regionFor(await regions(), trip.route.line);
   if (s !== g) return;
   if (showMap(trip.region, bounds(trip.route.line))) {
@@ -787,6 +791,16 @@ async function step(s, fix) {
     await call('nav_start', { route: s.route, profile: s.trip.profile, state: found.state });
     s.joined = true;
   }
+  await advance(s, fix);
+}
+
+/** Without GPS a car goes on by estimate, so that the turn behind the tunnel is still announced. */
+async function coast(s) {
+  const gone = Date.now() - s.fixed;
+  if (gone > 3000 && s.view && !s.view.off_route) await advance(s, L.placeless(s.fix, gone));
+}
+
+async function advance(s, fix) {
   const v = await call('nav_fix', fix);
   if (s !== g) return;
   s.view = v;

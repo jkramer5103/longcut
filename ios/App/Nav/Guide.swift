@@ -16,6 +16,9 @@ final class Guide {
     private let core: Core
     private let location: Location
     private let voice = Voice()
+    private let profile: Profile
+    private var last: (fix: Fix, at: ContinuousClock.Instant)?
+    private var clock: Task<Void, Never>?
 
     var step: Step? {
         let i = view?.step ?? 0
@@ -27,14 +30,21 @@ final class Guide {
         self.core = core
         self.location = location
         self.route = route
+        self.profile = profile
         UIApplication.shared.isIdleTimerDisabled = true
         location.guide(true)
         location.onFix = { [weak self] in self?.fix($0) }
         if let step { say(instruction(step)) }
         if let last = location.last { fix(last) }
+        if profile == .car {
+            clock = Task { [weak self] in
+                while (try? await Task.sleep(for: .seconds(1))) != nil { self?.coast() }
+            }
+        }
     }
 
     func stop() {
+        clock?.cancel()
         location.onFix = nil
         location.guide(false)
         voice.stop()
@@ -55,6 +65,20 @@ final class Guide {
             speed: l.speed >= 0 ? l.speed : nil,
             bearing: l.course >= 0 ? l.course : nil
         )
+        last = (fix, .now)
+        advance(fix)
+    }
+
+    /// Without GPS a car goes on by estimate, so that the turn behind the tunnel is still announced.
+    private func coast() {
+        guard let last, !arrived, view?.offRoute != true else { return }
+        let gone = last.at.duration(to: .now)
+        guard gone > .seconds(3) else { return }
+        // A place outside the world: the core goes on from the last fix by itself.
+        advance(Fix(at: [999, 999], acc: 0, t: last.fix.t + Int(gone / .milliseconds(1))))
+    }
+
+    private func advance(_ fix: Fix) {
         guard let next: NavView = try? core.ask("nav_fix", fix) else { return }
         view = next
         for event in next.events {
