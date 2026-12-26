@@ -39,8 +39,15 @@ for p in src:
     text = name.replace('-', ' ').capitalize()
     tags.append((f'  <img src="docs/readme/shots/{name}.webp" width="160" alt="App screenshot: {text.lower()}">', text))
 
-block = ('<p align="center">\n' + '\n'.join(t for t, _ in tags) + '\n</p>\n\n'
-         + '<p align="center"><sub>In order: ' + ', '.join(t.lower() for _, t in tags) + '.</sub></p>')
+def row(t):
+    return ('<p align="center">\n' + '\n'.join(i for i, _ in t) + '\n</p>\n\n'
+            + '<p align="center"><sub>In order: ' + ', '.join(n.lower() for _, n in t) + '.</sub></p>')
+
+# The easter eggs stay behind a fold.
+secret = [t for t in tags if t[1].startswith(('Space', 'Easter'))]
+block = row([t for t in tags if t not in secret])
+if secret:
+    block += '\n\n<details>\n<summary>Spoiler: what happens if you keep zooming out</summary>\n\n' + row(secret) + '\n\n</details>'
 readme = Path('README.md')
 text, n = re.subn(r'(<!-- shots -->\n).*?(<!-- /shots -->)', lambda m: m[1] + block + '\n' + m[2], readme.read_text(), flags=re.S)
 assert n == 1, 'README needs exactly one <!-- shots --> block'

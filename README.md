@@ -61,11 +61,31 @@ Recorded from the website in [`web/`](web/). Real router, real map data.
   <img src="docs/readme/shots/home.webp" width="160" alt="App screenshot: home">
   <img src="docs/readme/shots/three-routes.webp" width="160" alt="App screenshot: three routes">
   <img src="docs/readme/shots/guidance.webp" width="160" alt="App screenshot: guidance">
+  <img src="docs/readme/shots/satellite-dark.webp" width="160" alt="App screenshot: satellite dark">
+  <img src="docs/readme/shots/satellite.webp" width="160" alt="App screenshot: satellite">
   <img src="docs/readme/shots/place-photos.webp" width="160" alt="App screenshot: place photos">
   <img src="docs/readme/shots/saved-place-pick-building.webp" width="160" alt="App screenshot: saved place pick building">
+  <img src="docs/readme/shots/saved-places-list-dark.webp" width="160" alt="App screenshot: saved places list dark">
+  <img src="docs/readme/shots/dark-home.webp" width="160" alt="App screenshot: dark home">
+  <img src="docs/readme/shots/ai-wish-route.webp" width="160" alt="App screenshot: ai wish route">
 </p>
 
-<p align="center"><sub>In order: home, three routes, guidance, place photos, saved place pick building.</sub></p>
+<p align="center"><sub>In order: home, three routes, guidance, satellite dark, satellite, place photos, saved place pick building, saved places list dark, dark home, ai wish route.</sub></p>
+
+<details>
+<summary>Spoiler: what happens if you keep zooming out</summary>
+
+<p align="center">
+  <img src="docs/readme/shots/space-earth.webp" width="160" alt="App screenshot: space earth">
+  <img src="docs/readme/shots/space-galaxy.webp" width="160" alt="App screenshot: space galaxy">
+  <img src="docs/readme/shots/space-moon.webp" width="160" alt="App screenshot: space moon">
+  <img src="docs/readme/shots/space-solar-system.webp" width="160" alt="App screenshot: space solar system">
+  <img src="docs/readme/shots/easter-egg.webp" width="160" alt="App screenshot: easter egg">
+</p>
+
+<p align="center"><sub>In order: space earth, space galaxy, space moon, space solar system, easter egg.</sub></p>
+
+</details>
 <!-- /shots -->
 
 ## Two ways on a map
