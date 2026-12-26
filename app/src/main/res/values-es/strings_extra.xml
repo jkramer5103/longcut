@@ -76,7 +76,7 @@
     <string name="route_stops">Paradas: %1$s</string>
     <string name="route_skipped">Omitidas, no hay camino: %1$s</string>
     <string name="route_push_dist">%1$s empujando</string>
-    <string name="route_warn_push_dist">Tendrás que empujar %1$s.</string>
+    <string name="route_warn_push_dist">No se puede circular por todas partes: empujas %1$s.</string>
     <string name="egg_title">A pie desde aquí</string>
     <string name="egg_hint">Dale un empujón a un cartel.</string>
     <string name="egg_years">%1$s años sin parar</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d opinión</item>
         <item quantity="other">%d opiniones</item>
     </plurals>
+    <string name="search_missing_near">El %1$s no está en el mapa. Este es el número %2$s.</string>
+    <string name="search_partial">No está en tu mapa descargado. Estos coinciden solo en parte.</string>
+    <string name="place_photos_nearby">Fotos de los alrededores</string>
+    <string name="place_photo_source">Fuente en Wikimedia Commons</string>
 </resources>

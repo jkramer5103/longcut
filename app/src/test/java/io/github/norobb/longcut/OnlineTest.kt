@@ -1,5 +1,6 @@
 package io.github.norobb.longcut
 
+import io.github.norobb.longcut.data.covers
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.data.Source
 import io.github.norobb.longcut.data.cartoUrl
@@ -99,5 +100,13 @@ class OnlineTest {
         assertFalse(needsOnline("38.8426, 0.1064", listOf(hit("38.8426, 0.1064", "coordinate"))))
         // Unscharfe Treffer, die mit der Eingabe nichts zu tun haben.
         assertTrue(needsOnline("Brandenburger Tor", listOf(hit("Torre del Consell", "peak"), hit("Carrer Campo Torres", "street"))))
+        // The core says that a word found nothing: ask, whatever the hit looks like.
+        assertTrue(needsOnline("Hamburg Rathaus", listOf(hit("Rathaus").copy(partial = true))))
+    }
+
+    @Test fun enterNeedsEveryWordOfTheQuery() {
+        val prado = Hit("Museo Nacional del Prado", "Madrid, Spain", "museum", listOf(0.0, 0.0))
+        assertTrue(covers("Madrid Prado", prado))
+        assertFalse(covers("Hamburg Rathaus", Hit("Rathaus", "Dénia", "place", listOf(0.0, 0.0))))
     }
 }

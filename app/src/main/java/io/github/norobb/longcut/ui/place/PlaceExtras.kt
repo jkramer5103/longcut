@@ -16,7 +16,22 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -39,6 +54,7 @@ import io.github.norobb.longcut.data.RegionInfo
 import io.github.norobb.longcut.data.Review
 import io.github.norobb.longcut.data.get
 import io.github.norobb.longcut.data.stars
+import io.github.norobb.longcut.ui.LongcutTheme
 import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.settings.header
 import io.github.norobb.longcut.ui.sign.PlainButton
@@ -85,31 +101,71 @@ internal fun LazyListScope.outside(o: Outside, on: ExtraActions) {
 }
 
 internal fun LazyListScope.photos(media: Media, on: ExtraActions) {
-    if (media.photos?.isEmpty() == true) return
-    header { stringResource(R.string.place_photos) }
+    val list = media.photos
+    if (list?.isEmpty() == true) return
+    // Without a single photo that names the place, they only show what is around.
+    header { stringResource(if (list?.none { it.match } == true) R.string.place_photos_nearby else R.string.place_photos) }
     item {
-        val list = media.photos
-        if (list == null) Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (!media.failed) Waiting() else Text(stringResource(R.string.place_media_failed)) }
-        else LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(list) { Shot(it) { on.web(it.page) } } }
+        var broken by remember(list) { mutableStateOf(emptySet<String>()) }
+        var open by rememberSaveable { mutableStateOf<String?>(null) }
+        val shown = list?.filter { it.thumb !in broken }
+        when {
+            shown == null -> Box(Modifier.fillMaxWidth().padding(16.dp), Alignment.Center) { if (!media.failed) Waiting() else Text(stringResource(R.string.place_media_failed)) }
+            shown.isEmpty() -> Text(stringResource(R.string.place_media_failed), Modifier.padding(horizontal = 4.dp))
+            else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                items(shown, key = { it.thumb }) { p -> Shot(p, fail = { broken = broken + p.thumb }) { open = p.thumb } }
+            }
+        }
+        val at = shown?.indexOfFirst { it.thumb == open } ?: -1
+        if (at >= 0) Viewer(shown!!, at, close = { open = null }, web = on.web)
     }
 }
 
+private fun credit(p: Photo) = listOf(p.author, p.license).filter { it.isNotEmpty() }.joinToString(", ")
+
+/** Loads a photo; [fail] is called when there is nothing to show. */
 @Composable
-private fun Shot(p: Photo, open: () -> Unit) {
-    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, p.thumb) {
-        value = withContext(Dispatchers.IO) {
-            try {
-                get(p.thumb, 3 * 1024 * 1024)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
-            } catch (_: IOException) {
-                null
-            }
+private fun loaded(url: String, fail: () -> Unit = {}): State<ImageBitmap?> = produceState<ImageBitmap?>(null, url) {
+    value = withContext(Dispatchers.IO) {
+        try {
+            get(url, 3 * 1024 * 1024)?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }?.asImageBitmap()
+        } catch (_: IOException) {
+            null
         }
     }
-    val credit = listOf(p.author, p.license).filter { it.isNotEmpty() }.joinToString(", ")
+    if (value == null) fail()
+}
+
+@Composable
+private fun Shot(p: Photo, fail: () -> Unit, open: () -> Unit) {
+    val image by loaded(p.thumb, fail)
     Column(Modifier.width(260.dp).clickable(role = Role.Button, onClick = open)) {
         val frame = Modifier.width(260.dp).height(180.dp).clip(RoundedCornerShape(10.dp)).background(Sign.sheetHigh)
         image?.let { Image(it, stringResource(R.string.place_photo_desc, p.author), frame, contentScale = ContentScale.Crop) } ?: Box(frame)
-        Text(credit, Modifier.padding(horizontal = 4.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = Sign.post, maxLines = 2)
+        Text(credit(p), Modifier.padding(horizontal = 4.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall, color = Sign.post, maxLines = 2)
+    }
+}
+
+/** Photos full screen: swipe, close, who took it, and the way to the source. */
+@Composable
+private fun Viewer(photos: List<Photo>, start: Int, close: () -> Unit, web: (String) -> Unit) {
+    val pager = rememberPagerState(start) { photos.size }
+    // Always the night colours: the stage behind a photo is black.
+    Dialog(close, DialogProperties(usePlatformDefaultWidth = false)) {
+        LongcutTheme(dark = true) { Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconButton(close, Modifier.align(Alignment.End)) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close), tint = Color.White) }
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), pageSpacing = 12.dp) { i ->
+                var gone by remember { mutableStateOf(false) }
+                val image by loaded(photos[i].thumb) { gone = true }
+                Box(Modifier.fillMaxSize(), Alignment.Center) {
+                    image?.let { Image(it, stringResource(R.string.place_photo_desc, photos[i].author), Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+                        ?: if (gone) Text(stringResource(R.string.place_media_failed), color = Color.White) else Waiting()
+                }
+            }
+            val p = photos[pager.currentPage.coerceIn(photos.indices)]
+            Text(credit(p), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            PlainButton({ web(p.page) }, Modifier.fillMaxWidth(), filled = true) { Text(stringResource(R.string.place_photo_source)) }
+        } }
     }
 }
 

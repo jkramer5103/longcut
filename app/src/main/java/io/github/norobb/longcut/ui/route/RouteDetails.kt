@@ -1,5 +1,7 @@
 package io.github.norobb.longcut.ui.route
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import io.github.norobb.longcut.ui.height
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -72,7 +74,7 @@ import io.github.norobb.longcut.ui.sign.PostColumn
 import io.github.norobb.longcut.ui.sign.swingIn
 
 @Composable
-internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean, closed: String? = null) {
+internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean, closed: String? = null, pushShown: Boolean = false) {
     val route = plan.route ?: return
     val found = pluralStringResource(R.plurals.route_found, plan.routes.size, plan.routes.size)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -81,7 +83,7 @@ internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean,
         ArriveBy(plan.arriveBy, actions.arriveBy, startTimeOpen)
     }
     closed?.let { Text(it, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.titleMedium) }
-    Warnings(route.warn, route.pushM)
+    Warnings(route.warn, route.pushM, pushShown, actions.showPush.takeIf { route.pushM > 0 })
     Details(route, round = false)
     actions.describe?.let { DescribeWay(route, it) }
 }
@@ -176,14 +178,20 @@ private fun ArriveBy(by: Long?, set: (Long?) -> Unit, startOpen: Boolean) {
 }
 
 @Composable
-internal fun Warnings(warn: List<Warn>, pushM: Double = 0.0) {
+internal fun Warnings(warn: List<Warn>, pushM: Double = 0.0, pushShown: Boolean = false, showPush: (() -> Unit)? = null) {
     if (warn.isEmpty()) return
     val severe = warn.any { it == Warn.DANGER || it == Warn.DARK || it == Warn.LATE || it == Warn.MOUNTAIN }
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         warn.forEach {
-            Row(Modifier.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val tap = showPush?.takeIf { _ -> it == Warn.PUSH }
+            val link = stringResource(if (pushShown) R.string.route_push_all else R.string.route_push_show)
+            val row = if (tap == null) Modifier else Modifier.fillMaxWidth().clickable(onClickLabel = link, role = Role.Button, onClick = tap)
+            Row(row.semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Icon(painterResource(R.drawable.ic_warning), null, Modifier.padding(top = 2.dp).size(20.dp), tint = if (severe) Sign.rowan else Sign.ink)
-                Text(if (it == Warn.PUSH && pushM >= 50) stringResource(R.string.route_warn_push_dist, LocalResources.current.distance(pushM)) else stringResource(it.text), style = if (severe) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
+                Column {
+                    Text(if (it == Warn.PUSH && pushM >= 50) stringResource(R.string.route_warn_push_dist, LocalResources.current.distance(pushM)) else stringResource(it.text), style = if (severe) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge)
+                    if (tap != null) Text(link, Modifier.padding(top = 4.dp, bottom = 4.dp), color = Sign.water, style = MaterialTheme.typography.titleMedium)
+                }
             }
         }
     }

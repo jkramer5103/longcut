@@ -1,11 +1,14 @@
 package io.github.norobb.longcut.nav
 
+import android.app.LocaleManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.ComponentName
+import android.content.Context
+import android.content.res.Configuration
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.drawable.Icon
@@ -48,6 +51,17 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/**
+ * The language chosen for this app (Android 13+). Once the last activity is gone, the process falls back to the
+ * system's configuration, so a service that lives on has to ask for it itself.
+ */
+// shortcut: read when the service starts; a language change during guidance shows from the next start.
+fun Context.inAppLanguage(): Context {
+    if (Build.VERSION.SDK_INT < 33) return this
+    val locales = getSystemService(LocaleManager::class.java).applicationLocales
+    return if (locales.isEmpty) this else createConfigurationContext(Configuration(resources.configuration).apply { setLocales(locales) })
+}
+
 private const val ID = 1
 private const val CHANNEL = "guide"
 private const val STOP = "io.github.norobb.longcut.guide.STOP"
@@ -79,6 +93,8 @@ class GuideService : Service() {
     private var knownClosed = emptySet<String>()
 
     override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun attachBaseContext(base: Context) = super.attachBaseContext(base.inAppLanguage())
 
     companion object {
         const val TAKE = "io.github.norobb.longcut.guide.TAKE"
@@ -123,6 +139,9 @@ class GuideService : Service() {
             nav.withLock { restart() }
             regions = try { app.core.regions() } catch (_: CoreError) { emptyList() }
             Guide.state.value?.session?.route?.steps?.firstOrNull()?.let { prepareTurn(0) }
+            // A way that starts with pushing has no maneuver for it, so say it once when setting off.
+            Guide.state.value?.takeIf { it.voice && it.session.state == null && it.session.profile != Profile.FOOT && segAt(it.session.route, 0.0)?.push == true }
+                ?.let { announcer.say(getString(R.string.guide_push)) }
             launch {
                 while (true) {
                     delay(1_000)

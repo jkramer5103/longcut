@@ -173,7 +173,8 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
                         toolbar()
                     }
                 }
-                Box(Modifier.align(Alignment.BottomEnd)) { actions() }
+                // Above the map attribution, which runs along the bottom beside the column.
+                Box(Modifier.align(Alignment.BottomEnd).padding(bottom = 20.dp)) { actions() }
             }
         } else {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {

@@ -10,6 +10,6 @@
     <string name="search_cat_park">Park</string>
     <string name="search_cat_station">Bahnhof</string>
     <string name="search_none">Nichts gefunden. Prüfe die Schreibweise oder versuch ein anderes Wort.</string>
-    <string name="search_no_region">Die Suche geht, sobald du eine Region geladen hast.</string>
-    <string name="search_load_region">Region laden</string>
+    <string name="search_no_region">Die Suche geht, sobald du eine Karte geladen hast.</string>
+    <string name="search_load_region">Karte laden</string>
 </resources>

@@ -30,4 +30,6 @@
     <string name="region_list_newer">Questo elenco richiede una versione più recente di Longcut.</string>
     <string name="region_needs_app">Questa regione richiede una versione più recente di Longcut.</string>
     <string name="region_err_gone">Questa regione non è più offerta. Puoi annullare il download.</string>
+    <string name="region_here">Sei qui</string>
+    <string name="region_load_for">Scarica la mappa di %1$s</string>
 </resources>

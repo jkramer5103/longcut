@@ -232,6 +232,8 @@ private fun DrawScope.space(e: Float, span: Double, at: LatLon, measurer: TextMe
     val disc = (50_000 * LIGHT_YEAR_KM * px).toFloat()
     if (disc > 3f && disc < far) {
         val mid = screen(GALAXY_X, GALAXY_Y)
+        // A faint disc underneath, or the arms read as loose dots.
+        drawCircle(Brush.radialGradient(listOf(Color(0x40A9B4F0), Color(0x1CA9B4F0), Color.Transparent), mid, disc), disc, mid)
         drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1C9), Color(0x66E8C98A), Color.Transparent), mid, disc * 0.3f), disc * 0.3f, mid)
         withTransform({ translate(mid.x, mid.y); scale(disc, disc, Offset.Zero) }) {
             GALAXY.forEach { drawPoints(it.points, PointMode.Points, it.color, it.dp * unit / disc, StrokeCap.Round) }
@@ -289,7 +291,12 @@ private fun DrawScope.space(e: Float, span: Double, at: LatLon, measurer: TextMe
         if (!visible && !(b.name == R.string.space_sun && sunShown)) return@forEachIndexed
         val r = maxOf((b.radius * px).toFloat().coerceAtMost(size.width), b.dot * unit)
         if (b.dot > 0) drawCircle(b.color, r, p)
-        name(names[i], p, r)
+        if (b.name != R.string.space_milkyway) name(names[i], p, r)
+        else {
+            // Above the disc: on the bright core the light text cannot be read.
+            val top = Offset(p.x, (p.y - (50_000 * LIGHT_YEAR_KM * px).toFloat()).coerceAtLeast(64 * unit))
+            name(names[i], top, -measurer.measure(names[i], style).size.width / 2f - 4 * unit)
+        }
     }
     if (e > 22.5f) name(universe, screen(AU, -46.5e9 * LIGHT_YEAR_KM) + Offset(-60 * unit, 16 * unit), 0f)
 }

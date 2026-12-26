@@ -51,7 +51,7 @@
     <string name="route_warn_danger">Hay tramos junto a carreteras peligrosas.</string>
     <string name="route_warn_dark">Hay tramos sin alumbrado y será de noche.</string>
     <string name="route_warn_stairs">Incluye escaleras.</string>
-    <string name="route_warn_push">En algunos tramos hay que empujar.</string>
+    <string name="route_warn_push">No se puede circular por todas partes: en algunos tramos hay que empujar.</string>
     <string name="route_warn_ferry">Incluye un ferri.</string>
     <string name="route_warn_mountain">Incluye senderos de montaña.</string>
     <string name="route_warn_far_snap">La salida o el destino quedan algo lejos del camino más cercano.</string>
@@ -70,4 +70,7 @@
         <item quantity="other">%d rutas encontradas</item>
     </plurals>
     <string name="route_err_two_regions">El inicio y el destino deben estar en la misma región descargada.</string>
+    <string name="route_push_show">Ver en el mapa</string>
+    <string name="route_push_all">Ver todo el camino</string>
+    <string name="route_likes_trip">Para este paseo</string>
 </resources>

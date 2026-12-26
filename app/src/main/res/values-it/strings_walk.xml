@@ -2,7 +2,6 @@
 <resources>
     <string name="walk_title">Le tue uscite</string>
     <string name="walk_arrived">Ce l’hai fatta</string>
-    <string name="walk_ended">Uscita terminata</string>
     <string name="walk_summary_round">Anello in %1$s</string>
     <string name="walk_summary_to">%1$s fino a %2$s</string>
     <string name="walk_passed">Punti forti lungo la via</string>
@@ -57,4 +56,5 @@
         <item quantity="many">%d uscite</item>
         <item quantity="other">%d uscite</item>
     </plurals>
+    <string name="walk_summary_towards">%1$s verso %2$s</string>
 </resources>

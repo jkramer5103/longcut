@@ -52,7 +52,7 @@
     <string name="route_warn_danger">Hi ha trams al costat de carreteres perilloses.</string>
     <string name="route_warn_dark">Hi ha trams sense llum i serà fosc.</string>
     <string name="route_warn_stairs">Té escales.</string>
-    <string name="route_warn_push">En alguns llocs hauràs d’empènyer.</string>
+    <string name="route_warn_push">No es pot circular per tot arreu: en alguns llocs hauràs d’empènyer.</string>
     <string name="route_warn_ferry">Inclou un ferri.</string>
     <string name="route_warn_mountain">Inclou camins de muntanya.</string>
     <string name="route_warn_far_snap">La sortida o la destinació queda lluny del camí més proper.</string>
@@ -71,4 +71,7 @@
         <item quantity="other">%d rutes trobades</item>
     </plurals>
     <string name="route_err_two_regions">L’inici i la destinació han de ser a la mateixa regió baixada.</string>
+    <string name="route_push_show">Mostra al mapa</string>
+    <string name="route_push_all">Mostra tot el camí</string>
+    <string name="route_likes_trip">Per a aquesta volta</string>
 </resources>

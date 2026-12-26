@@ -23,7 +23,6 @@
     <string name="places_on_map">Ver en el mapa</string>
     <string name="places_none">No hay nada de este tipo en los mapas cargados.</string>
     <string name="places_none_open">Ahora no consta nada abierto. Desactiva «Abierto ahora» para verlo todo.</string>
-    <string name="places_no_location">Esperando tu ubicación.</string>
     <string name="places_open_sentence">Abierto ahora mismo.</string>
     <string name="places_open_always">Abierto las 24 horas.</string>
     <string name="places_open_until">Abierto hasta %s.</string>
@@ -54,4 +53,14 @@
         <item quantity="many">Lista (%d lugares)</item>
         <item quantity="other">Lista (%d lugares)</item>
     </plurals>
+    <string name="places_kind_ferry">Ferri</string>
+    <string name="places_kind_lighthouse">Faro</string>
+    <string name="places_kind_post">Correos</string>
+    <string name="places_kind_charging">Punto de carga</string>
+    <string name="places_kind_parking">Aparcamiento</string>
+    <string name="places_kind_bike_rental">Alquiler de bicis</string>
+    <string name="places_kind_tourist_info">Información turística</string>
+    <string name="places_kind_picnic">Zona de pícnic</string>
+    <string name="places_kind_playground">Parque infantil</string>
+    <string name="places_around_map">Sin tu ubicación: alrededor del centro del mapa.</string>
 </resources>

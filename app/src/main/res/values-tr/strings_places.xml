@@ -24,7 +24,6 @@
     <string name="places_on_map">Haritada göster</string>
     <string name="places_none">Yüklü haritalarda bu türden bir şey yok.</string>
     <string name="places_none_open">Burada şu an açık olduğu bilinen yer yok. Hepsini görmek için “Şu an açık”ı kapat.</string>
-    <string name="places_no_location">Konumun bekleniyor.</string>
     <string name="places_open_sentence">Şu an açık.</string>
     <string name="places_open_always">Gece gündüz açık.</string>
     <string name="places_open_until">Kapanış %s.</string>
@@ -54,4 +53,14 @@
         <item quantity="one">Liste (%d yer)</item>
         <item quantity="other">Liste (%d yer)</item>
     </plurals>
+    <string name="places_kind_ferry">Feribot</string>
+    <string name="places_kind_lighthouse">Deniz feneri</string>
+    <string name="places_kind_post">Postane</string>
+    <string name="places_kind_charging">Şarj istasyonu</string>
+    <string name="places_kind_parking">Otopark</string>
+    <string name="places_kind_bike_rental">Bisiklet kiralama</string>
+    <string name="places_kind_tourist_info">Turist danışma</string>
+    <string name="places_kind_picnic">Piknik alanı</string>
+    <string name="places_kind_playground">Oyun parkı</string>
+    <string name="places_around_map">Konumun olmadan: haritanın ortasının çevresi.</string>
 </resources>

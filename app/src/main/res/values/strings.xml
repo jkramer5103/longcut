@@ -34,4 +34,5 @@
     <string name="map_desc">Map</string>
     <string name="map_credit">© OpenStreetMap</string>
     <string name="map_point">Point on the map</string>
+    <string name="map_north">North up</string>
 </resources>

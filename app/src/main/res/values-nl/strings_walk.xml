@@ -2,7 +2,6 @@
 <resources>
     <string name="walk_title">Je tochten</string>
     <string name="walk_arrived">Je bent er</string>
-    <string name="walk_ended">Tocht beëindigd</string>
     <string name="walk_summary_round">Rondje in %1$s</string>
     <string name="walk_summary_to">%1$s tot %2$s</string>
     <string name="walk_passed">Hoogtepunten onderweg</string>
@@ -56,4 +55,5 @@
         <item quantity="one">%d tocht</item>
         <item quantity="other">%d tochten</item>
     </plurals>
+    <string name="walk_summary_towards">%1$s richting %2$s</string>
 </resources>

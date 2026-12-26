@@ -30,4 +30,6 @@
     <string name="region_list_newer">Esta lista precisa de uma versão mais recente do Longcut.</string>
     <string name="region_needs_app">Esta região precisa de uma versão mais recente do Longcut.</string>
     <string name="region_err_gone">Esta região já não é oferecida. Podes descartar a transferência.</string>
+    <string name="region_here">Está aqui</string>
+    <string name="region_load_for">Descarregar o mapa de %1$s</string>
 </resources>

@@ -1,7 +1,6 @@
 <resources>
     <string name="walk_title">Your trips</string>
     <string name="walk_arrived">You made it</string>
-    <string name="walk_ended">Trip ended</string>
     <string name="walk_summary_round">Round trip in %1$s</string>
     <string name="walk_summary_to">%1$s to %2$s</string>
     <string name="walk_passed">Highlights along the way</string>
@@ -55,4 +54,5 @@
         <item quantity="one">%d trip</item>
         <item quantity="other">%d trips</item>
     </plurals>
+    <string name="walk_summary_towards">%1$s towards %2$s</string>
 </resources>

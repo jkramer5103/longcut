@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Rotonde, afslag %1$d</string>
     <string name="guide_steps_up">Neem de trap omhoog</string>
     <string name="guide_steps_down">Neem de trap omlaag</string>
-    <string name="guide_push">Stap af en duw</string>
+    <string name="guide_push">Stap af en duw, hier niet rijden</string>
     <string name="guide_ride">Stap weer op</string>
     <string name="guide_ferry">Neem de veerboot</string>
     <string name="guide_arrive">Bestemming</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Nieuwe route berekenen</string>
     <string name="guide_now">Nu</string>
     <string name="guide_then">Daarna</string>
-    <string name="guide_here_push">Hier duwen</string>
+    <string name="guide_here_push">Niet rijden: duwen</string>
     <string name="guide_here_steps">Hier trap</string>
     <string name="guide_here_steps_carry">Trap: draag je voertuig</string>
     <string name="guide_poi_in">%1$s verderop</string>

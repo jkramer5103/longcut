@@ -52,7 +52,7 @@
     <string name="route_warn_danger">Fragmenty biegną przy niebezpiecznych drogach.</string>
     <string name="route_warn_dark">Fragmenty są nieoświetlone, a będzie ciemno.</string>
     <string name="route_warn_stairs">Są schody.</string>
-    <string name="route_warn_push">Miejscami trzeba prowadzić.</string>
+    <string name="route_warn_push">Nie wszędzie wolno jechać: miejscami trzeba prowadzić.</string>
     <string name="route_warn_ferry">Jest prom.</string>
     <string name="route_warn_mountain">Są górskie ścieżki.</string>
     <string name="route_warn_far_snap">Start lub cel leży daleko od najbliższej drogi.</string>
@@ -72,4 +72,7 @@
         <item quantity="other">Znaleziono %d trasy</item>
     </plurals>
     <string name="route_err_two_regions">Początek i cel muszą leżeć w tym samym pobranym regionie.</string>
+    <string name="route_push_show">Pokaż na mapie</string>
+    <string name="route_push_all">Pokaż całą drogę</string>
+    <string name="route_likes_trip">Na tę wycieczkę</string>
 </resources>

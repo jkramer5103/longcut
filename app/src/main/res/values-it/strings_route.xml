@@ -52,7 +52,7 @@
     <string name="route_warn_danger">Alcuni tratti seguono strade pericolose.</string>
     <string name="route_warn_dark">Alcuni tratti non sono illuminati e sarà buio.</string>
     <string name="route_warn_stairs">Ci sono scale.</string>
-    <string name="route_warn_push">In certi punti devi spingere.</string>
+    <string name="route_warn_push">Non ovunque si può andare in sella: in certi punti devi spingere.</string>
     <string name="route_warn_ferry">C’è un traghetto.</string>
     <string name="route_warn_mountain">Ci sono sentieri di montagna.</string>
     <string name="route_warn_far_snap">Partenza o destinazione è lontana dalla via più vicina.</string>
@@ -71,4 +71,7 @@
         <item quantity="other">%d percorsi trovati</item>
     </plurals>
     <string name="route_err_two_regions">Partenza e destinazione devono essere nella stessa regione scaricata.</string>
+    <string name="route_push_show">Mostra sulla mappa</string>
+    <string name="route_push_all">Mostra tutto il percorso</string>
+    <string name="route_likes_trip">Per questo giro</string>
 </resources>

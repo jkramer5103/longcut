@@ -34,4 +34,5 @@
     <string name="map_desc">Mapa</string>
     <string name="map_credit">© OpenStreetMap</string>
     <string name="map_point">Punkt na mapie</string>
+    <string name="map_north">Północ na górze</string>
 </resources>

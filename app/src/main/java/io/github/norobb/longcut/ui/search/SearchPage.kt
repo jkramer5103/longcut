@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -19,14 +20,18 @@ import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.data.Spot
+import io.github.norobb.longcut.data.covers
 import io.github.norobb.longcut.data.needsOnline
 import io.github.norobb.longcut.data.online
 import io.github.norobb.longcut.core.SearchReq
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
+import io.github.norobb.longcut.ui.home.contains
+import io.github.norobb.longcut.ui.home.rememberLocationStep
 import io.github.norobb.longcut.ui.place.Nearby
 import io.github.norobb.longcut.ui.place.NearbyResult
 import io.github.norobb.longcut.ui.place.hit
+import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.ui.place.nearby
 import java.io.IOException
 import kotlin.math.roundToInt
@@ -37,7 +42,7 @@ import kotlinx.coroutines.launch
 
 /** `start` = es wird der Startpunkt gewählt, sonst das Ziel; mit `setting` wird ein gemerkter Ort festgelegt. */
 @Composable
-fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null) {
+fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLon? = null) {
     val field = rememberTextFieldState()
     LaunchedEffect(m.searchText) { m.searchText?.let { field.setTextAndPlaceCursorAtEnd(it); m.searchText = null } }
     val q = field.text.toString()
@@ -48,7 +53,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null) {
     val res = LocalResources.current
 
     suspend fun search(q: String) = try {
-        Found(q, m.core.search(SearchReq(q, m.here?.at)))
+        Found(q, m.core.search(SearchReq(q, m.here?.at)).map { it.named(res) })
     } catch (e: CoreError) {
         Found(q, err = e.err)
     }
@@ -71,7 +76,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null) {
         web = askOnline(q, m.here?.at, lang, local.hits)
     }
 
-    val spots = m.store.spots()
+    val spots = m.store.spots().mapValues { it.value.named(res) }
     val names = Spot.entries.associateWith { stringResource(it.label) + " " + stringResource(it.words) }
     var dialog by remember { mutableStateOf<Spot?>(null) }
 
@@ -79,12 +84,16 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null) {
     val category = m.category
     var near by remember(category, m.openNow) { mutableStateOf<NearbyResult?>(null) }
     val here = m.here?.at
+    // Without a position: around the middle of the map if a region covers it, else the middle of the region.
+    val around = here ?: center?.takeIf { c -> m.regions.orEmpty().any { it.contains(c) } }
+        ?: m.regions?.firstOrNull()?.let { listOf((it.bbox[0] + it.bbox[2]) / 2, (it.bbox[1] + it.bbox[3]) / 2) }
+    val step = rememberLocationStep(m)
     // Erst ab etwa 100 m Bewegung neu fragen, nicht bei jedem Messwert.
-    val spot = here?.map { (it * 1000).roundToInt() }
+    val spot = around?.map { (it * 1000).roundToInt() }
     LaunchedEffect(category, m.openNow, spot, attempt) {
-        if (category == null || here == null) return@LaunchedEffect
+        if (category == null || around == null) return@LaunchedEffect
         near = try {
-            NearbyResult(nearby(m.core, category, here, m.openNow, System.currentTimeMillis() / 1000, m.zone(here)))
+            NearbyResult(nearby(m.core, category, around, m.openNow, System.currentTimeMillis() / 1000, m.zone(around)))
         } catch (e: CoreError) {
             NearbyResult(err = e.err)
         }
@@ -101,15 +110,18 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null) {
         }
     }
 
+    val focusManager = LocalFocusManager.current
+    // Without the focus the keyboard does not come back over the map when "choose on the map" follows.
+    fun edit(s: Spot) { focusManager.clearFocus(); dialog = s }
     fun spot(s: Spot) {
         val hit = spots[s]
-        if (hit == null) dialog = s else if (start) pick(hit) else m.goTo(hit)
+        if (hit == null) edit(s) else if (start) pick(hit) else m.goTo(hit)
     }
 
     SearchContent(
-        field, found, recents, start, m.regions?.isEmpty() == true,
+        field, found, recents.map { it.named(res) }, start, m.regions?.isEmpty() == true,
         spots = spots, matched = matchSpots(q, names), web = web, setting = setting, online = online,
-        nearby = category?.let { Nearby(it, m.openNow, here != null, near) },
+        nearby = category?.let { Nearby(it, m.openNow, here != null, near, step) },
         on = SearchActions(
             back = { if (m.category != null) m.category = null else m.back() },
             category = { field.clearText(); m.category = it },
@@ -123,14 +135,17 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null) {
                     val local = found?.takeIf { it.q == q } ?: search(q).also { found = it }
                     // Fehlt etwas in der eigenen Karte, führt Eingabe zum Treffer aus dem Netz.
                     val remote = if (online && needsOnline(q, local.hits)) (web?.takeIf { it.q == q && !it.busy } ?: askOnline(q, m.here?.at, lang, local.hits).also { web = it }).hits else emptyList()
-                    (remote.firstOrNull()?.hit ?: local.hits.firstOrNull())?.let(::pick)
+                    // A hit that only matches part of the words is never opened blindly.
+                    val best = if (local.hits.firstOrNull()?.partial == true) remote.firstOrNull { covers(q, it.hit) }?.hit
+                    else remote.firstOrNull()?.hit ?: local.hits.firstOrNull()
+                    best?.let(::pick)
                 }
             },
             retry = { found = null; attempt++ },
             clearRecents = { m.store.clearRecents(); recents = emptyList() },
             regions = { m.open(Page.Regions) },
             spot = ::spot,
-            editSpot = { dialog = it },
+            editSpot = ::edit,
         ),
     )
     dialog?.let { s ->

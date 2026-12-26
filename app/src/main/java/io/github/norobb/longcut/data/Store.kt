@@ -80,6 +80,8 @@ data class Walk(
     val walkedM: Double,
     val arrived: Boolean,
     val liked: Boolean? = null,
+    /** How far along [route] one got; `walkedM` also counts detours. Older walks only have the latter. */
+    val passedM: Double = walkedM,
 )
 
 /** Laufende Führung, damit sie ein Prozess-Ende übersteht. */

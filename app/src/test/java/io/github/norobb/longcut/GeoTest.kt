@@ -28,6 +28,13 @@ class GeoTest {
     private fun features(r: MapRoute) = Json.parseToJsonElement(routesJson(listOf(r))).jsonObject["features"]!!.jsonArray
         .map { it.jsonObject["properties"]!!.jsonObject.let { p -> p["role"]!!.jsonPrimitive.content to p["b"]?.jsonPrimitive?.int } }
 
+    @Test fun pushStretchesOnlyWhenAsked() {
+        val walk = route.copy(segs = listOf(seg(0, 20), seg(1, 20).copy(push = true), seg(2, 90)))
+        assertEquals(listOf(line.subList(1, 3)), pushLines(walk))
+        assertTrue(features(MapRoute(walk, true)).none { it.first == "push" })
+        assertEquals(1, features(MapRoute(walk, true, push = true)).count { it.first == "push" })
+    }
+
     @Test fun abschnitteUndFortschritt() {
         assertEquals(listOf("main" to 20, "main" to 90), features(MapRoute(route, true)))
         // Erscheinen: erst 100 m gezeichnet. Führung: 300 m gegangen.

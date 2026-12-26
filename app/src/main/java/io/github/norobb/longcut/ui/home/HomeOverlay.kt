@@ -1,77 +1,36 @@
 package io.github.norobb.longcut.ui.home
 
-import android.Manifest
-import android.app.Activity
-import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.location.LocationManager
-import android.net.Uri
-import android.provider.Settings
-import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LifecycleResumeEffect
-import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.map.MapState
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
+import kotlinx.coroutines.delay
 import java.lang.ref.WeakReference
 
 /** Auf welcher Karte schon einmal zum Standort gefahren wurde; überlebt das Verlassen der Startseite. */
 private var centered = WeakReference<MapState>(null)
-
-private val PERMISSIONS = arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+private var placed = WeakReference<MapState>(null)
 
 @Composable
 fun HomeOverlay(m: AppModel, map: MapState) {
     val ctx = LocalContext.current
-    val activity = LocalActivity.current
     val prefs = remember { ctx.getSharedPreferences("home", Context.MODE_PRIVATE) }
-    // Zählt hoch, wenn sich Berechtigung oder Standortschalter geändert haben können.
-    var changed by remember { mutableIntStateOf(0) }
-    var blocked by rememberSaveable { mutableStateOf(false) }
     var dismissed by rememberSaveable { mutableStateOf(if (prefs.getBoolean("hint", false)) listOf(Notice.LONG_PRESS) else emptyList()) }
 
-    val fine = remember(changed) { canLocate(ctx) }
-    val coarse = remember(changed) { ctx.checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED }
-    val enabled = remember(changed) { ctx.getSystemService(LocationManager::class.java).isLocationEnabled }
     val here = m.here
-    val access = access(fine, coarse, blocked, enabled, here != null)
+    val step = rememberLocationStep(m)
+    val access = step.access
     val notice = notice(access, here, m.regions, dismissed.toSet())
-
-    LifecycleResumeEffect(Unit) { changed++; onPauseOrDispose {} }
-    DisposableEffect(Unit) {
-        val r = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { changed++ } }
-        ctx.registerReceiver(r, IntentFilter(LocationManager.MODE_CHANGED_ACTION))
-        onDispose { ctx.unregisterReceiver(r) }
-    }
-
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        changed++
-        if (canLocate(ctx)) m.locate(true)
-        else blocked = activity?.shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION) == false
-    }
-    fun settings(a: Activity?, i: Intent) { a?.startActivity(i) }
     fun locate() {
-        when (access) {
-            Access.ASK, Access.APPROXIMATE -> ask.launch(PERMISSIONS)
-            Access.BLOCKED -> settings(activity, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", ctx.packageName, null)))
-            Access.OFF -> settings(activity, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            Access.SEARCHING, Access.FOUND -> here?.let { map.go(it.at, 15.0) }
-        }
+        if (access == Access.SEARCHING || access == Access.FOUND) here?.let { map.go(it.at, 15.0) } else step.go()
     }
 
     var inset by remember { mutableStateOf<List<Int>?>(null) }
@@ -79,6 +38,29 @@ fun HomeOverlay(m: AppModel, map: MapState) {
         if (here != null && inset != null && centered.get() !== map) {
             centered = WeakReference(map)
             map.go(here.at, 15.0)
+        }
+    }
+
+    // A hint that appears or grows must not sit on one's own position.
+    LaunchedEffect(inset) {
+        delay(900) // after the first move to the position has finished
+        m.here?.at?.let { if (map.covered(it)) map.go(it) }
+    }
+
+    // A chosen region, or without a position any region: the map never opens on empty land.
+    LaunchedEffect(inset != null, m.mapTarget, m.regions) {
+        if (inset == null) return@LaunchedEffect
+        val target = m.mapTarget
+        if (target != null) {
+            centered = WeakReference(map)
+            map.go(target, if (target == m.here?.at) 15.0 else 12.0)
+            m.mapTarget = null
+        } else if (m.here == null && placed.get() !== map) {
+            val regions = m.regions?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
+            while (map.center == null) delay(100)
+            placed = WeakReference(map)
+            val at = map.center ?: return@LaunchedEffect
+            if (m.here == null && regions.none { it.contains(at) }) regions[0].bbox.let { map.go(listOf((it[0] + it[2]) / 2, (it[1] + it[3]) / 2), 12.0) }
         }
     }
 

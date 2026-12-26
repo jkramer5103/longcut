@@ -23,6 +23,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import io.github.norobb.longcut.ui.place.named
+import kotlin.math.roundToInt
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -56,9 +63,13 @@ fun PickOverlay(m: AppModel, map: MapState, spot: Spot, at: LatLon?) {
         // Nah genug, dass Gebäude gezeichnet sind.
         (m.store.spots()[spot]?.at ?: m.here?.at ?: map.center)?.let { map.go(it, 17.0, tilt = 0.0) }
     }
+    val res = LocalResources.current
+    suspend fun address(at: LatLon) = try { m.core.reverse(at)?.named(res) } catch (_: CoreError) { null }
+    // What will be saved is shown first.
+    val chosen by produceState<Hit?>(null, at) { value = at?.let { address(it) } }
     fun save(at: LatLon) {
         scope.launch {
-            val near = try { m.core.reverse(at) } catch (_: CoreError) { null }
+            val near = address(at)
             m.store.setSpot(spot, Hit(near?.name ?: point, near?.area.orEmpty(), "point", at))
             m.picking = null
         }
@@ -68,14 +79,24 @@ fun PickOverlay(m: AppModel, map: MapState, spot: Spot, at: LatLon?) {
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
         Text(
             stringResource(R.string.pick_hint, name),
-            Modifier.align(Alignment.TopCenter).padding(12.dp).then(frame).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            // The compass and the attribution keep clear of the card.
+            Modifier.align(Alignment.TopCenter).onGloballyPositioned { map.inset = intArrayOf(0, it.boundsInRoot().bottom.roundToInt(), 0, 0) }
+                .padding(12.dp).then(frame).padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium,
         )
         // Über dem Kartennachweis.
         Column(Modifier.align(Alignment.BottomCenter).padding(start = 12.dp, end = 12.dp, bottom = 48.dp)) {
-            Row(frame.padding(8.dp), Arrangement.spacedBy(8.dp, Alignment.End)) {
-                PlainButton({ m.picking = null }) { Text(stringResource(R.string.cancel)) }
-                PlainButton({ at?.let(::save) }, enabled = at != null, filled = true) { Text(stringResource(R.string.pick_save)) }
+            Column(frame.padding(8.dp), Arrangement.spacedBy(8.dp)) {
+                chosen?.takeIf { at != null }?.let { h ->
+                    Column(Modifier.padding(horizontal = 8.dp, vertical = 4.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
+                        Text(h.name, style = MaterialTheme.typography.titleMedium)
+                        if (h.area.isNotEmpty()) Text(h.area, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    PlainButton({ m.picking = null }) { Text(stringResource(R.string.cancel)) }
+                    PlainButton({ at?.let(::save) }, enabled = at != null, filled = true) { Text(stringResource(R.string.pick_save)) }
+                }
             }
         }
     }

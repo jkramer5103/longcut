@@ -52,7 +52,7 @@
     <string name="route_warn_danger">Delen lopen langs gevaarlijke wegen.</string>
     <string name="route_warn_dark">Delen zijn onverlicht en het wordt donker.</string>
     <string name="route_warn_stairs">Met trappen.</string>
-    <string name="route_warn_push">Op sommige stukken moet je duwen.</string>
+    <string name="route_warn_push">Je mag niet overal rijden: soms moet je duwen.</string>
     <string name="route_warn_ferry">Met een veerboot.</string>
     <string name="route_warn_mountain">Met bergpaden.</string>
     <string name="route_warn_far_snap">Start of bestemming ligt een eind van het dichtste pad.</string>
@@ -70,4 +70,7 @@
         <item quantity="other">%d routes gevonden</item>
     </plurals>
     <string name="route_err_two_regions">Start en bestemming moeten in dezelfde gedownloade regio liggen.</string>
+    <string name="route_push_show">Op de kaart tonen</string>
+    <string name="route_push_all">De hele route tonen</string>
+    <string name="route_likes_trip">Voor dit rondje</string>
 </resources>

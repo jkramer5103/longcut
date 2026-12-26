@@ -76,7 +76,7 @@
     <string name="route_stops">Tappe: %1$s</string>
     <string name="route_skipped">Saltate, nessuna via: %1$s</string>
     <string name="route_push_dist">%1$s a spinta</string>
-    <string name="route_warn_push_dist">Dovrai spingere per %1$s.</string>
+    <string name="route_warn_push_dist">Non ovunque si può andare in sella: %1$s a spinta.</string>
     <string name="egg_title">A piedi da qui</string>
     <string name="egg_hint">Dai una spinta a un cartello.</string>
     <string name="egg_years">%1$s anni senza soste</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d recensione</item>
         <item quantity="other">%d recensioni</item>
     </plurals>
+    <string name="search_missing_near">Il %1$s non è nella mappa. Questo è il numero %2$s.</string>
+    <string name="search_partial">Non è nella mappa scaricata. Questi corrispondono solo in parte.</string>
+    <string name="place_photos_nearby">Foto nei dintorni</string>
+    <string name="place_photo_source">Fonte su Wikimedia Commons</string>
 </resources>

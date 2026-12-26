@@ -76,7 +76,7 @@
     <string name="route_stops">Zwischenziele: %1$s</string>
     <string name="route_skipped">Ausgelassen, kein Weg dorthin: %1$s</string>
     <string name="route_push_dist">%1$s schieben</string>
-    <string name="route_warn_push_dist">Du musst %1$s schieben.</string>
+    <string name="route_warn_push_dist">Nicht überall darf man fahren: %1$s schieben.</string>
     <string name="egg_title">Von hier zu Fuß</string>
     <string name="egg_hint">Stups ein Schild an.</string>
     <string name="egg_years">%1$s Jahre ohne Pause</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d Bewertung</item>
         <item quantity="other">%d Bewertungen</item>
     </plurals>
+    <string name="search_missing_near">%1$s ist nicht in der Karte. Das ist Nummer %2$s.</string>
+    <string name="search_partial">Nicht auf deiner geladenen Karte. Diese passen nur zum Teil.</string>
+    <string name="place_photos_nearby">Fotos aus der Nähe</string>
+    <string name="place_photo_source">Quelle auf Wikimedia Commons</string>
 </resources>

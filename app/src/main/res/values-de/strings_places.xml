@@ -23,7 +23,6 @@
     <string name="places_on_map">Auf der Karte zeigen</string>
     <string name="places_none">Davon ist auf den geladenen Karten nichts.</string>
     <string name="places_none_open">Hier ist gerade nichts sicher offen. Schalte „Jetzt offen“ aus, um alles zu sehen.</string>
-    <string name="places_no_location">Warte auf deinen Standort.</string>
     <string name="places_open_sentence">Gerade offen.</string>
     <string name="places_open_always">Rund um die Uhr offen.</string>
     <string name="places_open_until">Offen bis %s.</string>
@@ -53,4 +52,14 @@
         <item quantity="one">Liste (%d Ort)</item>
         <item quantity="other">Liste (%d Orte)</item>
     </plurals>
+    <string name="places_kind_ferry">Fähre</string>
+    <string name="places_kind_lighthouse">Leuchtturm</string>
+    <string name="places_kind_post">Post</string>
+    <string name="places_kind_charging">Ladesäule</string>
+    <string name="places_kind_parking">Parkplatz</string>
+    <string name="places_kind_bike_rental">Radverleih</string>
+    <string name="places_kind_tourist_info">Touristeninfo</string>
+    <string name="places_kind_picnic">Picknickplatz</string>
+    <string name="places_kind_playground">Spielplatz</string>
+    <string name="places_around_map">Ohne deinen Standort: rund um die Kartenmitte.</string>
 </resources>

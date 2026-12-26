@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Hit
@@ -98,9 +99,9 @@ fun WishPage(m: AppModel) {
                     }.orEmpty()
                     val w = aiCall { on -> wish(account, words, near.map { Nearby(it.title(res), it.kind) }, on) }
                     val place = w.destination?.let { d ->
-                        val local = try { m.core.search(SearchReq(d, here, 1)) } catch (_: CoreError) { emptyList() }
+                        val local = try { m.core.search(SearchReq(d, here, 1)).map { it.named(res) } } catch (_: CoreError) { emptyList() }
                         val web = if (m.settings.onlineSearch && needsOnline(d, local)) askOnline(d, here, lang, local).hits.firstOrNull()?.hit else null
-                        web ?: local.firstOrNull()
+                        web ?: local.firstOrNull { !it.partial }
                     }
                     WishState.Ready(w, place, w.via.associateWith { near[it - 1].hit(res) })
                 } catch (e: AiException) {

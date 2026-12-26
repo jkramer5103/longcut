@@ -28,6 +28,7 @@ import androidx.core.graphics.drawable.IconCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
+import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
@@ -154,9 +155,9 @@ class CarHomeScreen(ctx: CarContext, private val trips: CarTrips) : Screen(ctx) 
     }
 
     private fun savedPlace(spot: Spot, hit: Hit) = row(carContext.getString(spot.label)) { screenManager.push(CarRouteScreen(carContext, trips, hit)) }
-        .addText(hit.name).setImage(carContext.icon(spot.icon, CarColor.DEFAULT)).build()
+        .addText(hit.named(carContext.resources).name).setImage(carContext.icon(spot.icon, CarColor.DEFAULT)).build()
 
-    private fun place(hit: Hit) = row(hit.name) { screenManager.push(CarRouteScreen(carContext, trips, hit)) }
+    private fun place(hit: Hit) = row(hit.named(carContext.resources).name) { screenManager.push(CarRouteScreen(carContext, trips, hit)) }
         .apply { if (hit.area.isNotBlank()) addText(hit.area) }.build()
 }
 
@@ -206,7 +207,8 @@ class CarSearchScreen(ctx: CarContext, private val trips: CarTrips, private var 
         }
         val list = ItemList.Builder()
         if (query.isNotBlank()) list.setNoItemsMessage(carContext.getString(message))
-        found.distinctBy { it.first.at }.take(carContext.listLimit).forEach { (hit, source) ->
+        found.distinctBy { it.first.at }.take(carContext.listLimit).forEach { (stored, source) ->
+            val hit = stored.named(carContext.resources)
             list.addItem(
                 row(hit.name) {
                     carContext.app.store.remember(hit)

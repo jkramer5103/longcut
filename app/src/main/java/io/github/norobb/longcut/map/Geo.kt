@@ -26,7 +26,12 @@ fun cut(line: List<LatLon>, at: DoubleArray, from: Double, to: Double): List<Lat
 }
 
 /** Route auf der Karte. `from`/`to` in Metern: davor ist sie schon gegangen, danach noch nicht gezeichnet. */
-data class MapRoute(val route: Route, val selected: Boolean, val from: Double = 0.0, val to: Double = Double.MAX_VALUE)
+data class MapRoute(val route: Route, val selected: Boolean, val from: Double = 0.0, val to: Double = Double.MAX_VALUE, val push: Boolean = false)
+
+/** The stretches that have to be pushed, each as its own line. */
+fun pushLines(route: Route): List<List<LatLon>> = route.segs.mapIndexedNotNull { n, s ->
+    if (!s.push) null else route.line.subList(s.i, (route.segs.getOrNull(n + 1)?.i ?: route.line.lastIndex) + 1)
+}
 
 private fun coords(l: List<LatLon>) = l.joinToString(",", "[", "]") { "[${it[1]},${it[0]}]" }
 private fun feature(geo: String, props: String) = """{"type":"Feature","properties":{$props},"geometry":$geo}"""
@@ -44,7 +49,8 @@ fun routesJson(routes: List<MapRoute>): String = collection(
             val b = minOf(at[r.route.segs.getOrNull(n + 1)?.i ?: line.lastIndex], end)
             lineFeature(cut(line, at, a, b), """"role":"main","b":${s.beauty}""")
         }
-        main + listOfNotNull(if (r.from > 0) lineFeature(cut(line, at, 0.0, r.from), """"role":"done"""") else null)
+        main + listOfNotNull(if (r.from > 0) lineFeature(cut(line, at, 0.0, r.from), """"role":"done"""") else null) +
+            if (r.push) pushLines(r.route).mapNotNull { lineFeature(it, """"role":"push"""") } else emptyList()
     },
 )
 

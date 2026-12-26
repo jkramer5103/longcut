@@ -34,4 +34,5 @@
     <string name="map_desc">Harita</string>
     <string name="map_credit">© OpenStreetMap</string>
     <string name="map_point">Haritada nokta</string>
+    <string name="map_north">Kuzeyi yukarı al</string>
 </resources>

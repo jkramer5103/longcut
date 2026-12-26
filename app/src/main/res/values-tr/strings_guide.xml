@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Döner kavşak, %1$d. çıkış</string>
     <string name="guide_steps_up">Merdivenden yukarı çık</string>
     <string name="guide_steps_down">Merdivenden aşağı in</string>
-    <string name="guide_push">İn ve it</string>
+    <string name="guide_push">İn ve it, burada sürülmez</string>
     <string name="guide_ride">Tekrar bin</string>
     <string name="guide_ferry">Feribota bin</string>
     <string name="guide_arrive">Hedef</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Yeni rota hesaplanıyor</string>
     <string name="guide_now">Şimdi</string>
     <string name="guide_then">Sonra</string>
-    <string name="guide_here_push">Burada it</string>
+    <string name="guide_here_push">Burada sürme: it</string>
     <string name="guide_here_steps">Burada merdiven</string>
     <string name="guide_here_steps_carry">Merdiven: aracını taşı</string>
     <string name="guide_poi_in">İleride %1$s</string>

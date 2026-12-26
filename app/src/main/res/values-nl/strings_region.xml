@@ -30,4 +30,6 @@
     <string name="region_list_newer">Deze lijst vraagt een nieuwere Longcut.</string>
     <string name="region_needs_app">Deze regio vraagt een nieuwere Longcut.</string>
     <string name="region_err_gone">Deze regio wordt niet meer aangeboden. Je kunt de download wissen.</string>
+    <string name="region_here">Je bent hier</string>
+    <string name="region_load_for">Kaart van %1$s downloaden</string>
 </resources>

@@ -76,7 +76,7 @@
     <string name="route_stops">Przystanki: %1$s</string>
     <string name="route_skipped">Pominięte, brak drogi: %1$s</string>
     <string name="route_push_dist">%1$s prowadzenia</string>
-    <string name="route_warn_push_dist">Trzeba prowadzić przez %1$s.</string>
+    <string name="route_warn_push_dist">Nie wszędzie wolno jechać: %1$s prowadzenia.</string>
     <string name="egg_title">Stąd pieszo</string>
     <string name="egg_hint">Popchnij tabliczkę.</string>
     <string name="egg_years">%1$s lat bez przerwy</string>
@@ -107,4 +107,8 @@
         <item quantity="many">%d opinii</item>
         <item quantity="other">%d opinii</item>
     </plurals>
+    <string name="search_missing_near">Numeru %1$s nie ma na mapie. To numer %2$s.</string>
+    <string name="search_partial">Tego nie ma na pobranej mapie. Te pasują tylko częściowo.</string>
+    <string name="place_photos_nearby">Zdjęcia z okolicy</string>
+    <string name="place_photo_source">Źródło na Wikimedia Commons</string>
 </resources>

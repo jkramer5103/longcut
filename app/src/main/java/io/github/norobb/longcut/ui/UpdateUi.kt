@@ -26,16 +26,23 @@ fun UpdateDialog(u: Updater) {
         is UpdateState.Available -> state.release
         is UpdateState.Downloading -> state.release
         is UpdateState.Ready -> state.release
+        // A failed download or install must not close the dialog without a word.
+        is UpdateState.Failed -> state.release ?: return
         else -> return
     }
     AlertDialog(
         onDismissRequest = { u.dismissed = true },
         title = { Text(stringResource(R.string.update_available, r.version)) },
-        text = { Text(r.notes, Modifier.verticalScroll(rememberScrollState())) },
+        text = { Text(if (state is UpdateState.Failed) stringResource(state.error.text) else r.notes, Modifier.verticalScroll(rememberScrollState())) },
         confirmButton = {
             when (state) {
                 is UpdateState.Ready -> TextButton({ u.install(r) }) { Text(stringResource(R.string.update_install)) }
                 is UpdateState.Downloading -> TextButton({}, enabled = false) { Text(stringResource(R.string.update_downloading)) }
+                is UpdateState.Failed -> when (state.error) {
+                    UpdateError.NET -> TextButton({ u.download(r) }) { Text(stringResource(R.string.update_download)) }
+                    UpdateError.INSTALL -> TextButton({ u.install(r) }) { Text(stringResource(R.string.update_install)) }
+                    UpdateError.BAD -> {}
+                }
                 else -> TextButton({ u.download(r) }) { Text(stringResource(R.string.update_download)) }
             }
         },

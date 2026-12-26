@@ -9,6 +9,7 @@ import io.github.norobb.longcut.data.stars
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +28,22 @@ class MediaTest {
         assertEquals("CC BY-SA 4.0", photo.license)
         assertTrue(parseCommons("""{"batchcomplete":true}""".encodeToByteArray()).isEmpty())
         assertTrue(parseCommons("<html>".encodeToByteArray()).isEmpty())
+        assertThrows(java.io.IOException::class.java) { parseCommons("""{"error":{"code":"cirrussearch-too-busy-error"}}""".encodeToByteArray()) }
+    }
+
+    @Test fun photosThatNameThePlaceComeFirstAndMuseumPiecesGo() {
+        fun p(index: Int, title: String, categories: String = "") = """{"index":$index,"title":"File:$title.jpg","imageinfo":[{"mime":"image/jpeg",
+            "thumburl":"https://thumb.wikimedia.org/$index.jpg","descriptionurl":"https://commons.wikimedia.org/$index",
+            "extmetadata":{"Categories":{"value":"$categories"}}}]}"""
+        val bytes = """{"query":{"pages":[${p(3, "Tower", "Castell de Dénia")},${p(1, "Street near the port")},${p(0, "Plate", "18th-century pottery in Spain")},
+            ${p(2, "Lunch at El Convent")},${p(4, "Plaça del Convent")}]}}""".encodeToByteArray()
+        val castle = parseCommons(bytes, "Castell de Dénia")
+        assertEquals(listOf("3", "1", "2", "4"), castle.map { it.page.substringAfterLast('/') })
+        assertEquals(listOf(true, false, false, false), castle.map { it.match })
+        assertEquals("2", parseCommons(bytes, "El Convent").first { it.match }.page.substringAfterLast('/'))
+        assertEquals(1, parseCommons(bytes, "El Convent").count { it.match })
+        // Without a name nothing matches, and the order is by distance.
+        assertTrue(parseCommons(bytes).none { it.match })
     }
 
     @Test fun reviewsOfTheNeighbourStayOut() {

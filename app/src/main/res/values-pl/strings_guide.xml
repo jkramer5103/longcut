@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Rondo, zjazd %1$d</string>
     <string name="guide_steps_up">Wejdź po schodach</string>
     <string name="guide_steps_down">Zejdź po schodach</string>
-    <string name="guide_push">Zsiądź i prowadź</string>
+    <string name="guide_push">Zsiądź i prowadź, tu nie wolno jechać</string>
     <string name="guide_ride">Wsiądź z powrotem</string>
     <string name="guide_ferry">Wsiądź na prom</string>
     <string name="guide_arrive">Cel</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Liczę nową trasę</string>
     <string name="guide_now">Teraz</string>
     <string name="guide_then">Potem</string>
-    <string name="guide_here_push">Tu prowadź</string>
+    <string name="guide_here_push">Tu nie jedź: prowadź</string>
     <string name="guide_here_steps">Tu schody</string>
     <string name="guide_here_steps_carry">Schody: przenieś pojazd</string>
     <string name="guide_poi_in">%1$s przed tobą</string>

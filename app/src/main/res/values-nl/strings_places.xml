@@ -24,7 +24,6 @@
     <string name="places_on_map">Toon op kaart</string>
     <string name="places_none">Niets van dit soort op de geladen kaarten.</string>
     <string name="places_none_open">Hier is niets waarvan we weten dat het nu open is. Zet ‘Nu open’ uit om alles te zien.</string>
-    <string name="places_no_location">Wachten op je locatie.</string>
     <string name="places_open_sentence">Nu open.</string>
     <string name="places_open_always">Dag en nacht open.</string>
     <string name="places_open_until">Open tot %s.</string>
@@ -54,4 +53,14 @@
         <item quantity="one">Lijst (%d plek)</item>
         <item quantity="other">Lijst (%d plekken)</item>
     </plurals>
+    <string name="places_kind_ferry">Veerboot</string>
+    <string name="places_kind_lighthouse">Vuurtoren</string>
+    <string name="places_kind_post">Postkantoor</string>
+    <string name="places_kind_charging">Laadpaal</string>
+    <string name="places_kind_parking">Parkeerplaats</string>
+    <string name="places_kind_bike_rental">Fietsverhuur</string>
+    <string name="places_kind_tourist_info">Toeristeninformatie</string>
+    <string name="places_kind_picnic">Picknickplek</string>
+    <string name="places_kind_playground">Speeltuin</string>
+    <string name="places_around_map">Zonder je locatie: rond het midden van de kaart.</string>
 </resources>

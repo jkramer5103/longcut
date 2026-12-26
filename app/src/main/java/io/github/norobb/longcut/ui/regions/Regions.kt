@@ -1,5 +1,6 @@
 package io.github.norobb.longcut.ui.regions
 
+import android.content.res.Resources
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -36,7 +37,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.core.Meta
+import io.github.norobb.longcut.ui.Sign
+import kotlin.math.cos
+import kotlin.math.hypot
 import io.github.norobb.longcut.data.Catalog
 import io.github.norobb.longcut.data.Load
 import io.github.norobb.longcut.data.LoadError
@@ -63,6 +68,10 @@ data class RegionRow(
     /** Laden ginge erst mit einer neueren App. */
     val needsApp: Boolean = false,
     val load: Load? = null,
+    /** The position lies in this region. */
+    val here: Boolean = false,
+    /** Middle of the region, where "to the map" goes; null for packages without a box. */
+    val middle: LatLon? = null,
 )
 
 data class RegionsState(
@@ -79,13 +88,19 @@ class RegionActions(
     val delete: (String) -> Unit = {},
     val retry: () -> Unit = {},
     val import: () -> Unit = {},
+    val toMap: (RegionRow) -> Unit = {},
 )
 
-fun regionRows(installed: List<Meta>, sizeOf: (String) -> Long, offers: List<RegionInfo>, loads: Map<String, Load>): List<RegionRow> =
-    (installed.map { it.id } + offers.map { it.id } + loads.keys).distinct().map { id ->
+/** The region under [at] first, then the installed ones, then by distance to [at], or without one those in [country]. */
+fun regionRows(
+    installed: List<Meta>, sizeOf: (String) -> Long, offers: List<RegionInfo>, loads: Map<String, Load>,
+    at: LatLon? = null, country: String = "",
+): List<RegionRow> {
+    val rows = (installed.map { it.id } + offers.map { it.id } + loads.keys).distinct().map { id ->
         val have = installed.firstOrNull { it.id == id }
         val offer = offers.firstOrNull { it.id == id }
         val load = loads[id]
+        val box = offer?.bbox?.takeIf { it.size == 4 } ?: have?.bbox?.takeIf { it.size == 4 }
         RegionRow(
             id = id,
             name = offer?.label() ?: have?.name ?: load?.name ?: id,
@@ -95,8 +110,18 @@ fun regionRows(installed: List<Meta>, sizeOf: (String) -> Long, offers: List<Reg
             newer = have != null && offer != null && !offer.tooNew && offer.osmDate > have.osmDate,
             needsApp = offer?.tooNew == true && (have == null || offer.osmDate > have.osmDate),
             load = load,
+            here = at != null && box != null && at[0] in box[0]..box[2] && at[1] in box[1]..box[3],
+            middle = box?.let { listOf((it[0] + it[2]) / 2, (it[1] + it[3]) / 2) },
         )
-    }.sortedWith(compareBy({ !it.installed }, { it.name }))
+    }
+    fun far(r: RegionRow): Double {
+        val m = r.middle
+        return if (at != null) {
+            if (m == null) Double.MAX_VALUE else hypot(m[0] - at[0], ((m[1] - at[1] + 540) % 360 - 180) * cos(Math.toRadians(at[0])))
+        } else if (country.isNotEmpty() && offers.any { it.id == r.id && it.country == country }) 0.0 else 1.0
+    }
+    return rows.sortedWith(compareBy<RegionRow>({ !it.here }, { !it.installed }).thenBy(::far).thenBy { it.name })
+}
 
 /** Zustand und Aktionen für die Regionenseite und den ersten Start. */
 @Composable
@@ -110,12 +135,18 @@ fun rememberRegions(m: AppModel): Pair<RegionsState, RegionActions> {
         loader.onChange = { m.reloadRegions() }
         m.reloadRegions()
     }
+    // The language of the phone, not of the app, says where it is used.
+    val country = Resources.getSystem().configuration.locales[0].country
     val state = RegionsState(
-        regionRows(m.regions.orEmpty(), loader::sizeOf, loader.offers, loader.loads),
+        regionRows(m.regions.orEmpty(), loader::sizeOf, loader.offers, loader.loads, m.here?.at, country),
         loader.catalog, loader.importing, loader.importError,
     )
     // „*/*“, weil .longcut keinem bekannten Typ zugeordnet ist.
-    return state to RegionActions(loader::start, loader::pause, loader::discard, loader::delete, loader::refresh) { pick.launch(arrayOf("*/*")) }
+    return state to RegionActions(
+        loader::start, loader::pause, loader::discard, loader::delete, loader::refresh,
+        import = { pick.launch(arrayOf("*/*")) },
+        toMap = { row -> row.middle?.let { m.toMap(it.takeUnless { row.here } ?: m.here?.at ?: it) } },
+    )
 }
 
 @Composable
@@ -207,6 +238,7 @@ private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit)
     Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(row.name, style = MaterialTheme.typography.titleLargeEmphasized, color = MaterialTheme.colorScheme.onSurface)
+            if (row.here) Text(stringResource(R.string.region_here), style = MaterialTheme.typography.titleMedium, color = Sign.water)
             day(row.date, LocalConfiguration.current.locales[0])?.let { Text(stringResource(R.string.region_date, it), style = MaterialTheme.typography.bodyMedium) }
             val size = if (row.size > 0) size(row.size) else null
             val line = if (row.installed) size?.let { stringResource(R.string.region_installed_size, it) } ?: stringResource(R.string.region_installed) else size
@@ -243,9 +275,15 @@ private fun Region(row: RegionRow, actions: RegionActions, onDelete: () -> Unit)
                     PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_play, R.string.region_resume, row.name) }
                     PlainButton({ actions.discard(row.id) }, danger = true) { Text(stringResource(R.string.region_discard)) }
                 }
-                !row.installed && !row.needsApp -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_download, R.string.region_load, row.name) }
+                !row.installed && !row.needsApp -> PlainButton({ actions.load(row.id) }, filled = true) {
+                    if (!row.here) Label(R.drawable.ic_download, R.string.region_load, row.name) else {
+                        Icon(painterResource(R.drawable.ic_download), null, Modifier.size(20.dp))
+                        Text(stringResource(R.string.region_load_for, row.name))
+                    }
+                }
                 row.newer -> PlainButton({ actions.load(row.id) }, filled = true) { Label(R.drawable.ic_refresh, R.string.region_update, row.name) }
             }
+            if (row.installed && load == null && row.middle != null) PlainButton({ actions.toMap(row) }, filled = !row.newer) { Label(R.drawable.ic_map, R.string.walk_to_map, row.name) }
             if (row.installed) PlainButton(onDelete, danger = true) { Label(R.drawable.ic_delete, R.string.delete, row.name) }
         }
     }

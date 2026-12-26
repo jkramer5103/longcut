@@ -24,7 +24,6 @@
     <string name="places_on_map">Pokaż na mapie</string>
     <string name="places_none">Na pobranych mapach nie ma nic takiego.</string>
     <string name="places_none_open">Nie wiadomo, by coś tu było teraz otwarte. Wyłącz „Otwarte teraz”, by zobaczyć wszystko.</string>
-    <string name="places_no_location">Czekam na lokalizację.</string>
     <string name="places_open_sentence">Teraz otwarte.</string>
     <string name="places_open_always">Otwarte całą dobę.</string>
     <string name="places_open_until">Otwarte do %s.</string>
@@ -56,4 +55,14 @@
         <item quantity="many">Lista (%d miejsc)</item>
         <item quantity="other">Lista (%d miejsca)</item>
     </plurals>
+    <string name="places_kind_ferry">Prom</string>
+    <string name="places_kind_lighthouse">Latarnia morska</string>
+    <string name="places_kind_post">Poczta</string>
+    <string name="places_kind_charging">Stacja ładowania</string>
+    <string name="places_kind_parking">Parking</string>
+    <string name="places_kind_bike_rental">Wypożyczalnia rowerów</string>
+    <string name="places_kind_tourist_info">Informacja turystyczna</string>
+    <string name="places_kind_picnic">Miejsce piknikowe</string>
+    <string name="places_kind_playground">Plac zabaw</string>
+    <string name="places_around_map">Bez twojego położenia: wokół środka mapy.</string>
 </resources>

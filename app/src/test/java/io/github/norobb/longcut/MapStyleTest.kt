@@ -42,6 +42,18 @@ class MapStyleTest {
         assertTrue(net.size > 20)
     }
 
+    @Test fun farOutTheWorldTileFillsInForTheMissingOnes() {
+        val json = mapStyle(mapColors(Day), regions, "de", online = true)
+        val world = Json.parseToJsonElement(json).jsonObject["sources"]!!.jsonObject["world"]!!.jsonObject
+        assertEquals("0", world.text("maxzoom"))
+        val ids = layers(json).map { it.text("id") }
+        // Coarse sea, then the region's own land over it, then the net, then the region.
+        assertEquals(listOf("bg", "world", "earth@hh", "earth@d"), ids.take(4))
+        // Relief ends with the region's tiles: not drawn far out, where that edge would show.
+        assertTrue(layers(json).filter { it.text("type") == "hillshade" }.all { it.text("minzoom") == "7" })
+        assertFalse(mapStyle(mapColors(Day), emptyList(), "de").contains("world"))
+    }
+
     @Test fun regionsWinOverTheNet() {
         val box = doubleArrayOf(53.0, 9.0, 54.0, 11.0)
         assertFalse(needsOnline(doubleArrayOf(53.5, 9.9, 53.6, 10.0), listOf(box)))

@@ -2,7 +2,6 @@
 <resources>
     <string name="walk_title">Os teus passeios</string>
     <string name="walk_arrived">Chegaste</string>
-    <string name="walk_ended">Passeio terminado</string>
     <string name="walk_summary_round">Circuito em %1$s</string>
     <string name="walk_summary_to">%1$s até %2$s</string>
     <string name="walk_passed">Destaques pelo caminho</string>
@@ -57,4 +56,5 @@
         <item quantity="many">%d passeios</item>
         <item quantity="other">%d passeios</item>
     </plurals>
+    <string name="walk_summary_towards">%1$s em direção a %2$s</string>
 </resources>

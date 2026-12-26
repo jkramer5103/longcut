@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Kreisverkehr, Ausfahrt %1$d</string>
     <string name="guide_steps_up">Treppe hinauf</string>
     <string name="guide_steps_down">Treppe hinunter</string>
-    <string name="guide_push">Absteigen und schieben</string>
+    <string name="guide_push">Absteigen und schieben, hier nicht fahren</string>
     <string name="guide_ride">Wieder aufsteigen</string>
     <string name="guide_ferry">Auf die Fähre</string>
     <string name="guide_arrive">Ziel</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Neue Route wird berechnet</string>
     <string name="guide_now">Jetzt</string>
     <string name="guide_then">Danach</string>
-    <string name="guide_here_push">Hier schieben</string>
+    <string name="guide_here_push">Hier nicht fahren: schieben</string>
     <string name="guide_here_steps">Hier ist eine Treppe</string>
     <string name="guide_here_steps_carry">Treppe: Fahrzeug tragen</string>
     <string name="guide_poi_in">%1$s voraus</string>

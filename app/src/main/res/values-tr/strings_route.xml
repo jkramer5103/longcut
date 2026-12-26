@@ -52,7 +52,7 @@
     <string name="route_warn_danger">Bazı kısımlar tehlikeli yolların yanından geçiyor.</string>
     <string name="route_warn_dark">Bazı kısımlar aydınlatmasız ve hava kararacak.</string>
     <string name="route_warn_stairs">Merdiven var.</string>
-    <string name="route_warn_push">Bazı yerlerde itmen gerekir.</string>
+    <string name="route_warn_push">Her yerde sürmek serbest değil: bazı yerlerde itmen gerekir.</string>
     <string name="route_warn_ferry">Feribot var.</string>
     <string name="route_warn_mountain">Dağ patikaları var.</string>
     <string name="route_warn_far_snap">Başlangıç ya da hedef en yakın yoldan epey uzakta.</string>
@@ -70,4 +70,7 @@
         <item quantity="other">%d rota bulundu</item>
     </plurals>
     <string name="route_err_two_regions">Başlangıç ve varış aynı indirilmiş bölgede olmalı.</string>
+    <string name="route_push_show">Haritada göster</string>
+    <string name="route_push_all">Tüm yolu göster</string>
+    <string name="route_likes_trip">Bu gezi için</string>
 </resources>

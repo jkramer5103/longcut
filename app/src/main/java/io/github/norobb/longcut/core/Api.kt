@@ -218,6 +218,8 @@ data class Hit(
     val id: String? = null,
     /** Teil der Anfrage, der im Kartenpaket fehlt, etwa die Hausnummer. */
     val missing: String? = null,
+    /** An essential query word matches nothing here ("Hamburg" for a town hall in Dénia). */
+    val partial: Boolean = false,
 )
 
 @Serializable

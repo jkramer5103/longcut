@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -70,11 +71,11 @@ fun PlainButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boo
 
 /** Quadratische Taste auf der Karte. */
 @Composable
-fun MapButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 56.dp, active: Boolean = false, tint: Color = Sign.ink) {
+fun MapButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 56.dp, active: Boolean = false, tint: Color = Sign.ink, turn: Float = 0f) {
     Box(
         modifier.hardShadow(Box14).clip(Box14).background(if (active) Sign.ink else Sign.sheet).clickable(role = Role.Button, onClick = onClick).size(size),
         Alignment.Center,
-    ) { Icon(painterResource(icon), label, Modifier.size(26.dp), tint = if (active) Sign.ground else tint) }
+    ) { Icon(painterResource(icon), label, Modifier.size(26.dp).rotate(turn), tint = if (active) Sign.ground else tint) }
 }
 
 /** Symboltaste ohne Fläche, z. B. Zurück. */

@@ -76,7 +76,7 @@
     <string name="route_stops">Duraklar: %1$s</string>
     <string name="route_skipped">Atlandı, oraya yol yok: %1$s</string>
     <string name="route_push_dist">%1$s iterek</string>
-    <string name="route_warn_push_dist">%1$s boyunca itmeniz gerekecek.</string>
+    <string name="route_warn_push_dist">Her yerde sürmek serbest değil: %1$s iteceksin.</string>
     <string name="egg_title">Buradan yürüyerek</string>
     <string name="egg_hint">Bir tabelayı itin.</string>
     <string name="egg_years">Hiç durmadan %1$s yıl</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d yorum</item>
         <item quantity="other">%d yorum</item>
     </plurals>
+    <string name="search_missing_near">%1$s haritada yok. Bu, %2$s numara.</string>
+    <string name="search_partial">İndirdiğin haritada yok. Bunlar yalnızca kısmen uyuyor.</string>
+    <string name="place_photos_nearby">Yakından fotoğraflar</string>
+    <string name="place_photo_source">Wikimedia Commons’taki kaynak</string>
 </resources>

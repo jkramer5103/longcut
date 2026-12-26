@@ -76,7 +76,7 @@
     <string name="route_stops">Parades: %1$s</string>
     <string name="route_skipped">Omeses, no hi ha camí: %1$s</string>
     <string name="route_push_dist">%1$s empenyent</string>
-    <string name="route_warn_push_dist">Hauràs d\'empènyer %1$s.</string>
+    <string name="route_warn_push_dist">No es pot circular per tot arreu: empenys %1$s.</string>
     <string name="egg_title">A peu des d\'aquí</string>
     <string name="egg_hint">Dona una empenta a un rètol.</string>
     <string name="egg_years">%1$s anys sense parar</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d opinió</item>
         <item quantity="other">%d opinions</item>
     </plurals>
+    <string name="search_missing_near">El %1$s no és al mapa. Aquest és el número %2$s.</string>
+    <string name="search_partial">No és al mapa baixat. Aquests només coincideixen en part.</string>
+    <string name="place_photos_nearby">Fotos dels voltants</string>
+    <string name="place_photo_source">Font a Wikimedia Commons</string>
 </resources>

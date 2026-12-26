@@ -36,7 +36,8 @@ sealed interface UpdateState {
     data class Available(val release: Release) : UpdateState
     data class Downloading(val release: Release) : UpdateState
     data class Ready(val release: Release) : UpdateState
-    data class Failed(val error: UpdateError) : UpdateState
+    /** [release]: what was being fetched or installed, so the dialog can say what went wrong and offer it again. */
+    data class Failed(val error: UpdateError, val release: Release? = null) : UpdateState
 }
 
 private const val DAY_MS = 24 * 3600_000L
@@ -96,12 +97,12 @@ class Updater(private val app: Context) {
                 if (sha256(part) != r.sha256 || !fits(part) || !part.renameTo(apk(r))) {
                     part.delete()
                     bad(r).createNewFile()
-                    UpdateState.Failed(UpdateError.BAD)
+                    UpdateState.Failed(UpdateError.BAD, r)
                 } else UpdateState.Ready(r)
             } catch (_: RegionException) {
-                UpdateState.Failed(UpdateError.BAD)
+                UpdateState.Failed(UpdateError.BAD, r)
             } catch (_: IOException) {
-                UpdateState.Failed(UpdateError.NET)
+                UpdateState.Failed(UpdateError.NET, r)
             }
         }
     }
@@ -121,6 +122,7 @@ class Updater(private val app: Context) {
 
     fun install(r: Release) {
         if (Guide.state.value != null) return
+        state = UpdateState.Ready(r)
         scope.launch {
             try {
                 val installer = app.packageManager.packageInstaller
@@ -139,14 +141,14 @@ class Updater(private val app: Context) {
                     session.commit(done.intentSender)
                 }
             } catch (_: IOException) {
-                state = UpdateState.Failed(UpdateError.INSTALL)
+                state = UpdateState.Failed(UpdateError.INSTALL, r)
             } catch (_: SecurityException) {
-                state = UpdateState.Failed(UpdateError.INSTALL)
+                state = UpdateState.Failed(UpdateError.INSTALL, r)
             }
         }
     }
 
-    fun failed() { state = UpdateState.Failed(UpdateError.INSTALL) }
+    fun failed() { state = UpdateState.Failed(UpdateError.INSTALL, (state as? UpdateState.Ready)?.release) }
 }
 
 /** Antwort des Paket-Installers: nachfragen lassen oder den Fehler zeigen. */

@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Rond-point, sortie %1$d</string>
     <string name="guide_steps_up">Monte les escaliers</string>
     <string name="guide_steps_down">Descends les escaliers</string>
-    <string name="guide_push">Descends et pousse</string>
+    <string name="guide_push">Descends et pousse, interdit de rouler</string>
     <string name="guide_ride">Remonte en selle</string>
     <string name="guide_ferry">Prends le ferry</string>
     <string name="guide_arrive">Destination</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Calcul d’un nouveau trajet</string>
     <string name="guide_now">Ici</string>
     <string name="guide_then">Puis</string>
-    <string name="guide_here_push">Pousse ici</string>
+    <string name="guide_here_push">Interdit de rouler : pousse</string>
     <string name="guide_here_steps">Escaliers ici</string>
     <string name="guide_here_steps_carry">Escaliers : porte ton engin</string>
     <string name="guide_poi_in">%1$s plus loin</string>

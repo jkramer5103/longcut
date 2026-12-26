@@ -52,7 +52,7 @@
     <string name="route_warn_danger">Certains tronçons longent des routes dangereuses.</string>
     <string name="route_warn_dark">Certains tronçons ne sont pas éclairés et il fera nuit.</string>
     <string name="route_warn_stairs">Comporte des escaliers.</string>
-    <string name="route_warn_push">Il faudra pousser par endroits.</string>
+    <string name="route_warn_push">Rouler n’est pas permis partout : il faudra pousser par endroits.</string>
     <string name="route_warn_ferry">Comporte un ferry.</string>
     <string name="route_warn_mountain">Comporte des sentiers de montagne.</string>
     <string name="route_warn_far_snap">Le départ ou la destination est loin du chemin le plus proche.</string>
@@ -71,4 +71,7 @@
         <item quantity="other">%d trajets trouvés</item>
     </plurals>
     <string name="route_err_two_regions">Le départ et l’arrivée doivent être dans la même région téléchargée.</string>
+    <string name="route_push_show">Voir sur la carte</string>
+    <string name="route_push_all">Voir tout le trajet</string>
+    <string name="route_likes_trip">Pour cette sortie</string>
 </resources>

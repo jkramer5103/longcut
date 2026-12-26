@@ -30,14 +30,19 @@ private fun plain(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), No
  */
 fun needsOnline(q: String, local: List<Hit>): Boolean {
     val first = local.firstOrNull() ?: return true
-    if (first.missing != null) return true
+    if (first.missing != null || first.partial) return true
     if (first.kind == "coordinate") return false
     val top = local.take(3)
     // Eine Art wie „Strand“: lauter Gleiches, auch wenn keiner so heißt.
     if (top.size > 1 && first.kind !in setOf("address", "street", "place") && top.all { it.kind == first.kind }) return false
     val names = top.map { plain("${it.name} ${it.area}") }
-    return plain(q).split(Regex("[^\\p{L}]+")).filter { it.length >= 4 && it !in STREETS }.any { w -> names.none { w in it } }
+    return words(q).any { w -> names.none { w in it } }
 }
+
+private fun words(q: String) = plain(q).split(Regex("[^\\p{L}]+")).filter { it.length >= 4 && it !in STREETS }
+
+/** Every telling word of [q] stands in the name or area of [h]: safe to open on enter. */
+fun covers(q: String, h: Hit) = plain("${h.name} ${h.area}").let { n -> words(q).all { it in n } }
 
 /** Grobe Gegend für die Anfrage: auf 0,1° gerundet. */
 fun coarse(at: LatLon): LatLon = at.map { (it * 10).roundToInt() / 10.0 }

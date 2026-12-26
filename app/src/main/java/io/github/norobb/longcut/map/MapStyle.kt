@@ -83,6 +83,7 @@ private class Schema(
     val paths: Src, val footway: Src, val steps: Src,
     val waterName: Src, val riverName: Src, val wayName: Src, val streetName: Src, val parkName: Src, val sightName: List<Src>,
     val quarter: Src, val hamlet: Src, val town: Src, val bigCity: Any, val townRank: Any,
+    val farCity: Src, val country: Src,
 )
 
 private val POINT = e("==", e("geometry-type"), "Point")
@@ -119,6 +120,8 @@ private val protomaps: Schema = run {
         hamlet = Src("places", all(kind("locality"), not(town))), town = Src("places", all(kind("locality"), town)),
         bigCity = e(">=", e("coalesce", e("get", "population_rank"), 0), 9),
         townRank = e("-", 0, e("coalesce", e("get", "population_rank"), 0)),
+        farCity = Src("places", all(kind("locality"), detail("city"), e(">=", e("coalesce", e("get", "population_rank"), 0), 10))),
+        country = Src("places", kind("country")),
     )
 }
 
@@ -154,6 +157,7 @@ private val openMapTiles: Schema = run {
         hamlet = Src("place", cls("hamlet")), town = Src("place", cls("city", "town", "village")),
         bigCity = e("==", e("get", "class"), "city"),
         townRank = e("coalesce", e("get", "rank"), 99),
+        farCity = Src("place", all(cls("city"), e("<=", e("coalesce", e("get", "rank"), 99), 4))), country = Src("place", cls("country")),
     )
 }
 
@@ -169,6 +173,8 @@ const val SRC_CAMERAS = "cameras"
 const val SRC_SHOPS = "shops"
 const val SRC_PICK = "pick"
 private const val SRC_MASK = "regions"
+private const val SRC_WORLD = "world"
+private const val WORLD_UNTIL = 7
 
 /** Kacheln aus dem Netz, nur wenn die Nutzerin es erlaubt hat. Bedingungen: https://openfreemap.org/tos/ */
 const val ONLINE_TILES = "https://tiles.openfreemap.org/planet"
@@ -197,6 +203,9 @@ fun mapStyle(
             put("online", mapOf("type" to "vector", "url" to ONLINE_TILES))
             put(SRC_MASK, geo(boxesJson(boxes)))
         }
+        // A region file only has tiles around itself, except the single one of zoom 0, which holds the whole world:
+        // overzoomed, it keeps land and sea apart far out instead of ending in a straight edge.
+        regions.firstOrNull()?.let { put(SRC_WORLD, mapOf("type" to "vector", "url" to "pmtiles://file://${it.map}", "maxzoom" to 0)) }
         for (r in regions) {
             put("map-${r.id}", mapOf("type" to "vector", "url" to "pmtiles://file://${r.map}"))
             // Kodierung und Kachelgröße müssen im Stil stehen, sonst liest MapLibre falsche Höhen.
@@ -215,7 +224,12 @@ fun mapStyle(
         return (0 until (per.firstOrNull()?.size ?: 0)).flatMap { i -> per.map { it[i] } }
     }
     val mask = if (online) listOf(mapOf("id" to SRC_MASK, "type" to "fill", "source" to SRC_MASK, "paint" to mapOf("fill-color" to c.land))) else emptyList()
-    val layers = listOf(mapOf("id" to "bg", "type" to "background", "paint" to mapOf("background-color" to c.land))) +
+    val world = if (regions.isEmpty()) emptyList() else listOf(
+        fill("world", Src("water"), c.sea) + mapOf("source" to SRC_WORLD, "maxzoom" to WORLD_UNTIL),
+    )
+    // Land under everything, so that the coarse sea of the world tile never covers a region's own coast.
+    val earth = on(local) { listOf(fill("earth", Src("earth"), c.land) + mapOf("maxzoom" to WORLD_UNTIL)) }
+    val layers = listOf(mapOf("id" to "bg", "type" to "background", "paint" to mapOf("background-color" to c.land))) + world + earth +
         on(net) { ground(c, it) } + on(net) { ways(c, it) } + mask +
         on(local) { ground(c, it) } +
         regions.filter { it.relief != null && !satellite }.map { hillshade(c, it) } +
@@ -301,6 +315,8 @@ private fun solid(c: MapColors, s: Schema) = layer(
 
 private fun hillshade(c: MapColors, r: MapFiles): Map<String, Any> = mapOf(
     "id" to "relief@${r.id}", "type" to "hillshade", "source" to "relief-${r.id}",
+    // The relief of a region stops at its tiles: far out that would be a straight line across the land.
+    "minzoom" to WORLD_UNTIL,
     // Knapp unter 0,5 rechnen manche Adreno-Treiber falsch; ab 15 stören Kachelnähte.
     "paint" to mapOf(
         "hillshade-exaggeration" to linear(8, 0.4, 13, 0.3, 15, 0.0),
@@ -352,6 +368,9 @@ private fun labels(c: MapColors, lang: String, s: Schema): List<Map<String, Any>
             8, e("case", s.bigCity, 17, 12),
             14, e("case", s.bigCity, 25, 18)),
             c.text, 6, MEDIUM, mapOf("symbol-sort-key" to s.townRank)),
+        // Far out: the big cities and the countries, so the map says where one is looking.
+        text("l-city-far", s.farCity, 14, c.text, 3, MEDIUM, mapOf("symbol-sort-key" to s.townRank)) + mapOf("maxzoom" to 6),
+        text("l-country", s.country, 15, c.textSoft, 1, MEDIUM) + mapOf("maxzoom" to 6),
     )
 }
 
@@ -375,6 +394,9 @@ private fun routes(c: MapColors): List<Map<String, Any>> {
         line("r-done", "done", c.done, zoom(11, 2.5, 15, 5, 18, 9)),
         line("r-edge", "main", c.casing, width(4.5)),
         line("r-main", "main", c.track, width(0)),
+        // Only while asked for: where one has to push.
+        line("r-push-edge", "push", c.halo, zoom(11, 9, 15, 15, 18, 24)),
+        line("r-push", "push", c.alert, zoom(11, 5, 15, 9, 18, 16)),
     )
 }
 

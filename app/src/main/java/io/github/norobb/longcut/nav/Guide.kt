@@ -87,7 +87,7 @@ object Guide {
     private fun record(ctx: Context, s: Session, arrived: Boolean, end: Long): Walk? {
         if (simulating) return null
         val store = (ctx.applicationContext as App).store
-        val walk = if (s.walkedM > 100) Walk(s.started, end, s.profile, s.to?.name.orEmpty(), joined(s.done, s.route), s.walkedM, arrived) else null
+        val walk = if (s.walkedM > 100) Walk(s.started, end, s.profile, s.to?.name.orEmpty(), joined(s.done, s.route), s.walkedM, arrived, passedM = passed(s)) else null
         // Die Session geht erst, wenn der Rückblick auf der Platte liegt.
         if (walk == null || store.save(walk)) store.save(null as Session?)
         return walk

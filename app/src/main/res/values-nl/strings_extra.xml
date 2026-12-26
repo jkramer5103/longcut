@@ -76,7 +76,7 @@
     <string name="route_stops">Tussenstops: %1$s</string>
     <string name="route_skipped">Overgeslagen, geen weg erheen: %1$s</string>
     <string name="route_push_dist">%1$s lopen met de step</string>
-    <string name="route_warn_push_dist">Je moet %1$s lopend duwen.</string>
+    <string name="route_warn_push_dist">Je mag niet overal rijden: %1$s duwen.</string>
     <string name="egg_title">Te voet vanaf hier</string>
     <string name="egg_hint">Geef een bordje een zetje.</string>
     <string name="egg_years">%1$s jaar zonder pauze</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d beoordeling</item>
         <item quantity="other">%d beoordelingen</item>
     </plurals>
+    <string name="search_missing_near">%1$s staat niet in de kaart. Dit is nummer %2$s.</string>
+    <string name="search_partial">Niet op je gedownloade kaart. Deze passen maar deels.</string>
+    <string name="place_photos_nearby">Foto’s in de buurt</string>
+    <string name="place_photo_source">Bron op Wikimedia Commons</string>
 </resources>

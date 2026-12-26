@@ -138,7 +138,8 @@ fun SearchContent(
                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
             ) {
                 when {
-                    q.isBlank() && nearby != null -> nearbyList(nearby, on.openNow, on.place, on.onMap, on.retry)
+                    q.isBlank() && nearby != null && !noRegion -> nearbyList(nearby, on.openNow, on.place, on.onMap, on.retry)
+                    q.isBlank() && nearby != null -> message(R.string.search_no_region, R.string.search_load_region, on.regions)
                     q.isBlank() -> {
                         idle(field, recents, start, setting, spots, on)
                         // Ohne Region und ohne Onlinesuche findet die Seite nichts.
@@ -160,23 +161,41 @@ private fun LazyListScope.results(q: String, found: Found?, web: Web?, noRegion:
         return
     }
     if (found.err != null && !noRegion) return message(found.err.text, R.string.retry, on.retry)
-    found.hits.firstOrNull()?.missing?.let { note { stringResource(R.string.search_missing, it.uppercase()) } }
+    val first = found.hits.firstOrNull()
+    first?.missing?.let { m ->
+        // For an address the hit is the next best house: say which number it is.
+        note {
+            if (first.kind == "address") stringResource(R.string.search_missing_near, m.uppercase(), first.name.substringAfterLast(' '))
+            else stringResource(R.string.search_missing, m.uppercase())
+        }
+    }
     val w = web?.takeIf { it.q == q }
-    // Mit Treffern aus dem Netz passt das Eigene schlecht: nur die ersten, sonst läge das Netz weit unten.
-    hits(if (w?.hits.isNullOrEmpty()) found.hits else found.hits.take(3), on.pick)
-    when {
-        w == null -> {}
-        w.busy -> item {
-            Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Waiting()
-                Text(stringResource(R.string.search_online_asking), style = MaterialTheme.typography.labelLarge)
+    fun online() {
+        when {
+            w == null -> {}
+            w.busy -> item {
+                Row(Modifier.fillMaxWidth().padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Waiting()
+                    Text(stringResource(R.string.search_online_asking), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+            w.failed -> note { stringResource(R.string.search_online_failed) }
+            w.hits.isNotEmpty() -> {
+                note { stringResource(R.string.search_online) }
+                hits(w.hits.map { it.hit }, on.pick) { w.hits[it].source.title }
             }
         }
-        w.failed -> note { stringResource(R.string.search_online_failed) }
-        w.hits.isNotEmpty() -> {
-            note { stringResource(R.string.search_online) }
-            hits(w.hits.map { it.hit }, on.pick) { w.hits[it].source.title }
-        }
+    }
+    // Mit Treffern aus dem Netz passt das Eigene schlecht: nur die ersten, sonst läge das Netz weit unten.
+    val local = if (w?.hits.isNullOrEmpty()) found.hits else found.hits.take(3)
+    if (first?.partial == true) {
+        // What matches only in part comes after the web, and says so.
+        online()
+        note { stringResource(R.string.search_partial) }
+        hits(local, on.pick)
+    } else {
+        hits(local, on.pick)
+        online()
     }
     if (found.hits.isEmpty() && found.q == q && (w == null || !w.busy && w.hits.isEmpty())) {
         if (noRegion) message(if (online) R.string.search_none else R.string.search_no_region, R.string.search_load_region, on.regions)

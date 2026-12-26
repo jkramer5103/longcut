@@ -4,9 +4,10 @@ package io.github.norobb.longcut.map
  * Freie Luftbilder, von unten nach oben. [boxes]: West, Süd, Ost, Nord. Dienste, die außerhalb ihres
  * Landes weiß statt nichts liefern (Spanien, Polen, Niederlande, Hamburg), sind enger umrissen;
  * wer außerhalb 404 meldet (Frankreich, Tschechien), liegt darüber.
+ * National aerials only from zoom 8: further out their rectangles and gaps show as straight edges over Sentinel-2.
  * shortcut: Rechtecke statt Grenzverlauf; an Grenzen kann ein weißer Streifen bleiben.
  */
-class Imagery(val id: String, val url: String, val maxZoom: Int, val credit: String, val boxes: List<DoubleArray>, val minZoom: Int = 6)
+class Imagery(val id: String, val url: String, val maxZoom: Int, val credit: String, val boxes: List<DoubleArray>, val minZoom: Int = 8)
 
 private fun box(w: Double, s: Double, e: Double, n: Double) = doubleArrayOf(w, s, e, n)
 private const val WMS = "SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&SRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/jpeg"

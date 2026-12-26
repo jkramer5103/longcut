@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Roundabout, exit %1$d</string>
     <string name="guide_steps_up">Take the stairs up</string>
     <string name="guide_steps_down">Take the stairs down</string>
-    <string name="guide_push">Get off and push</string>
+    <string name="guide_push">Get off and push, no riding here</string>
     <string name="guide_ride">Get back on</string>
     <string name="guide_ferry">Board the ferry</string>
     <string name="guide_arrive">Destination</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Calculating a new route</string>
     <string name="guide_now">Now</string>
     <string name="guide_then">Then</string>
-    <string name="guide_here_push">Push here</string>
+    <string name="guide_here_push">No riding here: push</string>
     <string name="guide_here_steps">Stairs here</string>
     <string name="guide_here_steps_carry">Stairs: carry your vehicle</string>
     <string name="guide_poi_in">%1$s ahead</string>

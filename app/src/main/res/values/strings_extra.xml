@@ -76,7 +76,7 @@
     <string name="route_stops">Stops: %1$s</string>
     <string name="route_skipped">Left out, no way there: %1$s</string>
     <string name="route_push_dist">%1$s pushing</string>
-    <string name="route_warn_push_dist">You have to push for %1$s.</string>
+    <string name="route_warn_push_dist">Riding is not allowed everywhere: you push for %1$s.</string>
     <string name="egg_title">On foot from here</string>
     <string name="egg_hint">Give a plate a push.</string>
     <string name="egg_years">%1$s years without a break</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d review</item>
         <item quantity="other">%d reviews</item>
     </plurals>
+    <string name="search_missing_near">%1$s is not on the map. This is number %2$s.</string>
+    <string name="search_partial">Not on your downloaded map. These match only in part.</string>
+    <string name="place_photos_nearby">Photos nearby</string>
+    <string name="place_photo_source">Source on Wikimedia Commons</string>
 </resources>

@@ -24,7 +24,6 @@
     <string name="places_on_map">Mostra al mapa</string>
     <string name="places_none">No hi ha res així als mapes carregats.</string>
     <string name="places_none_open">Aquí no consta res obert ara. Desactiva “Obert ara” per veure-ho tot.</string>
-    <string name="places_no_location">Esperant la teva ubicació.</string>
     <string name="places_open_sentence">Obert ara mateix.</string>
     <string name="places_open_always">Obert les 24 hores.</string>
     <string name="places_open_until">Obert fins a les %s.</string>
@@ -55,4 +54,14 @@
         <item quantity="many">Llista (%d llocs)</item>
         <item quantity="other">Llista (%d llocs)</item>
     </plurals>
+    <string name="places_kind_ferry">Ferri</string>
+    <string name="places_kind_lighthouse">Far</string>
+    <string name="places_kind_post">Correus</string>
+    <string name="places_kind_charging">Punt de recàrrega</string>
+    <string name="places_kind_parking">Aparcament</string>
+    <string name="places_kind_bike_rental">Lloguer de bicis</string>
+    <string name="places_kind_tourist_info">Informació turística</string>
+    <string name="places_kind_picnic">Zona de pícnic</string>
+    <string name="places_kind_playground">Parc infantil</string>
+    <string name="places_around_map">Sense la teva ubicació: al voltant del centre del mapa.</string>
 </resources>

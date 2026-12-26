@@ -14,6 +14,7 @@ import io.github.norobb.longcut.core.SearchReq
 import io.github.norobb.longcut.data.OnlineHit
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.data.needsOnline
+import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.ui.search.askOnline
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -38,7 +39,7 @@ class AppTrips(private val ctx: Context) : CarTrips {
     /** The last known position; search must not wait for a fresh one. */
     private suspend fun last() = withTimeoutOrNull(500) { fixes(ctx, 1_000).first() }?.at
 
-    override suspend fun search(text: String, near: LatLon?) = app.core.search(SearchReq(text, near ?: last(), limit = 6))
+    override suspend fun search(text: String, near: LatLon?) = app.core.search(SearchReq(text, near ?: last(), limit = 6)).map { it.named(ctx.resources) }
 
     override suspend fun online(text: String, local: List<Hit>): List<OnlineHit> {
         if (!app.store.settings().onlineSearch || text.trim().length < 3 || !needsOnline(text, local)) return emptyList()

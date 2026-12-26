@@ -61,6 +61,8 @@ data class RegionInfo(
     val bbox: List<Double> = emptyList(),
     val format: Int = GRAPH_FORMAT,
     val files: List<RegionFile> = emptyList(),
+    /** ISO country code, only in the catalog; for the order of the list. */
+    val country: String = "",
 ) {
     val size get() = files.sumOf { it.size }
     /** Diese App kann das Paket noch nicht lesen. */

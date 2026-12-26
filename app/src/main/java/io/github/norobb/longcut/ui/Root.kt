@@ -1,6 +1,7 @@
 package io.github.norobb.longcut.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -18,6 +19,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -91,6 +95,16 @@ fun Root(m: AppModel) {
     // Die Wahl auf der Karte: Mitte und Umriss des angetippten Gebäudes.
     var choice by remember(m.picking) { mutableStateOf<Pair<LatLon, List<LatLon>>?>(null) }
 
+    // Aerial images are dark: the status bar icons over them must be light. Space, on top of home, sets its own.
+    val imagery = m.settings.satellite && m.pages.last().let { it == Page.Home || it == Page.Space } &&
+        (mode == Mode.BROWSE || mode == Mode.PICK || mode == Mode.GUIDE)
+    val view = LocalView.current
+    val dark = Sign.dark
+    DisposableEffect(view, imagery, dark) {
+        (view.context as? Activity)?.let { WindowCompat.getInsetsController(it.window, view).isAppearanceLightStatusBars = !imagery && !dark }
+        onDispose {}
+    }
+
     AskLocation(m)
     LaunchedEffect(Unit) { m.updater.check(manual = false, auto = m.settings.autoUpdate) }
     if (mode == Mode.BROWSE) UpdateDialog(m.updater)
@@ -101,7 +115,7 @@ fun Root(m: AppModel) {
             routes = when (mode) {
                 Mode.GUIDE -> listOf(MapRoute(shown!!, true, from = guide?.view?.state?.m ?: 0.0))
                 Mode.ARRIVED -> listOf(MapRoute(shown!!, true))
-                Mode.PLAN -> plan!!.routes.mapIndexed { i, r -> MapRoute(r, i == plan.picked, to = if (i == plan.picked) reveal else Double.MAX_VALUE) }
+                Mode.PLAN -> plan!!.routes.mapIndexed { i, r -> MapRoute(r, i == plan.picked, to = if (i == plan.picked) reveal else Double.MAX_VALUE, push = r === m.pushShown) }
                 Mode.BROWSE, Mode.PICK -> emptyList()
             },
             marks = remember(shown, to, places, choice, plan?.via) {
@@ -130,7 +144,7 @@ fun Root(m: AppModel) {
                             Mode.ARRIVED -> ArriveOverlay(m, map)
                         }
                     }
-                    is Page.Search -> SearchPage(m, page.start, page.spot)
+                    is Page.Search -> SearchPage(m, page.start, page.spot, remember { map.center })
                     Page.Walks -> WalksPage(m)
                     is Page.WalkDetail -> WalkPage(m, page.id)
                     Page.Regions -> RegionsPage(m)

@@ -52,7 +52,7 @@
     <string name="route_warn_danger">Há troços junto a estradas perigosas.</string>
     <string name="route_warn_dark">Há troços sem luz e vai estar escuro.</string>
     <string name="route_warn_stairs">Tem escadas.</string>
-    <string name="route_warn_push">Em certos sítios tens de empurrar.</string>
+    <string name="route_warn_push">Nem sempre se pode circular: em certos sítios tens de empurrar.</string>
     <string name="route_warn_ferry">Inclui um ferry.</string>
     <string name="route_warn_mountain">Inclui trilhos de montanha.</string>
     <string name="route_warn_far_snap">A partida ou o destino fica longe do caminho mais próximo.</string>
@@ -71,4 +71,7 @@
         <item quantity="other">%d percursos encontrados</item>
     </plurals>
     <string name="route_err_two_regions">A partida e o destino têm de estar na mesma região descarregada.</string>
+    <string name="route_push_show">Ver no mapa</string>
+    <string name="route_push_all">Ver o caminho todo</string>
+    <string name="route_likes_trip">Para este passeio</string>
 </resources>

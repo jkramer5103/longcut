@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Rotonda, uscita %1$d</string>
     <string name="guide_steps_up">Sali le scale</string>
     <string name="guide_steps_down">Scendi le scale</string>
-    <string name="guide_push">Scendi e spingi</string>
+    <string name="guide_push">Scendi e spingi, qui non si va in sella</string>
     <string name="guide_ride">Risali in sella</string>
     <string name="guide_ferry">Sali sul traghetto</string>
     <string name="guide_arrive">Destinazione</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Calcolo un nuovo percorso</string>
     <string name="guide_now">Ora</string>
     <string name="guide_then">Poi</string>
-    <string name="guide_here_push">Qui spingi</string>
+    <string name="guide_here_push">Qui niente sella: spingi</string>
     <string name="guide_here_steps">Qui scale</string>
     <string name="guide_here_steps_carry">Scale: porta il mezzo a mano</string>
     <string name="guide_poi_in">%1$s più avanti</string>

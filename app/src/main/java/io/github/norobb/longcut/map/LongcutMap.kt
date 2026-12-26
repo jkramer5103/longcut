@@ -8,6 +8,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -18,11 +22,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.dp
+import io.github.norobb.longcut.ui.sign.MapButton
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -59,11 +67,31 @@ class MapState(start: LatLon, zoom: Double) {
     }
     /** Von der Bedienung verdeckter Rand in Pixeln: links, oben, rechts, unten. */
     var inset by mutableStateOf(intArrayOf(0, 0, 0, 0))
+    /** How far the map is turned and tilted, in degrees; drives the compass. */
+    var bearing by mutableStateOf(0.0)
+        private set
+    var tilted by mutableStateOf(false)
+        private set
+    internal fun looked(c: CameraPosition) {
+        bearing = if (c.bearing in 0.5..359.5) c.bearing else 0.0
+        tilted = c.tilt > 0.5
+    }
+    /** North up and flat again; where the map looks stays. */
+    fun north() = run { m -> m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().bearing(0.0).tilt(0.0).build())) }
     /** Läuft eine Führung? Dann stehen bei geneigter Karte die Gebäude. */
-    var guiding = false
+    var guiding by mutableStateOf(false)
     /** Freie Höhe über der Kameramitte in dp: die halbe unverdeckte Fläche. */
     val aheadDp: Double get() = map?.let { ((it.height - inset[1] - inset[3]) / 2.0 / density).coerceAtLeast(0.0) } ?: 0.0
     internal var density = 1f
+
+    /** [at] is on screen but under the controls, or so close to them that its dot would be. */
+    fun covered(at: LatLon): Boolean {
+        val m = map ?: return false
+        val p = m.projection.toScreenLocation(LatLng(at[0], at[1]))
+        val (l, t, r, b) = inset.toList()
+        val dot = 20 * density
+        return p.x in 0f..m.width && p.y in 0f..m.height && (p.x < l + dot || p.y < t + dot || p.x > m.width - r - dot || p.y > m.height - b - dot)
+    }
 
     val center: LatLon? get() = map?.cameraPosition?.target?.let { listOf(it.latitude, it.longitude) }
 
@@ -155,7 +183,7 @@ fun LongcutMap(
                     val id = m.queryRenderedFeatures(RectF(p.x - r, p.y - r, p.x + r, p.y + r), M_SHOP).firstOrNull()?.getStringProperty("id")
                     id?.also { tap(it) } != null
                 }
-                m.addOnCameraMoveListener { net.solid(m, state.guiding) }
+                m.addOnCameraMoveListener { net.solid(m, state.guiding); state.looked(m.cameraPosition) }
                 m.addOnCameraIdleListener { net.solid(m, state.guiding); net.look(m) }
                 state.density = resources.displayMetrics.density
                 m.addOnCameraMoveStartedListener { if (it == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) moved() }
@@ -186,6 +214,7 @@ fun LongcutMap(
     Box(modifier) {
         AndroidView({ view }, Modifier.fillMaxSize().semantics { contentDescription = desc })
         MapNotes(state.inset, regions = net.local, online = net.wanted, imagery = net.imagery)
+        Compass(state)
     }
 
     // Vor dem Stil, damit die erste Netzkachel schon in den begrenzten Speicher fällt.
@@ -211,6 +240,19 @@ fun LongcutMap(
     LaunchedEffect(style, cameras) { put(SRC_CAMERAS, camerasJson(cameras)) }
     LaunchedEffect(style, shops) { put(SRC_SHOPS, shopsJson(shops)) }
     LaunchedEffect(style, picked) { put(SRC_PICK, polygonJson(picked)) }
+}
+
+/** Only while the map is turned or tilted, and not during guidance, which turns it on purpose. */
+@Composable
+private fun BoxScope.Compass(state: MapState) {
+    if (state.guiding || state.bearing == 0.0 && !state.tilted) return
+    val d = LocalDensity.current
+    val top = with(d) { maxOf(state.inset[1], WindowInsets.statusBars.getTop(this)).toDp() }
+    MapButton(
+        R.drawable.ic_north, stringResource(R.string.map_north), state::north,
+        Modifier.align(Alignment.TopEnd).padding(top = top + 8.dp, end = with(d) { state.inset[2].toDp() } + 12.dp),
+        turn = -state.bearing.toFloat(),
+    )
 }
 
 private const val MIN_ZOOM = 1.5

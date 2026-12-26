@@ -1,7 +1,7 @@
 package io.github.norobb.longcut.ui
 
 import android.content.res.Resources
-import android.text.format.DateUtils
+import android.text.format.DateFormat
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +15,7 @@ import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Turn
 import io.github.norobb.longcut.data.Like
 import java.text.NumberFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -68,7 +69,8 @@ fun Resources.minutes(s: Double): String {
     }
 }
 
-fun clock(ctx: android.content.Context, unixMs: Long): String = DateUtils.formatDateTime(ctx, unixMs, DateUtils.FORMAT_SHOW_TIME)
+// From the context's language: the process default is not the app's once no screen is left (guide notification).
+fun clock(ctx: android.content.Context, unixMs: Long): String = DateFormat.getTimeFormat(ctx).format(Date(unixMs))
 
 @get:StringRes
 val Profile.label get() = when (this) { Profile.FOOT -> R.string.profile_foot; Profile.BIKE -> R.string.profile_bike; Profile.SCOOTER -> R.string.profile_scooter; Profile.CAR -> R.string.profile_car }

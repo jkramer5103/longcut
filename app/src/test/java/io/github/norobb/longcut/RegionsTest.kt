@@ -214,6 +214,18 @@ class RegionsTest {
         assertEquals("a", parseInfo("""{"id":"a","files":[{"name":"map-2026-12-24.pmtiles","size":1}]}""".encodeToByteArray()).id)
     }
 
+    @Test fun rowsAreOrderedByWhereOneIs() {
+        fun offer(id: String, country: String, lat: Double) = RegionInfo(id, bbox = listOf(lat - 0.2, 9.0, lat + 0.2, 10.0), country = country)
+        val offers = listOf(offer("amsterdam", "NL", 52.3), offer("denia", "ES", 38.8), offer("hamburg", "DE", 53.5))
+        fun ids(at: List<Double>?, country: String) = regionRows(emptyList(), { 0 }, offers, emptyMap(), at, country).map { it.id }
+        assertEquals(listOf("hamburg", "amsterdam", "denia"), ids(listOf(53.55, 9.99), ""))
+        assertTrue(regionRows(emptyList(), { 0 }, offers, emptyMap(), listOf(53.55, 9.99))[0].here)
+        assertEquals(listOf("denia", "amsterdam", "hamburg"), ids(null, "ES"))
+        // Neither position nor a known country: by name, and nothing is marked.
+        assertEquals(listOf("amsterdam", "denia", "hamburg"), ids(null, "XX"))
+        assertTrue(regionRows(emptyList(), { 0 }, offers, emptyMap()).none { it.here })
+    }
+
     @Test fun rowsMarkNewerData() {
         val have = listOf(Meta("denia", "Dénia", bbox = listOf(0.0, 0.0, 0.0, 0.0), osmDate = "2026-12-01"))
         val offers = listOf(RegionInfo("denia", osmDate = "2026-12-24"), RegionInfo("hamburg", mapOf("en" to "Hamburg"), format = GRAPH_FORMAT + 1))

@@ -50,6 +50,9 @@ fun jumped(profile: Profile, old: NavState?, new: NavState, speed: Double?): Dou
     return if (gained > limit * seconds + JUMP_SLACK_M) gained else 0.0
 }
 
+/** Metres of the joined way that lie behind: what was walked before a new route, plus the progress on this one. */
+fun passed(s: Session) = (s.done?.lenM ?: 0.0) + (s.state?.peakM ?: 0.0)
+
 /** Die ersten `upTo` Meter einer Route. */
 fun head(route: Route, upTo: Double): Route {
     val at = running(route.line)

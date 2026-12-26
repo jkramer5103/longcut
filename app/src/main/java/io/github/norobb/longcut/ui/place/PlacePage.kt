@@ -100,7 +100,9 @@ fun PlacePage(m: AppModel, id: String, hit: Hit? = null) {
         media = Media()
         fun <T> ask(url: String, read: (ByteArray) -> List<T>): List<T>? =
             try { get(url, 2 * 1024 * 1024)?.let(read).orEmpty() } catch (_: IOException) { null }
-        val photos = async(Dispatchers.IO) { ask(commonsUrl(p.at), ::parseCommons) }
+        // The kind standing in for a missing name says nothing about a photo.
+        val own = name.takeIf { it != res.getString(kindLabel(p.kind)) }.orEmpty()
+        val photos = async(Dispatchers.IO) { ask(commonsUrl(p.at)) { parseCommons(it, own) } }
         val reviews = async(Dispatchers.IO) { ask(mangroveUrl(p.at)) { parseReviews(it, name) } }
         photos.await().let { media = media?.copy(photos = it, failed = it == null) }
         reviews.await().let { media = media?.copy(reviews = it, failed = media?.failed == true || it == null) }

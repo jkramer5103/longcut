@@ -76,7 +76,7 @@
     <string name="route_stops">Étapes : %1$s</string>
     <string name="route_skipped">Ignorées, aucun chemin : %1$s</string>
     <string name="route_push_dist">%1$s à pied à côté</string>
-    <string name="route_warn_push_dist">Vous devrez pousser sur %1$s.</string>
+    <string name="route_warn_push_dist">Rouler n’est pas permis partout : %1$s à pousser.</string>
     <string name="egg_title">À pied d\'ici</string>
     <string name="egg_hint">Poussez un panneau.</string>
     <string name="egg_years">%1$s ans sans pause</string>
@@ -105,4 +105,8 @@
         <item quantity="one">%d avis</item>
         <item quantity="other">%d avis</item>
     </plurals>
+    <string name="search_missing_near">Le %1$s n’est pas sur la carte. Voici le numéro %2$s.</string>
+    <string name="search_partial">Absent de la carte téléchargée. Ceux-ci ne correspondent qu’en partie.</string>
+    <string name="place_photos_nearby">Photos des environs</string>
+    <string name="place_photo_source">Source sur Wikimedia Commons</string>
 </resources>

@@ -55,6 +55,8 @@ import io.github.norobb.longcut.map.ShopCategory
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
 import io.github.norobb.longcut.ui.distance
+import io.github.norobb.longcut.ui.home.LocationStep
+import io.github.norobb.longcut.ui.home.action
 import io.github.norobb.longcut.ui.placeIcon
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.SwitchRow
@@ -82,18 +84,23 @@ enum class Category(val label: Int, vararg val cats: String) {
 data class NearbyResult(val places: List<Place> = emptyList(), val err: Err? = null)
 
 /** Gewählte Art samt Ergebnis; `result` null = lädt noch. */
-data class Nearby(val category: Category, val openNow: Boolean, val located: Boolean, val result: NearbyResult?)
+data class Nearby(val category: Category, val openNow: Boolean, val located: Boolean, val result: NearbyResult?, val step: LocationStep? = null)
 
 private val KIND_LABELS = mapOf(
     "supermarket" to R.string.places_kind_supermarket, "bakery" to R.string.places_bakery, "cafe" to R.string.places_cafe,
     "restaurant" to R.string.places_restaurant, "pharmacy" to R.string.places_pharmacy, "bank" to R.string.places_atm,
     "toilets" to R.string.places_toilets, "drinking_water" to R.string.places_water, "bike_shop" to R.string.places_bike,
     "fuel" to R.string.places_fuel, "shop" to R.string.places_kind_shop, "mall" to R.string.places_kind_mall,
+    "beach" to R.string.search_cat_beach, "viewpoint" to R.string.search_cat_viewpoint, "ferry" to R.string.places_kind_ferry,
+    "lighthouse" to R.string.places_kind_lighthouse, "post" to R.string.places_kind_post, "charging" to R.string.places_kind_charging,
+    "parking" to R.string.places_kind_parking, "bike_rental" to R.string.places_kind_bike_rental,
+    "tourist_info" to R.string.places_kind_tourist_info, "picnic" to R.string.places_kind_picnic, "playground" to R.string.places_kind_playground,
 )
 
 fun kindLabel(kind: String) = KIND_LABELS[kind] ?: R.string.places_kind_other
 
-/** Trinkbrunnen und Toiletten haben oft keinen Namen; dann steht die Art da. */
+/** Beaches, toilets and the like often have no name; the kind stands in, so no row or title is empty. */
+fun Hit.named(res: Resources) = if (name.isNotBlank()) this else copy(name = res.getString(kindLabel(kind)))
 fun Place.title(res: Resources): String = name.ifBlank { brand.ifBlank { res.getString(kindLabel(kind)) } }
 fun Place.hit(res: Resources) = Hit(title(res), area, kind, at, distM, id)
 
@@ -139,12 +146,18 @@ fun LazyListScope.nearbyList(n: Nearby, openNow: (Boolean) -> Unit, pick: (Place
             )
         }
     }
+    // Without a position the list is about the middle of the map: say so, and offer the way to one.
+    if (!n.located) item {
+        Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.places_around_map), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
+            n.step?.let { s -> s.access.action?.let { PlainButton(s.go, Modifier.fillMaxWidth(), filled = true) { Text(stringResource(it)) } } }
+        }
+    }
     val result = n.result
     fun say(text: Int) = item {
         Text(stringResource(text), Modifier.padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium)
     }
     when {
-        !n.located -> say(R.string.places_no_location)
         result == null -> item { Box(Modifier.fillMaxWidth().padding(32.dp), Alignment.Center) { Waiting() } }
         result.err != null -> {
             say(result.err.text)

@@ -63,6 +63,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -74,6 +75,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.norobb.longcut.data.Like
+import io.github.norobb.longcut.map.pushLines
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Err
@@ -106,6 +109,9 @@ class PlanActions(
     val start: () -> Unit = {},
     val round: (Int) -> Unit = {},
     val otherRounds: () -> Unit = {},
+    /** Highlight the stretches to push on the map, or the whole way again. */
+    val showPush: () -> Unit = {},
+    val like: (Like) -> Unit = {},
     /** Null = kein KI-Konto, dann gibt es den Knopf nicht. */
     val describe: (suspend (Route) -> String)? = null,
 )
@@ -126,7 +132,8 @@ fun PlanOverlay(m: AppModel, map: MapState) {
     val actions = remember(m, account, profile, language) {
         PlanActions(
             close = m::closePlan, search = { m.open(Page.Search(it)) }, retry = m::retry, pick = m::pick,
-            arriveBy = { m.arriveBy(it) }, start = m::start, round = { m.roundTrip(it) }, otherRounds = m::otherRounds,
+            arriveBy = { m.arriveBy(it) }, start = m::start, round = m::roundFor, otherRounds = m::otherRounds, like = m::likeForTrip,
+            showPush = { m.pushShown = m.plan?.route.takeIf { it !== m.pushShown } },
             describe = account?.let { a -> { r: Route -> aiCall { describe(a, r, profile, language, it) } } },
         )
     }
@@ -136,7 +143,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
         val route = plan.route
         value = if (to?.id == null || route == null) null else closedOnArrival(m.core, to.id, route.durS, m.zone(to.at))
     }
-    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) })
+    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) }, pushShown = plan.route != null && m.pushShown === plan.route, likes = m.settings.likes)
 }
 
 /** Bis zu welchem Meter die gewählte Route gezeichnet wird; `Double.MAX_VALUE` = ganz. */
@@ -164,27 +171,37 @@ fun PlanContent(
     startExpanded: Boolean = false,
     startTimeOpen: Boolean = false,
     closed: String? = null,
+    pushShown: Boolean = false,
+    likes: Set<Like> = emptySet(),
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp || maxWidth > maxHeight
         val density = LocalDensity.current
         val fullW = constraints.maxWidth
         val statusTop = WindowInsets.statusBars.getTop(density)
+        // In landscape the navigation bar stands at the side and covers that edge of the map.
+        val sideRight = WindowInsets.safeDrawing.getRight(density, LocalLayoutDirection.current)
         var expanded by rememberSaveable { mutableStateOf(startExpanded) }
         var headerH by remember { mutableIntStateOf(0) }
         var panelH by remember { mutableIntStateOf(0) }
         var panelW by remember { mutableIntStateOf(0) }
+        // To see the highlighted part, the sheet has to get out of the way.
+        LaunchedEffect(pushShown) { if (pushShown) expanded = false }
 
         if (map != null) {
             // Rundwege liegen woanders, Wege zum Ziel teilen sich den Ausschnitt.
             val shown = if (plan.roundMin != null) listOfNotNull(plan.route) else plan.routes
-            LaunchedEffect(shown, wide, headerH, if (expanded) 0 else panelH, panelW) {
+            LaunchedEffect(shown, wide, headerH, if (expanded) 0 else panelH, panelW, pushShown, sideRight) {
                 if (shown.isEmpty() || (expanded && !wide)) return@LaunchedEffect
                 delay(120) // erst wenn das Panel seine Höhe gefunden hat
                 val edge = with(density) { 28.dp.roundToPx() }
-                map.inset = if (wide) intArrayOf(panelW + edge, statusTop + edge, edge, edge * 2)
-                else intArrayOf(edge, headerH + edge, edge, panelH + edge)
-                map.fit(shown.flatMap { it.line })
+                // The destination flag stands on its point: it needs its own height above the way.
+                val flag = with(density) { 56.dp.roundToPx() }
+                map.inset = if (wide) intArrayOf(panelW + edge, statusTop + flag, sideRight + edge, edge * 2)
+                else intArrayOf(edge, headerH + flag, edge, panelH + edge)
+                val push = plan.route?.takeIf { pushShown }?.let { pushLines(it).flatten() }.orEmpty()
+                // A short stretch alone would zoom to the paving stones: keep about 100 m around it.
+                map.fit(if (push.isEmpty()) shown.flatMap { it.line } + listOfNotNull(plan.to?.at) else push.flatMap { listOf(listOf(it[0] - 0.001, it[1] - 0.001), listOf(it[0] + 0.001, it[1] + 0.001)) })
             }
             DisposableEffect(map) { onDispose { map.inset = intArrayOf(0, 0, 0, 0) } }
         }
@@ -201,7 +218,7 @@ fun PlanContent(
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
                         Header(plan, actions)
                         if (!pinned) StartButton(plan, profile, actions)
-                        Body(plan, actions, sunset, startTimeOpen, closed)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes)
                     }
                     if (pinned) StartButton(plan, profile, actions)
                 }
@@ -243,7 +260,7 @@ fun PlanContent(
                 ) {
                     Handle(expanded) { expanded = it }
                     Column(Modifier.weight(1f, fill = false).nestedScroll(pull).verticalScroll(scroll)) {
-                        Body(plan, actions, sunset, startTimeOpen, closed)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes)
                     }
                     StartButton(plan, profile, actions)
                 }
@@ -313,8 +330,11 @@ private fun Place(icon: Int, name: String, spoken: String, action: String, stron
 }
 
 @Composable
-private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean, closed: String?) {
-    plan.roundMin?.let { RoundChoice(it, actions.round) }
+private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean, closed: String?, pushShown: Boolean, likes: Set<Like>) {
+    plan.roundMin?.let {
+        RoundChoice(it, actions.round)
+        TripLikes(likes, plan.likes, actions.like)
+    }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedContent(
@@ -325,7 +345,7 @@ private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, st
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             when {
                 status != plan.status -> Unit // ausblendender Zustand: seine Daten sind schon ersetzt
-                status == PlanStatus.READY -> if (plan.roundMin != null) RoundBody(plan, actions, sunset) else RouteBody(plan, actions, startTimeOpen, closed)
+                status == PlanStatus.READY -> if (plan.roundMin != null) RoundBody(plan, actions, sunset, pushShown) else RouteBody(plan, actions, startTimeOpen, closed, pushShown)
                 status == PlanStatus.FAILED -> Failed(plan, actions)
                 else -> Loading(plan)
             }

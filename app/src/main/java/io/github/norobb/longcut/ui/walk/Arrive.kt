@@ -106,7 +106,7 @@ private fun Pane(modifier: Modifier, content: @Composable ColumnScope.() -> Unit
 private fun Moment(walk: Walk) {
     val res = androidx.compose.ui.platform.LocalResources.current
     Text(
-        stringResource(if (walk.arrived) R.string.walk_arrived else R.string.walk_ended),
+        stringResource(if (walk.arrived) R.string.walk_arrived else R.string.walk_ended_early),
         Modifier.semantics { heading() },
         style = MaterialTheme.typography.headlineMediumEmphasized,
         textAlign = TextAlign.Center,
@@ -129,7 +129,8 @@ private fun Moment(walk: Walk) {
     }
     val time = res.minutes(walk.durS)
     Text(
-        if (walk.to.isEmpty()) stringResource(R.string.walk_summary_round, time) else stringResource(R.string.walk_summary_to, time, walk.to),
+        if (walk.to.isEmpty()) stringResource(R.string.walk_summary_round, time)
+        else stringResource(if (walk.arrived) R.string.walk_summary_to else R.string.walk_summary_towards, time, walk.to),
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
     )

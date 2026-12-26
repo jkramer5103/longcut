@@ -14,7 +14,7 @@
     <string name="guide_roundabout_exit">Rotonda, salida %1$d</string>
     <string name="guide_steps_up">Sube las escaleras</string>
     <string name="guide_steps_down">Baja las escaleras</string>
-    <string name="guide_push">Baja y empuja</string>
+    <string name="guide_push">Baja y empuja, aquí no se circula</string>
     <string name="guide_ride">Vuelve a montar</string>
     <string name="guide_ferry">Sube al ferri</string>
     <string name="guide_arrive">Destino</string>
@@ -49,7 +49,7 @@
     <string name="guide_rerouting">Calculando una ruta nueva</string>
     <string name="guide_now">Ahora</string>
     <string name="guide_then">Después</string>
-    <string name="guide_here_push">Empuja aquí</string>
+    <string name="guide_here_push">Aquí no se circula: empuja</string>
     <string name="guide_here_steps">Aquí hay escaleras</string>
     <string name="guide_here_steps_carry">Escaleras: carga el vehículo</string>
     <string name="guide_poi_in">%1$s más adelante</string>

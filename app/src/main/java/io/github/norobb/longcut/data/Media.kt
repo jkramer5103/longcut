@@ -1,6 +1,7 @@
 package io.github.norobb.longcut.data
 
 import io.github.norobb.longcut.core.LatLon
+import java.io.IOException
 import java.net.URLEncoder
 import java.text.Normalizer
 import java.util.Locale
@@ -11,7 +12,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /** Fotos von Wikimedia Commons und offene Bewertungen von Mangrove zu einem Ort. */
-data class Photo(val thumb: String, val page: String, val author: String, val license: String)
+data class Photo(val thumb: String, val page: String, val author: String, val license: String, val match: Boolean = false)
 
 /** `rating` 0 bis 100 wie bei Mangrove. */
 data class Review(val rating: Int?, val text: String)
@@ -19,8 +20,8 @@ data class Review(val rating: Int?, val text: String)
 private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
 fun commonsUrl(at: LatLon) = "https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&generator=geosearch" +
-    "&ggscoord=${at[0]}%7C${at[1]}&ggsradius=400&ggslimit=12&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata%7Cmime" +
-    "&iiextmetadatafilter=Artist%7CLicenseShortName&iiurlwidth=640"
+    "&ggscoord=${at[0]}%7C${at[1]}&ggsradius=400&ggslimit=50&ggsnamespace=6&prop=imageinfo&iiprop=url%7Cextmetadata%7Cmime" +
+    "&iiextmetadatafilter=Artist%7CLicenseShortName%7CCategories%7CImageDescription&iiurlwidth=640"
 
 private fun json(bytes: ByteArray) = runCatching { Json.parseToJsonElement(bytes.decodeToString()) }.getOrNull() as? JsonObject
 private val JsonElement?.obj get() = this as? JsonObject
@@ -34,18 +35,47 @@ private fun wikimedia(url: String?) = url?.takeIf { u ->
 
 private fun plain(html: String?) = clean(html.orEmpty().replace(Regex("<[^>]*>"), "").replace("&amp;", "&").replace("&quot;", "\"").replace("&#039;", "'"), 80)
 
-/** Nur JPEG: Karten, Wappen und Pläne sind keine Fotos. */
-fun parseCommons(bytes: ByteArray): List<Photo> = json(bytes)?.get("query").obj?.get("pages").list.mapNotNull { p ->
-    val info = p.obj?.get("imageinfo").list.firstOrNull().obj ?: return@mapNotNull null
-    if (info["mime"].str != "image/jpeg") return@mapNotNull null
-    val meta = info["extmetadata"].obj
-    Photo(
-        wikimedia(info["thumburl"].str) ?: return@mapNotNull null,
-        wikimedia(info["descriptionurl"].str) ?: return@mapNotNull null,
-        plain(meta?.get("Artist").obj?.get("value").str).ifEmpty { "Wikimedia Commons" },
-        plain(meta?.get("LicenseShortName").obj?.get("value").str),
-    )
+/** Museum objects, artworks, maps and scans lie near a place but do not show it. */
+private val NOT_A_VIEW = listOf(
+    "pd-art", "pd-old", "artworks", "paintings", "drawings", "engravings", "pottery", "ceramics", "statues in the mu", "exhibit",
+    "collections of", "maps", "documents", "manuscripts", "postcards", "scans", "scanned", "coins", "coats of arms",
+)
+private val FILLER = setOf("the", "del", "les", "los", "las", "der", "die", "das", "von", "and")
+
+private fun words(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+    .split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+
+/** The whole name stands in [text], or for names of several telling words, all of them. */
+private fun names(name: String, text: String): Boolean {
+    val all = words(name)
+    if (all.isEmpty()) return false
+    val there = words(text)
+    val telling = all.filter { it.length >= 3 && it !in FILLER }
+    return " ${all.joinToString(" ")} " in " ${there.joinToString(" ")} " || telling.size > 1 && there.toSet().containsAll(telling)
 }
+
+/** Only JPEG: maps, arms and plans are not photos. Photos that name [name] come first, then by distance. */
+fun parseCommons(bytes: ByteArray, name: String = ""): List<Photo> = json(bytes)
+    // A busy service answers 200 with an error inside: that is a failure, not a place without photos.
+    .also { if (it?.containsKey("error") == true) throw IOException("Commons") }?.get("query").obj?.get("pages").list
+    .sortedBy { (it.obj?.get("index") as? JsonPrimitive)?.content?.toIntOrNull() ?: 0 }
+    .mapNotNull { p ->
+        val info = p.obj?.get("imageinfo").list.firstOrNull().obj ?: return@mapNotNull null
+        if (info["mime"].str != "image/jpeg") return@mapNotNull null
+        val meta = info["extmetadata"].obj
+        fun value(k: String) = meta?.get(k).obj?.get("value").str.orEmpty()
+        val categories = value("Categories").lowercase(Locale.ROOT)
+        if (NOT_A_VIEW.any { it in categories }) return@mapNotNull null
+        val about = listOf(p.obj?.get("title").str.orEmpty(), categories, value("ImageDescription").replace(Regex("<[^>]*>"), " ")).joinToString(" | ")
+        Photo(
+            wikimedia(info["thumburl"].str) ?: return@mapNotNull null,
+            wikimedia(info["descriptionurl"].str) ?: return@mapNotNull null,
+            plain(value("Artist")).ifEmpty { "Wikimedia Commons" },
+            plain(value("LicenseShortName")),
+            names(name, about),
+        )
+    }
+    .sortedByDescending { it.match }.take(12)
 
 /** Ohne Namen: der Dienst sucht sonst wörtlich danach. Die Zuordnung macht [parseReviews]. */
 fun mangroveUrl(at: LatLon) = "https://api.mangrove.reviews/reviews?limit=50&sub=" + enc("geo:${at[0]},${at[1]}?u=100")

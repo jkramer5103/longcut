@@ -1,5 +1,9 @@
 package io.github.norobb.longcut
 
+import io.github.norobb.longcut.ui.walk.highlights
+import io.github.norobb.longcut.nav.passed
+import io.github.norobb.longcut.core.RoutePoi
+import io.github.norobb.longcut.data.Walk
 import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.NavEvent
 import io.github.norobb.longcut.core.NavState
@@ -105,5 +109,17 @@ class GuideLogicTest {
         assertEquals(walked.line.size, all.segs.last().i)
         assertEquals(all.lenM, all.segs.sumOf { it.lenM }, 0.5)
         assertEquals(part(0, 1), joined(null, part(0, 1)))
+    }
+
+    @Test fun onlyWhatLiesBehindCountsAsPassed() {
+        val done = route.copy(lenM = 100.0)
+        val s = Session(route, Profile.FOOT, null, NavState(m = 40.0, peakM = 50.0, walkedM = 900.0), 0, done = done)
+        // Detours add to what was walked, not to what was passed.
+        assertEquals(150.0, passed(s), 0.0)
+        assertEquals(0.0, passed(s.copy(state = null, done = null)), 0.0)
+        fun poi(m: Double) = RoutePoi(listOf(0.0, 0.0), m, 0.0, "castle", "p$m", 1)
+        val walk = Walk(0, 0, Profile.FOOT, "x", route.copy(pois = listOf(poi(120.0), poi(400.0))), 900.0, false, passedM = passed(s))
+        assertEquals(listOf("p120.0"), walk.highlights(3).map { it.name })
+        assertEquals(2, walk.copy(arrived = true).highlights(3).size)
     }
 }

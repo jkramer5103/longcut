@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
@@ -103,6 +104,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     val pages = mutableStateListOf<Page>(Page.Home)
     fun open(p: Page) { if (pages.last() != p) pages += p }
     fun back() { if (pages.size > 1) pages.removeAt(pages.lastIndex) }
+    /** Where the home map is asked to go next; the home screen takes it and clears it. */
+    var mapTarget by mutableStateOf<LatLon?>(null)
+    fun toMap(at: LatLon) {
+        closePlan()
+        mapPlaces = emptyList()
+        category = null
+        pages.retainAll { it == Page.Home }
+        mapTarget = at
+        if (!settings.welcomed) update { it.copy(welcomed = true) }
+    }
     /** Suchtext aus einem Link; die Suchseite übernimmt ihn und setzt ihn auf null. */
     var searchText by mutableStateOf<String?>(null)
 
@@ -161,6 +172,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     var plan by mutableStateOf<Plan?>(null)
         private set
+    /** The route whose stretches to push are highlighted; a new route is a new object, so this lapses by itself. */
+    var pushShown by mutableStateOf<Route?>(null)
     private var planning: Job? = null
 
     /** Alles, was mehr als eine Anschrift oder ein Punkt ist, und alles außerhalb der Regionen hat eine eigene Seite. */
@@ -184,7 +197,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun goTo(at: LatLon) {
         viewModelScope.launch {
             val near = try { core.reverse(at) } catch (_: CoreError) { null }
-            goTo((near ?: Hit(getApplication<App>().getString(R.string.map_point), kind = "point", at = at)).copy(at = at))
+            goTo((near?.named(getApplication<App>().resources) ?: Hit(getApplication<App>().getString(R.string.map_point), kind = "point", at = at)).copy(at = at))
         }
     }
     fun roundTrip(min: Int, likes: Set<Like> = emptySet()) = compute(Plan(roundMin = min, likes = likes))
@@ -198,6 +211,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun tour(via: List<Hit>, minutes: Int?, likes: Set<Like>) = compute(Plan(arriveBy = arrival(minutes), likes = likes, via = via))
     private fun arrival(minutes: Int?) = minutes?.let { System.currentTimeMillis() / 1000 + it * 60L }
     fun otherRounds() { plan?.let { compute(it.copy(seed = it.seed + 1)) } }
+    /** Another duration keeps the start and what was chosen for this trip. */
+    fun roundFor(min: Int) { plan?.let { compute(it.copy(roundMin = min, seed = 0)) } ?: roundTrip(min) }
+    fun likeForTrip(like: Like) { plan?.let { compute(it.copy(likes = if (like in it.likes) it.likes - like else it.likes + like, seed = 0)) } }
     fun startFrom(hit: Hit?) { plan?.let { pages.retainAll { p -> p == Page.Home }; compute(it.copy(from = hit)) } }
     fun arriveBy(unix: Long?) { plan?.let { compute(it.copy(arriveBy = unix)) } }
     fun retry() { plan?.let { compute(it) } }

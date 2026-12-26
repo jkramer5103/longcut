@@ -1,6 +1,8 @@
 package io.github.norobb.longcut.ui.route
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,11 +33,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.ui.welcome.DescribeWay
 import io.github.norobb.longcut.core.Route
+import io.github.norobb.longcut.data.Like
+import io.github.norobb.longcut.ui.icon
+import io.github.norobb.longcut.ui.label
 import io.github.norobb.longcut.ui.Plan
 import io.github.norobb.longcut.ui.clock
 import io.github.norobb.longcut.ui.distance
@@ -60,8 +66,27 @@ internal fun RoundChoice(min: Int, round: (Int) -> Unit) {
     )
 }
 
+/** The likes from the settings, offered where the question comes up: for this one trip. */
 @Composable
-internal fun RoundBody(plan: Plan, actions: PlanActions, sunset: Long?) {
+internal fun TripLikes(standing: Set<Like>, trip: Set<Like>, toggle: (Like) -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.route_likes_trip), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.titleSmall)
+        // One row, so the round found for these choices stays in view.
+        Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Like.entries.forEach { like ->
+                // Those from the settings count anyway, so they cannot be switched off here.
+                val on = like in standing || like in trip
+                PlainButton({ toggle(like) }, Modifier.semantics { selected = on }, enabled = like !in standing, filled = on) {
+                    Icon(painterResource(like.icon), null, Modifier.size(20.dp))
+                    Text(stringResource(like.label))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun RoundBody(plan: Plan, actions: PlanActions, sunset: Long?, pushShown: Boolean = false) {
     val route = plan.route ?: return
     val count = plan.routes.size
     key(plan.routes) {
@@ -100,7 +125,7 @@ internal fun RoundBody(plan: Plan, actions: PlanActions, sunset: Long?) {
             Text(stringResource(R.string.route_sunset, clock(LocalContext.current, sunset * 1000)), style = MaterialTheme.typography.bodyLarge)
         }
     }
-    Warnings(route.warn, route.pushM)
+    Warnings(route.warn, route.pushM, pushShown, actions.showPush.takeIf { route.pushM > 0 })
     Details(route, round = true)
     actions.describe?.let { DescribeWay(route, it) }
 }

@@ -148,7 +148,7 @@ fun FollowCamera(map: MapState, s: GuideState, following: Boolean, inset: List<I
         onDispose {
             map.guiding = false
             map.inset = intArrayOf(0, 0, 0, 0)
-            map.center?.let { map.go(it, bearing = 0.0, tilt = 0.0) }
+            map.north()
         }
     }
     LaunchedEffect(at, s.heading, v?.stepDistM, following, inset) {
@@ -218,7 +218,8 @@ fun GuideContent(
                 .verticalScroll(rememberScrollState()).padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) { Capped(1.3f) { Warnings(s, onAnswer) } }
-        if (land) Box(Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).widthIn(max = 320.dp)) {
+        // Above the map attribution, which runs along the bottom beside the column.
+        if (land) Box(Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 24.dp).widthIn(max = 320.dp)) {
             Extras(s, following, onCenter)
         }
     }

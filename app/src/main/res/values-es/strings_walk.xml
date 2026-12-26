@@ -1,7 +1,6 @@
 <resources>
     <string name="walk_title">Tus caminos</string>
     <string name="walk_arrived">Has llegado</string>
-    <string name="walk_ended">Camino terminado</string>
     <string name="walk_summary_round">Ruta circular en %1$s</string>
     <string name="walk_summary_to">%1$s hasta %2$s</string>
     <string name="walk_passed">Lo más destacado del camino</string>
@@ -56,4 +55,5 @@
         <item quantity="other">%d caminos</item>
         <item quantity="many">%d caminos</item>
     </plurals>
+    <string name="walk_summary_towards">%1$s hacia %2$s</string>
 </resources>
