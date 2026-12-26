@@ -234,5 +234,10 @@ class RegionsTest {
         assertTrue(rows[0].installed && rows[0].newer)
         assertTrue(!rows[1].installed && rows[1].needsApp)
         assertNull(rows[1].load)
+        // The same map date with other files, e.g. a better search.bin, is newer too; an older offer never is.
+        fun newer(date: String, changed: Boolean) =
+            regionRows(have, { 5 }, listOf(RegionInfo("denia", osmDate = date)), emptyMap(), changed = { changed })[0].newer
+        assertTrue(newer("2026-12-01", true))
+        assertTrue(!newer("2026-12-01", false) && !newer("2026-11-01", true))
     }
 }

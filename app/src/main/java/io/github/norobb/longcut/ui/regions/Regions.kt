@@ -94,7 +94,7 @@ class RegionActions(
 /** The region under [at] first, then the installed ones, then by distance to [at], or without one those in [country]. */
 fun regionRows(
     installed: List<Meta>, sizeOf: (String) -> Long, offers: List<RegionInfo>, loads: Map<String, Load>,
-    at: LatLon? = null, country: String = "",
+    at: LatLon? = null, country: String = "", changed: (RegionInfo) -> Boolean = { false },
 ): List<RegionRow> {
     val rows = (installed.map { it.id } + offers.map { it.id } + loads.keys).distinct().map { id ->
         val have = installed.firstOrNull { it.id == id }
@@ -107,7 +107,8 @@ fun regionRows(
             date = have?.osmDate ?: offer?.osmDate.orEmpty(),
             size = if (have != null) sizeOf(id) else offer?.size ?: load?.total ?: 0,
             installed = have != null,
-            newer = have != null && offer != null && !offer.tooNew && offer.osmDate > have.osmDate,
+            newer = have != null && offer != null && !offer.tooNew &&
+                (offer.osmDate > have.osmDate || offer.osmDate == have.osmDate && changed(offer)),
             needsApp = offer?.tooNew == true && (have == null || offer.osmDate > have.osmDate),
             load = load,
             here = at != null && box != null && at[0] in box[0]..box[2] && at[1] in box[1]..box[3],
@@ -138,7 +139,7 @@ fun rememberRegions(m: AppModel): Pair<RegionsState, RegionActions> {
     // The language of the phone, not of the app, says where it is used.
     val country = Resources.getSystem().configuration.locales[0].country
     val state = RegionsState(
-        regionRows(m.regions.orEmpty(), loader::sizeOf, loader.offers, loader.loads, m.here?.at, country),
+        regionRows(m.regions.orEmpty(), loader::sizeOf, loader.offers, loader.loads, m.here?.at, country, loader::outdated),
         loader.catalog, loader.importing, loader.importError,
     )
     // „*/*“, weil .longcut keinem bekannten Typ zugeordnet ist.

@@ -356,6 +356,12 @@ class RegionLoader(private val root: File, private val url: String = CATALOG_URL
     /** Die Oberfläche liest dann die Regionen neu. */
     var onChange: () -> Unit = {}
 
+    /** Whether [offer] holds other files than the installed region: a better search.bin may come with the same map date. */
+    fun outdated(offer: RegionInfo): Boolean {
+        val have = runCatching { parseInfo(File(root, "${offer.id}/$INFO").readBytes()) }.getOrNull() ?: return false
+        return have.files.toSet() != offer.files.toSet()
+    }
+
     fun sizeOf(id: String) = File(root, id).listFiles().orEmpty().sumOf { it.length() }
 
     private suspend fun changed() {
