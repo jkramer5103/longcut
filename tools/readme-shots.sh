@@ -1,10 +1,10 @@
 #!/bin/bash
 # Frames the phone screenshots for the README and rewrites its <!-- shots --> block from whatever is there.
-#   tools/readme-shots.sh [folder with PNGs, default ~/build/umweg/shots]
+#   tools/readme-shots.sh [folder with PNGs, default build/umweg/shots]
 # Look at every picture before committing: a screenshot can show an address.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-exec uv run -q --with pillow python - "${1:-$HOME/build/umweg/shots}" <<'PY'
+exec uv run -q --with pillow python - "${1:-build/umweg/shots}" <<'PY'
 import re, sys
 from pathlib import Path
 from PIL import Image, ImageDraw

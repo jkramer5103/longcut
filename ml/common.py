@@ -1,10 +1,10 @@
-"""Shared by training and checking. Intermediate files live outside the repo."""
+"""Shared by training and checking. Intermediate files live in build/, which git ignores."""
 import glob, os, re
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.path.expanduser("~/build/umweg/data")
-WORK = os.path.expanduser("~/build/umweg/ml/work")
+DATA = f"{HERE}/../build/umweg/data"
+WORK = f"{HERE}/../build/umweg/ml/work"
 FEAT = "sea water green forest historic view quiet tree_shade canyon lively remote ugly".split()
 _src = open(f"{HERE}/../packer/src/features.rs").read()
 X = re.findall(r'"(\w+)"', _src[_src.index("X_NAMES"):_src.index("pub const X:")])

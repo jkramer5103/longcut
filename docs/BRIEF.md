@@ -77,7 +77,7 @@ Springy motion, morphing shapes, emphasised typography, button groups, floating 
 - **Android Auto.**
 - **Icon** balanced in a round mask too; rework the mark once more.
 - **Website** nicer and hands-on, in the spirit of the main website. The map is there immediately, without a load button, showing New York.
-- Finished source goes to `~/Projects`, builds and data stay under `~/build`.
+- Builds and data stay in `build/` of the project folder: ignored by git and by the folder sync.
 
 Related specifications:
 - Speed cameras are a separate section in `graph.bin`. Shops are in `search.bin`.

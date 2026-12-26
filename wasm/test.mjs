@@ -5,8 +5,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const wrapper = '/home/norobb/build/umweg-core/bin/c';
-const wasmPath = process.argv[2] ?? '/home/norobb/build/umweg-core/target-wasm/wasm32-unknown-unknown/release/longcut_wasm.wasm';
+const wrapper = path.join(root, 'build/umweg-core/bin/c');
+const wasmPath = process.argv[2] ?? path.join(root, 'build/umweg-core/target-wasm/wasm32-unknown-unknown/release/longcut_wasm.wasm');
 const fixture = JSON.parse(execFileSync(wrapper, [
   'run', '--quiet', '--manifest-path', path.join(root, 'wasm/Cargo.toml'), '--bin', 'fixture', '--',
 ], { encoding: 'utf8' }));

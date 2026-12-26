@@ -3,20 +3,20 @@
 #   tools/site-data.sh [new-york|denia]     denia for comparison with the test places in Spain
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-build=$HOME/build/umweg-app
-cargo=$HOME/build/umweg-core/bin/c
+build=$root/build/umweg-app
+cargo=$root/build/umweg-core/bin/c
 pmtiles=$build/tools/pmtiles
-osmium=$HOME/build/umweg/world/bin/osmium-root/usr/bin/osmium
+osmium=$root/build/umweg/world/bin/osmium-root/usr/bin/osmium
 export CARGO_TARGET_DIR=$build/target-site RAYON_NUM_THREADS=6
 id=${1:-new-york}
 
 case $id in
   new-york) # Manhattan up to the Met including the Brooklyn waterfront
-    data=$HOME/build/umweg/world/new-york; bbox=40.695,-74.022,40.790,-73.945
+    data=$root/build/umweg/world/new-york; bbox=40.695,-74.022,40.790,-73.945
     pbf=$data/osm/new-york.osm.pbf; map=$(ls "$data"/maps/map-*.pmtiles | tail -1) ;;
   denia)
-    data=$HOME/build/umweg/data; bbox=38.800,0.050,38.870,0.170
-    pbf=$data/osm/valencia.osm.pbf; map=$HOME/build/umweg/maps/denia-map.pmtiles ;;
+    data=$root/build/umweg/data; bbox=38.800,0.050,38.870,0.170
+    pbf=$data/osm/valencia.osm.pbf; map=$root/build/umweg/maps/denia-map.pmtiles ;;
   *) echo "unknown region $id" >&2; exit 1 ;;
 esac
 for f in "$pbf" "$map"; do [ -f "$f" ] || { echo "missing $f" >&2; exit 1; }; done

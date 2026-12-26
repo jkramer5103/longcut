@@ -17,7 +17,7 @@
 - `web/` website with the core in the browser.
 - `app/` Android (Kotlin, Compose).
 - `ios/` iPhone (SwiftUI, MapLibre Native), state and limits in `IOS.md`.
-- Raw data `~/build/umweg/data`, map tiles `~/build/umweg/maps`, finished regions `~/build/umweg/regions/<id>/`.
+- Raw data `build/umweg/data`, map tiles `build/umweg/maps`, finished regions `build/umweg/regions/<id>/`.
 
 ## Region
 `<id>/`: `graph.bin` (`core/src/format.rs`), `search.bin` (`core/src/search.rs`), `map-<date>.pmtiles`, `relief-<date>.pmtiles`, `region.json` (name, data date, sizes, SHA-256), `NOTICE`.
