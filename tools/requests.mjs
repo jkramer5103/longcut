@@ -12,10 +12,11 @@ import { pathToFileURL } from 'node:url';
 
 export const TOPIC = 'longcut-map-requests';
 export const MAX_PER_RUN = 3;
-export const MAX_PER_DAY = 12;
+export const MAX_PER_DAY = 24;
 /** GitHub allows 1000 files in one release. */
 export const MAX_ASSETS = 800;
-export const MAX_TRIES = 2;
+/** Some of GitHub's machines are turned away by Geofabrik; the next run gets another one. */
+export const MAX_TRIES = 5;
 /** A place this far inside a region counts as covered. */
 export const EDGE_KM = 5;
 /** Half the side of a requested region. */

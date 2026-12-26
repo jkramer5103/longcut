@@ -2,7 +2,7 @@
 //   node --test tools/requests-test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_ASSETS, MAX_PER_DAY, MAX_PER_RUN, boxAround, covered, merge, parseMessages, parsePlace, plan, record, request, sound } from './requests.mjs';
+import { MAX_ASSETS, MAX_PER_DAY, MAX_PER_RUN, MAX_TRIES, boxAround, covered, merge, parseMessages, parsePlace, plan, record, request, sound } from './requests.mjs';
 
 const line = (id, message, event = 'message') => JSON.stringify({ id, event, message: typeof message === 'string' ? message : JSON.stringify(message) });
 const empty = { seen: {}, builds: [] };
@@ -83,12 +83,12 @@ test('limits per run, per day and per release', async () => {
   assert.deepEqual(full, { items: [], outcomes: {} });
 });
 
-test('built ones are done, failed ones get a second try', async () => {
+test('built ones are done, failed ones are tried MAX_TRIES times', async () => {
   let state = record(empty, { m1: 'built', m2: 'failed' }, 2, 1e9);
   assert.deepEqual((await run([at(1), at(2)], { state })).items.map((i) => i.request), ['m2']);
-  state = record(state, { m2: 'failed' }, 1, 1e9);
+  for (let i = 1; i < MAX_TRIES; i++) state = record(state, { m2: 'failed' }, 1, 1e9);
   assert.deepEqual((await run([at(1), at(2)], { state })).items, []);
-  assert.equal(state.builds.length, 3);
+  assert.equal(state.builds.length, 1 + MAX_TRIES);
   assert.deepEqual(record(state, {}, 0, 1e9 + 3 * 86400), { seen: {}, builds: [] });
 });
 

@@ -25,7 +25,7 @@ py() { python3 -I "$root/tools/region.py" "$@"; }
 # 1 if the server has no such file (a tile of open sea), 2 on any other failure.
 fetch() {
   local code
-  code=$(curl -sSL --retry 6 --retry-delay 20 --retry-all-errors --connect-timeout 30 -A Longcut -o "$2" -w '%{http_code}' "$1") || return 2
+  code=$(curl -sSL --retry 3 --retry-delay 5 --retry-all-errors --connect-timeout 30 -A Longcut -o "$2" -w '%{http_code}' "$1") || return 2
   case $code in
     200) ;;
     404) rm -f "$2"; return 1 ;;
