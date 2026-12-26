@@ -516,6 +516,12 @@ impl Env {
         })
     }
 
+    /// Is there a building at this spot?
+    pub fn building(&self, p: Node) -> bool {
+        let (x, y) = self.fine.xy(p);
+        self.built(x, y)
+    }
+
     /// Smoothed ground height in meters.
     pub fn ground(&self, p: Node) -> f32 {
         let (x, y) = self.c.xy(p);

@@ -1,6 +1,7 @@
 //! Builds a region's way graph from OSM ways.
 
 use crate::access::{self, Land, Rules, barrier, place, promenade, road, rules};
+use crate::beaches::{self, Walk};
 use crate::features::{Env, Model, Sample};
 use crate::osm::{Osm, Rel, Tags, tag};
 use crate::raster::{Grid, Sums};
@@ -8,7 +9,7 @@ use rayon::prelude::*;
 use std::collections::{HashMap, HashSet, hash_map::Entry};
 use longcut_core::api::{Profile, Taste};
 use longcut_core::cost::{Ctx, bearing, dist};
-use longcut_core::format::{Ban, Class, Edge, Half, Node, REV, Raw, Sign, access as bit, feat, flag};
+use longcut_core::format::{Ban, Class, Edge, Half, Node, REV, Raw, Sign, Surface, access as bit, feat, flag};
 use longcut_core::route::{deg, project};
 
 /// Longer edges are split so features and heights fit the spot.
@@ -19,13 +20,14 @@ const ISLAND_M: f64 = 20_000.0;
 /// What the graph needs from OSM.
 pub fn wants_way(t: &Tags) -> bool {
     let is = |k: &str, v: &[&str]| tag(t, k).is_some_and(|x| v.contains(&x));
-    tag(t, "highway").is_some() || is("man_made", &["pier"]) || is("route", &["ferry"]) || area_bits(t) != 0
+    tag(t, "highway").is_some() || is("man_made", &["pier"]) || is("route", &["ferry"]) || area_bits(t) != 0 || beaches::wants_way(t)
 }
 pub fn wants_node(t: &Tags) -> bool {
     ["barrier", "entrance", "door"].iter().any(|k| tag(t, k).is_some()) || signal(t) != 0 || matches!(tag(t, "highway"), Some("speed_camera" | "motorway_junction"))
 }
 pub fn wants_rel(t: &Tags) -> bool {
     area_bits(t) != 0
+        || beaches::wants_rel(t)
         || tag(t, "route") == Some("ferry") && tag(t, "type") == Some("route")
         || tag(t, "type") == Some("multipolygon") && tag(t, "highway").is_some()
         || tag(t, "type").is_some_and(|v| v == "enforcement" || v.starts_with("restriction"))
@@ -224,18 +226,36 @@ struct Src<'a> {
     id: i64,
     tags: &'a Tags,
     ferry: bool,
+    /// Added along or onto a beach (see `beaches`): on foot only.
+    beach: bool,
     runs: Vec<Vec<i64>>,
 }
 
 pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> Raw {
     let areas = Areas::new(o, bbox, land);
-    let src = sources(o, land);
+    let mut src = sources(o, land);
     eprintln!("{} ways", src.len());
-    let (nodes, index, mut d) = drafts(o, &src, land);
+    // Ways onto a beach: anyone's on foot, not only for those who belong there.
+    let walks: Vec<Walk> = src
+        .iter()
+        .filter(|s| !s.ferry && rules(s.tags, land, 0).is_some_and(|r| (r.access | r.access >> bit::BACK) & bit::FOOT != 0 && r.flags & flag::DESTINATION == 0))
+        .flat_map(|s| {
+            let over = ["bridge", "tunnel"].iter().any(|k| tag(s.tags, k).is_some_and(|v| v != "no"));
+            s.runs.iter().map(move |r| Walk { refs: r, over })
+        })
+        .collect();
+    let closed = |p| env.building(p) || areas.at(p) & (place::MILITARY | place::PREMISES) != 0;
+    let beach = beaches::ways(o, &walks, &closed, &|p| env.ground(p));
+    eprintln!("{} beach ways", beach.ways.len());
+    src.extend(beach.ways.iter().map(|(tags, ids)| Src { id: 0, tags, ferry: false, beach: true, runs: vec![ids.clone()] }));
+    let (nodes, index, mut d) = drafts(o, &src, land, &beach.nodes);
     eprintln!("{} nodes, {} raw edges", nodes.len(), d.len());
     d.par_iter_mut().for_each(|e| {
         let s = &src[e.src as usize];
-        let r = if s.ferry { access::ferry(s.tags) } else { rules(s.tags, land, areas.along(if e.zone.is_empty() { &e.pts } else { &e.zone })) };
+        let r = if s.beach {
+            let foot = bit::FOOT | bit::FOOT << bit::BACK;
+            Some(Rules { access: foot, class: Class::Path, surface: Surface::Sand, sac: 0, flags: 0, speed: [0; 2] })
+        } else if s.ferry { access::ferry(s.tags) } else { rules(s.tags, land, areas.along(if e.zone.is_empty() { &e.pts } else { &e.zone })) };
         let Some(mut r) = r else { return };
         r.access = gate(r.access, e.block) & e.keep;
         if e.block == 0 && metres(&e.pts) >= 30.0 || e.sig[0] == 0 || e.sig[e.sig.len() - 1] == 0 {
@@ -252,7 +272,7 @@ pub fn build(o: &Osm, bbox: [f64; 4], land: Land, env: &Env, model: &Model) -> R
     });
     d.retain(|e| e.r.access != 0);
     names(&src, &mut d);
-    climbs(&nodes, &mut d, env);
+    climbs(&nodes, &mut d, env, &|e| src[e.src as usize].beach);
     let drawn: Vec<u32> = d.iter().map(|e| e.src).collect();
     let mut raw = assemble(&nodes, d);
     islands(&mut raw);
@@ -390,7 +410,7 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
             let ring = w.refs.first() == w.refs.last();
             let trip = trips.contains(&w.id) && !ferries.contains_key(&w.id);
             if access::ferry(tags).is_some() && whole(&w.refs) && !long && !ring && !trip {
-                v.push(Src { id: w.id, tags, ferry: true, runs: vec![w.refs.clone()] });
+                v.push(Src { id: w.id, tags, ferry: true, beach: false, runs: vec![w.refs.clone()] });
             }
             continue;
         }
@@ -399,19 +419,19 @@ fn sources(o: &Osm, land: Land) -> Vec<Src<'_>> {
         }
         // The way ends at the edge of the extract.
         let runs = w.refs.split(|&i| o.coord(i).is_none()).filter(|r| r.len() > 1).map(<[i64]>::to_vec).collect();
-        v.push(Src { id: w.id, tags: &w.tags, ferry: false, runs });
+        v.push(Src { id: w.id, tags: &w.tags, ferry: false, beach: false, runs });
     }
     for r in &o.rels {
         if tag(&r.tags, "route").is_none() && rules(&r.tags, land, 0).is_some() {
             let runs = rings(r, o).into_iter().filter(|c| whole(c)).collect();
-            v.push(Src { id: 0, tags: &r.tags, ferry: false, runs });
+            v.push(Src { id: 0, tags: &r.tags, ferry: false, beach: false, runs });
         }
     }
     v
 }
 
 /// Nodes, mapping OSM node → node, and raw edges.
-fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
+fn drafts(o: &Osm, src: &[Src], land: Land, new_nodes: &[Node]) -> (Vec<Node>, HashMap<i64, u32>, Vec<Draft>) {
     let mut marks: HashMap<i64, (u16, u8)> = HashMap::new();
     for (id, _, t) in &o.nodes {
         let m = (barrier(t), signal(t));
@@ -443,7 +463,8 @@ fn drafts(o: &Osm, src: &[Src], land: Land) -> (Vec<Node>, HashMap<i64, u32>, Ve
     let mut d: Vec<Draft> = vec![];
     let none = Rules { access: 0, class: Class::Path, surface: longcut_core::format::Surface::Paved, sac: 0, flags: 0, speed: [0; 2] };
     let new = |a, b, pts, sig, src, block| Draft { a, b, pts, zone: vec![], sig, src, block, keep: u16::MAX, r: none, name: String::new(), up: 0.0, down: 0.0 };
-    let pos = |id: i64| o.coord(id).expect("runs contain only known nodes");
+    // Negative IDs are the nodes added for beaches.
+    let pos = |id: i64| if id < 0 { new_nodes[(-1 - id) as usize] } else { o.coord(id).expect("runs contain only known nodes") };
     let allowed: Vec<u16> = src.iter().map(|s| if s.ferry { access::ferry(s.tags).map_or(0, |r| r.access) } else { 0 }).collect();
     for (k, keep, run) in crossings(src, &allowed, &|id| count(id) > 0) {
         let pts: Vec<Node> = run.iter().map(|&i| pos(i)).collect();
@@ -694,7 +715,7 @@ fn names(src: &[Src], d: &mut [Draft]) {
         .par_iter()
         .map(|e| {
             let foot = matches!(e.r.class, Class::Footway | Class::Path | Class::Cycleway);
-            if !e.name.is_empty() || !foot || e.r.flags & flag::CROSSING != 0 || e.block != 0 {
+            if !e.name.is_empty() || !foot || e.r.flags & flag::CROSSING != 0 || e.block != 0 || src[e.src as usize].beach {
                 return None;
             }
             let tagged = e.r.flags & flag::SIDEPATH != 0;
@@ -740,12 +761,13 @@ fn names(src: &[Src], d: &mut [Draft]) {
 
 /// Elevation meters. Node heights are smoothed along the network; bridges, tunnels and ferries
 /// run straight between their ends.
-fn climbs(nodes: &[Node], d: &mut [Draft], env: &Env) {
+fn climbs(nodes: &[Node], d: &mut [Draft], env: &Env, beach: &dyn Fn(&Draft) -> bool) {
     let over = |e: &Draft| e.r.flags & (flag::BRIDGE | flag::TUNNEL | flag::FERRY) != 0;
     let mut ground: Vec<f64> = nodes.par_iter().map(|&p| env.ground(p) as f64).collect();
     let mut firm = vec![false; nodes.len()];
     let mut near: Vec<Vec<(u32, f64)>> = vec![vec![]; nodes.len()];
-    for e in d.iter() {
+    // Beaches leave the heights of everything else as they are.
+    for e in d.iter().filter(|e| !beach(e)) {
         let m = metres(&e.pts).max(0.1);
         near[e.a as usize].push((e.b, m));
         near[e.b as usize].push((e.a, m));
@@ -993,7 +1015,7 @@ fn paint(raw: &mut Raw, env: &Env, model: &Model) {
             let shore = f[feat::SEA].max(f[feat::WATER]) >= 130;
             let walk = !road(class) && !matches!(class, Class::Steps | Class::Ferry | Class::Track) || class == Class::LivingStreet;
             let grand = promenade(&name) || shore && (class == Class::Pedestrian || ["passeig", "paseo", "ufer", "strand", "kai"].iter().any(|k| name.contains(k)));
-            (f, beauty, walk && grand && shore)
+            (f, beauty, walk && grand && shore && e.surface != Surface::Sand as u8)
         })
         .collect();
     for (e, (f, beauty, grand)) in raw.edges.iter_mut().zip(done) {
@@ -1032,7 +1054,7 @@ mod tests {
     #[test]
     fn one_edge_per_crossing() {
         let none = vec![];
-        let src: Vec<Src> = [vec![1, 9], vec![2, 9], vec![3, 8, 9]].into_iter().map(|run| Src { id: 0, tags: &none, ferry: true, runs: vec![run] }).collect();
+        let src: Vec<Src> = [vec![1, 9], vec![2, 9], vec![3, 8, 9]].into_iter().map(|run| Src { id: 0, tags: &none, ferry: true, beach: false, runs: vec![run] }).collect();
         let got = crossings(&src, &[11, 11, 1], &|id| id < 8);
         // One edge per pair; over the foot-only line only the pedestrian is left.
         assert_eq!(got.iter().map(|c| (c.2[c.2.len() - 1], c.2[0], c.1)).collect::<Vec<_>>(), [(1, 2, 11), (1, 3, 1), (2, 3, 1)]);
@@ -1046,8 +1068,8 @@ mod tests {
             o.push_node(id, Node { lat: id as i32 * 1000, lon: 0 }, t);
         }
         let way = tags(&[("highway", "residential"), ("oneway", "yes")]);
-        let src: Vec<Src> = [vec![1, 2], vec![2, 3]].into_iter().map(|run| Src { id: 0, tags: &way, ferry: false, runs: vec![run] }).collect();
-        let (_, index, d) = drafts(&o, &src, Land::De);
+        let src: Vec<Src> = [vec![1, 2], vec![2, 3]].into_iter().map(|run| Src { id: 0, tags: &way, ferry: false, beach: false, runs: vec![run] }).collect();
+        let (_, index, d) = drafts(&o, &src, Land::De, &[]);
         // Follow every piece in storage direction: from 1 you have to arrive at 3.
         let mut seen = vec![index[&1]];
         let mut k = 0;
