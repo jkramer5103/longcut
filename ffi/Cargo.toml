@@ -1,0 +1,12 @@
+[package]
+name = "longcut-ffi"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+longcut-core.workspace = true

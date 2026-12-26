@@ -1,0 +1,22 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSLocationWhenInUseUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit die Wege dort beginnen, wo du bist, und die Führung dich findet. Dein Standort bleibt auf dem Handy."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To plan from where you are and to guide you. Your location stays on your phone."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

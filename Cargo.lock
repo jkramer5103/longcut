@@ -448,6 +448,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "longcut-ffi"
+version = "1.0.0"
+dependencies = [
+ "longcut-core",
+]
+
+[[package]]
 name = "longcut-jni"
 version = "1.0.0"
 dependencies = [

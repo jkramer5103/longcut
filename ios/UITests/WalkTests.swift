@@ -1,0 +1,117 @@
+// The whole walk in the simulator: install the region of web/data through the catalogue,
+// search, look at the routes, start guidance. Screenshots land in ios/build/shots.
+import CoreLocation
+import CryptoKit
+import XCTest
+
+final class WalkTests: XCTestCase {
+    /// Times Square.
+    private let start = CLLocationCoordinate2D(latitude: 40.7580, longitude: -73.9855)
+    private static let repo = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+
+    override func setUp() { continueAfterFailure = false }
+
+    func testLightEnglish() throws { try walk("light-en", .light, "en") }
+    func testDarkGerman() throws { try walk("dark-de", .dark, "de") }
+
+    private func walk(_ tag: String, _ appearance: XCUIDevice.Appearance, _ language: String) throws {
+        XCUIDevice.shared.appearance = appearance
+        move(to: start)
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(\(language))", "-AppleLocale", language == "de" ? "de_DE" : "en_US"]
+        app.launchEnvironment = ["LONGCUT_CATALOG": try catalog().absoluteString, "LONGCUT_RESET": "1"]
+        app.launch()
+        allowLocation()
+
+        let regions = app.buttons["regions"]
+        XCTAssert(regions.waitForExistence(timeout: 60))
+        shot(app, "\(tag)-1-empty")
+        regions.tap()
+        app.buttons["catalog.load"].tap()
+        let download = app.buttons["download.new-york"]
+        XCTAssert(download.waitForExistence(timeout: 20))
+        download.tap()
+        let installed = app.descendants(matching: .any)["installed.new-york"]
+        XCTAssert(installed.waitForExistence(timeout: 120), "region not installed")
+        shot(app, "\(tag)-2-regions")
+        app.buttons["close"].tap()
+        sleep(8)
+        shot(app, "\(tag)-3-map")
+
+        let search = app.textFields["search"]
+        search.tap()
+        search.typeText("Washington Square")
+        let hit = app.buttons.matching(NSPredicate(format: "identifier == 'hit' AND label CONTAINS %@", "Washington Square Park")).firstMatch
+        XCTAssert(hit.waitForExistence(timeout: 30), "no hit")
+        shot(app, "\(tag)-4-search")
+        hit.tap()
+
+        XCTAssert(app.buttons["route.scenic"].waitForExistence(timeout: 60), "no route")
+        sleep(6)
+        shot(app, "\(tag)-5-routes")
+
+        app.buttons["start"].tap()
+        let turn = app.descendants(matching: .any)["turnPlate"].firstMatch
+        XCTAssert(turn.waitForExistence(timeout: 20), "guidance did not start")
+        // A few steps, so that fixes arrive.
+        for i in 1...4 {
+            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.00006 * Double(i), longitude: start.longitude - 0.000025 * Double(i)))
+            sleep(2)
+        }
+        sleep(4)
+        shot(app, "\(tag)-6-guidance")
+        app.buttons["end"].tap()
+
+        // The same at a large text size, region kept.
+        app.terminate()
+        app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"]
+        app.launchEnvironment["LONGCUT_RESET"] = nil
+        app.launch()
+        XCTAssert(app.buttons["round.30"].waitForExistence(timeout: 60))
+        sleep(3)
+        app.buttons["round.30"].tap()
+        XCTAssert(app.buttons["route.round"].firstMatch.waitForExistence(timeout: 60), "no round trip")
+        sleep(6)
+        shot(app, "\(tag)-7-round-large-text")
+    }
+
+    private func move(to at: CLLocationCoordinate2D) {
+        XCUIDevice.shared.location = XCUILocation(location: CLLocation(latitude: at.latitude, longitude: at.longitude))
+    }
+
+    private func allowLocation() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let allow = springboard.buttons["Allow While Using App"]
+        if allow.waitForExistence(timeout: 15) { allow.tap() }
+    }
+
+    private func shot(_ app: XCUIApplication, _ name: String) {
+        let folder = Self.repo.appending(path: "ios/build/shots")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let png = XCUIScreen.main.screenshot().pngRepresentation
+        XCTAssertNoThrow(try png.write(to: folder.appending(path: "\(name).png")))
+    }
+
+    /// web/data/new-york as a release with catalog.json, on the disk of the Mac.
+    private func catalog() throws -> URL {
+        let fm = FileManager.default
+        let release = fm.temporaryDirectory.appending(path: "release")
+        try? fm.removeItem(at: release)
+        try fm.createDirectory(at: release, withIntermediateDirectories: true)
+        let data = Self.repo.appending(path: "web/data/new-york")
+        let files = try [("graph.bin", "graph.bin"), ("search.bin", "search.bin"), ("map.pmtiles", "map-20261225.pmtiles")].map { source, name in
+            let bytes = try Data(contentsOf: data.appending(path: source))
+            try bytes.write(to: release.appending(path: "new-york-\(name)"))
+            let sha = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+            return ["name": "new-york-\(name)", "size": bytes.count, "sha256": sha] as [String: Any]
+        }
+        let region: [String: Any] = [
+            "id": "new-york", "name": ["en": "New York", "de": "New York"], "osm_date": "2026-12-18",
+            "bbox": [40.57, -74.05, 40.88, -73.86], "format": 2, "files": files,
+        ]
+        let url = release.appending(path: "catalog.json")
+        try JSONSerialization.data(withJSONObject: ["format": 1, "regions": [region]]).write(to: url)
+        return url
+    }
+}

@@ -13,9 +13,10 @@
 - `core/` format, cost, search, guidance, description. No network or Android dependency.
 - `packer/` builds regions from OSM and rasters. One program with subcommands.
 - `ml/` training and testing of the scenicness model (Python), result `ml/model.json`.
-- `jni/`, `wasm/` thin wrappers around `core::Engine`.
+- `jni/`, `wasm/`, `ffi/` (C ABI for the iPhone) thin wrappers around `core::Engine`.
 - `web/` website with the core in the browser.
 - `app/` Android (Kotlin, Compose).
+- `ios/` iPhone (SwiftUI, MapLibre Native), state and limits in `IOS.md`.
 - Raw data `~/build/umweg/data`, map tiles `~/build/umweg/maps`, finished regions `~/build/umweg/regions/<id>/`.
 
 ## Region
