@@ -26,6 +26,7 @@ import io.github.norobb.longcut.core.RoundReq
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.core.RouteReq
 import io.github.norobb.longcut.data.AiAccount
+import io.github.norobb.longcut.data.AiSearch
 import io.github.norobb.longcut.data.KeyVault
 import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Session
@@ -138,7 +139,30 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
     var tomtom by mutableStateOf(tomtomVault.loadText())
         private set
-    fun saveAi(a: AiAccount?) { if (a == null) aiVault.delete() else aiVault.save(a); ai = a }
+    fun saveAi(a: AiAccount?) {
+        if (a == null) aiVault.delete() else aiVault.save(a)
+        ai = a
+        aiJob?.cancel()
+        aiFound = null
+    }
+
+    /** The last AI search; it outlives the page, so coming back to it costs nothing. */
+    var aiFound by mutableStateOf<AiSearch?>(null)
+        private set
+    private var aiJob: Job? = null
+    /** One at a time. The same text keeps its answer; [again] asks a failed one once more. */
+    fun askAi(q: String, again: Boolean = false, run: suspend () -> AiSearch) {
+        aiFound?.let { if (it.q == q && (it.busy || it.error == null || !again)) return }
+        aiJob?.cancel()
+        aiFound = AiSearch(q, busy = true)
+        aiJob = viewModelScope.launch { aiFound = run() }
+    }
+    /** Another text ends the running request. */
+    fun dropAi(q: String) {
+        if (aiFound?.let { it.busy && it.q != q } != true) return
+        aiJob?.cancel()
+        aiFound = null
+    }
     fun saveTomtom(key: String?) { if (key == null) tomtomVault.delete() else tomtomVault.saveText(key); tomtom = key }
 
     /** The trace of the last crash, and whether to still hint at it on the home screen. */

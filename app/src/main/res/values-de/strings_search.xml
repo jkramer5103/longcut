@@ -12,4 +12,8 @@
     <string name="search_none">Nichts gefunden. Prüfe die Schreibweise oder versuch ein anderes Wort.</string>
     <string name="search_no_region">Die Suche geht, sobald du eine Karte geladen hast.</string>
     <string name="search_load_region">Karte laden</string>
+    <string name="search_ai">Mit KI suchen</string>
+    <string name="search_ai_none">Die KI-Suche hat so einen Ort nicht gefunden.</string>
+    <string name="search_ai_other">Weitere Treffer</string>
+    <string name="search_ai_key">Für die Suche in ganzen Sätzen: KI-Schlüssel einrichten.</string>
 </resources>

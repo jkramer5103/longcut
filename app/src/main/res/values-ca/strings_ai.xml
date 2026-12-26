@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ai_title">IA i claus</string>
-    <string name="ai_intro">Tot és opcional. Mapa, cerca, rutes i guiatge funcionen sense res d’això. Longcut no envia res a aquests serveis fins que no toques. Les claus es queden al mòbil, xifrades.</string>
+    <string name="ai_intro">Tot és opcional. Mapa, cerca, rutes i guiatge funcionen sense res d’això. Longcut no envia res a aquests serveis fins que no toques o escrius una pregunta sencera a la cerca. Les claus es queden al mòbil, xifrades.</string>
     <string name="ai_saved">Clau desada</string>
     <string name="ai_openrouter">OpenRouter</string>
     <string name="ai_openrouter_cost">Models gratuïts sense targeta: 20 peticions per minut, 50 al dia. A partir de 18 anys. A desembre de 2026.</string>
@@ -30,7 +30,7 @@
     <string name="ai_save">Desa</string>
     <string name="ai_delete">Esborra la clau</string>
     <string name="ai_replaces">Longcut fa servir un sol servei d’IA alhora. Si deses aquí, substitueixes l’altre.</string>
-    <string name="ai_openrouter_sends">S\'envia: per a un desig, el teu text i el nom i tipus de llocs d\'interès a prop de la sortida; per a una descripció, distància, durada, desnivell, puntuació de bellesa, què voreja el camí i noms de llocs del recorregut. Sense coordenades ni carrers. OpenRouter indica que per defecte no registra els missatges; el que en faci el proveïdor d\'un model gratuït depèn d\'ell.</string>
+    <string name="ai_openrouter_sends">S\'envia: per a un desig, el teu text i el nom i tipus de llocs d\'interès a prop de la sortida; per a una descripció, distància, durada, desnivell, puntuació de bellesa, què voreja el camí i noms de llocs del recorregut. Per a una cerca amb IA, el teu text i els noms de les teves regions i de la població on ets. Sense coordenades ni carrers. OpenRouter indica que per defecte no registra els missatges; el que en faci el proveïdor d\'un model gratuït depèn d\'ell.</string>
     <string name="ai_tomtom_sends">La prova envia a TomTom la clau i un punt fix de Dénia, no la teva ubicació. Amb el trànsit en directe, TomTom rep la zona de la ruta quan condueixes.</string>
     <string name="ai_err_address">Aquesta adreça no funciona. Fes servir https.</string>
     <string name="ai_err_net">El servei no ha respost. Comprova la connexió i torna-ho a provar.</string>
@@ -65,7 +65,7 @@
     <string name="ai_describe">Descriu aquest camí</string>
     <string name="ai_describe_sends">Envia xifres i noms del camí al teu servei d’IA, sense coordenades.</string>
     <string name="ai_describe_from">Escrit pel teu servei d’IA. Pot equivocar-se.</string>
-    <string name="ai_sends">S\'envia: per a un desig, el teu text i el nom i tipus de llocs d\'interès a prop de la sortida; per a una descripció, distància, durada, desnivell, puntuació de bellesa, què voreja el camí i noms de llocs del recorregut. Sense coordenades ni carrers. El que en faci el servei consta a les seves condicions.</string>
+    <string name="ai_sends">S\'envia: per a un desig, el teu text i el nom i tipus de llocs d\'interès a prop de la sortida; per a una descripció, distància, durada, desnivell, puntuació de bellesa, què voreja el camí i noms de llocs del recorregut. Per a una cerca amb IA, el teu text i els noms de les teves regions i de la població on ets. Sense coordenades ni carrers. El que en faci el servei consta a les seves condicions.</string>
     <string-array name="ai_openrouter_steps">
         <item>Obre la pàgina de sota i inicia la sessió o crea un compte.</item>
         <item>Crea una clau nova i posa-li nom.</item>

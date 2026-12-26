@@ -1,6 +1,6 @@
 <resources>
     <string name="ai_title">IA y claves</string>
-    <string name="ai_intro">Todo es opcional. El mapa, la búsqueda, las rutas y la guía funcionan sin esto. Longcut no envía nada a estos servicios hasta que tocas. Las claves se quedan cifradas en este móvil.</string>
+    <string name="ai_intro">Todo es opcional. El mapa, la búsqueda, las rutas y la guía funcionan sin esto. Longcut no envía nada a estos servicios hasta que tocas o escribes una pregunta entera en la búsqueda. Las claves se quedan cifradas en este móvil.</string>
     <string name="ai_saved">Clave guardada</string>
     <string name="ai_openrouter">OpenRouter</string>
     <string name="ai_openrouter_cost">Modelos gratis sin tarjeta: 20 peticiones por minuto, 50 al día. A partir de 18 años. A fecha de diciembre de 2026.</string>
@@ -29,7 +29,7 @@
     <string name="ai_save">Guardar</string>
     <string name="ai_delete">Borrar clave</string>
     <string name="ai_replaces">Longcut usa un solo servicio de IA a la vez. Guardar aquí sustituye al otro.</string>
-    <string name="ai_openrouter_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Sin coordenadas ni calles. OpenRouter indica que por defecto no registra los mensajes; lo que haga con ellos el proveedor de un modelo gratuito depende de él.</string>
+    <string name="ai_openrouter_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Para una búsqueda con IA, tu texto y los nombres de tus regiones y de la localidad donde estás. Sin coordenadas ni calles. OpenRouter indica que por defecto no registra los mensajes; lo que haga con ellos el proveedor de un modelo gratuito depende de él.</string>
     <string name="ai_tomtom_sends">Al comprobar se envían a TomTom la clave y un punto de prueba fijo en Dénia, no tu ubicación. Con el tráfico en directo, TomTom recibe la zona de tu ruta al conducir.</string>
     <string name="ai_err_address">Esta dirección no sirve. Usa https.</string>
     <string name="ai_err_net">El servicio no respondió. Revisa la conexión e inténtalo de nuevo.</string>
@@ -64,7 +64,7 @@
     <string name="ai_describe">Describir esta ruta</string>
     <string name="ai_describe_sends">Envía cifras y nombres del camino a tu servicio de IA, sin coordenadas.</string>
     <string name="ai_describe_from">Escrito por tu servicio de IA. Puede equivocarse.</string>
-    <string name="ai_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Sin coordenadas ni calles. Lo que haga el servicio con ello figura en sus condiciones.</string>
+    <string name="ai_sends">Se envía: para un deseo, tu texto y el nombre y tipo de lugares de interés cerca de la salida; para una descripción, distancia, duración, desnivel, puntuación de belleza, lo que bordea el camino y nombres de lugares junto a él. Para una búsqueda con IA, tu texto y los nombres de tus regiones y de la localidad donde estás. Sin coordenadas ni calles. Lo que haga el servicio con ello figura en sus condiciones.</string>
     <string-array name="ai_openrouter_steps">
         <item>Abre la página de abajo e inicia sesión o crea una cuenta.</item>
         <item>Crea una clave nueva y ponle un nombre.</item>

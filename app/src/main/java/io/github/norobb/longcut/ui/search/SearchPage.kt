@@ -1,5 +1,6 @@
 package io.github.norobb.longcut.ui.search
 
+import android.content.res.Resources
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -12,19 +13,32 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import io.github.norobb.longcut.core.Core
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.core.PlaceReq
+import io.github.norobb.longcut.core.SearchReq
+import io.github.norobb.longcut.data.AiException
+import io.github.norobb.longcut.data.AiSearch
+import io.github.norobb.longcut.data.AiSources
 import io.github.norobb.longcut.data.Spot
+import io.github.norobb.longcut.data.aiCall
 import io.github.norobb.longcut.data.covers
+import io.github.norobb.longcut.data.get
+import io.github.norobb.longcut.data.isSentence
 import io.github.norobb.longcut.data.linkCode
+import io.github.norobb.longcut.data.lookUp
 import io.github.norobb.longcut.data.needsOnline
 import io.github.norobb.longcut.data.online
-import io.github.norobb.longcut.core.SearchReq
+import io.github.norobb.longcut.data.parsePhoton
+import io.github.norobb.longcut.data.photonUrl
+import io.github.norobb.longcut.data.understand
+import io.github.norobb.longcut.data.wordCount
 import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
 import io.github.norobb.longcut.ui.home.contains
@@ -34,12 +48,14 @@ import io.github.norobb.longcut.ui.place.NearbyResult
 import io.github.norobb.longcut.ui.place.hit
 import io.github.norobb.longcut.ui.place.named
 import io.github.norobb.longcut.ui.place.nearby
+import io.github.norobb.longcut.ui.place.offsetAt
+import io.github.norobb.longcut.ui.place.title
 import java.io.IOException
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** `start` = es wird der Startpunkt gewählt, sonst das Ziel; mit `setting` wird ein gemerkter Ort festgelegt. */
 @Composable
@@ -94,6 +110,38 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
     val around = here ?: center?.takeIf { c -> m.regions.orEmpty().any { it.contains(c) } }
         ?: m.regions?.firstOrNull()?.let { listOf((it.bbox[0] + it.bbox[2]) / 2, (it.bbox[1] + it.bbox[3]) / 2) }
     val step = rememberLocationStep(m)
+
+    // The AI search: offered from two words on, asked by itself for a sentence once typing rests.
+    val account = m.ai?.takeIf { it.model.isNotBlank() }
+    val asked = q.trim()
+    val typed = linkCode(q) == null
+    fun askAi(again: Boolean) {
+        val a = account ?: return
+        val text = field.text.toString().trim()
+        val from = here
+        val middle = around
+        m.askAi(text, again) {
+            try {
+                // Only the town goes out, never the street or the position.
+                val town = from?.let { try { m.core.reverse(it)?.area?.substringAfterLast(',')?.trim() } catch (_: CoreError) { null } }
+                val u = aiCall { on -> understand(a, text, m.regions.orEmpty().map { it.name }, town.orEmpty(), lang, on) }
+                val now = System.currentTimeMillis() / 1000
+                AiSearch(text, say = u.say, hits = lookUp(u, from, middle, now, { m.zone(it).offsetAt(now) }, aiSources(m.core, res, lang, m.settings.onlineSearch)))
+            } catch (e: AiException) {
+                AiSearch(text, error = e.error)
+            }
+        }
+    }
+    LaunchedEffect(asked, account) {
+        m.dropAi(asked)
+        if (account != null && typed && isSentence(asked)) {
+            delay(700)
+            askAi(again = false)
+        }
+    }
+    val aiPanel = if (account == null || !typed || wordCount(asked) < 2) null else m.aiFound?.takeIf { it.q == asked } ?: AiSearch(asked)
+    val aiHint = account == null && typed && !m.settings.aiSearchHintClosed && isSentence(asked)
+
     // Erst ab etwa 100 m Bewegung neu fragen, nicht bei jedem Messwert.
     val spot = around?.map { (it * 1000).roundToInt() }
     LaunchedEffect(category, m.openNow, spot, attempt) {
@@ -129,6 +177,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
         field, found, recents.map { it.named(res) }, start, m.regions?.isEmpty() == true,
         spots = spots, matched = matchSpots(q, names), web = web, setting = setting, online = online,
         nearby = category?.let { Nearby(it, m.openNow, here != null, near, step) },
+        ai = aiPanel, aiHint = aiHint,
         favourites = favourites, matchedFavourites = matchFavourites(q, favourites),
         on = SearchActions(
             back = { if (m.category != null) m.category = null else m.back() },
@@ -141,6 +190,11 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
                 if (q.isNotBlank() && linkCode(q) == null) scope.launch {
                     matchSpots(q, names).firstOrNull { it in spots && setting == null }?.let { return@launch spot(it) }
                     matchFavourites(q, favourites).firstOrNull()?.takeIf { setting == null }?.let { return@launch favourite(it) }
+                    // A sentence is never opened blindly: the AI reads it and the list shows what there is.
+                    if (account != null && isSentence(q)) {
+                        focusManager.clearFocus()
+                        return@launch askAi(again = true)
+                    }
                     val local = found?.takeIf { it.q == q } ?: search(q).also { found = it }
                     // Fehlt etwas in der eigenen Karte, führt Eingabe zum Treffer aus dem Netz.
                     val remote = if (online && needsOnline(q, local.hits)) (web?.takeIf { it.q == q && !it.busy } ?: askOnline(q, m.here?.at, lang, local.hits).also { web = it }).hits else emptyList()
@@ -152,6 +206,9 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
                 }
             },
             retry = { found = null; attempt++ },
+            ai = { focusManager.clearFocus(); askAi(again = true) },
+            aiKeys = { m.open(Page.Keys) },
+            aiHintClose = { m.update { it.copy(aiSearchHintClosed = true) } },
             clearRecents = { m.store.clearRecents(); recents = emptyList() },
             regions = { m.open(Page.Regions) },
             spot = ::spot,
@@ -187,3 +244,20 @@ suspend fun askOnline(q: String, near: LatLon?, lang: String, local: List<Hit>):
         Web(q, failed = true)
     }
 }
+
+/** The AI search's sources on this phone; a missing region or a silent web just means fewer hits. */
+private fun aiSources(core: Core, res: Resources, lang: String, online: Boolean) = AiSources(
+    search = { r -> try { core.search(r).map { it.named(res) } } catch (_: CoreError) { emptyList() } },
+    places = { r -> try { core.places(r) } catch (_: CoreError) { emptyList() } },
+    place = { id, time, tzS -> try { core.place(PlaceReq(id, time, tzS)) } catch (_: CoreError) { null } },
+    title = { it.title(res) },
+    photon = if (!online) null else { q, near, tag ->
+        withContext(Dispatchers.IO) {
+            try {
+                get(photonUrl(q, near, lang, 10, tag))?.let(::parsePhoton).orEmpty()
+            } catch (_: IOException) {
+                emptyList()
+            }
+        }
+    },
+)

@@ -13,4 +13,8 @@
     <string name="search_none">No s’ha trobat res. Revisa l’ortografia o prova una altra paraula.</string>
     <string name="search_no_region">La cerca funciona quan has baixat una regió.</string>
     <string name="search_load_region">Baixa una regió</string>
+    <string name="search_ai">Cerca amb IA</string>
+    <string name="search_ai_none">La cerca amb IA no ha trobat cap lloc així.</string>
+    <string name="search_ai_other">Altres resultats</string>
+    <string name="search_ai_key">Per cercar amb frases senceres, configura una clau d’IA.</string>
 </resources>

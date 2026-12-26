@@ -1,6 +1,6 @@
 <resources>
     <string name="ai_title">KI und Schlüssel</string>
-    <string name="ai_intro">Alles freiwillig. Karte, Suche, Wege und Führung gehen ohne das hier. Longcut schickt diesen Diensten nichts, bevor du tippst. Schlüssel bleiben verschlüsselt auf diesem Handy.</string>
+    <string name="ai_intro">Alles freiwillig. Karte, Suche, Wege und Führung gehen ohne das hier. Longcut schickt diesen Diensten nichts, bevor du tippst oder eine ganze Frage in die Suche schreibst. Schlüssel bleiben verschlüsselt auf diesem Handy.</string>
     <string name="ai_saved">Schlüssel gespeichert</string>
     <string name="ai_openrouter">OpenRouter</string>
     <string name="ai_openrouter_cost">Gratis-Modelle ohne Kreditkarte: 20 Anfragen je Minute, 50 am Tag. Ab 18 Jahren. Stand Dezember 2026.</string>
@@ -29,7 +29,7 @@
     <string name="ai_save">Speichern</string>
     <string name="ai_delete">Schlüssel löschen</string>
     <string name="ai_replaces">Longcut nutzt immer nur einen KI-Dienst. Speichern hier ersetzt den anderen.</string>
-    <string name="ai_openrouter_sends">Gesendet wird: bei einem Wunsch dein Text sowie Namen und Art von Sehenswertem rund um den Start; bei einer Beschreibung Länge, Dauer, Höhenmeter, Schönheitswert, was den Weg säumt und Namen von Orten daran. Keine Koordinaten oder Straßen. Laut OpenRouter werden Eingaben standardmäßig nicht protokolliert; was der Anbieter eines Gratis-Modells damit macht, entscheidet er selbst.</string>
+    <string name="ai_openrouter_sends">Gesendet wird: bei einem Wunsch dein Text sowie Namen und Art von Sehenswertem rund um den Start; bei einer Beschreibung Länge, Dauer, Höhenmeter, Schönheitswert, was den Weg säumt und Namen von Orten daran. Bei der KI-Suche dein Text sowie die Namen deiner Regionen und des Orts, in dem du bist. Keine Koordinaten oder Straßen. Laut OpenRouter werden Eingaben standardmäßig nicht protokolliert; was der Anbieter eines Gratis-Modells damit macht, entscheidet er selbst.</string>
     <string name="ai_tomtom_sends">Beim Prüfen gehen der Schlüssel und ein fester Testpunkt in Dénia an TomTom, nicht dein Standort. Mit Live-Verkehr geht beim Fahren die Gegend um deine Route an TomTom.</string>
     <string name="ai_err_address">Diese Adresse geht nicht. Nimm https.</string>
     <string name="ai_err_net">Der Dienst hat nicht geantwortet. Prüfe die Verbindung und versuch es noch einmal.</string>
@@ -64,7 +64,7 @@
     <string name="ai_describe">Weg beschreiben lassen</string>
     <string name="ai_describe_sends">Schickt Zahlen und Namen am Weg an deinen KI-Dienst, keine Koordinaten.</string>
     <string name="ai_describe_from">Von deinem KI-Dienst geschrieben. Er kann sich irren.</string>
-    <string name="ai_sends">Gesendet wird: bei einem Wunsch dein Text sowie Namen und Art von Sehenswertem rund um den Start; bei einer Beschreibung Länge, Dauer, Höhenmeter, Schönheitswert, was den Weg säumt und Namen von Orten daran. Keine Koordinaten oder Straßen. Was der Dienst damit macht, steht in seinen Bedingungen.</string>
+    <string name="ai_sends">Gesendet wird: bei einem Wunsch dein Text sowie Namen und Art von Sehenswertem rund um den Start; bei einer Beschreibung Länge, Dauer, Höhenmeter, Schönheitswert, was den Weg säumt und Namen von Orten daran. Bei der KI-Suche dein Text sowie die Namen deiner Regionen und des Orts, in dem du bist. Keine Koordinaten oder Straßen. Was der Dienst damit macht, steht in seinen Bedingungen.</string>
     <string-array name="ai_openrouter_steps">
         <item>Öffne die Seite unten und melde dich an oder leg ein Konto an.</item>
         <item>Erstelle einen neuen Schlüssel und gib ihm einen Namen.</item>

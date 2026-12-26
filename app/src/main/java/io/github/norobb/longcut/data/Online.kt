@@ -20,9 +20,9 @@ enum class Source(val title: String) { PHOTON("Photon"), CARTO("CartoCiudad") }
 data class OnlineHit(val hit: Hit, val source: Source)
 
 /** Straßenarten stehen je Sprache anders in der Karte und sagen nichts darüber, ob der Treffer passt. */
-private val STREETS = setOf("calle", "carrer", "avenida", "avinguda", "plaza", "placa", "camino", "cami", "street", "road", "avenue", "strasse", "straße", "platz", "weg")
+internal val STREETS = setOf("calle", "carrer", "avenida", "avinguda", "plaza", "placa", "camino", "cami", "street", "road", "avenue", "strasse", "straße", "platz", "weg")
 
-private fun plain(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+internal fun folded(s: String) = Normalizer.normalize(s.lowercase(Locale.ROOT), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
 
 /**
  * Nur wenn die eigenen Karten nichts Passendes haben: nichts, die Hausnummer fehlt, oder ein längeres Wort
@@ -35,14 +35,14 @@ fun needsOnline(q: String, local: List<Hit>): Boolean {
     val top = local.take(3)
     // Eine Art wie „Strand“: lauter Gleiches, auch wenn keiner so heißt.
     if (top.size > 1 && first.kind !in setOf("address", "street", "place") && top.all { it.kind == first.kind }) return false
-    val names = top.map { plain("${it.name} ${it.area}") }
+    val names = top.map { folded("${it.name} ${it.area}") }
     return words(q).any { w -> names.none { w in it } }
 }
 
-private fun words(q: String) = plain(q).split(Regex("[^\\p{L}]+")).filter { it.length >= 4 && it !in STREETS }
+private fun words(q: String) = folded(q).split(Regex("[^\\p{L}]+")).filter { it.length >= 4 && it !in STREETS }
 
 /** Every telling word of [q] stands in the name or area of [h]: safe to open on enter. */
-fun covers(q: String, h: Hit) = plain("${h.name} ${h.area}").let { n -> words(q).all { it in n } }
+fun covers(q: String, h: Hit) = folded("${h.name} ${h.area}").let { n -> words(q).all { it in n } }
 
 /** Grobe Gegend für die Anfrage: auf 0,1° gerundet. */
 fun coarse(at: LatLon): LatLon = at.map { (it * 10).roundToInt() / 10.0 }
@@ -52,8 +52,10 @@ fun inSpain(at: LatLon) = at[0] in 35.9..43.9 && at[1] in -9.4..4.4 || at[0] in 
 
 private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 
-fun photonUrl(q: String, near: LatLon?, lang: String, limit: Int = 6) = buildString {
+/** [tag] narrows to an OSM tag as Photon writes it, `shop:butcher` or `:restaurant`. */
+fun photonUrl(q: String, near: LatLon?, lang: String, limit: Int = 6, tag: String? = null) = buildString {
     append("https://photon.komoot.io/api?q=").append(enc(q)).append("&limit=").append(limit)
+    tag?.let { append("&osm_tag=").append(enc(it)) }
     near?.let { coarse(it) }?.let { append("&lat=").append(it[0]).append("&lon=").append(it[1]) }
     // Andere Sprachen lehnt der Dienst ab; ohne Angabe kommen die Namen am Ort.
     if (lang in setOf("de", "en", "fr")) append("&lang=").append(lang)

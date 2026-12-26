@@ -13,4 +13,8 @@
     <string name="search_none">Sonuç yok. Yazımı kontrol et ya da başka kelime dene.</string>
     <string name="search_no_region">Arama bir bölge indirince çalışır.</string>
     <string name="search_load_region">Bölge indir</string>
+    <string name="search_ai">Yapay zekâ ile ara</string>
+    <string name="search_ai_none">Yapay zekâ araması böyle bir yer bulamadı.</string>
+    <string name="search_ai_other">Diğer sonuçlar</string>
+    <string name="search_ai_key">Tam cümlelerle aramak için bir yapay zekâ anahtarı ekle.</string>
 </resources>

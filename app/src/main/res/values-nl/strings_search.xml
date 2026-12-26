@@ -13,4 +13,8 @@
     <string name="search_none">Niets gevonden. Controleer de spelling of probeer een ander woord.</string>
     <string name="search_no_region">Zoeken werkt zodra je een regio hebt gedownload.</string>
     <string name="search_load_region">Regio downloaden</string>
+    <string name="search_ai">Zoeken met AI</string>
+    <string name="search_ai_none">De AI-zoekopdracht vond zo’n plek niet.</string>
+    <string name="search_ai_other">Andere resultaten</string>
+    <string name="search_ai_key">Zoeken in hele zinnen kan met een AI-sleutel.</string>
 </resources>

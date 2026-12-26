@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ai_title">AI i klucze</string>
-    <string name="ai_intro">Wszystko opcjonalne. Mapa, wyszukiwanie, trasy i prowadzenie działają bez tego. Longcut nic nie wysyła do tych usług, dopóki nie stukniesz. Klucze zostają na telefonie, zaszyfrowane.</string>
+    <string name="ai_intro">Wszystko opcjonalne. Mapa, wyszukiwanie, trasy i prowadzenie działają bez tego. Longcut nic nie wysyła do tych usług, dopóki nie stukniesz lub nie wpiszesz w wyszukiwarkę całego pytania. Klucze zostają na telefonie, zaszyfrowane.</string>
     <string name="ai_saved">Klucz zapisany</string>
     <string name="ai_openrouter">OpenRouter</string>
     <string name="ai_openrouter_cost">Darmowe modele bez karty: 20 zapytań na minutę, 50 dziennie. Od 18 lat. Stan na grudzień 2026.</string>
@@ -30,7 +30,7 @@
     <string name="ai_save">Zapisz</string>
     <string name="ai_delete">Usuń klucz</string>
     <string name="ai_replaces">Longcut używa jednej usługi AI naraz. Zapis tutaj zastępuje drugą.</string>
-    <string name="ai_openrouter_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Bez współrzędnych i ulic. OpenRouter podaje, że domyślnie nie zapisuje zapytań; co zrobi z nimi dostawca darmowego modelu, zależy od niego.</string>
+    <string name="ai_openrouter_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Przy wyszukiwaniu z AI twój tekst oraz nazwy twoich regionów i miejscowości, w której jesteś. Bez współrzędnych i ulic. OpenRouter podaje, że domyślnie nie zapisuje zapytań; co zrobi z nimi dostawca darmowego modelu, zależy od niego.</string>
     <string name="ai_tomtom_sends">Sprawdzenie wysyła do TomTom klucz i stały punkt w Dénii, nie twoją lokalizację. Przy ruchu na żywo TomTom dostaje okolicę trasy, gdy jedziesz.</string>
     <string name="ai_err_address">Ten adres nie działa. Użyj https.</string>
     <string name="ai_err_net">Usługa nie odpowiada. Sprawdź połączenie i spróbuj ponownie.</string>
@@ -65,7 +65,7 @@
     <string name="ai_describe">Opisz tę drogę</string>
     <string name="ai_describe_sends">Wysyła do usługi AI liczby i nazwy z trasy, bez współrzędnych.</string>
     <string name="ai_describe_from">Napisane przez twoją usługę AI. Może się mylić.</string>
-    <string name="ai_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Bez współrzędnych i ulic. Co robi z nimi usługa, określa jej regulamin.</string>
+    <string name="ai_sends">Wysyłane: przy życzeniu twój tekst oraz nazwy i rodzaje ciekawych miejsc wokół startu; przy opisie długość, czas, przewyższenie, ocena urody, co jest wzdłuż drogi i nazwy miejsc przy niej. Przy wyszukiwaniu z AI twój tekst oraz nazwy twoich regionów i miejscowości, w której jesteś. Bez współrzędnych i ulic. Co robi z nimi usługa, określa jej regulamin.</string>
     <string-array name="ai_openrouter_steps">
         <item>Otwórz stronę poniżej i zaloguj się lub załóż konto.</item>
         <item>Utwórz nowy klucz i nadaj mu nazwę.</item>

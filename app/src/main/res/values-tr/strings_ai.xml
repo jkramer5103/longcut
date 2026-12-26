@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ai_title">Yapay zekâ ve anahtar</string>
-    <string name="ai_intro">Hepsi isteğe bağlı. Harita, arama, rota ve yönlendirme bunlarsız da çalışır. Sen dokunmadan Longcut bu hizmetlere hiçbir şey göndermez. Anahtarlar bu telefonda şifreli kalır.</string>
+    <string name="ai_intro">Hepsi isteğe bağlı. Harita, arama, rota ve yönlendirme bunlarsız da çalışır. Sen dokunmadan ya da aramaya tam bir soru yazmadan Longcut bu hizmetlere hiçbir şey göndermez. Anahtarlar bu telefonda şifreli kalır.</string>
     <string name="ai_saved">Anahtar kayıtlı</string>
     <string name="ai_openrouter">OpenRouter</string>
     <string name="ai_openrouter_cost">Kredi kartsız ücretsiz modeller: dakikada 20, günde 50 istek. 18 yaşından itibaren. Aralık 2026 itibarıyla.</string>
@@ -30,7 +30,7 @@
     <string name="ai_save">Kaydet</string>
     <string name="ai_delete">Anahtarı sil</string>
     <string name="ai_replaces">Longcut aynı anda tek bir yapay zekâ hizmeti kullanır. Burada kaydedersen diğerinin yerine geçer.</string>
-    <string name="ai_openrouter_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Koordinat ve sokak gitmez. OpenRouter varsayılan olarak istemleri kaydetmediğini belirtiyor; ücretsiz bir modeli barındıranın bunlarla ne yaptığı ona kalmıştır.</string>
+    <string name="ai_openrouter_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Yapay zekâ aramasında metniniz, bölgelerinizin ve bulunduğunuz yerleşimin adı. Koordinat ve sokak gitmez. OpenRouter varsayılan olarak istemleri kaydetmediğini belirtiyor; ücretsiz bir modeli barındıranın bunlarla ne yaptığı ona kalmıştır.</string>
     <string name="ai_tomtom_sends">Sınama TomTom’a anahtarı ve Dénia’daki sabit bir test noktasını gönderir, konumunu değil. Canlı trafik açıkken sürerken TomTom rotanın çevresini alır.</string>
     <string name="ai_err_address">Bu adres çalışmıyor. https kullan.</string>
     <string name="ai_err_net">Hizmet yanıt vermedi. Bağlantını kontrol edip tekrar dene.</string>
@@ -65,7 +65,7 @@
     <string name="ai_describe">Bu yolu anlat</string>
     <string name="ai_describe_sends">Yapay zekâ hizmetine yol boyu sayı ve adları gönderir, koordinat yok.</string>
     <string name="ai_describe_from">Yapay zekâ hizmetin yazdı. Yanılabilir.</string>
-    <string name="ai_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Koordinat ve sokak gitmez. Hizmetin bunlarla ne yaptığı kendi koşullarında yazar.</string>
+    <string name="ai_sends">Gönderilen: bir istekte metniniz ile başlangıç çevresindeki görülecek yerlerin adı ve türü; bir açıklamada uzunluk, süre, tırmanış, güzellik puanı, yol boyunca neler olduğu ve yol üstündeki yer adları. Yapay zekâ aramasında metniniz, bölgelerinizin ve bulunduğunuz yerleşimin adı. Koordinat ve sokak gitmez. Hizmetin bunlarla ne yaptığı kendi koşullarında yazar.</string>
     <string-array name="ai_openrouter_steps">
         <item>Aşağıdaki sayfayı aç, giriş yap ya da hesap oluştur.</item>
         <item>Yeni bir anahtar oluştur ve ad ver.</item>

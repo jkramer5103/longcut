@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="ai_title">AI en sleutels</string>
-    <string name="ai_intro">Alles is optioneel. Kaart, zoeken, routes en begeleiding werken zonder. Longcut stuurt niets naar deze diensten tot je tikt. Sleutels blijven versleuteld op deze telefoon.</string>
+    <string name="ai_intro">Alles is optioneel. Kaart, zoeken, routes en begeleiding werken zonder. Longcut stuurt niets naar deze diensten tot je tikt of een hele vraag in het zoekveld typt. Sleutels blijven versleuteld op deze telefoon.</string>
     <string name="ai_saved">Sleutel bewaard</string>
     <string name="ai_openrouter">OpenRouter</string>
     <string name="ai_openrouter_cost">Gratis modellen zonder creditcard: 20 aanvragen per minuut, 50 per dag. Vanaf 18 jaar. Stand december 2026.</string>
@@ -30,7 +30,7 @@
     <string name="ai_save">Bewaren</string>
     <string name="ai_delete">Sleutel wissen</string>
     <string name="ai_replaces">Longcut gebruikt één AI-dienst tegelijk. Hier bewaren vervangt de andere.</string>
-    <string name="ai_openrouter_sends">Verzonden: bij een wens je tekst en de namen en soorten bezienswaardigheden rond de start; bij een beschrijving lengte, duur, stijging, schoonheidsscore, wat langs de weg ligt en namen van plekken eraan. Geen coördinaten of straten. Volgens OpenRouter worden invoer standaard niet gelogd; wat de aanbieder van een gratis model ermee doet, bepaalt die zelf.</string>
+    <string name="ai_openrouter_sends">Verzonden: bij een wens je tekst en de namen en soorten bezienswaardigheden rond de start; bij een beschrijving lengte, duur, stijging, schoonheidsscore, wat langs de weg ligt en namen van plekken eraan. Bij zoeken met AI je tekst en de namen van je regio’s en van de plaats waar je bent. Geen coördinaten of straten. Volgens OpenRouter worden invoer standaard niet gelogd; wat de aanbieder van een gratis model ermee doet, bepaalt die zelf.</string>
     <string name="ai_tomtom_sends">De test stuurt de sleutel en een vast punt in Dénia naar TomTom, niet je locatie. Met live verkeer krijgt TomTom het gebied rond je route als je rijdt.</string>
     <string name="ai_err_address">Dit adres werkt niet. Gebruik https.</string>
     <string name="ai_err_net">De dienst antwoordde niet. Controleer je verbinding en probeer het opnieuw.</string>
@@ -65,7 +65,7 @@
     <string name="ai_describe">Beschrijf deze weg</string>
     <string name="ai_describe_sends">Stuurt cijfers en namen onderweg naar je AI-dienst, geen coördinaten.</string>
     <string name="ai_describe_from">Geschreven door je AI-dienst. Kan fout zijn.</string>
-    <string name="ai_sends">Verzonden: bij een wens je tekst en de namen en soorten bezienswaardigheden rond de start; bij een beschrijving lengte, duur, stijging, schoonheidsscore, wat langs de weg ligt en namen van plekken eraan. Geen coördinaten of straten. Wat de dienst ermee doet, staat in zijn voorwaarden.</string>
+    <string name="ai_sends">Verzonden: bij een wens je tekst en de namen en soorten bezienswaardigheden rond de start; bij een beschrijving lengte, duur, stijging, schoonheidsscore, wat langs de weg ligt en namen van plekken eraan. Bij zoeken met AI je tekst en de namen van je regio’s en van de plaats waar je bent. Geen coördinaten of straten. Wat de dienst ermee doet, staat in zijn voorwaarden.</string>
     <string-array name="ai_openrouter_steps">
         <item>Open de pagina hieronder en log in of maak een account.</item>
         <item>Maak een nieuwe sleutel en geef hem een naam.</item>

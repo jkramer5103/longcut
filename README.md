@@ -172,6 +172,7 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 - Home, work and school. Save one by tapping the building.
 - Online search for what the region does not have, Spanish house numbers included.
 - Say in your own words what you want and an AI provider of your choice turns it into a route with way points. Your key.
+- Search in whole sentences, typos and all: "where can I eat fish in Dénia tonight". The AI only reads the sentence, the places come from your map and online search. Your key.
 - The app looks for its own updates and installs them on a tap.
 - Satellite view from public orthophoto services.
 - Photos from Wikimedia Commons and open reviews from Mangrove on place pages.
@@ -921,7 +922,7 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 
 | Feature | Out of the box | Talks to | What goes out |
 |---|:-:|---|---|
-| Online search, when the region has nothing fitting | on | [Photon](https://photon.komoot.io) | What you typed, the app language, your position rounded to 0.1° |
+| Online search, when the region has nothing fitting, and for the AI search | on | [Photon](https://photon.komoot.io) | What you typed or the AI made of it, the app language, your position or the named town rounded to 0.1° |
 | Spanish house numbers, part of online search | on | [CartoCiudad](https://www.cartociudad.es) | What you typed, sometimes with the town |
 | Photos and reviews, when a place page opens | on | [Wikimedia Commons](https://commons.wikimedia.org), [Mangrove](https://mangrove.reviews) | The place's coordinates |
 | Update check, at most daily at start | on | GitHub | An ordinary request |
@@ -934,6 +935,7 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | Satellite view | off | EOX, USGS, IGN (France and Spain), PDOK, GUGiK, ČÚZK, Hamburg LGV | Which map tiles you look at |
 | Traffic and closures, car only | off | Autobahn GmbH, DGT, NDW, NYC Open Data, TomTom with your key | Motorway numbers or, for TomTom, the area |
 | AI wish | your key | Gemini, OpenAI, Anthropic or your compatible service | Your sentence, names and kinds of places nearby. No coordinates |
+| AI search, by itself for a sentence or question, else on tap | your key | the same | Your search text, the names of your regions and of the town you are in, the app language. No coordinates or streets |
 | AI route description | your key | the same | Numbers, and names along the way. No coordinates, streets or destination |
 
 Each of the features that is on can be switched off in the settings. The voice of your phone and its location service follow the phone's own rules. The website loads everything from GitHub Pages and contacts nobody else.

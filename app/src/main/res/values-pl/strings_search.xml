@@ -13,4 +13,8 @@
     <string name="search_none">Nic nie ma. Sprawdź pisownię albo spróbuj innego słowa.</string>
     <string name="search_no_region">Wyszukiwanie działa po pobraniu regionu.</string>
     <string name="search_load_region">Pobierz region</string>
+    <string name="search_ai">Szukaj z AI</string>
+    <string name="search_ai_none">Wyszukiwanie z AI nie znalazło takiego miejsca.</string>
+    <string name="search_ai_other">Inne wyniki</string>
+    <string name="search_ai_key">Aby szukać całymi zdaniami, ustaw klucz AI.</string>
 </resources>

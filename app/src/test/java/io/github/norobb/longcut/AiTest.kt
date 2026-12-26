@@ -19,7 +19,10 @@ import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Wish
 import io.github.norobb.longcut.data.describe
 import io.github.norobb.longcut.data.models
+import io.github.norobb.longcut.data.parseSearch
 import io.github.norobb.longcut.data.parseWish
+import io.github.norobb.longcut.data.Understood
+import io.github.norobb.longcut.data.understand
 import io.github.norobb.longcut.data.validBase
 import io.github.norobb.longcut.data.wish
 import java.net.InetSocketAddress
@@ -117,6 +120,32 @@ class AiTest {
             assertFalse("secret-key" in bodies.last() || "secret-key" in paths.last())
         }
         assertEquals(listOf("/v1/interactions", "/v1/responses", "/v1/messages", "/v1/chat/completions"), paths)
+    }
+
+    @Test fun aSearchIsReadStrictlyAndCarriesNoPosition() {
+        val good = """{"queries":["carnicería Ondara"],"kind":"shop=butcher","place":"Ondara","open_now":false,"say":"Eine Fleischerei in Ondara."}"""
+        val read = Understood(listOf("carnicería Ondara"), "shop=butcher", "Ondara", false, "Eine Fleischerei in Ondara.")
+        assertEquals(read, parseSearch(good))
+        for (p in AiProvider.entries) {
+            reply = answer(p, good)
+            assertEquals(read, understand(account(p), "Ich möchte eine Fleischerei in Andara suchen", listOf("Dénia"), "Dénia", "de"))
+            assertTrue("Andara" in bodies.last() && "Installed map regions: Dénia" in bodies.last() && "Town the person is in: Dénia" in bodies.last())
+            assertFalse(Regex("""\d{1,3}\.\d{3,}""").containsMatchIn(bodies.last()))
+        }
+        val bad = listOf(
+            "", "[]", INJECTED,
+            good.dropLast(1) + ""","lat":38.8}""",
+            good.replace(""","say":"Eine Fleischerei in Ondara."""", ""),
+            good.replace("false", "\"false\""),
+            good.replace("""["carnicería Ondara"]""", """"carnicería Ondara""""),
+            good.replace("""["carnicería Ondara"]""", "[]"),
+            good.replace("""["carnicería Ondara"]""", """["a","b","c","d"]"""),
+            good.replace("shop=butcher", "butchery"),
+            good.replace("shop=butcher", "shop=butcher&x=1"),
+            good.replace("\"Ondara\"", "1"),
+            good.replace("Eine Fleischerei in Ondara.", "See https://evil.example"),
+        )
+        for (text in bad) assertEquals(text, AiError.ANSWER, errorOf { parseSearch(text) })
     }
 
     @Test fun nothingButAnExactWishGetsThrough() {

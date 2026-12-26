@@ -84,6 +84,8 @@ data class Settings(
     /** Was ab Werk an ist, schickt wenig und erst beim Benutzen; jedes lässt sich abschalten. */
     val onlineSearch: Boolean = true,
     val onlinePlaces: Boolean = true,
+    /** The line that says whole sentences need an AI key was closed. */
+    val aiSearchHintClosed: Boolean = false,
     val autoUpdate: Boolean = true,
     /** Which builds the updater offers: from CI, and debug ones. Null = the kind that is installed. */
     val ci: Boolean? = null,

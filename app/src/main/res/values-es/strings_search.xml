@@ -12,4 +12,8 @@
     <string name="search_none">No se ha encontrado nada. Revisa la ortografía o prueba otra palabra.</string>
     <string name="search_no_region">La búsqueda funciona cuando hayas descargado una región.</string>
     <string name="search_load_region">Descargar región</string>
+    <string name="search_ai">Buscar con IA</string>
+    <string name="search_ai_none">La búsqueda con IA no ha encontrado un sitio así.</string>
+    <string name="search_ai_other">Otros resultados</string>
+    <string name="search_ai_key">Para buscar con frases enteras, configura una clave de IA.</string>
 </resources>

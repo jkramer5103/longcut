@@ -12,4 +12,8 @@
     <string name="search_none">Nothing found. Check the spelling or try another word.</string>
     <string name="search_no_region">Search works once you have downloaded a region.</string>
     <string name="search_load_region">Download region</string>
+    <string name="search_ai">Search with AI</string>
+    <string name="search_ai_none">The AI search found no such place.</string>
+    <string name="search_ai_other">Other hits</string>
+    <string name="search_ai_key">To search in whole sentences, set up an AI key.</string>
 </resources>

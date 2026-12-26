@@ -1,6 +1,6 @@
 <resources>
     <string name="ai_title">AI and keys</string>
-    <string name="ai_intro">All optional. Map, search, routes and guidance work without any of this. Longcut sends nothing to these services until you tap. Keys stay on this phone, encrypted.</string>
+    <string name="ai_intro">All optional. Map, search, routes and guidance work without any of this. Longcut sends nothing to these services until you tap or type a whole question into the search. Keys stay on this phone, encrypted.</string>
     <string name="ai_saved">Key saved</string>
     <string name="ai_openrouter">OpenRouter</string>
     <string name="ai_openrouter_cost">Free models without a credit card: 20 requests a minute, 50 a day. From age 18. As of December 2026.</string>
@@ -29,7 +29,7 @@
     <string name="ai_save">Save</string>
     <string name="ai_delete">Delete key</string>
     <string name="ai_replaces">Longcut uses one AI service at a time. Saving here replaces the other.</string>
-    <string name="ai_openrouter_sends">Sent: for a wish your text and the names and kinds of sights around your start; for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates or streets. OpenRouter says it does not log prompts by default; what the host of a free model does with them is up to that host.</string>
+    <string name="ai_openrouter_sends">Sent: for a wish your text and the names and kinds of sights around your start; for a description the length, time, climb, beauty score, what lines the way and names of places along it. For an AI search your text and the names of your regions and of the town you are in. No coordinates or streets. OpenRouter says it does not log prompts by default; what the host of a free model does with them is up to that host.</string>
     <string name="ai_tomtom_sends">Checking sends the key and a fixed test point in Dénia to TomTom, not your location. With live traffic on, TomTom receives the area around your route when you drive.</string>
     <string name="ai_err_address">This address does not work. Use https.</string>
     <string name="ai_err_net">The service did not answer. Check your connection and try again.</string>
@@ -64,7 +64,7 @@
     <string name="ai_describe">Describe this way</string>
     <string name="ai_describe_sends">Sends figures and names along the way to your AI service, no coordinates.</string>
     <string name="ai_describe_from">Written by your AI service. It can be wrong.</string>
-    <string name="ai_sends">Sent: for a wish your text and the names and kinds of sights around your start; for a description the length, time, climb, beauty score, what lines the way and names of places along it. No coordinates or streets. The service’s own terms say what it does with them.</string>
+    <string name="ai_sends">Sent: for a wish your text and the names and kinds of sights around your start; for a description the length, time, climb, beauty score, what lines the way and names of places along it. For an AI search your text and the names of your regions and of the town you are in. No coordinates or streets. The service’s own terms say what it does with them.</string>
     <string-array name="ai_openrouter_steps">
         <item>Open the page below and sign in or create an account.</item>
         <item>Create a new key and give it a name.</item>

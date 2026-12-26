@@ -20,11 +20,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,22 +58,26 @@ import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.Err
 import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.core.Open
 import io.github.norobb.longcut.core.Place
+import io.github.norobb.longcut.data.AiSearch
 import io.github.norobb.longcut.data.OnlineHit
 import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.covers
 import io.github.norobb.longcut.data.houseNumber
+import io.github.norobb.longcut.ui.Sign
+import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.place.Categories
 import io.github.norobb.longcut.ui.place.Category
 import io.github.norobb.longcut.ui.place.Nearby
 import io.github.norobb.longcut.ui.place.nearbyList
-import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.placeIcon
-import io.github.norobb.longcut.ui.text
 import io.github.norobb.longcut.ui.sign.Bar
-import io.github.norobb.longcut.ui.sign.Plate
 import io.github.norobb.longcut.ui.sign.PlainButton
+import io.github.norobb.longcut.ui.sign.Plate
 import io.github.norobb.longcut.ui.sign.Waiting
+import io.github.norobb.longcut.ui.text
+import io.github.norobb.longcut.ui.welcome.text
 import kotlin.math.cos
 import kotlin.math.hypot
 
@@ -125,6 +129,9 @@ class SearchActions(
     val editSpot: (Spot) -> Unit = {},
     val favourite: (Hit) -> Unit = {},
     val editFavourite: (Hit) -> Unit = {},
+    val ai: () -> Unit = {},
+    val aiKeys: () -> Unit = {},
+    val aiHintClose: () -> Unit = {},
 )
 
 /** Ziele in der Landschaft: Sie haben keine Einzelheiten und laufen über die Textsuche. */
@@ -153,6 +160,10 @@ fun SearchContent(
     online: Boolean = true,
     favourites: List<Hit> = emptyList(),
     matchedFavourites: List<Hit> = emptyList(),
+    /** The AI search for the typed text; null = not offered. */
+    ai: AiSearch? = null,
+    /** Say that whole sentences need a key. */
+    aiHint: Boolean = false,
 ) {
     val q = field.text.toString()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -179,6 +190,8 @@ fun SearchContent(
                         if (noRegion) message(if (online) null else R.string.search_no_region, R.string.search_load_region, on.regions)
                     }
                     else -> {
+                        ai?.let { aiResults(it, found?.hits.orEmpty().isNotEmpty(), on) }
+                        if (aiHint) keyHint(on)
                         if (setting == null) spotRows(matched, spots, matchedFavourites, on)
                         results(q, found, web, noRegion, online, on)
                     }
@@ -236,6 +249,46 @@ private fun LazyListScope.results(q: String, found: Found?, web: Web?, noRegion:
     if (found.hits.isEmpty() && found.q == q && (w == null || !w.busy && w.hits.isEmpty())) {
         if (noRegion) message(if (online) R.string.search_none else R.string.search_no_region, R.string.search_load_region, on.regions)
         else message(R.string.search_none)
+    }
+}
+
+/** On top of the map's hits: the row that asks, the wait, what went wrong, or what the AI understood and the places. */
+private fun LazyListScope.aiResults(ai: AiSearch, more: Boolean, on: SearchActions) {
+    val found = ai.hits
+    when {
+        ai.busy -> item {
+            Row(Modifier.fillMaxWidth().padding(16.dp).semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Waiting()
+                Text(stringResource(R.string.ai_waiting), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        found == null -> item {
+            Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ai.error?.let {
+                    Text(stringResource(it.text), Modifier.padding(horizontal = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, color = Sign.rowan, style = MaterialTheme.typography.titleMedium)
+                }
+                PlainButton(on.ai, Modifier.fillMaxWidth()) { Text(stringResource(R.string.search_ai)) }
+            }
+        }
+        else -> {
+            note { ai.say }
+            if (found.isEmpty()) note { stringResource(R.string.search_ai_none) }
+            hits(found.map { it.hit }, on.pick) { i ->
+                when (found[i].open) {
+                    Open.OPEN -> stringResource(R.string.places_open)
+                    Open.CLOSED -> stringResource(R.string.places_closed)
+                    else -> null
+                }
+            }
+            if (more) note { stringResource(R.string.search_ai_other) }
+        }
+    }
+}
+
+private fun LazyListScope.keyHint(on: SearchActions) = item {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        TextButton(on.aiKeys, ButtonDefaults.shapes(), Modifier.weight(1f)) { Text(stringResource(R.string.search_ai_key), Modifier.fillMaxWidth()) }
+        IconButton(on.aiHintClose) { Icon(painterResource(R.drawable.ic_close), stringResource(R.string.close)) }
     }
 }
 
