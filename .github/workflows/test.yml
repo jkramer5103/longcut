@@ -3,7 +3,7 @@ name: Tests
 on:
   push:
     branches: [main]
-    paths-ignore: ['web/**', '**.md', 'docs/**']
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
   workflow_dispatch:
 
@@ -16,8 +16,25 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: cargo test --release --workspace
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test tools/*-test.mjs
   app:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      # Maven Central turns shared runners away now and then (429).
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+            ~/.gradle/longcut
+          key: gradle-${{ hashFiles('gradle/**', '**/*.gradle.kts') }}
+          restore-keys: gradle-
       - run: JAVA_HOME=$JAVA_HOME_21_X64 ./gradlew --console=plain :app:testDebugUnitTest

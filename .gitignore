@@ -21,3 +21,4 @@ __pycache__/
 
 # Website: gebaut mit tools/site-data.sh, aber eingecheckt, weil GitHub Actions web/ so veröffentlicht
 !web/data/**/*.pmtiles
+web/regions/

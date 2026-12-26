@@ -3,7 +3,7 @@ name: Website
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', '.github/workflows/pages.yml', 'tools/web-regions.sh']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,16 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      # Region data for the web navigator, straight from the release.
+      - run: |
+          mkdir "$RUNNER_TEMP/pm"
+          curl -sSfL https://github.com/protomaps/go-pmtiles/releases/download/v1.31.2/go-pmtiles_1.31.2_Linux_x86_64.tar.gz -o "$RUNNER_TEMP/pm.tgz"
+          echo "3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f  $RUNNER_TEMP/pm.tgz" | sha256sum -c
+          tar xzf "$RUNNER_TEMP/pm.tgz" -C "$RUNNER_TEMP/pm" pmtiles
+          PMTILES=$RUNNER_TEMP/pm/pmtiles tools/web-regions.sh
+          du -sh web
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: web
