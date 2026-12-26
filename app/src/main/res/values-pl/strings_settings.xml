@@ -4,8 +4,6 @@
     <string name="settings_profile">Czym się poruszasz</string>
     <string name="settings_likes">Lubisz</string>
     <string name="settings_guidance">Wskazówki</string>
-    <string name="settings_voice">Komunikaty głosowe</string>
-    <string name="settings_voice_hint">Zapowiada skręty i ładne miejsca</string>
     <string name="settings_learned">Wyuczone</string>
     <string name="settings_learned_more">Bardziej: %1$s</string>
     <string name="settings_learned_less">Mniej: %1$s</string>

@@ -12,9 +12,12 @@ import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.CoreError
 import io.github.norobb.longcut.core.Fix
+import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.data.mapFiles
+import io.github.norobb.longcut.data.Vehicle
+import io.github.norobb.longcut.data.VehicleColour
 import io.github.norobb.longcut.map.MapFiles
 import io.github.norobb.longcut.map.MapRoute
 import io.github.norobb.longcut.map.Mark
@@ -22,6 +25,9 @@ import io.github.norobb.longcut.map.Me
 import io.github.norobb.longcut.map.SRC_ME
 import io.github.norobb.longcut.map.SRC_PLACES
 import io.github.norobb.longcut.map.SRC_ROUTES
+import io.github.norobb.longcut.map.VEHICLE
+import io.github.norobb.longcut.map.vehicleBitmap
+import io.github.norobb.longcut.map.vehicleColor
 import io.github.norobb.longcut.map.icons
 import io.github.norobb.longcut.map.mapColors
 import io.github.norobb.longcut.map.mapStyle
@@ -58,6 +64,10 @@ class MapLibrePane(private val ctx: Context) : MapPane {
     private var preview = emptyList<Route>()
     /** Own position while nothing is being driven. */
     private var here: Fix? = null
+    /** The vehicle image the style holds. */
+    private var vehicle: Pair<Vehicle, VehicleColour>? = null
+    /** The camera has been put behind the car once; from then on a zoom of one's own stays. */
+    private var driving = false
     /** So lange bleibt die Karte, wo sie von Hand hingeschoben wurde. */
     private var heldUntil = 0L
 
@@ -109,6 +119,7 @@ class MapLibrePane(private val ctx: Context) : MapPane {
         m.setStyle(Style.Builder().fromJson(mapStyle(mapColors(colors), maps, ctx.resources.configuration.locales[0].language))) { s ->
             icons(ctx, colors).forEach { (k, b) -> s.addImage(k, b) }
             style = s
+            vehicle = null
             draw()
         }
     }
@@ -139,7 +150,14 @@ class MapLibrePane(private val ctx: Context) : MapPane {
         val m = map ?: return
         val s = style ?: return
         fun put(id: String, json: String) { s.getSourceAs<GeoJsonSource>(id)?.setGeoJson(json) }
+        val set = app.store.settings()
+        if (vehicle != set.vehicle to set.vehicleColour) {
+            vehicle = set.vehicle to set.vehicleColour
+            val colors = if (dark) Night else Day
+            s.addImage(VEHICLE, vehicleBitmap(ctx.resources.displayMetrics.density, set.vehicle, vehicleColor(set.vehicleColour, colors), colors))
+        }
         val g = state ?: run {
+            driving = false
             put(SRC_ROUTES, routesJson(preview.mapIndexed { i, r -> MapRoute(r, i == 0) }))
             put(SRC_PLACES, marksJson(listOfNotNull(preview.firstOrNull()?.let { Mark(it.line.last(), "pin", pin = true) })))
             put(SRC_ME, meJson(here?.let { Me(it.at, it.acc, it.bearing) }))
@@ -152,11 +170,15 @@ class MapLibrePane(private val ctx: Context) : MapPane {
         put(SRC_PLACES, marksJson(route.pois.map { Mark(it.at, "poi-${it.kind}", it.name) } + Mark(route.line.last(), "pin", pin = true)))
         // Neben der Route zählt der gemessene Punkt, nicht der auf der Linie.
         val at = v?.let { if (g.aside) g.fix?.at ?: it.at else it.at } ?: route.line.first()
-        put(SRC_ME, meJson(v?.let { Me(at, g.fix?.acc ?: 0.0, g.heading) }))
+        put(SRC_ME, meJson(v?.let { Me(at, g.fix?.acc ?: 0.0, g.heading, g.session.profile == Profile.CAR) }))
         if (SystemClock.elapsedRealtime() < heldUntil) return
         // Der Standort liegt im unteren Drittel des freien Ausschnitts.
-        val padding = insets(area.height() / 3.0)
-        m.cameraPosition = CameraPosition.Builder().target(LatLng(at[0], at[1])).zoom(16.0).tilt(40.0).bearing(g.heading).padding(padding).build()
+        // North up, the way may lead anywhere: then it stays in the middle.
+        val padding = insets(if (set.headingUp) area.height() / 3.0 else 0.0)
+        val zoom = if (set.autoZoom || !driving) 16.0 else m.cameraPosition.zoom
+        driving = true
+        m.cameraPosition = CameraPosition.Builder().target(LatLng(at[0], at[1])).zoom(zoom).tilt(if (set.mapTilt) 40.0 else 0.0)
+            .bearing(if (set.headingUp) g.heading else 0.0).padding(padding).build()
     }
 
     private fun insets(top: Double = 0.0) = doubleArrayOf(

@@ -44,6 +44,17 @@ object Feat {
     const val COUNT = 12
 }
 
+/** Roads to stay off, `Avoid` in `core/src/api.rs`. */
+@Serializable
+enum class Avoid {
+    @SerialName("toll") TOLL,
+    @SerialName("motorway") MOTORWAY,
+    @SerialName("ferry") FERRY,
+    @SerialName("unpaved") UNPAVED;
+
+    val carOnly get() = this == TOLL || this == MOTORWAY
+}
+
 @Serializable
 data class RouteReq(
     val from: LatLon,
@@ -58,6 +69,7 @@ data class RouteReq(
     val live: List<Live> = emptyList(),
     /** Zwischenziele in dieser Reihenfolge, höchstens 10. */
     val via: List<LatLon> = emptyList(),
+    val avoid: List<Avoid> = emptyList(),
 )
 
 /** Stau oder Sperrung als Linie in Fahrtrichtung. */
@@ -112,6 +124,7 @@ data class RoundReq(
     @SerialName("dur_s") val durS: Double,
     val seed: Int = 0,
     val live: List<Live> = emptyList(),
+    val avoid: List<Avoid> = emptyList(),
 )
 
 @Serializable

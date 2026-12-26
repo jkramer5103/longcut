@@ -35,6 +35,14 @@ import io.github.norobb.longcut.core.Meta
 import io.github.norobb.longcut.data.LoadError
 import io.github.norobb.longcut.data.RegionException
 import io.github.norobb.longcut.data.Settings
+import io.github.norobb.longcut.data.VoiceMode
+import io.github.norobb.longcut.data.Volume
+import io.github.norobb.longcut.voice.createVoice
+import io.github.norobb.longcut.ui.Sign
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import io.github.norobb.longcut.live.CameraLaw
 import io.github.norobb.longcut.live.CameraUse
 import io.github.norobb.longcut.ui.AppModel
@@ -89,12 +97,18 @@ fun DrivePage(m: AppModel) {
     val ctx = LocalContext.current
     val root = ctx.filesDir
     val stored by VoiceDownload.state.collectAsState()
+    // Binds the speech engine, so only once somebody wants to hear it.
+    val voice = remember { lazy { createVoice(ctx) { m.settings } } }
+    DisposableEffect(voice) { onDispose { if (voice.isInitialized()) voice.value.close() } }
+    val sample = stringResource(R.string.drive_voice_sample)
+    val locale = LocalConfiguration.current.locales[0]
     DriveContent(
         m.settings, m.regions, stored ?: remember { VoiceDownload.current(root) },
         onChange = { m.update(it) },
         onDownload = { VoiceDownload.start(root) },
         onDelete = { VoiceDownload.delete(root) },
         onBack = m::back,
+        onTry = { voice.value.tryOut(sample, locale) },
     )
 }
 
@@ -109,6 +123,7 @@ fun DriveContent(
     onBack: () -> Unit,
     askNotice: Boolean = false,
     scrollTo: Int = 0,
+    onTry: () -> Unit = {},
 ) {
     val ctx = LocalContext.current
     var ask by rememberSaveable { mutableStateOf(askNotice) }
@@ -117,10 +132,40 @@ fun DriveContent(
     ListPage(stringResource(R.string.drive_title), onBack, rememberLazyListState(scrollTo)) {
         header { stringResource(R.string.drive_voice) }
         item {
+            // Three words side by side do not fit with large letters.
+            val large = LocalDensity.current.fontScale > 1.3f
+            val modes = listOf(R.string.drive_voice_all, R.string.drive_voice_warnings, R.string.drive_voice_off)
+            Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
+                Picker(
+                    VoiceMode.entries.map { Option(it, stringResource(modes[it.ordinal])) }, settings.voiceMode,
+                    { v -> onChange { it.withVoice(v) } }, Modifier.fillMaxWidth(), column = large,
+                )
+                if (settings.voiceMode == VoiceMode.WARNINGS) Text(
+                    stringResource(R.string.drive_voice_warnings_hint), Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = Sign.post,
+                )
+            }
+        }
+        item {
             Picker(
                 listOf(Option(Gender.FEMALE, stringResource(R.string.drive_female)), Option(Gender.MALE, stringResource(R.string.drive_male))),
                 settings.gender, { g -> onChange { it.copy(gender = g) } }, Modifier.fillMaxWidth().padding(bottom = 6.dp),
             )
+        }
+        item {
+            val large = LocalDensity.current.fontScale > 1.3f
+            val volumes = listOf(R.string.drive_volume_soft, R.string.drive_volume_normal, R.string.drive_volume_loud)
+            Picker(
+                Volume.entries.map { Option(it, stringResource(volumes[it.ordinal])) }, settings.volume,
+                { v -> onChange { it.copy(volume = v) } }, Modifier.fillMaxWidth().padding(bottom = 6.dp), column = large,
+            )
+        }
+        item { Toggle(0, 1, R.string.drive_calls, stringResource(R.string.drive_calls_hint), settings.speakInCalls) { v -> onChange { it.copy(speakInCalls = v) } } }
+        item {
+            PlainButton(onTry, Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 6.dp)) {
+                Icon(painterResource(R.drawable.ic_voice), null)
+                Text(stringResource(R.string.drive_voice_try))
+            }
         }
         item {
             SegmentedListItem(
@@ -141,6 +186,22 @@ fun DriveContent(
                 enabled = model.progress == null, danger = model.installed,
             ) { Text(if (model.installed) stringResource(R.string.drive_model_delete) else stringResource(R.string.drive_model_load, size)) }
         }
+
+        header { stringResource(R.string.drive_vehicle) }
+        item {
+            Text(stringResource(R.string.drive_vehicle_hint), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        item {
+            VehiclePicker(
+                settings.vehicle, settings.vehicleColour,
+                { v -> onChange { it.copy(vehicle = v) } }, { c -> onChange { it.copy(vehicleColour = c) } }, Modifier.fillMaxWidth(),
+            )
+        }
+
+        header { stringResource(R.string.drive_guide_map) }
+        item { Toggle(0, 3, R.string.drive_tilt, stringResource(R.string.drive_tilt_hint), settings.mapTilt) { v -> onChange { it.copy(mapTilt = v) } } }
+        item { Toggle(1, 3, R.string.drive_heading, stringResource(R.string.drive_heading_hint), settings.headingUp) { v -> onChange { it.copy(headingUp = v) } } }
+        item { Toggle(2, 3, R.string.drive_zoom, stringResource(R.string.drive_zoom_hint), settings.autoZoom) { v -> onChange { it.copy(autoZoom = v) } } }
 
         header { stringResource(R.string.drive_online) }
         item { Toggle(0, 2, R.string.drive_map, stringResource(R.string.drive_map_who), settings.onlineMap) { v -> onChange { it.copy(onlineMap = v) } } }

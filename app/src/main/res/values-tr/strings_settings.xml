@@ -4,8 +4,6 @@
     <string name="settings_profile">Nasıl gidiyorsun</string>
     <string name="settings_likes">Sevdiklerin</string>
     <string name="settings_guidance">Yol tarifi</string>
-    <string name="settings_voice">Sesli tarif</string>
-    <string name="settings_voice_hint">Dönüşleri ve güzel yerleri söyler</string>
     <string name="settings_learned">Öğrenilenler</string>
     <string name="settings_learned_more">Daha çok sevilen: %1$s</string>
     <string name="settings_learned_less">Daha az sevilen: %1$s</string>

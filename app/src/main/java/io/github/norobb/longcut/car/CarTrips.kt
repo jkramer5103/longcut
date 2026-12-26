@@ -53,8 +53,8 @@ class AppTrips(private val ctx: Context) : CarTrips {
     override suspend fun routes(from: LatLon, to: Hit?, roundMin: Int?): List<Route> {
         val s = app.store.settings()
         val now = System.currentTimeMillis() / 1000
-        return if (to == null) app.core.round(RoundReq(from, Profile.CAR, s.taste, now, roundMin!! * 60.0)).routes
-        else app.core.route(RouteReq(from, to.at, Profile.CAR, s.taste, now)).routes
+        return if (to == null) app.core.round(RoundReq(from, Profile.CAR, s.taste, now, roundMin!! * 60.0, avoid = s.avoiding(Profile.CAR))).routes
+        else app.core.route(RouteReq(from, to.at, Profile.CAR, s.taste, now, avoid = s.avoiding(Profile.CAR))).routes
     }
 }
 

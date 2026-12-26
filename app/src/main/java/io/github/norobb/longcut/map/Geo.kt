@@ -91,7 +91,11 @@ fun marksJson(marks: List<Mark>) = collection(
     },
 )
 
-data class Me(val at: LatLon, val acc: Double, val bearing: Double?)
+/** Map image of the chosen vehicle. */
+const val VEHICLE = "vehicle"
+
+/** [vehicle]: being driven, so the chosen vehicle stands for the position once there is a heading. */
+data class Me(val at: LatLon, val acc: Double, val bearing: Double?, val vehicle: Boolean = false)
 
 fun meJson(me: Me?): String {
     if (me == null) return collection(emptyList())
@@ -100,7 +104,7 @@ fun meJson(me: Me?): String {
     return collection(
         listOfNotNull(
             if (me.acc > 12) feature("""{"type":"Polygon","coordinates":[${coords(ring)}]}""", "") else null,
-            feature("""{"type":"Point","coordinates":[$lon,$lat]}""", """"icon":"${if (me.bearing == null) "me" else "me-dir"}","bearing":${me.bearing ?: 0.0}"""),
+            feature("""{"type":"Point","coordinates":[$lon,$lat]}""", """"icon":"${if (me.bearing == null) "me" else if (me.vehicle) VEHICLE else "me-dir"}","bearing":${me.bearing ?: 0.0}"""),
         ),
     )
 }

@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.norobb.longcut.core.AppJson
+import io.github.norobb.longcut.core.Avoid
 import io.github.norobb.longcut.core.Feat
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.LatLon
@@ -38,6 +39,23 @@ enum class Units { AUTO, METRIC, MILES_FEET, MILES_YARDS }
 @Serializable
 enum class Spot { HOME, WORK, SCHOOL }
 
+/** What stands for the own position on the map while driving. */
+@Serializable
+enum class Vehicle { ARROW, CITY, ESTATE, SPORT, VAN, SNAIL }
+
+@Serializable
+enum class VehicleColour { BLUE, YELLOW, GREEN, RED, DARK, GREY }
+
+/** Light or dark for the phone app; Android Auto follows the car. */
+@Serializable
+enum class Appearance { SYSTEM, LIGHT, DARK }
+
+/** What the voice says; [WARNINGS] keeps closures, cameras, leaving the route and the arrival. */
+enum class VoiceMode { ALL, WARNINGS, OFF }
+
+@Serializable
+enum class Volume { SOFT, NORMAL, LOUD }
+
 @Serializable
 data class Settings(
     val welcomed: Boolean = false,
@@ -47,7 +65,19 @@ data class Settings(
     val learned: List<Float> = List(Feat.COUNT) { 0f },
     /** Aus den Bildpaaren der Einführung, je Merkmal −1..1. */
     val pictures: List<Float> = List(Feat.COUNT) { 0f },
+    /** Off keeps [warningsOnly], so that the mute button brings back what was chosen. */
     val voice: Boolean = true,
+    val warningsOnly: Boolean = false,
+    val volume: Volume = Volume.NORMAL,
+    val speakInCalls: Boolean = false,
+    val vehicle: Vehicle = Vehicle.ARROW,
+    val vehicleColour: VehicleColour = VehicleColour.BLUE,
+    val avoid: Set<Avoid> = emptySet(),
+    /** The map while being guided. */
+    val mapTilt: Boolean = true,
+    val headingUp: Boolean = true,
+    val autoZoom: Boolean = true,
+    val appearance: Appearance = Appearance.SYSTEM,
     val gender: Gender = Gender.FEMALE,
     val units: Units = Units.AUTO,
     val satellite: Boolean = false,
@@ -64,6 +94,12 @@ data class Settings(
     /** Blitzerwarnung je Land; fehlt eines, gilt [CameraLaw.enabledByDefault]. */
     val cameraWarn: Map<String, Boolean> = emptyMap(),
 ) {
+    val voiceMode get() = if (!voice) VoiceMode.OFF else if (warningsOnly) VoiceMode.WARNINGS else VoiceMode.ALL
+    fun withVoice(m: VoiceMode) = copy(voice = m != VoiceMode.OFF, warningsOnly = if (m == VoiceMode.OFF) warningsOnly else m == VoiceMode.WARNINGS)
+
+    /** What a request for [profile] has to stay off. */
+    fun avoiding(profile: Profile) = Avoid.entries.filter { it in avoid && (profile == Profile.CAR || !it.carOnly) }
+
     fun warnsAt(country: String) = cameraWarn[country] ?: CameraLaw.enabledByDefault(country)
 
     val taste: List<Float>
@@ -138,6 +174,17 @@ class Store(ctx: Context) {
     fun setSpot(s: Spot, h: Hit?) {
         spots = if (h == null) spots - s else spots + (s to h.copy(id = null, distM = null, missing = null))
         write(File(dir, "spots.json"), SPOTS, spots)
+    }
+
+    private var favourites by mutableStateOf(read(File(dir, "favourites.json"), HITS) ?: emptyList())
+    /** Places saved under an own name. They stay on the device. */
+    fun favourites() = favourites
+    /** Puts [h] in place of the favourite at [at], or at the end; null removes it. */
+    fun setFavourite(at: LatLon, h: Hit?) {
+        val new = h?.copy(id = null, distM = null, missing = null)
+        favourites = if (favourites.none { it.at == at }) favourites + listOfNotNull(new)
+        else favourites.mapNotNull { if (it.at == at) new else it }
+        write(File(dir, "favourites.json"), HITS, favourites)
     }
 
     fun session() = read(File(dir, "session.json"), Session.serializer())

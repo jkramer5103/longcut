@@ -14,7 +14,8 @@ enum class Travel(val slow: Double, val fast: Double, val top: Double, val tilt:
     CAR(17.0, 15.0, 30.0, 55.0, 90.0, 4.0),
 }
 
-data class Shot(val zoom: Double, val tilt: Double, val bearing: Double, val overview: Boolean)
+/** `zooms` false: leave the zoom as it is, it is the driver's. */
+data class Shot(val zoom: Double, val tilt: Double, val bearing: Double, val overview: Boolean, val zooms: Boolean = true)
 
 /** So viele Sekunden vor der Abbiegung wechselt die Kamera in die Draufsicht. */
 private const val LEAD_S = 9.0
@@ -34,7 +35,12 @@ class FollowLogic {
      * `turnM` ist der Weg bis zur Abbiegung `step`, null ohne eine, auf die man schauen müsste.
      * `aheadDp` ist die freie Höhe über der eigenen Position.
      */
-    fun next(travel: Travel, rawSpeed: Double?, heading: Double, turnM: Double?, step: Int, aheadDp: Double, lat: Double): Shot {
+    fun next(
+        travel: Travel, rawSpeed: Double?, heading: Double, turnM: Double?, step: Int, aheadDp: Double, lat: Double,
+        tilted: Boolean = true, headingUp: Boolean = true, autoZoom: Boolean = true,
+    ): Shot {
+        // Looking at a turn from above is a zoom of its own.
+        @Suppress("NAME_SHADOWING") val turnM = turnM.takeIf { autoZoom }
         speed += ((rawSpeed ?: 0.0) - speed) * if (last == null) 1.0 else 0.3
         val window = maxOf(speed * LEAD_S, travel.near)
         if (step != this.step || turnM == null) since = 0.0
@@ -56,6 +62,7 @@ class FollowLogic {
             if (abs(zoom - old.zoom) < 0.2) zoom = old.zoom
         }
         val turned = old == null || (speed >= STANDING && abs((heading - old.bearing + 540) % 360 - 180) >= travel.turn)
-        return Shot(zoom, if (top) 0.0 else travel.tilt, if (turned) heading else old!!.bearing, top).also { last = it }
+        val bearing = if (!headingUp) 0.0 else if (turned) heading else old!!.bearing
+        return Shot(zoom, if (top || !tilted) 0.0 else travel.tilt, bearing, top, autoZoom || old == null).also { last = it }
     }
 }

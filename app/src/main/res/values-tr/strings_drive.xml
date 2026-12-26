@@ -19,7 +19,7 @@
     </plurals>
     <string name="drive_exit">Çıkış %1$s</string>
     <string name="drive_title">Sürüş</string>
-    <string name="drive_what">Ses, trafik, hız kamerası, çevrimiçi harita</string>
+    <string name="drive_what">Ses, araç, harita, trafik, hız kamerası</string>
     <string name="drive_voice">Ses</string>
     <string name="drive_female">Kadın</string>
     <string name="drive_male">Erkek</string>

@@ -1,5 +1,6 @@
 package io.github.norobb.longcut.nav
 
+import io.github.norobb.longcut.core.NavEvent
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
@@ -25,6 +26,9 @@ private const val CLOSE_S = 8.0
 
 /** Stellen, an denen „links“ oder „rechts“ allein nicht reicht. */
 private val UNCLEAR = setOf(Turn.DEPART, Turn.STRAIGHT, Turn.SLIGHT_LEFT, Turn.SLIGHT_RIGHT)
+
+/** Still said when only warnings and the arrival are wanted; cameras and closures are spoken apart from the events. */
+val NavEvent.warns get() = this == NavEvent.OffRoute || this == NavEvent.WeakGps || this == NavEvent.Arrived
 
 /** `speed` in m/s, null = unbekannt. */
 fun wording(profile: Profile, steps: List<Step>, k: Int, now: Boolean, speed: Double?): Wording {

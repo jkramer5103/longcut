@@ -3,8 +3,6 @@
     <string name="settings_profile">Getting around</string>
     <string name="settings_likes">You like</string>
     <string name="settings_guidance">Directions</string>
-    <string name="settings_voice">Spoken directions</string>
-    <string name="settings_voice_hint">Announces turns and beautiful spots</string>
     <string name="settings_learned">Learned</string>
     <string name="settings_learned_more">Likes more: %1$s</string>
     <string name="settings_learned_less">Likes less: %1$s</string>

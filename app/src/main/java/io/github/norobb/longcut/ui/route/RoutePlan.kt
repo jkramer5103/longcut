@@ -98,6 +98,8 @@ import io.github.norobb.longcut.ui.AppModel
 import io.github.norobb.longcut.ui.Page
 import io.github.norobb.longcut.ui.Plan
 import io.github.norobb.longcut.ui.PlanStatus
+import io.github.norobb.longcut.core.Avoid
+import io.github.norobb.longcut.ui.search.FavouriteDialog
 import io.github.norobb.longcut.ui.place.closedOnArrival
 import io.github.norobb.longcut.ui.place.closedText
 import io.github.norobb.longcut.ui.home.contains
@@ -130,6 +132,9 @@ class PlanActions(
     val report: () -> Unit = {},
     /** Null = kein KI-Konto, dann gibt es den Knopf nicht. */
     val describe: (suspend (Route) -> String)? = null,
+    val avoid: (Avoid) -> Unit = {},
+    /** Save the destination under an own name. */
+    val save: () -> Unit = {},
 )
 
 @Composable
@@ -147,6 +152,16 @@ fun PlanOverlay(m: AppModel, map: MapState) {
         plan.received != null && m.regions?.let { r -> plan.route?.line?.any { p -> r.none { it.contains(p) } } } == true
     }
     var sharing by rememberSaveable { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    val favourite = plan.to?.let { to -> m.store.favourites().firstOrNull { it.at == to.at } }
+    plan.to?.takeIf { naming }?.let { to ->
+        FavouriteDialog(
+            favourite?.name ?: to.name, favourite != null,
+            save = { m.store.setFavourite(to.at, to.copy(name = it)); naming = false },
+            delete = { m.store.setFavourite(to.at, null); naming = false },
+            close = { naming = false },
+        )
+    }
     val account = m.ai?.takeIf { it.model.isNotBlank() }
     val language = LocalConfiguration.current.locales[0].language
     val actions = remember(m, account, profile, language) {
@@ -157,6 +172,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
             share = { sharing = true }, regions = { m.open(Page.Regions) },
             report = { m.plan?.route?.let { r -> m.open(Page.Report("$profile, ${r.kind}".lowercase(Locale.ROOT))) } },
             describe = account?.let { a -> { r: Route -> aiCall { describe(a, r, profile, language, it) } } },
+            avoid = m::toggleAvoid, save = { naming = true },
         )
     }
     // Schließt das Ziel vor der Ankunft? Nur sagen, wenn der Kern es sicher weiß.
@@ -165,7 +181,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
         val route = plan.route
         value = if (to?.id == null || route == null) null else closedOnArrival(m.core, to.id, route.durS, m.zone(to.at))
     }
-    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) }, pushShown = plan.route != null && m.pushShown === plan.route, likes = m.settings.likes, noMap = noMap)
+    PlanContent(plan, map, actions, profile, sunset, closed = closed?.let { closedText(it) }, pushShown = plan.route != null && m.pushShown === plan.route, likes = m.settings.likes, noMap = noMap, avoid = m.settings.avoid, favourite = favourite?.name)
     plan.route?.takeIf { sharing }?.let { ShareSheet(it, plan.to?.name ?: stringResource(R.string.kind_round), { sharing = false }, profile = profile) }
 }
 
@@ -197,7 +213,13 @@ fun PlanContent(
     pushShown: Boolean = false,
     likes: Set<Like> = emptySet(),
     noMap: Boolean = false,
+    avoid: Set<Avoid> = emptySet(),
+    /** The name the destination is saved under. */
+    favourite: String? = null,
+    startAvoidOpen: Boolean = false,
 ) {
+    // Part of every way asked for, so it stands above them; a received trip cannot be changed.
+    val options: @Composable () -> Unit = { if (plan.received == null) AvoidRow(avoid, profile, actions.avoid, startAvoidOpen) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 600.dp || maxWidth > maxHeight
         val density = LocalDensity.current
@@ -255,7 +277,7 @@ fun PlanContent(
                     Column(Modifier.weight(1f).verticalScroll(scroll)) {
                         Header(plan, actions)
                         if (!pinned) StartButton(plan, profile, actions)
-                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap, favourite, options)
                     }
                     if (pinned) StartButton(plan, profile, actions)
                 }
@@ -299,7 +321,7 @@ fun PlanContent(
                 ) {
                     Handle(expanded) { expanded = it }
                     Column(Modifier.weight(1f, fill = false).nestedScroll(pull).verticalScroll(scroll)) {
-                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap)
+                        Body(plan, actions, sunset, startTimeOpen, closed, pushShown, likes, noMap, favourite, options)
                     }
                     StartButton(plan, profile, actions)
                 }
@@ -377,11 +399,15 @@ private fun Place(icon: Int, name: String, spoken: String, action: String, stron
 }
 
 @Composable
-private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean, closed: String?, pushShown: Boolean, likes: Set<Like>, noMap: Boolean) {
+private fun ColumnScope.Body(
+    plan: Plan, actions: PlanActions, sunset: Long?, startTimeOpen: Boolean, closed: String?, pushShown: Boolean, likes: Set<Like>, noMap: Boolean,
+    favourite: String?, options: @Composable () -> Unit,
+) {
     plan.roundMin?.let {
         RoundChoice(it, actions.round)
         TripLikes(likes, plan.likes, actions.like)
     }
+    Box(Modifier.padding(horizontal = 16.dp)) { Column { options() } }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedContent(
@@ -397,7 +423,12 @@ private fun ColumnScope.Body(plan: Plan, actions: PlanActions, sunset: Long?, st
                 status == PlanStatus.FAILED -> Failed(plan, actions)
                 else -> Loading(plan)
             }
-            if (status == PlanStatus.READY && status == plan.status) TextButton(actions.report) { Text(stringResource(R.string.report_way)) }
+            if (status == PlanStatus.READY && status == plan.status) {
+                if (plan.roundMin == null && plan.received == null && plan.to != null) TextButton(actions.save) {
+                    Text(if (favourite == null) stringResource(R.string.fav_save) else stringResource(R.string.fav_saved, favourite))
+                }
+                TextButton(actions.report) { Text(stringResource(R.string.report_way)) }
+            }
         }
     }
 }

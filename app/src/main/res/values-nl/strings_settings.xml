@@ -4,8 +4,6 @@
     <string name="settings_profile">Hoe je gaat</string>
     <string name="settings_likes">Jij houdt van</string>
     <string name="settings_guidance">Routebeschrijving</string>
-    <string name="settings_voice">Gesproken aanwijzingen</string>
-    <string name="settings_voice_hint">Meldt afslagen en mooie plekken</string>
     <string name="settings_learned">Geleerd</string>
     <string name="settings_learned_more">Meer van: %1$s</string>
     <string name="settings_learned_less">Minder van: %1$s</string>

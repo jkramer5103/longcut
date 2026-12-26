@@ -105,7 +105,7 @@ class GuideService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        announcer = Announcer(this) { app.store.settings().gender }
+        announcer = Announcer(this) { app.store.settings() }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, getString(R.string.guide_channel), NotificationManager.IMPORTANCE_LOW),
         )
@@ -142,7 +142,7 @@ class GuideService : Service() {
             regions = try { app.core.regions() } catch (_: CoreError) { emptyList() }
             Guide.state.value?.session?.route?.steps?.firstOrNull()?.let { prepareTurn(0) }
             // A way that starts with pushing has no maneuver for it, so say it once when setting off.
-            Guide.state.value?.takeIf { it.voice && it.session.state == null && it.session.profile != Profile.FOOT && segAt(it.session.route, 0.0)?.push == true }
+            Guide.state.value?.takeIf { it.voice && !warningsOnly && it.session.state == null && it.session.profile != Profile.FOOT && segAt(it.session.route, 0.0)?.push == true }
                 ?.let { announcer.say(getString(R.string.guide_push)) }
             launch {
                 while (true) {
@@ -247,6 +247,7 @@ class GuideService : Service() {
             RouteReq(
                 fix.at, s.session.route.line.last(), s.session.profile, app.store.settings().taste,
                 System.currentTimeMillis() / 1000, only = kind, heading = fix.bearing, live = liveFor(s.traffic), via = openVias(s.session),
+                avoid = app.store.settings().avoiding(s.session.profile),
             ),
         ).routes.firstOrNull()
     } catch (_: CoreError) {
@@ -275,6 +276,7 @@ class GuideService : Service() {
             RouteReq(
                 fix.at, rest.line.first(), session.profile, app.store.settings().taste,
                 System.currentTimeMillis() / 1000, only = Kind.DIRECT, heading = fix.bearing, live = liveFor(s.traffic),
+                avoid = app.store.settings().avoiding(session.profile),
             ),
         ).routes.firstOrNull()?.let { spliced(it, rest) to it.lenM }
     } catch (_: CoreError) {
@@ -307,7 +309,7 @@ class GuideService : Service() {
                 baselineS = ahead(cur.traffic, route.line, 0.0).delayS
                 Guide.state.value = cur.copy(session = session, view = view, rerouting = false, heading = view.bearing, cameras = emptyList(), alert = null, offer = null)
                 if (!Guide.simulating) app.store.save(session)
-                if (cur.voice) announcer.say(getString(if (back) R.string.guide_to_shared else R.string.guide_new_route))
+                if (cur.voice && !warningsOnly) announcer.say(getString(if (back) R.string.guide_to_shared else R.string.guide_new_route))
                 announcer.buzz(Buzz.TICK)
             }
         }
@@ -384,7 +386,7 @@ class GuideService : Service() {
             knownClosed = knownClosed + here.closedIds
             val offer = Offer(saved, here.closed)
             Guide.state.value = cur.copy(offer = offer)
-            if (cur.voice) announcer.say(resources.offerSentence(offer))
+            if (cur.voice && (!warningsOnly || offer.closed)) announcer.say(resources.offerSentence(offer))
             announcer.buzz(Buzz.ALERT)
         }
     }
@@ -392,7 +394,7 @@ class GuideService : Service() {
     /** Die „Jetzt“-Ansage der Abbiegung ist im Voraus bekannt; die Vorankündigung nennt eine Entfernung und nicht. */
     private fun prepareTurn(step: Int) {
         val s = Guide.state.value ?: return
-        if (!s.voice) return
+        if (!s.voice || warningsOnly) return
         resources.spoken(NavEvent.TurnAhead(step, 2, 0.0), s.session.route, s.session.profile, s.fix?.speed)?.let(announcer::prepare)
     }
 
@@ -411,11 +413,13 @@ class GuideService : Service() {
         }?.let(announcer::buzz)
         if (!s.voice) return
         // Ein Satz je Standort: die Stimme hält nur eine wartende Ansage.
-        val said = list.mapNotNull { resources.spoken(it, s.session.route, s.session.profile, s.fix?.speed) } + listOfNotNull(warning?.first)
+        val said = list.filter { !warningsOnly || it.warns }.mapNotNull { resources.spoken(it, s.session.route, s.session.profile, s.fix?.speed) } + listOfNotNull(warning?.first)
         if (said.isEmpty()) return
         val urgent = warning?.second == true || list.any { it is NavEvent.TurnAhead && it.stage >= 2 || it == NavEvent.OffRoute }
         announcer.say(said.joinToString(" "), urgent)
     }
+
+    private val warningsOnly get() = app.store.settings().warningsOnly
 
     private fun setVoice(on: Boolean) {
         Guide.voice(on)

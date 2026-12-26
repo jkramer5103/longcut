@@ -4,14 +4,14 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
-import io.github.norobb.longcut.voice.Gender
+import io.github.norobb.longcut.data.Settings
 import io.github.norobb.longcut.voice.createVoice
 
 /** Sprache und Vibration der Führung. Alle Aufrufe im Main-Thread. */
-class Announcer(ctx: Context, gender: () -> Gender) {
+class Announcer(ctx: Context, settings: () -> Settings) {
     private val vibrator = ctx.getSystemService(Vibrator::class.java)
     private val locale = ctx.resources.configuration.locales[0]
-    private val voice = createVoice(ctx, gender)
+    private val voice = createVoice(ctx, settings)
 
     fun say(text: String, urgent: Boolean = false) = voice.speak(text, locale, urgent)
 

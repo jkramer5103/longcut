@@ -15,6 +15,14 @@ class GeoTest {
     private fun seg(i: Int, b: Int) = Seg(i, b, 0.0, 0.0, f = List(12) { 0 })
     private val route = Route(Kind.SCENIC, 300.0, at.last(), 0.0, 0.0, 50.0, line, listOf(seg(0, 20), seg(2, 90)))
 
+    @Test fun theChosenVehicleStandsOnlyForADriverWithAHeading() {
+        val here = listOf(38.84, 0.1)
+        fun icon(bearing: Double?, vehicle: Boolean) = Regex(""""icon":"([^"]+)"""").find(meJson(Me(here, 5.0, bearing, vehicle)))!!.groupValues[1]
+        assertEquals(VEHICLE, icon(90.0, true))
+        assertEquals("me-dir", icon(90.0, false))
+        assertEquals("me", icon(null, true))
+    }
+
     @Test fun laenge() = assertEquals(444.8, at.last(), 0.5)
 
     @Test fun ausschnitt() {

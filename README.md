@@ -156,9 +156,11 @@ All numbers come from the routes the website ships ([`routes.json`](web/data/new
 | **Round trips** | Out and back again in 30, 60 or 90 minutes. |
 | **Time of day** | Sun position, computed offline: shade in summer, sunsets at viewpoints, lit streets at night. |
 | **Four ways to travel** | Foot, bike, e-scooter, car. The scooter is pushed where riding it is banned and walking is allowed. |
-| **Guidance** | Turns on screen, by voice and by vibration. The map tilts and buildings stand up. Android Auto. |
+| **Guidance** | Turns on screen, by voice (everything, warnings only or off) and by vibration. The map is tilted with buildings standing up or flat, turns with you or stays north up. Android Auto. |
+| **Your car on the map** | Arrow, city car, estate, sports car, camper van or snail, in six colours. |
+| **Roads to avoid** | Toll roads, motorways, ferries, unpaved roads. |
 | **Trip links** | Share a way as a link. Whoever opens it is guided along exactly the same route, turn for turn, in the app or [in the browser](https://norobb.github.io/longcut/go/). |
-| **Search** | Places, addresses, shops with opening hours, coordinates. Offline first. |
+| **Search** | Places, addresses, shops with opening hours, coordinates. Offline first. Home, work, school and places saved under your own names. |
 | **Offline** | Regions carry map, relief, routing graph and search index. |
 
 <details open>

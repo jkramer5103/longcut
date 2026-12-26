@@ -39,6 +39,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.data.Vehicle
+import io.github.norobb.longcut.data.VehicleColour
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.ui.placeIcon
 import io.github.norobb.longcut.ui.Sign
@@ -121,6 +123,9 @@ fun LongcutMap(
     routes: List<MapRoute> = emptyList(),
     marks: List<Mark> = emptyList(),
     me: Me? = null,
+    /** What a driver is drawn as, where [Me.vehicle] asks for it. */
+    vehicle: Vehicle = Vehicle.ARROW,
+    vehicleColour: VehicleColour = VehicleColour.BLUE,
     /** Kacheln aus dem Netz, wo keine Region liegt. Aus: die Karte ruft nichts ab. */
     onlineMap: Boolean = false,
     traffic: List<Traffic> = emptyList(),
@@ -235,6 +240,9 @@ fun LongcutMap(
     fun put(id: String, json: String) { style?.getSourceAs<GeoJsonSource>(id)?.setGeoJson(json) }
     LaunchedEffect(style, routes) { put(SRC_ROUTES, routesJson(routes)) }
     LaunchedEffect(style, marks) { put(SRC_PLACES, marksJson(marks)) }
+    LaunchedEffect(style, vehicle, vehicleColour) {
+        style?.addImage(VEHICLE, vehicleBitmap(ctx.resources.displayMetrics.density, vehicle, vehicleColor(vehicleColour, colors), colors))
+    }
     LaunchedEffect(style, me) { put(SRC_ME, meJson(me)) }
     LaunchedEffect(style, traffic) { put(SRC_TRAFFIC, trafficJson(traffic)) }
     LaunchedEffect(style, cameras) { put(SRC_CAMERAS, camerasJson(cameras)) }
@@ -333,10 +341,6 @@ internal fun icons(ctx: Context, c: SignColors): Map<String, Bitmap> {
     fun Canvas.icon(res: Int, x: Float, y: Float, size: Float, c: Color) = ctx.getDrawable(res)!!.mutate().run {
         setTint(c.toArgb()); setBounds((x - size / 2).toInt(), (y - size / 2).toInt(), (x + size / 2).toInt(), (y + size / 2).toInt()); draw(this@icon)
     }
-    fun dot(dir: Boolean) = bitmap(56f) {
-        if (dir) poly(28f, 2f, 40f, 19f, 28f, 13f, 16f, 19f).let { drawPath(it, paint(c.water)); drawPath(it, stroke(c.water, 2f)) }
-        drawCircle(28f, 28f, 13f, paint(c.sheet, true)); drawCircle(28f, 28f, 9.5f, paint(c.water))
-    }
     val mark = poly(18f, 3f, 33f, 18f, 18f, 33f, 3f, 18f)
     fun poi(kind: String, passed: Boolean) = bitmap(36f) {
         val bg = if (passed) c.blaze else c.sheet
@@ -392,8 +396,8 @@ internal fun icons(ctx: Context, c: SignColors): Map<String, Bitmap> {
     return ShopCategory.entries.associate { "shop-${it.name}" to shop(it) } +
         TrafficKind.entries.associate { "traffic-${it.name}" to traffic(it) } +
         ("camera" to camera) + POI_KINDS.flatMap { listOf("poi-$it" to poi(it, false), "poi-$it-done" to poi(it, true)) }.toMap() + mapOf(
-        "me" to dot(false),
-        "me-dir" to dot(true),
+        "me" to meDot(dp, false, c.water, c),
+        "me-dir" to meDot(dp, true, c.water, c),
         "start" to bitmap(22f) { drawRoundRect(4f, 4f, 18f, 18f, 3f, 3f, paint(c.sheet)); drawRoundRect(4f, 4f, 18f, 18f, 3f, 3f, stroke(c.ink, 3f)) },
         // Kleiner Wegweiser: der Pfosten steht genau auf dem Ziel (Bildmitte unten).
         "pin" to bitmap(64f, 54f) {

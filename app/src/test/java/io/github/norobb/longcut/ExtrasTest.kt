@@ -1,5 +1,7 @@
 package io.github.norobb.longcut
 
+import io.github.norobb.longcut.core.Hit
+import io.github.norobb.longcut.ui.search.matchFavourites
 import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.Units
 import io.github.norobb.longcut.map.IMAGERY
@@ -72,4 +74,11 @@ class ExtrasTest {
     }
 
     @Test fun theMoonIsAlmostNineYearsAway() = assertEquals(8.77, walkingYears(384_400.0), 0.01)
+
+    @Test fun favouritesAreFoundByAnyPartOfTheirName() {
+        val all = listOf(Hit("Oma Ilse", kind = "point", at = listOf(0.0, 0.0)), Hit("Tennis", kind = "point", at = listOf(1.0, 1.0)))
+        assertEquals(listOf("Oma Ilse"), matchFavourites(" ils", all).map { it.name })
+        assertEquals(listOf("Tennis"), matchFavourites("NN", all).map { it.name })
+        assertEquals(emptyList<Hit>(), matchFavourites("o", all))
+    }
 }

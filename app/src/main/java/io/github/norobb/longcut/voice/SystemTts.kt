@@ -2,6 +2,7 @@ package io.github.norobb.longcut.voice
 
 import android.content.Context
 import android.media.AudioAttributes
+import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
@@ -40,7 +41,10 @@ internal fun pickVoice(all: Collection<VoiceInfo>, locale: Locale, gender: Gende
             .thenBy { it.name },
     )
 
-internal class SystemTts(ctx: Context, attrs: AudioAttributes, private val gender: () -> Gender) : SystemOutput {
+internal class SystemTts(
+    ctx: Context, attrs: AudioAttributes, private val gender: () -> Gender,
+    private val session: Int, private val gain: () -> Float,
+) : SystemOutput {
     private val main = Handler(Looper.getMainLooper())
     private var status: Int? = null
     private var waiting: (() -> Unit)? = null
@@ -75,7 +79,11 @@ internal class SystemTts(ctx: Context, attrs: AudioAttributes, private val gende
                 if (!choose(line.locale)) return done(false)
                 val id = (++count).toString()
                 this.done = id to done
-                if (tts.speak(line.text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) report(id, false)
+                val how = Bundle().apply {
+                    putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, gain())
+                    putInt(TextToSpeech.Engine.KEY_PARAM_SESSION_ID, session)
+                }
+                if (tts.speak(line.text, TextToSpeech.QUEUE_FLUSH, how, id) != TextToSpeech.SUCCESS) report(id, false)
             }
             else -> done(false)
         }

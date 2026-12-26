@@ -11,6 +11,19 @@ class FollowLogicTest {
     private fun FollowLogic.car(turnM: Double?, speed: Double = 15.0, heading: Double = 0.0, step: Int = 1) =
         next(Travel.CAR, speed, heading, turnM, step, aheadDp = 300.0, lat = 53.55)
 
+    @Test fun flatNorthUpAndOwnZoom() {
+        val l = FollowLogic()
+        fun next(turnM: Double?) = l.next(Travel.CAR, 15.0, 90.0, turnM, 1, 300.0, 53.55, tilted = false, headingUp = false, autoZoom = false)
+        val first = next(null)
+        assertTrue(first.zooms)
+        assertEquals(0.0, first.tilt, 0.0)
+        assertEquals(0.0, first.bearing, 0.0)
+        // Near a turn the camera neither looks from above nor moves the zoom.
+        val near = next(50.0)
+        assertFalse(near.overview)
+        assertFalse(near.zooms)
+    }
+
     @Test fun overviewStartsNineSecondsAheadAndCloses() {
         val l = FollowLogic()
         val far = l.car(200.0)

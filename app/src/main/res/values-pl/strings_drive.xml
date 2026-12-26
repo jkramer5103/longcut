@@ -21,7 +21,7 @@
     </plurals>
     <string name="drive_exit">Zjazd %1$s</string>
     <string name="drive_title">Jazda autem</string>
-    <string name="drive_what">Głos, ruch, fotoradary, mapa online</string>
+    <string name="drive_what">Głos, pojazd, mapa, ruch, fotoradary</string>
     <string name="drive_voice">Głos</string>
     <string name="drive_female">Żeński</string>
     <string name="drive_male">Męski</string>

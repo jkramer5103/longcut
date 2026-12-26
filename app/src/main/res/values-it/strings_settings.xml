@@ -4,8 +4,6 @@
     <string name="settings_profile">Come ti muovi</string>
     <string name="settings_likes">Ti piace</string>
     <string name="settings_guidance">Indicazioni</string>
-    <string name="settings_voice">Indicazioni vocali</string>
-    <string name="settings_voice_hint">Annuncia svolte e posti belli</string>
     <string name="settings_learned">Imparato</string>
     <string name="settings_learned_more">Ti piace di più: %1$s</string>
     <string name="settings_learned_less">Ti piace meno: %1$s</string>

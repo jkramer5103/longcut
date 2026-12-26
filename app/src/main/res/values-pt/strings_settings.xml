@@ -4,8 +4,6 @@
     <string name="settings_profile">Como te deslocas</string>
     <string name="settings_likes">Gostas de</string>
     <string name="settings_guidance">Indicações</string>
-    <string name="settings_voice">Indicações por voz</string>
-    <string name="settings_voice_hint">Anuncia curvas e sítios bonitos</string>
     <string name="settings_learned">Aprendido</string>
     <string name="settings_learned_more">Gostas mais: %1$s</string>
     <string name="settings_learned_less">Gostas menos: %1$s</string>

@@ -1,5 +1,6 @@
 package io.github.norobb.longcut.nav
 
+import io.github.norobb.longcut.core.NavEvent
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Step
 import io.github.norobb.longcut.core.Turn
@@ -15,6 +16,11 @@ class SpeechRulesTest {
 
     private fun say(profile: Profile, step: Step = step(), now: Boolean = false, speed: Double? = null) =
         wording(profile, listOf(step), 0, now, speed)
+
+    @Test fun warningsOnlyKeepsLeavingTheWayAndTheArrival() {
+        assertTrue(listOf(NavEvent.OffRoute, NavEvent.WeakGps, NavEvent.Arrived).all { it.warns })
+        assertFalse(listOf(NavEvent.TurnAhead(0, 2, 10.0), NavEvent.BackOnRoute).any { it.warns })
+    }
 
     @Test fun carNamesStreetsInTownBeforeTheTurnOnly() {
         assertTrue(say(Profile.CAR).onto)

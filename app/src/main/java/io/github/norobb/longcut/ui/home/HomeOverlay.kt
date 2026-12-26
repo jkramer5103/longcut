@@ -65,7 +65,7 @@ fun HomeOverlay(m: AppModel, map: MapState) {
     }
 
     HomeContent(
-        HomeUi(m.settings.profile, notice, m.regions?.isEmpty() != true, here?.acc ?: 0.0, access == Access.FOUND, m.ai != null, m.store.spots(), m.settings.satellite, m.crashHint),
+        HomeUi(m.settings.profile, notice, m.regions?.isEmpty() != true, here?.acc ?: 0.0, access == Access.FOUND, m.ai != null, m.store.spots(), m.settings.satellite, m.crashHint, m.store.favourites()),
         HomeActions(
             search = { m.open(Page.Search()) },
             profile = { p -> m.update { it.copy(profile = p) } },

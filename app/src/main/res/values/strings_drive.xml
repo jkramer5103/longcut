@@ -19,7 +19,7 @@
     </plurals>
     <string name="drive_exit">Exit %1$s</string>
     <string name="drive_title">Driving</string>
-    <string name="drive_what">Voice, traffic, speed cameras, online map</string>
+    <string name="drive_what">Voice, vehicle, map, traffic, speed cameras</string>
     <string name="drive_voice">Voice</string>
     <string name="drive_female">Female</string>
     <string name="drive_male">Male</string>

@@ -145,9 +145,10 @@ fun GuideOverlay(m: AppModel, map: MapState) {
         }
         route?.let { ShareSheet(it, s.session.to?.name ?: stringResource(R.string.kind_round), { sharing = false }, profile = s.session.profile) }
     }
-    FollowCamera(map, s, following, inset)
+    FollowCamera(map, s, following, inset, m.settings)
     GuideContent(
         s, following,
+        lower = m.settings.headingUp,
         onVoice = { on -> Guide.voice(on); m.update { it.copy(voice = on) } },
         onStop = { Guide.stop(ctx) },
         onCenter = { Guide.following.value = true },
@@ -159,7 +160,7 @@ fun GuideOverlay(m: AppModel, map: MapState) {
 
 /** Kamera mit Blickrichtung; `inset` hält die Position im unteren Drittel, die Haltung bestimmt [FollowLogic]. */
 @Composable
-fun FollowCamera(map: MapState, s: GuideState, following: Boolean, inset: List<Int>?) {
+fun FollowCamera(map: MapState, s: GuideState, following: Boolean, inset: List<Int>?, set: io.github.norobb.longcut.data.Settings = io.github.norobb.longcut.data.Settings()) {
     val v = s.view
     val at = v?.let { if (s.aside) s.fix?.at ?: it.at else it.at }
     val logic = remember { FollowLogic() }
@@ -181,11 +182,11 @@ fun FollowCamera(map: MapState, s: GuideState, following: Boolean, inset: List<I
         val shot = logic.next(
             travel(s.session.profile), s.fix?.speed, s.heading,
             v.stepDistM.takeUnless { s.aside || turn == null || turn == Turn.STRAIGHT || turn == Turn.DEPART },
-            v.step, map.aheadDp, at[0],
+            v.step, map.aheadDp, at[0], set.mapTilt, set.headingUp, set.autoZoom,
         )
         // „Animationen entfernen“: die Kamera springt, statt zu schwenken.
         val still = Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-        map.go(at, zoom = shot.zoom, bearing = shot.bearing, tilt = shot.tilt, ms = if (still) 0 else 900)
+        map.go(at, zoom = shot.zoom.takeIf { shot.zooms }, bearing = shot.bearing, tilt = shot.tilt, ms = if (still) 0 else 900)
     }
 }
 
@@ -208,6 +209,8 @@ fun GuideContent(
     armed: Boolean = false,
     onAnswer: (Boolean) -> Unit = {},
     onShare: () -> Unit = {},
+    /** The own position in the lower third, to see far ahead; north up it stays in the middle. */
+    lower: Boolean = true,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val land = maxWidth > maxHeight
@@ -218,13 +221,13 @@ fun GuideContent(
         val h = with(density) { maxHeight.roundToPx() }
         var top by remember { mutableStateOf(IntSize.Zero) }
         var bottom by remember { mutableStateOf(IntSize.Zero) }
-        LaunchedEffect(w, h, top, bottom) {
+        LaunchedEffect(w, h, top, bottom, lower) {
             if (top == IntSize.Zero || bottom == IntSize.Zero) return@LaunchedEffect
             val left = if (land) maxOf(top.width, bottom.width) else 0
             val up = if (land) 0 else top.height
             val down = if (land) 0 else bottom.height
             // Oben zusätzlich 40 % der freien Höhe: so rutscht die Bildmitte nach unten.
-            onInset(listOf(left, up + ((h - up - down).coerceAtLeast(0) * 0.4f).toInt(), 0, down))
+            onInset(listOf(left, up + ((h - up - down).coerceAtLeast(0) * if (lower) 0.4f else 0f).toInt(), 0, down))
         }
         val column = if (land) Modifier.width(minOf(maxWidth * 0.48f, 400.dp)).fillMaxHeight() else Modifier.fillMaxSize()
         Column(column, verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.CenterHorizontally) {

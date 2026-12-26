@@ -36,6 +36,7 @@ import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.ui.NavDisplay
 import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.LatLon
+import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.map.centroid
 import io.github.norobb.longcut.ui.home.PickOverlay
 import io.github.norobb.longcut.data.canLocate
@@ -125,9 +126,10 @@ fun Root(m: AppModel) {
                 shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + listOfNotNull((to?.at ?: choice?.first)?.let { Mark(it, "pin", pin = true) }) +
                     places.map(::placeMark) + plan?.via.orEmpty().map { Mark(it.at, "poi-attraction", it.name) }
             },
-            me = guide?.let { g -> g.view?.let { v -> Me(if (g.aside) g.fix?.at ?: v.at else v.at, g.fix?.acc ?: 0.0, g.heading) } } ?: m.here?.let { Me(it.at, it.acc, it.bearing) },
+            me = guide?.let { g -> g.view?.let { v -> Me(if (g.aside) g.fix?.at ?: v.at else v.at, g.fix?.acc ?: 0.0, g.heading, g.session.profile == Profile.CAR) } } ?: m.here?.let { Me(it.at, it.acc, it.bearing) },
             onLongPress = { if (mode == Mode.BROWSE || mode == Mode.PLAN) m.goTo(it) else if (mode == Mode.PICK) choice = it to emptyList() },
             satellite = m.settings.satellite,
+            vehicle = m.settings.vehicle, vehicleColour = m.settings.vehicleColour,
             // Kein Gebäude getroffen, etwa auf dem Luftbild: dann gilt der angetippte Punkt.
             onPick = if (mode == Mode.PICK) ({ at, ring -> choice = (ring?.let(::centroid) ?: at) to ring.orEmpty() }) else null,
             picked = choice?.second.orEmpty(),

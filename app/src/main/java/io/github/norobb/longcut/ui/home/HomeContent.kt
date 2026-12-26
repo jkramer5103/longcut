@@ -100,6 +100,8 @@ data class HomeUi(
     val satellite: Boolean = false,
     /** The app crashed last time and that has not been answered yet. */
     val crashed: Boolean = false,
+    /** Places saved under own names. */
+    val favourites: List<Hit> = emptyList(),
 )
 
 class HomeActions(
@@ -137,7 +139,7 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
 
         val top: @Composable () -> Unit = {
             SearchPlate(!open, on.search)
-            if (ui.spots.isNotEmpty()) SpotRow(ui.spots, on.spot)
+            if (ui.spots.isNotEmpty() || ui.favourites.isNotEmpty()) SpotRow(ui.spots, ui.favourites, on.spot)
             if (ui.wish) PlainButton({ on.open(Page.Wish) }, Modifier.widthIn(max = 600.dp).fillMaxWidth().background(Sign.sheet, RoundedCornerShape(12.dp))) {
                 Text(stringResource(R.string.ai_wish_title))
             }
@@ -220,13 +222,19 @@ private fun SearchPlate(lead: Boolean, onClick: () -> Unit) {
 
 /** Die gemerkten Orte als schnelle Ziele. */
 @Composable
-private fun SpotRow(spots: Map<Spot, Hit>, go: (Hit) -> Unit) {
+private fun SpotRow(spots: Map<Spot, Hit>, favourites: List<Hit>, go: (Hit) -> Unit) {
     FlowRow(Modifier.widthIn(max = 600.dp).fillMaxWidth(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         Spot.entries.forEach { s ->
             val hit = spots[s] ?: return@forEach
             PlainButton({ go(hit) }, Modifier.background(Sign.sheet, RoundedCornerShape(12.dp))) {
                 Icon(painterResource(s.icon), null, Modifier.size(22.dp))
                 Text(stringResource(s.label))
+            }
+        }
+        favourites.forEach { hit ->
+            PlainButton({ go(hit) }, Modifier.background(Sign.sheet, RoundedCornerShape(12.dp))) {
+                Icon(painterResource(R.drawable.ic_place), null, Modifier.size(22.dp))
+                Text(hit.name)
             }
         }
     }
@@ -292,7 +300,7 @@ private fun Note(text: String, action: String, onAct: () -> Unit, onClose: () ->
 private fun NoteRow(modifier: Modifier, text: String, action: String?, onAct: () -> Unit, onClose: (() -> Unit)?, filled: Boolean = true) {
     Row(modifier.padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 12.dp)) {
         Column(Modifier.weight(1f).padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(text, style = MaterialTheme.typography.bodyLarge)
+            Text(text, style = MaterialTheme.typography.bodyLarge, color = Sign.ink)
             action?.let { PlainButton(onAct, filled = filled) { Text(it) } }
         }
         if (onClose != null) IconTap(R.drawable.ic_close, stringResource(R.string.close), onClose)

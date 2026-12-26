@@ -4,8 +4,6 @@
     <string name="settings_profile">Com et mous</string>
     <string name="settings_likes">T’agrada</string>
     <string name="settings_guidance">Indicacions</string>
-    <string name="settings_voice">Indicacions de veu</string>
-    <string name="settings_voice_hint">Anuncia girs i llocs bonics</string>
     <string name="settings_learned">Après</string>
     <string name="settings_learned_more">T’agrada més: %1$s</string>
     <string name="settings_learned_less">T’agrada menys: %1$s</string>

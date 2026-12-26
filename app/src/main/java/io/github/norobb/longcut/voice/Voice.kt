@@ -19,6 +19,9 @@ interface Voice {
     /** Ersetzt, was noch wartet. Mit [urgent] bricht auch die laufende Ansage ab. */
     fun speak(text: String, locale: Locale, urgent: Boolean = false)
 
+    /** Speaks right away, but waits for the natural voice where there is one. */
+    fun tryOut(text: String, locale: Locale)
+
     fun stop()
 
     /** Lässt Laufendes ausklingen und gibt dann alles frei. */
@@ -51,6 +54,7 @@ internal class Speaker(
     private val neural: NeuralOutput,
     private val duck: (Boolean) -> Unit,
     private val allowed: () -> Boolean,
+    private val released: () -> Unit = {},
 ) : Voice {
     private val mutable = MutableStateFlow(VoiceState.IDLE)
     override val state = mutable.asStateFlow()
@@ -62,6 +66,8 @@ internal class Speaker(
     private val busy get() = mutable.value == VoiceState.SPEAKING
 
     override fun prepare(text: String, locale: Locale) = neural.prepare(Line(text, locale))
+
+    override fun tryOut(text: String, locale: Locale) = neural.prepare(Line(text, locale)) { speak(text, locale, true) }
 
     override fun speak(text: String, locale: Locale, urgent: Boolean) {
         if (closing || !allowed()) return
@@ -125,5 +131,6 @@ internal class Speaker(
     private fun release() {
         system.close()
         neural.close()
+        released()
     }
 }

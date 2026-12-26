@@ -104,6 +104,7 @@ private fun Drive(installed: Boolean = false, progress: Float? = null, notice: B
 val settingsShots: Shots = mapOf(
     "drive" to { Drive() },
     "drive-loading" to { Drive(progress = 0.4f) },
+    "drive-vehicle" to { Drive(scrollTo = 9) },
     "drive-end" to { Drive(installed = true, scrollTo = 20) },
     "drive-notice" to { Drive(notice = true) },
     "settings" to { Demo(full) },

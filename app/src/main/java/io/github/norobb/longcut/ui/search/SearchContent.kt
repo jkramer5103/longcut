@@ -123,6 +123,8 @@ class SearchActions(
     /** Gemerkten Ort antippen: hinfahren, oder festlegen, solange er leer ist. */
     val spot: (Spot) -> Unit = {},
     val editSpot: (Spot) -> Unit = {},
+    val favourite: (Hit) -> Unit = {},
+    val editFavourite: (Hit) -> Unit = {},
 )
 
 /** Ziele in der Landschaft: Sie haben keine Einzelheiten und laufen über die Textsuche. */
@@ -149,6 +151,8 @@ fun SearchContent(
     /** Wird gerade dieser Ort festgelegt, gibt es weder die gemerkten noch die Arten. */
     setting: Spot? = null,
     online: Boolean = true,
+    favourites: List<Hit> = emptyList(),
+    matchedFavourites: List<Hit> = emptyList(),
 ) {
     val q = field.text.toString()
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -170,12 +174,12 @@ fun SearchContent(
                     q.isBlank() && nearby != null && !noRegion -> nearbyList(nearby, on.openNow, on.place, on.onMap, on.retry)
                     q.isBlank() && nearby != null -> message(R.string.search_no_region, R.string.search_load_region, on.regions)
                     q.isBlank() -> {
-                        idle(field, recents, start, setting, spots, on)
+                        idle(field, recents, start, setting, spots, favourites, on)
                         // Ohne Region und ohne Onlinesuche findet die Seite nichts.
                         if (noRegion) message(if (online) null else R.string.search_no_region, R.string.search_load_region, on.regions)
                     }
                     else -> {
-                        if (setting == null) spotRows(matched, spots, on)
+                        if (setting == null) spotRows(matched, spots, matchedFavourites, on)
                         results(q, found, web, noRegion, online, on)
                     }
                 }
@@ -243,13 +247,15 @@ private fun LazyListScope.note(text: @Composable () -> String) = item {
     )
 }
 
-private fun LazyListScope.spotRows(list: List<Spot>, spots: Map<Spot, Hit>, on: SearchActions) {
+/** Home, work and school, then the places saved under own names, as one group. */
+private fun LazyListScope.spotRows(list: List<Spot>, spots: Map<Spot, Hit>, favourites: List<Hit>, on: SearchActions) {
+    val count = list.size + favourites.size
     itemsIndexed(list) { i, s ->
         val set = spots[s]
         val name = stringResource(s.label)
         SegmentedListItem(
             onClick = { on.spot(s) },
-            shapes = ListItemDefaults.segmentedShapes(i, list.size),
+            shapes = ListItemDefaults.segmentedShapes(i, count),
             leadingContent = { Icon(painterResource(s.icon), null, tint = MaterialTheme.colorScheme.primary) },
             supportingContent = { Text(set?.name ?: stringResource(R.string.spot_unset)) },
             trailingContent = if (set == null) null else {
@@ -258,6 +264,17 @@ private fun LazyListScope.spotRows(list: List<Spot>, spots: Map<Spot, Hit>, on: 
             verticalAlignment = Alignment.CenterVertically,
             colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
         ) { Text(name, style = MaterialTheme.typography.titleMedium) }
+    }
+    itemsIndexed(favourites) { i, h ->
+        SegmentedListItem(
+            onClick = { on.favourite(h) },
+            shapes = ListItemDefaults.segmentedShapes(list.size + i, count),
+            leadingContent = { Icon(painterResource(R.drawable.ic_place), null, tint = MaterialTheme.colorScheme.primary) },
+            supportingContent = if (h.area.isEmpty()) null else { { Text(h.area) } },
+            trailingContent = { IconButton({ on.editFavourite(h) }) { Icon(painterResource(R.drawable.ic_more), stringResource(R.string.spot_edit, h.name)) } },
+            verticalAlignment = Alignment.CenterVertically,
+            colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        ) { Text(h.name, style = MaterialTheme.typography.titleMedium) }
     }
 }
 
@@ -287,7 +304,7 @@ private fun Field(field: TextFieldState, hint: Int, on: SearchActions) {
     )
 }
 
-private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start: Boolean, setting: Spot?, spots: Map<Spot, Hit>, on: SearchActions) {
+private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start: Boolean, setting: Spot?, spots: Map<Spot, Hit>, favourites: List<Hit>, on: SearchActions) {
     if (start) item {
         Plate(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { on.pick(null) }) {
             Icon(painterResource(R.drawable.ic_locate), null)
@@ -295,7 +312,7 @@ private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start:
         }
     }
     if (setting == null) {
-        spotRows(Spot.entries, spots, on)
+        spotRows(Spot.entries, spots, favourites, on)
         item { Categories(on.category, SIGHTS.map { (label, _) -> stringResource(label) }) { field.setTextAndPlaceCursorAtEnd(it) } }
     }
     if (recents.isEmpty()) return

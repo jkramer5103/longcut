@@ -83,6 +83,8 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
     val spots = m.store.spots().mapValues { it.value.named(res) }
     val names = Spot.entries.associateWith { stringResource(it.label) + " " + stringResource(it.words) }
     var dialog by remember { mutableStateOf<Spot?>(null) }
+    val favourites = m.store.favourites()
+    var renaming by remember { mutableStateOf<Hit?>(null) }
 
     // Die nächsten Orte zur gewählten Art; `null` = lädt noch.
     val category = m.category
@@ -117,6 +119,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
     val focusManager = LocalFocusManager.current
     // Without the focus the keyboard does not come back over the map when "choose on the map" follows.
     fun edit(s: Spot) { focusManager.clearFocus(); dialog = s }
+    fun favourite(h: Hit) { if (start) pick(h) else m.goTo(h) }
     fun spot(s: Spot) {
         val hit = spots[s]
         if (hit == null) edit(s) else if (start) pick(hit) else m.goTo(hit)
@@ -126,6 +129,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
         field, found, recents.map { it.named(res) }, start, m.regions?.isEmpty() == true,
         spots = spots, matched = matchSpots(q, names), web = web, setting = setting, online = online,
         nearby = category?.let { Nearby(it, m.openNow, here != null, near, step) },
+        favourites = favourites, matchedFavourites = matchFavourites(q, favourites),
         on = SearchActions(
             back = { if (m.category != null) m.category = null else m.back() },
             category = { field.clearText(); m.category = it },
@@ -136,6 +140,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
             enter = {
                 if (q.isNotBlank() && linkCode(q) == null) scope.launch {
                     matchSpots(q, names).firstOrNull { it in spots && setting == null }?.let { return@launch spot(it) }
+                    matchFavourites(q, favourites).firstOrNull()?.takeIf { setting == null }?.let { return@launch favourite(it) }
                     val local = found?.takeIf { it.q == q } ?: search(q).also { found = it }
                     // Fehlt etwas in der eigenen Karte, führt Eingabe zum Treffer aus dem Netz.
                     val remote = if (online && needsOnline(q, local.hits)) (web?.takeIf { it.q == q && !it.busy } ?: askOnline(q, m.here?.at, lang, local.hits).also { web = it }).hits else emptyList()
@@ -151,8 +156,18 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
             regions = { m.open(Page.Regions) },
             spot = ::spot,
             editSpot = ::edit,
+            favourite = ::favourite,
+            editFavourite = { focusManager.clearFocus(); renaming = it },
         ),
     )
+    renaming?.let { h ->
+        FavouriteDialog(
+            h.name, true,
+            save = { m.store.setFavourite(h.at, h.copy(name = it)); renaming = null },
+            delete = { m.store.setFavourite(h.at, null); renaming = null },
+            close = { renaming = null },
+        )
+    }
     dialog?.let { s ->
         SpotDialog(
             s, s in spots,

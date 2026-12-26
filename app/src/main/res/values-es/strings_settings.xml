@@ -3,8 +3,6 @@
     <string name="settings_profile">Cómo te mueves</string>
     <string name="settings_likes">Te gusta</string>
     <string name="settings_guidance">Indicaciones</string>
-    <string name="settings_voice">Indicaciones por voz</string>
-    <string name="settings_voice_hint">Anuncia los giros y los lugares bonitos</string>
     <string name="settings_learned">Lo aprendido</string>
     <string name="settings_learned_more">Te gusta más: %1$s</string>
     <string name="settings_learned_less">Te gusta menos: %1$s</string>

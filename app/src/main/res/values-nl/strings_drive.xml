@@ -19,7 +19,7 @@
     </plurals>
     <string name="drive_exit">Afslag %1$s</string>
     <string name="drive_title">Autorijden</string>
-    <string name="drive_what">Stem, verkeer, flitsers, online kaart</string>
+    <string name="drive_what">Stem, voertuig, kaart, verkeer, flitsers</string>
     <string name="drive_voice">Stem</string>
     <string name="drive_female">Vrouw</string>
     <string name="drive_male">Man</string>

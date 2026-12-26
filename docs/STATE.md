@@ -18,6 +18,7 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - Real cars without Google Play: Settings → Android Auto (`CarInstall.kt`). Android Auto wants the system installer as initiator and Play as installer; through Shizuku the app starts that installer over itself. An ordinary update loses it again, one through Shizuku keeps it.
 - Reports without a GitHub account go to the public ntfy topic `longcut-app-reports`; `.github/workflows/reports.yml` turns them into issues labelled `from-app` every two hours. ntfy keeps them for 12 hours.
 - House numbers of Dénia and Barcelona come from the official register besides OSM (`tools/addresses.py`, steps in `CATALOG.md`).
+- Vehicles on the map are drawn in code (`map/Vehicles.kt`). Favourites are in `favourites.json`, home, work and school still in `spots.json`.
 - `avoid` (toll, motorway, ferry, unpaved) in route and round trip requests is a surcharge, not a ban.
 - On by default: online search, photos and reviews, update check. Everything else on the network is off by default. README and website say so; update them there when this changes.
 

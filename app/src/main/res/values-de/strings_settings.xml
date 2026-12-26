@@ -3,8 +3,6 @@
     <string name="settings_profile">Unterwegs</string>
     <string name="settings_likes">Das magst du</string>
     <string name="settings_guidance">Wegführung</string>
-    <string name="settings_voice">Sprachansagen</string>
-    <string name="settings_voice_hint">Sagt Abzweige und schöne Stellen an</string>
     <string name="settings_learned">Gelerntes</string>
     <string name="settings_learned_more">Mag mehr: %1$s</string>
     <string name="settings_learned_less">Mag weniger: %1$s</string>

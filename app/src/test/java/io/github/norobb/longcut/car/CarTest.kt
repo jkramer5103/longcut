@@ -147,6 +147,7 @@ class CarTest {
         Guide.simulating = false
         carPreview.value = emptyList()
         Spot.entries.forEach { app.store.setSpot(it, null) }
+        app.store.favourites().forEach { app.store.setFavourite(it.at, null) }
         app.store.clearRecents()
         app.store.save(null as io.github.norobb.longcut.data.Session?)
     }
@@ -352,6 +353,21 @@ class CarTest {
         screens.push(CarSearchScreen(car, trips, "home"))
         idle()
         assertEquals(listOf(PLACE.name, web.name), names())
+    }
+
+    @Test fun `favourites are kept, renamed, shown and found by name`() {
+        val other = listOf(38.83, 0.12)
+        app.store.setFavourite(PLACE.at, PLACE.copy(name = "Grandma"))
+        app.store.setFavourite(other, PLACE.copy(name = "Tennis", at = other))
+        app.store.setFavourite(PLACE.at, PLACE.copy(name = "Oma"))
+        // Read from the file, as after a restart.
+        assertEquals(listOf("Oma", "Tennis"), io.github.norobb.longcut.data.Store(app).favourites().map { it.name })
+        connect()
+        screens.push(CarSearchScreen(car, trips, "enni"))
+        idle()
+        assertEquals("Tennis", ((template() as SearchTemplate).itemList!!.items.first() as Row).title.toString())
+        app.store.setFavourite(other, null)
+        assertEquals(listOf("Oma"), app.store.favourites().map { it.name })
     }
 
     @Test fun `in the car guidance is by car`() {

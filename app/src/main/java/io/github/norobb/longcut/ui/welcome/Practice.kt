@@ -36,7 +36,7 @@ private val INVENTED = listOf(Example(Kind.SCENIC, 41 * 60.0, 2900.0), Example(K
 internal suspend fun examples(m: AppModel): List<Example>? {
     val s = m.settings
     return try {
-        m.core.route(RouteReq(listOf(38.8446, 0.1063), listOf(38.8394, 0.1102), s.profile, s.taste, System.currentTimeMillis() / 1000))
+        m.core.route(RouteReq(listOf(38.8446, 0.1063), listOf(38.8394, 0.1102), s.profile, s.taste, System.currentTimeMillis() / 1000, avoid = s.avoiding(s.profile)))
             .routes.map { Example(it.kind, it.durS, it.lenM) }.ifEmpty { null }
     } catch (_: CoreError) {
         null

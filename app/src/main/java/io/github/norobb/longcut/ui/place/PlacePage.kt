@@ -47,6 +47,8 @@ import io.github.norobb.longcut.core.Open
 import io.github.norobb.longcut.core.Place
 import io.github.norobb.longcut.core.PlaceReq
 import io.github.norobb.longcut.ui.AppModel
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.norobb.longcut.ui.search.FavouriteDialog
 import io.github.norobb.longcut.ui.Sign
 import io.github.norobb.longcut.ui.distance
 import io.github.norobb.longcut.ui.settings.ListPage
@@ -108,8 +110,18 @@ fun PlacePage(m: AppModel, id: String, hit: Hit? = null) {
         reviews.await().let { media = media?.copy(reviews = it, failed = media?.failed == true || it == null) }
     }
 
+    val favourite = p?.let { place -> m.store.favourites().firstOrNull { it.at == place.at } }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    if (naming && p != null) FavouriteDialog(
+        favourite?.name ?: p.title(res), favourite != null,
+        save = { m.store.setFavourite(p.at, p.hit(res).copy(name = it)); naming = false },
+        delete = { m.store.setFavourite(p.at, null); naming = false },
+        close = { naming = false },
+    )
+
     PlaceContent(
         ui, back = m::back,
+        favourite = favourite?.name, onFavourite = { naming = true },
         go = { ui.place?.let { m.goTo(it.hit(res)) } },
         call = { open(ctx, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) },
         web = { open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
@@ -184,6 +196,8 @@ private val WHEELCHAIR = mapOf("yes" to R.string.places_wheelchair_yes, "limited
 fun PlaceContent(
     ui: PlaceUi, back: () -> Unit = {}, go: () -> Unit = {}, call: (String) -> Unit = {}, web: (String) -> Unit = {},
     outside: Outside? = null, media: Media? = null, extra: ExtraActions = ExtraActions(),
+    /** The name this place is saved under. */
+    favourite: String? = null, onFavourite: () -> Unit = {},
 ) {
     val res = LocalResources.current
     val p = ui.place
@@ -217,6 +231,11 @@ fun PlaceContent(
                     Text(stringResource(R.string.places_route))
                     p.distM?.let { Text(stringResource(R.string.places_away, res.distance(it)), style = MaterialTheme.typography.bodyMedium) }
                 }
+            }
+        }
+        item {
+            PlainButton(onFavourite, Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                Text(if (favourite == null) stringResource(R.string.fav_save) else stringResource(R.string.fav_saved, favourite))
             }
         }
         val phone = dialable(p.phone)

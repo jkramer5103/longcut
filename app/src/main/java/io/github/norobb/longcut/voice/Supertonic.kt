@@ -24,7 +24,10 @@ private const val STEPS = 5
 private const val THREADS = 2
 private const val KEEP = 8
 
-internal class Supertonic(private val root: File, private val attrs: AudioAttributes, private val gender: () -> Gender) : NeuralOutput {
+internal class Supertonic(
+    private val root: File, private val attrs: AudioAttributes, private val gender: () -> Gender,
+    private val session: Int, private val gain: () -> Float,
+) : NeuralOutput {
     private data class Key(val line: Line, val gender: Gender)
     private class Pcm(val samples: FloatArray, val rate: Int)
 
@@ -89,6 +92,7 @@ internal class Supertonic(private val root: File, private val attrs: AudioAttrib
         val t = runCatching {
             AudioTrack.Builder()
                 .setAudioAttributes(attrs)
+                .setSessionId(session)
                 .setAudioFormat(
                     AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT)
                         .setSampleRate(pcm.rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
@@ -98,6 +102,7 @@ internal class Supertonic(private val root: File, private val attrs: AudioAttrib
                 .build()
                 .apply {
                     write(pcm.samples, 0, pcm.samples.size, AudioTrack.WRITE_BLOCKING)
+                    setVolume(gain())
                     play()
                 }
         }.onFailure { Log.w("Voice", "Wiedergabe", it) }.getOrNull() ?: return false

@@ -46,6 +46,7 @@ import io.github.norobb.longcut.ui.label
 import io.github.norobb.longcut.ui.minutes
 import io.github.norobb.longcut.ui.search.icon
 import io.github.norobb.longcut.ui.search.label
+import io.github.norobb.longcut.ui.search.matchFavourites
 import io.github.norobb.longcut.ui.search.matchSpots
 import io.github.norobb.longcut.ui.search.words
 import io.github.norobb.longcut.ui.text
@@ -135,7 +136,8 @@ class CarHomeScreen(ctx: CarContext, private val trips: CarTrips) : Screen(ctx) 
         ).build()
         return carContext.mapList(carContext.getString(R.string.app_name), Action.APP_ICON, search) {
             val spots = carContext.app.store.spots()
-            val saved = Spot.entries.mapNotNull { spot -> spots[spot]?.let { savedPlace(spot, it) } }
+            val saved = (Spot.entries.mapNotNull { spot -> spots[spot]?.let { savedPlace(spot, it) } } + carContext.app.store.favourites().map { place(it) })
+                .take((carContext.listLimit - ROUND_MINUTES.size).coerceAtLeast(0))
             // Das Auto zeigt nur wenige Zeilen; gemerkte Orte und Rundwege bleiben immer drin.
             val recents = carContext.app.store.recents().take((carContext.listLimit - ROUND_MINUTES.size - saved.size).coerceAtLeast(0))
             if (saved.isNotEmpty()) section(R.string.car_saved, saved)
@@ -200,10 +202,11 @@ class CarSearchScreen(ctx: CarContext, private val trips: CarTrips, private var 
         }).setHeaderAction(Action.BACK).setSearchHint(carContext.getString(R.string.search_hint)).setInitialSearchText(query)
         if (loading) return b.setLoading(true).build()
         val spots = carContext.app.store.spots()
-        // Empty field: saved places and recents. Typed: "home" and the like find the saved place, then the web, then the map.
-        val found: List<Pair<Hit, String?>> = if (query.isBlank()) (spots.values + carContext.app.store.recents()).map { it to null } else {
+        val favourites = carContext.app.store.favourites()
+        // Empty field: saved places and recents. Typed: "home" or an own name finds the saved place, then the web, then the map.
+        val found: List<Pair<Hit, String?>> = if (query.isBlank()) (spots.values + favourites + carContext.app.store.recents()).map { it to null } else {
             val names = Spot.entries.associateWith { carContext.getString(it.label) + " " + carContext.getString(it.words) }
-            matchSpots(query, names).mapNotNull { spots[it] }.map { it to null } + web.map { it.hit to it.source.title } + hits.map { it to null }
+            (matchSpots(query, names).mapNotNull { spots[it] } + matchFavourites(query, favourites)).map { it to null } + web.map { it.hit to it.source.title } + hits.map { it to null }
         }
         val list = ItemList.Builder()
         if (query.isNotBlank()) list.setNoItemsMessage(carContext.getString(message))

@@ -2,7 +2,6 @@ package io.github.norobb.longcut.ui.welcome
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +31,7 @@ fun WayArt(walked: Float, modifier: Modifier = Modifier) {
     LaunchedEffect(walked) { target = walked }
     val t by animateFloatAsState(target, MaterialTheme.motionScheme.slowSpatialSpec(), label = "way")
     val c = MaterialTheme.colorScheme
-    val dark = isSystemInDarkTheme()
+    val dark = Sign.dark
     val route = Sign
     // Fest wie auf der Karte: Wasser bleibt blau und Park grün, egal welche dynamische Farbe gerade gilt.
     val sea = if (dark) Color(0xFF12394B) else Color(0xFFB5DDEC)

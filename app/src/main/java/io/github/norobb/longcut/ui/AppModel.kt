@@ -31,6 +31,7 @@ import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Session
 import io.github.norobb.longcut.data.Settings
 import io.github.norobb.longcut.data.Spot
+import io.github.norobb.longcut.core.Avoid
 import io.github.norobb.longcut.data.canLocate
 import io.github.norobb.longcut.data.forgetCrash
 import io.github.norobb.longcut.data.lastCrash
@@ -282,6 +283,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun arriveBy(unix: Long?) { plan?.let { compute(it.copy(arriveBy = unix)) } }
     fun retry() { plan?.let { compute(it) } }
     fun pick(i: Int) { plan = plan?.copy(picked = i) }
+    fun toggleAvoid(a: Avoid) { update { it.copy(avoid = if (a in it.avoid) it.avoid - a else it.avoid + a) }; retry() }
     fun closePlan() { planning?.cancel(); plan = null }
 
     private fun compute(p: Plan) {
@@ -294,8 +296,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val now = System.currentTimeMillis() / 1000
                 val s = settings.let { it.copy(likes = it.likes + p.likes) }
                 val ask: suspend (List<Live>) -> Routes = { live ->
-                    if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed, live))
-                    else core.route(RouteReq(from, p.to?.at ?: from, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }, via = p.via.map { it.at }, live = live))
+                    if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed, live, s.avoiding(s.profile)))
+                    else core.route(RouteReq(from, p.to?.at ?: from, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }, via = p.via.map { it.at }, live = live, avoid = s.avoiding(s.profile)))
                 }
                 val r = ask(emptyList())
                 plan = if (r.routes.isEmpty()) p.copy(status = PlanStatus.FAILED, err = Err.NO_ROUTE)
