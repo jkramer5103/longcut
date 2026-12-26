@@ -77,13 +77,12 @@ Recorded from the website in [`web/`](web/). Real router, real map data.
 
 <p align="center">
   <img src="docs/readme/shots/space-earth.webp" width="160" alt="App screenshot: space earth">
-  <img src="docs/readme/shots/space-galaxy.webp" width="160" alt="App screenshot: space galaxy">
   <img src="docs/readme/shots/space-moon.webp" width="160" alt="App screenshot: space moon">
   <img src="docs/readme/shots/space-solar-system.webp" width="160" alt="App screenshot: space solar system">
   <img src="docs/readme/shots/easter-egg.webp" width="160" alt="App screenshot: easter egg">
 </p>
 
-<p align="center"><sub>In order: space earth, space galaxy, space moon, space solar system, easter egg.</sub></p>
+<p align="center"><sub>In order: space earth, space moon, space solar system, easter egg.</sub></p>
 
 </details>
 <!-- /shots -->
@@ -949,6 +948,7 @@ Each of the features that is on can be switched off in the settings. The voice o
 - Android only.
 - Not tried: Android Auto in a real car, battery drain over long distances, TalkBack.
 - AI and TomTom have not been run with real keys.
+- The in-app updater has not yet installed a real update, and the shrunk release build has not yet been used on a device.
 - Catalan, French, Italian, Portuguese, Dutch, Polish and Turkish have not been read by a native speaker.
 - The beauty model learned in Great Britain. Elsewhere it has only been judged by eye.
 - Scenery scores come from data and a model. Now and then it likes a wall.

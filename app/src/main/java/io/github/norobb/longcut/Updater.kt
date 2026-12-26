@@ -54,6 +54,8 @@ class Updater(private val app: Context) {
     var dismissed by mutableStateOf(false)
 
     private fun apk(r: Release) = File(dir, "${r.sha256}.apk")
+    /** Gemerkt, damit eine unpassende Ausgabe nicht bei jedem Start erneut geladen wird. */
+    private fun bad(r: Release) = File(dir, "${r.sha256}.bad")
 
     /** `manual` = auf Tipp; sonst höchstens einmal am Tag und nur mit eingeschaltetem „automatisch“. */
     fun check(manual: Boolean, auto: Boolean) {
@@ -79,7 +81,7 @@ class Updater(private val app: Context) {
                 else -> UpdateState.Available(release)
             }
             val unmetered = !app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
-            if (release != null && auto && unmetered && state is UpdateState.Available) download(release)
+            if (release != null && auto && unmetered && state is UpdateState.Available && !bad(release).exists()) download(release)
         }
     }
 
@@ -93,6 +95,7 @@ class Updater(private val app: Context) {
                 fetch(r.url, part, r.size, {}, {})
                 if (sha256(part) != r.sha256 || !fits(part) || !part.renameTo(apk(r))) {
                     part.delete()
+                    bad(r).createNewFile()
                     UpdateState.Failed(UpdateError.BAD)
                 } else UpdateState.Ready(r)
             } catch (_: RegionException) {

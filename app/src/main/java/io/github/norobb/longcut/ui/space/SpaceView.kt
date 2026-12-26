@@ -23,11 +23,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
@@ -44,6 +48,7 @@ import io.github.norobb.longcut.R
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.ui.sign.MapButton
 import io.github.norobb.longcut.ui.smallImperial
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.asin
 import kotlin.math.cos
@@ -53,7 +58,6 @@ import kotlin.math.log10
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.random.Random
-import kotlinx.coroutines.launch
 
 private const val AU = 149.6e6
 private const val EARTH_R = 6371.0
@@ -104,6 +108,31 @@ private val LAND = listOf(
 )
 
 private val FIELD = Random(7).let { r -> List(160) { Offset(r.nextFloat(), r.nextFloat()) } }
+
+private class Dust(val points: List<Offset>, val color: Color, val dp: Float)
+
+/** Balkenspirale im Einheitskreis, einmal gerechnet: Kern, Balken, zwei Haupt- und zwei Nebenarme, dazwischen Feld. */
+private val GALAXY: List<Dust> = Random(11).let { r ->
+    fun spread(width: Float) = (r.nextFloat() + r.nextFloat() + r.nextFloat() - 1.5f) * width
+    fun polar(radius: Float, a: Double) = Offset((radius * cos(a)).toFloat(), (radius * sin(a)).toFloat())
+    // Der Balken steht rund 27 Grad neben der Linie vom Zentrum zur Sonne (die liegt bei π − 0,8).
+    val bar = PI - 0.8 - 0.47
+    val along = polar(1f, bar)
+    val across = polar(1f, bar + PI / 2)
+    fun arm(turn: Double, n: Int, width: Float) = List(n) {
+        // Logarithmische Spirale mit etwa 12 Grad Steigung, außen dünner.
+        val t = r.nextFloat().pow(1.3f)
+        val radius = 0.27f * 3.6f.pow(t)
+        polar(radius, bar + turn + ln(radius / 0.27) / 0.22) + Offset(spread(width), spread(width))
+    }
+    listOf(
+        Dust(List(500) { polar(r.nextFloat().pow(0.5f), r.nextDouble() * 2 * PI) }, Color(0x44D9D4FF), 1.6f),
+        Dust(arm(0.0, 700, 0.09f) + arm(PI, 700, 0.09f), Color(0xAAC9D4FF), 2f),
+        Dust(arm(PI / 2, 300, 0.07f) + arm(3 * PI / 2, 300, 0.07f), Color(0x77D9D4FF), 1.7f),
+        Dust(List(500) { along * spread(0.2f) + across * spread(0.055f) }, Color(0xCCFFE3A8), 2.2f),
+        Dust(List(250) { Offset(spread(0.09f), spread(0.09f)) }, Color(0xDDFFF6DC), 2.4f),
+    )
+}
 
 /** Senkrecht auf den Globus: Punkte auf der Rückseite rücken an den Rand. */
 private fun globe(at: LatLon, lat: Double, lon: Double, c: Offset, r: Float): Offset {
@@ -199,18 +228,13 @@ private fun DrawScope.space(e: Float, span: Double, at: LatLon, measurer: TextMe
     PLANETS.forEach { ring(AU, 0.0, it.second.first * AU, orbit) }
     ring(AU, 0.0, 46.5e9 * LIGHT_YEAR_KM, Color(0x88B9C8FF))
 
-    // Milchstraße: vier Spiralarme um ihr Zentrum, 50 000 Lichtjahre weit.
+    // Milchstraße, 50 000 Lichtjahre Halbmesser.
     val disc = (50_000 * LIGHT_YEAR_KM * px).toFloat()
     if (disc > 3f && disc < far) {
         val mid = screen(GALAXY_X, GALAXY_Y)
-        drawCircle(Color(0x22E8D9B0), disc * 0.35f, mid)
-        for (arm in 0..3) for (k in 0..90) {
-            val t = k / 90f
-            val a = arm * PI / 2 + t * 4.2
-            val wobble = FIELD[(arm * 37 + k) % FIELD.size]
-            val r = disc * (0.12f + 0.88f * t)
-            val p = mid + Offset((r * cos(a)).toFloat(), (r * sin(a)).toFloat()) + Offset(wobble.x - 0.5f, wobble.y - 0.5f) * (disc * 0.09f)
-            drawCircle(Color(0xFFD9D4FF).copy(alpha = 0.75f - 0.5f * t), unit * 1.2f, p)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFFFFF1C9), Color(0x66E8C98A), Color.Transparent), mid, disc * 0.3f), disc * 0.3f, mid)
+        withTransform({ translate(mid.x, mid.y); scale(disc, disc, Offset.Zero) }) {
+            GALAXY.forEach { drawPoints(it.points, PointMode.Points, it.color, it.dp * unit / disc, StrokeCap.Round) }
         }
     }
 

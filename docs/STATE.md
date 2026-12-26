@@ -33,3 +33,8 @@ Zuerst lesen: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Belege in `re
 - KI und TomTom mit echtem Schlüssel.
 - Routenzeit auf einem Handy.
 - Verträglichkeit von Copernicus und WorldCover mit der ODbL hat kein Jurist geprüft. Quellen und Bedingungen stehen im `NOTICE` jeder Region.
+
+## Vor der ersten Veröffentlichung der App (v1.1.0)
+- Updater einmal echt durchspielen (1.1.0 → 1.1.1, falsche Prüfsumme, falsches Zertifikat, Ablehnen) und die verkleinerte Release-APK bedienen. Beides ist bisher nur gelesen und gebaut.
+- Auf ARM-Linux fehlen der Release-APK ohne `-Pandroid.enableResourceOptimizations=false` Manifest und Ressourcen, obwohl der Build Erfolg meldet.
+- Signieren mit dem Schlüssel vom Laptop, Tag `v1.1.0`, APK als Datei ans Release hängen. Die App sucht dort nach Updates.
