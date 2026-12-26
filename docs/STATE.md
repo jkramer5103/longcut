@@ -35,6 +35,9 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - Paths that run back close alongside themselves are penalised. A route that is worse in everything is dropped.
 - After leaving the route, “Most scenic” may take at most 1.3 · remaining time + 3 min, otherwise “Balanced” is used.
 
+## Checking the core on real regions
+- `cargo run --release -p longcut-core --example soak -- 20 <region>/graph.bin` plans and drives 20 random trips per profile and prints what went wrong, each with a request to repeat it; `SEED` for other trips. Run it after changes to `route.rs`, `solve.rs`, `describe.rs` or `nav.rs` and compare with the version before.
+
 ## Publishing
 - Signing: `~/.config/longcut/signing.properties`; without the file an unsigned APK is produced. The key is on the laptop and, encrypted, in the repository secrets.
 - Regions: `CATALOG.md`. Website: `web/`, its data is built by `tools/site-data.sh`; `graph.bin`, `search.bin`, `map.pmtiles` and `web/wasm/` are checked in because the Action only uploads `web/`.

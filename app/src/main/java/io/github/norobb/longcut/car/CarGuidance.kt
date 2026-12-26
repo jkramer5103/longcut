@@ -29,6 +29,7 @@ import io.github.norobb.longcut.nav.instruction
 import io.github.norobb.longcut.nav.offerSentence
 import io.github.norobb.longcut.nav.shown
 import io.github.norobb.longcut.nav.speedUnit
+import io.github.norobb.longcut.nav.wording
 import io.github.norobb.longcut.ui.MILE
 import io.github.norobb.longcut.ui.small
 import io.github.norobb.longcut.ui.smallImperial
@@ -153,7 +154,10 @@ internal fun guideTemplate(ctx: CarContext, s: GuideState?): NavigationTemplate 
     val info = when {
         message != null -> MessageInfo.Builder(ctx.getString(message)).apply { if (s?.approaching == true) setText(ctx.resources.distance(s.toStart)) }.build()
         step == null || s.rerouting -> RoutingInfo.Builder().setLoading(true).build()
-        else -> RoutingInfo.Builder().setCurrentStep(carStep(ctx, step), distance(view.stepDistM)).build()
+        else -> RoutingInfo.Builder().setCurrentStep(carStep(ctx, step), distance(view.stepDistM)).apply {
+            // Two turns close together: the car shows both, by the same rule as the voice.
+            wording(s.session.profile, s.session.route.steps, view.step, now = false, s.fix?.speed).then?.let { setNextStep(carStep(ctx, it)) }
+        }.build()
     }
     val end = Action.Builder().setTitle(ctx.getString(R.string.guide_end)).setOnClickListener { Guide.stop(ctx) }.build()
     val b = NavigationTemplate.Builder().setNavigationInfo(info).setActionStrip(ActionStrip.Builder().addAction(end).build())

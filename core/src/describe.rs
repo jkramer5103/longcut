@@ -324,6 +324,10 @@ fn steps(r: &Region, ctx: &Ctx, parts: &[Part], line: &[LatLon], at: &[f64]) -> 
             x if x < 50.0 && same => None,
             x if x < 50.0 => Some(if angle < 0.0 { Turn::SlightLeft } else { Turn::SlightRight }),
             x if x < 120.0 => Some(if angle < 0.0 { Turn::Left } else { Turn::Right }),
+            // Two bends into another street are a sharp turn, not turning around; the first bend says to which side.
+            x if x >= 165.0 && a.e.name != parts[j].e.name && !named(&parts[j]).is_empty() => {
+                Some(if self::angle(before(m), after(m)) < 0.0 { Turn::SharpLeft } else { Turn::SharpRight })
+            }
             x if x < 165.0 => Some(if angle < 0.0 { Turn::SharpLeft } else { Turn::SharpRight }),
             _ => Some(Turn::UTurn),
         };

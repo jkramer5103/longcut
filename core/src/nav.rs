@@ -233,8 +233,8 @@ impl Nav {
                 s.m = foot.m;
                 s.peak_m = foot.m;
             } else {
-                // Smooths the jitter (slower with bad GPS); after gaps the new point counts fully.
-                let k = if s.last_at.is_none() { 1.0 } else { (1.0 - (-dt / SMOOTH).exp()) * if still { 0.1 } else { 1.0 } };
+                // Smooths the jitter, much more while standing; after gaps the new point counts, standing or not.
+                let k = if s.last_at.is_none() { 1.0 } else { 1.0 - (-dt / if still { 10.0 * SMOOTH } else { SMOOTH }).exp() };
                 let guess = (s.m + forward).min(len);
                 s.m = guess + (foot.m - guess) * k;
                 s.peak_m = s.peak_m.max(s.m);
@@ -265,7 +265,11 @@ impl Nav {
             return Some(fix.at);
         }
         // Whoever stops shortly before is there: entrances are rarely exactly at the end of the route.
-        if len - self.state.m <= self.rule.arrive_m + if still { acc.min(15.0) } else { 0.0 } {
+        // With poor GPS the progress may hang before the last bend: then the distance to the destination itself counts.
+        let left = len - self.state.m;
+        let beside = (still || speed.is_none()) && left <= 2.5 * self.rule.arrive_m
+            && self.route.line.last().is_some_and(|end| dist(fix.at, *end) <= self.rule.arrive_m);
+        if beside || left <= self.rule.arrive_m + if still { acc.min(15.0) } else { 0.0 } {
             self.state.arrived = true;
             events.push(NavEvent::Arrived);
         } else {

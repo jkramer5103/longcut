@@ -96,6 +96,11 @@ impl Sub {
         Sub { arcs, fwd, bwd, n }
     }
 
+    /// The arc over half-edge `id` between two nodes.
+    pub fn arc(&self, from: u32, to: u32, id: u32) -> Option<u32> {
+        self.fwd.of(from).iter().copied().find(|&i| (self.arcs[i as usize].to, self.arcs[i as usize].id) == (to, id))
+    }
+
     /// Dijkstra; `back` searches backwards (distance *to* `src`), `stop` ends on reaching it.
     pub fn tree(&self, src: u32, back: bool, stop: u32, w: impl Fn(&Arc) -> f64) -> Tree {
         let mut dist = vec![f64::INFINITY; self.n];
@@ -142,7 +147,7 @@ impl Sub {
         Some(p)
     }
 
-    pub fn sum(&self, p: &[u32], w: impl Fn(&Arc) -> f64) -> f64 {
+    pub fn sum(&self, p: &[u32], mut w: impl FnMut(&Arc) -> f64) -> f64 {
         p.iter().map(|&i| w(&self.arcs[i as usize])).sum()
     }
 

@@ -237,6 +237,18 @@ class CarTest {
         assertTrue((template() as NavigationTemplate).navigationInfo is MessageInfo)
     }
 
+    @Test fun `a second turn close behind is shown too`() {
+        connect()
+        fun next(gap: Double): androidx.car.app.navigation.model.Step? {
+            val steps = listOf(Step(0, 0.0, Turn.LEFT, "A"), Step(1, gap, Turn.RIGHT, "B"), Step(1, 5000.0, Turn.ARRIVE))
+            val session = io.github.norobb.longcut.data.Session(route(Kind.DIRECT, 10, steps), io.github.norobb.longcut.core.Profile.CAR, PLACE, null, 1)
+            val s = GuideState(session, view = NavView(HERE, 0.0, step = 0, stepDistM = 40.0, leftM = 1500.0, leftS = 600.0))
+            return (guideTemplate(car, s).navigationInfo as RoutingInfo).nextStep
+        }
+        assertEquals(Maneuver.TYPE_TURN_NORMAL_RIGHT, next(20.0)!!.maneuver!!.type)
+        assertNull(next(2000.0))
+    }
+
     @Test fun `guidance from the phone appears and ends in the car`() {
         connect()
         Guide.state.value = GuideState(io.github.norobb.longcut.data.Session(route(Kind.ROUND, 30), app.store.settings().profile, null, null, 1))

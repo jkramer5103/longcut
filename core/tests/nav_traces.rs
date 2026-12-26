@@ -257,6 +257,27 @@ fn two_minutes_without_gps() {
     assert!(worst < 45.0);
 }
 
+/// GPS fails 60 m before the destination and only returns once one stands there.
+#[test]
+fn arriving_without_gps() {
+    let pts = [(0.0, 0.0), (0.0, 400.0), (60.0, 400.0)];
+    for (profile, speed) in [(Profile::Foot, 1.3), (Profile::Bike, 4.5), (Profile::Car, 8.0)] {
+        for seed in FIRST..FIRST + 50 {
+            let r = route(&pts, speed);
+            let mut truth = walk(&pts, speed);
+            let gone = truth.iter().position(|p| p.1 > 385.0).unwrap();
+            let back = truth.len() + 15;
+            truth.extend(stay(pts[2], 45));
+            let mut f = fixes(&truth, 8.0, &mut Rng(seed));
+            for x in &mut f[gone..back] {
+                *x = Fix { at: [f64::NAN; 2], acc: f64::NAN, t: x.t, ..Fix::default() };
+            }
+            let v = run(&mut Nav::new(r, profile, None), &f);
+            assert_eq!((off(&v), arrived(&v)), (0, 1), "{profile:?} seed {seed}");
+        }
+    }
+}
+
 #[test]
 fn pause_in_a_cafe() {
     let (mut walked, mut spread, mut alarms) = (0.0f64, 0.0f64, 0);

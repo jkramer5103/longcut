@@ -149,6 +149,27 @@ impl Query<'_> {
 fn state(half: u32) -> u32 {
     (half & !REV) * 2 + u32::from(half & REV != 0)
 }
+/// Without the stretches that go in and straight back out. Stays as it is where a car may not turn past them:
+/// its nodes know where one came from, so the arc behind the gap is another one.
+fn unspur(sub: &Sub, path: &[u32]) -> Path {
+    let (Some(&first), Some(&last)) = (path.first(), path.last()) else { return vec![] };
+    let (start, end) = (sub.arcs[first as usize].from, sub.arcs[last as usize].to);
+    let mut out: Path = vec![];
+    for &i in path {
+        let a = &sub.arcs[i as usize];
+        let last = out.last().map(|&k| &sub.arcs[k as usize]);
+        // At both ends lies only a part of an edge: that does not cancel out a whole one.
+        if last.is_some_and(|b| b.id == a.id ^ REV && b.from != start && a.to != end) {
+            out.pop();
+        } else if let Some(k) = sub.arc(last.map_or(start, |b| b.to), a.to, a.id) {
+            out.push(k);
+        } else {
+            return path.to_vec();
+        }
+    }
+    out
+}
+
 fn half(state: u32) -> u32 {
     (state / 2) | if state % 2 == 1 { REV } else { 0 }
 }
@@ -912,7 +933,7 @@ impl Region {
         let w = |a: &Arc| a.pain as f64 + lambda * a.t as f64;
         let time = |p: &[u32]| l.sub.sum(p, |a| a.t as f64);
         let (there, home) = (l.sub.tree(l.s, false, NONE, w), l.sub.tree(l.e, true, NONE, w));
-        let (go, back) = (self.along(l, &there, false), self.along(l, &home, true));
+        let (go, back) = (along(&l.sub, &there, false), along(&l.sub, &home, true));
         let base = time(&plain);
         let rate = |pain: f64, t: f64| pain / t + extra * (t / base - 1.0);
         let mut cells: HashMap<(i32, i32), (f64, u32)> = HashMap::new();
@@ -941,8 +962,10 @@ impl Region {
             let again = |a: &Arc| used.contains(&(a.id & !REV));
             let rest = l.sub.tree(n, false, l.e, |a| w(a) * if again(a) { 5.0 } else { 1.0 });
             let Some(rest) = l.sub.path(&rest, l.e, false) else { continue };
-            let twice = l.sub.sum(&rest, |a| if again(a) { a.t as f64 } else { 0.0 });
-            let path: Path = out.into_iter().chain(rest).collect();
+            // The place is any node near something pretty: one off the way is not worth walking in and out again.
+            let path = unspur(&l.sub, &out.into_iter().chain(rest).collect::<Path>());
+            let mut seen = HashSet::new();
+            let twice = l.sub.sum(&path, |a| if seen.insert(a.id & !REV) { 0.0 } else { a.t as f64 });
             let t = time(&path);
             let r = rate(pain(&path), t) + 1.5 * twice.max(self.doubled(l, &path)) / t;
             if t <= budget && r < best.0 {
@@ -1004,7 +1027,7 @@ impl Region {
         const DIRS: usize = 12;
         const RINGS: usize = 3;
         let mut turn = [(f64::INFINITY, NONE); DIRS * RINGS];
-        let time = self.along(&l, &there, false);
+        let time = along(&l.sub, &there, false);
         for (i, &n) in l.nodes.iter().enumerate() {
             let (t, c) = (time[i], there.dist[i]);
             let ring = (t / r.dur_s - 0.26) / 0.08;
@@ -1034,13 +1057,17 @@ impl Region {
             let used: HashSet<u32> = out.iter().map(|&i| l.sub.arcs[i as usize].id & !REV).collect();
             let back = l.sub.tree(n, false, l.e, |a| w(a) * if used.contains(&(a.id & !REV)) { 4.0 } else { 1.0 });
             let Some(home) = l.sub.path(&back, l.e, false) else { continue };
-            let again = l.sub.sum(&home, |a| if used.contains(&(a.id & !REV)) { a.t as f64 } else { 0.0 });
-            let path: Path = out.into_iter().chain(home).collect();
-            let t = l.sub.sum(&path, |a| a.t as f64);
-            let miss = (t - r.dur_s).abs() / r.dur_s;
-            if miss > 0.2 {
-                continue;
-            }
+            let full: Path = out.into_iter().chain(home).collect();
+            let short = unspur(&l.sub, &full);
+            let timed = |p: Path| {
+                let t = l.sub.sum(&p, |a| a.t as f64);
+                let miss = (t - r.dur_s).abs() / r.dur_s;
+                (miss <= 0.2).then_some((p, t, miss))
+            };
+            // Without the dead end at the turning point, unless the time is only met with it.
+            let Some((path, t, miss)) = timed(short).or_else(|| timed(full)) else { continue };
+            let mut seen = HashSet::new();
+            let again = l.sub.sum(&path, |a| if seen.insert(a.id & !REV) { 0.0 } else { a.t as f64 });
             let pain = l.sub.sum(&path, |a| a.pain as f64) / t;
             let luck = (hash(r.seed, k as u32) % 1000) as f64 / 1000.0 * if r.seed == 0 { 0.0 } else { 0.15 };
             found.push((pain + 1.5 * again / t + (miss - 0.08).max(0.0) * 1.5 + luck, path));
@@ -1058,22 +1085,28 @@ impl Region {
         if out.routes.is_empty() { Err(Err::NoRoute) } else { Ok(out) }
     }
 
-    /// Duration along the tree to every node; `back` for trees searched backwards.
-    fn along(&self, l: &Local, t: &crate::solve::Tree, back: bool) -> Vec<f64> {
-        let mut order: Vec<u32> = (0..l.sub.n as u32).filter(|&n| t.dist[n as usize].is_finite()).collect();
-        order.sort_unstable_by(|a, b| t.dist[*a as usize].total_cmp(&t.dist[*b as usize]));
-        let mut out = vec![f64::INFINITY; l.sub.n];
-        for n in order {
-            let via = t.via[n as usize];
-            out[n as usize] = if via == NONE {
-                0.0
-            } else {
-                let a = &l.sub.arcs[via as usize];
-                out[if back { a.to } else { a.from } as usize] + a.t as f64
-            };
+}
+
+/// Duration along the tree to every node; `back` for trees searched backwards.
+/// Follows the tree itself: by cost, a free first step (start right at a junction) could come before its parent.
+fn along(sub: &Sub, t: &crate::solve::Tree, back: bool) -> Vec<f64> {
+    let mut out = vec![f64::INFINITY; sub.n];
+    let mut open = vec![];
+    for n in (0..sub.n as u32).filter(|&n| t.dist[n as usize].is_finite()) {
+        let mut at = n;
+        while !out[at as usize].is_finite() && t.via[at as usize] != NONE {
+            open.push(at);
+            let a = &sub.arcs[t.via[at as usize] as usize];
+            at = if back { a.to } else { a.from };
         }
-        out
+        let mut sum = if t.via[at as usize] == NONE { 0.0 } else { out[at as usize] };
+        out[at as usize] = sum;
+        while let Some(k) = open.pop() {
+            sum += sub.arcs[t.via[k as usize] as usize].t as f64;
+            out[k as usize] = sum;
+        }
     }
+    out
 }
 
 /// Not slower and at least as scenic.
@@ -1259,6 +1292,38 @@ mod tests {
     }
 
     /// An unrestricted road reachable only over a destination-only way stays reachable.
+    #[test]
+    fn a_free_first_step_reaches_everything() {
+        // A chain that costs nothing at all: the order of equals must not matter.
+        for n in 3..200u32 {
+            let mut arcs = vec![Arc { from: n - 1, to: 0, t: 0.0, safe: 0.0, pain: 0.0, id: 0 }];
+            arcs.extend((1..n - 1).map(|i| Arc { from: i - 1, to: i, t: 2.0, safe: 0.0, pain: 0.0, id: i }));
+            let sub = Sub::new(n as usize, arcs);
+            let out = along(&sub, &sub.tree(n - 1, false, NONE, |a| a.pain as f64), false);
+            assert!((0..n - 1).all(|i| out[i as usize] == 2.0 * i as f64), "{n}: {out:?}");
+        }
+    }
+
+    #[test]
+    fn dead_ends_are_not_walked() {
+        let arc = |from, to, id| Arc { from, to, id, t: 1.0, safe: 1.0, pain: 1.0 };
+        // 0 → 1 → 2 → 3 with a branch 1 → 4 → 5, and an own way back from 5 to 1.
+        let arcs = vec![arc(0, 1, 10), arc(1, 4, 11), arc(4, 5, 12), arc(5, 4, 12 | REV), arc(4, 1, 11 | REV), arc(1, 2, 13), arc(2, 3, 14), arc(5, 1, 15)];
+        let sub = Sub::new(6, arcs);
+        let at = |id: u32, from: u32| sub.arcs.iter().position(|a| a.id == id && a.from == from).unwrap() as u32;
+        let (a, b, c, back_c, back_b, d, e, own) = (at(10, 0), at(11, 1), at(12, 4), at(12 | REV, 5), at(11 | REV, 4), at(13, 1), at(14, 2), at(15, 5));
+        assert_eq!(unspur(&sub, &[a, b, c, back_c, back_b, d, e]), [a, d, e]);
+        assert_eq!(unspur(&sub, &[a, b, c, own, d, e]), [a, b, c, own, d, e]);
+
+        // A car: node 1 = came over 10, 2 = into the dead end 11, 3 = back out of it. Going on over 13 is allowed from both, over 14 only from 3.
+        let arcs = vec![arc(0, 1, 10), arc(1, 2, 11), arc(2, 3, 11 | REV), arc(3, 4, 13), arc(1, 4, 13), arc(3, 5, 14)];
+        let sub = Sub::new(6, arcs);
+        let at = |id: u32, from: u32| sub.arcs.iter().position(|a| a.id == id && a.from == from).unwrap() as u32;
+        assert_eq!(unspur(&sub, &[at(10, 0), at(11, 1), at(11 | REV, 2), at(13, 3)]), [at(10, 0), at(13, 1)]);
+        let must = [at(10, 0), at(11, 1), at(11 | REV, 2), at(14, 3)];
+        assert_eq!(unspur(&sub, &must), must);
+    }
+
     #[test]
     fn leaving_a_fenced_street() {
         let mut raw = Raw { meta: Meta { id: "test".into(), bbox: [53.54, 9.98, 53.56, 10.01], ..Meta::default() }, ..Raw::default() };
