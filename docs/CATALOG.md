@@ -11,7 +11,25 @@ The app loads regions from the GitHub release `regions`. The address is in the a
 
 `format` is 1. `regions` is sorted by `id`; each entry is the `region.json` with `size` (total) and with the file names in the release, `<id>-<name>`. The files sit next to `catalog.json`, the catalogue contains no addresses. A file must be smaller than 2 GB.
 
-## Publishing
+## Building
+
+One command builds a region from public sources into `<out>/<id>/` (Linux; needs cargo, curl, jq, osmium, gdal and python3 with duckdb):
+
+```
+tools/region.sh <id> <out>
+```
+
+It picks the smallest set of Geofabrik extracts, fetches only the raster tiles and windows it needs, cuts map and relief and writes `NOTICE`, `region.json` and `def.json`. The relief credits come from Mapterhorn's coverage, the Places credits from what `places.py` printed; house numbers only for Spain. `LONGCUT_REGIONS=<file>` (format of `packer/regions.json`) builds regions that are not in the repository; for `release catalog` and `check` point it at `<out>/<id>/def.json`.
+
+The workflow "Regions" (`.github/workflows/regions.yml`) does the same and publishes: by hand with `ids` of `packer/regions.json` or with `place` ("lat,lon" or a town).
+
+## Requests
+
+The app and the website post `{"at":[lat,lon]}` or `{"q":"<town>"}` to `https://ntfy.sh/longcut-map-requests`. The workflow looks every 10 minutes (GitHub often starts scheduled runs late, and stops them after 60 days without activity in the repository). Anyone can write there, so only numbers reach a build; the name comes from the biggest town in OpenStreetMap, the extent is about 40 x 40 km. A spot at least 5 km inside a region is already covered. Limits (`tools/requests.mjs`): 3 builds a run, 12 a day, a failure is tried twice, nothing new once the release holds 800 files. What happened to a request is in the asset `requests.json`, by the ntfy message id and without its text.
+
+Requested regions are not on the website: GitHub Pages only carries the regions of `packer/regions.json`.
+
+## Publishing by hand
 
 `search.bin` of the Spanish regions (`denia`, `barcelona`) also holds the register's house numbers, named in their `NOTICE`:
 

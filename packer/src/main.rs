@@ -36,7 +36,7 @@ const ATTRIBUTION: [&str; 5] = [
 
 fn pack(id: &str, data: &Path, out: &Path) -> Res<()> {
     let t = Instant::now();
-    let all: Value = serde_json::from_str(include_str!("../regions.json"))?;
+    let all: Value = serde_json::from_str(&longcut_packer::regions()?)?;
     let r = all.get(id).ok_or(format!("unknown region {id}"))?;
     let bbox: [f64; 4] = serde_json::from_value(r["bbox"].clone())?;
     let country = r["country"].as_str().ok_or("country")?;

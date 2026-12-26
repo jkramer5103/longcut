@@ -12,6 +12,7 @@ A wrong place sends somebody to a wrong door, so much is left out.
 """
 
 import json
+import os
 import math
 import re
 import sys
@@ -267,7 +268,8 @@ def main():
         sys.exit(f"not a release name: {release}")
     if not out.endswith(".places.tsv"):
         sys.exit(f"the name must end in .places.tsv, else search build takes it for addresses: {out}")
-    defs = json.loads((Path(__file__).resolve().parent.parent / "packer/regions.json").read_text())
+    own = Path(__file__).resolve().parent.parent / "packer/regions.json"
+    defs = json.loads(Path(os.environ.get("LONGCUT_REGIONS") or own).read_text())
     south, west, north, east = defs[region]["bbox"]
 
     import duckdb

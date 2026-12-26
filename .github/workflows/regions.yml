@@ -1,0 +1,123 @@
+# Builds regions and adds them to the release "regions" (docs/CATALOG.md).
+#   by hand:     `ids` of packer/regions.json, or `place` as "lat,lon" or a town
+#   by itself:   requests from the app and the website, waiting on ntfy.sh for 12 hours. Everything in them is
+#                written by strangers: tools/requests.mjs passes on numbers only.
+name: Regions
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: Region ids from packer/regions.json, separated by spaces
+      place:
+        description: '… or a new region around "lat,lon" or a town'
+  schedule:
+    - cron: "3-59/10 * * * *"
+
+permissions:
+  contents: read
+
+# Never two at once, and a manual run waits its turn instead of being replaced by the next scheduled one.
+concurrency:
+  group: regions
+  queue: max
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      items: ${{ steps.collect.outputs.items }}
+      taken: ${{ steps.collect.outputs.taken }}
+      plan: ${{ steps.collect.outputs.plan }}
+      publish: ${{ steps.collect.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: collect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          IDS: ${{ inputs.ids }}
+          PLACE: ${{ inputs.place }}
+        run: node tools/requests.mjs collect
+
+  build:
+    needs: collect
+    if: needs.collect.outputs.items != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        item: ${{ fromJSON(needs.collect.outputs.items) }}
+    env:
+      ITEM: ${{ toJSON(matrix.item) }}
+      LONGCUT_TAKEN: ${{ needs.collect.outputs.taken }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends osmium-tool gdal-bin jq
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q duckdb==2.0.1
+          echo "$RUNNER_TEMP/venv/bin" >>"$GITHUB_PATH"
+      - name: Build
+        run: |
+          cargo build --release --locked -p longcut-packer
+          export LONGCUT_BIN=$PWD/target/release
+          id=$(jq -r .id <<<"$ITEM")
+          if [ "$id" = _new ]; then
+            export LONGCUT_REGIONS=$RUNNER_TEMP/request.json
+            jq '{_new: {bbox}}' <<<"$ITEM" >"$LONGCUT_REGIONS"
+          fi
+          tools/region.sh "$id" "$RUNNER_TEMP/out"
+          dir=$(echo "$RUNNER_TEMP"/out/*)
+          export LONGCUT_REGIONS=$dir/def.json
+          "$LONGCUT_BIN/release" catalog "$RUNNER_TEMP/release" "$dir"
+          "$LONGCUT_BIN/release" check "$RUNNER_TEMP/release/catalog.json" "$RUNNER_TEMP/out"
+          jq .key <<<"$ITEM" >"$RUNNER_TEMP/release/key"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: region-${{ matrix.item.key }}
+          path: ${{ runner.temp }}/release
+          retention-days: 1
+          compression-level: 1
+
+  # The only job that may write; it compiles nothing.
+  publish:
+    needs: [collect, build]
+    if: ${{ !cancelled() && needs.collect.result == 'success' && needs.collect.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Without its files a job counts as failed below; that has to be written down, or it is built for ever.
+      - if: needs.collect.outputs.items != '[]'
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          pattern: region-*
+          path: ${{ runner.temp }}/built
+      - id: publish
+        env:
+          PLAN: ${{ needs.collect.outputs.plan }}
+        run: node tools/requests.mjs publish "$RUNNER_TEMP/built"
+      # The website carries copies of the regions of packer/regions.json.
+      - if: ${{ !cancelled() && steps.publish.outputs.pages == 'true' }}
+        run: gh workflow run pages.yml --ref "$GITHUB_REF_NAME"

@@ -9,6 +9,7 @@ and prints the datasets and licences found, so that NOTICE can name them (packer
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -75,7 +76,8 @@ def main():
     release = sys.argv[3] if len(sys.argv) == 4 else RELEASE
     if not re.fullmatch(r"[\w.-]+", release):
         sys.exit(f"not a release name: {release}")
-    defs = json.loads((Path(__file__).resolve().parent.parent / "packer/regions.json").read_text())
+    own = Path(__file__).resolve().parent.parent / "packer/regions.json"
+    defs = json.loads(Path(os.environ.get("LONGCUT_REGIONS") or own).read_text())
     south, west, north, east = defs[region]["bbox"]
     country = defs[region]["country"]
 

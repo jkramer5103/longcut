@@ -1,7 +1,8 @@
 #!/bin/bash
 # Fills web/regions/ (not in Git) from the release "regions", for the web navigator. GitHub releases send no
-# CORS header, so the browser cannot load them from there. All 13 come to about 550 MB; Pages allows 1 GB.
-#   tools/web-regions.sh [id …]      without ids: all regions
+# CORS header, so the browser cannot load them from there. Pages allows 1 GB (13 regions took about 550 MB), so
+# requested regions stay out.
+#   tools/web-regions.sh [id …]      without ids: the regions of packer/regions.json that the release has
 # Needs gh and pmtiles (PMTILES=/path/to/pmtiles).
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +10,7 @@ out=web/regions pmtiles=${PMTILES:-pmtiles}
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 mkdir -p "$out"
 gh release download regions -R norobb/longcut -p catalog.json -D "$work"
-if (($#)); then ids=("$@"); else mapfile -t ids < <(jq -r '.regions[].id' "$work/catalog.json"); fi
+if (($#)); then ids=("$@"); else mapfile -t ids < <(jq -r --slurpfile own packer/regions.json '.regions[].id | select($own[0][.])' "$work/catalog.json"); fi
 
 one() {
   local id=$1 dir=$work/$1 to=$out/$1 names

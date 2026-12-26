@@ -23,11 +23,15 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      # Region data for the web navigator, straight from the release; kept until the release changes.
+      # Region data for the web navigator, straight from the release; kept until one of its regions changes.
       - id: data
-        run: echo "key=regions-$(gh release view regions --json assets -q '[.assets[].digest]|sort|join("")' | cat - tools/web-regions.sh | sha256sum | cut -c1-16)" >>"$GITHUB_OUTPUT"
+        run: |
+          set -o pipefail
+          own=$(gh release download regions -p catalog.json -O - | jq -c --slurpfile own packer/regions.json '[.regions[] | select($own[0][.id])]')
+          echo "key=regions-$(cat - tools/web-regions.sh <<<"$own" | sha256sum | cut -c1-16)" >>"$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
       - id: cache
         uses: actions/cache@v6
         with:

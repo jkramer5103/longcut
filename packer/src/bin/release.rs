@@ -20,6 +20,13 @@ struct RegionDef {
     name: Names,
     country: String,
     bbox: [f64; 4],
+    // The rest is written by tools/region.sh; without it the tables below hold, by id.
+    /// Credit lines for the relief.
+    terrain: Option<Vec<String>>,
+    /// Whether search.bin holds the register's house numbers.
+    addresses: Option<bool>,
+    /// (dataset, licence) of the places in search.bin, as tools/places.py printed them.
+    places: Option<Vec<(String, String)>>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -50,8 +57,13 @@ struct Catalog {
     regions: Vec<Region>,
 }
 
-/// Terrain sources per region (mapterhorn.com/attribution); whoever adds a region has to name them here.
-fn terrain(id: &str) -> Res<&'static str> {
+fn defs() -> Res<BTreeMap<String, RegionDef>> {
+    Ok(serde_json::from_str(&longcut_packer::regions()?)?)
+}
+
+/// Terrain sources per region (mapterhorn.com/attribution): checked by hand here, else what tools/region.sh read
+/// from Mapterhorn's coverage.
+fn terrain(id: &str, def: &RegionDef) -> Res<String> {
     Ok(match id {
         "denia" | "barcelona" => "Terrain: MDT02 / MDT05, Instituto Geográfico Nacional, CC-BY 4.0 scne.es\n",
         "hamburg" => concat!(
@@ -69,39 +81,81 @@ fn terrain(id: &str) -> Res<&'static str> {
         "edinburgh" => "Terrain: Scottish Government, LiDAR for Scotland, Open Government Licence v3.0\n",
         // No national source covers the region here, the relief comes from GLO-30 alone (named above).
         "istanbul" | "cinque-terre" => "Terrain: Copernicus GLO-30, see above\n",
-        _ => return Err(format!("no terrain credits for region {id}").into()),
-    })
+        _ => {
+            return match &def.terrain {
+                Some(lines) if !lines.is_empty() => Ok(lines.iter().map(|l| format!("{l}\n")).collect()),
+                _ => Err(format!("no terrain credits for region {id}").into()),
+            };
+        }
+    }
+    .into())
 }
 
 /// Regions whose search.bin also holds the official house numbers (`tools/addresses.py` prints the source).
-fn addresses(id: &str) -> &'static str {
-    match id {
-        "denia" | "barcelona" => concat!(
+fn addresses(id: &str, def: &RegionDef) -> &'static str {
+    match def.addresses.unwrap_or(matches!(id, "denia" | "barcelona")) {
+        true => concat!(
             "\nHouse numbers: scne.es (Instituto Geográfico Nacional), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/\n",
             "Distributed by OpenAddresses (es/countrywide, https://openaddresses.io) and the Overture Maps Foundation ",
             "(https://overturemaps.org). Street names rewritten and merged with OpenStreetMap.\n",
         ),
-        _ => "",
+        false => "",
     }
 }
 
-/// Regions whose search.bin also holds places from Overture Maps (`tools/places.py` prints the sources). The
-/// licences want their texts, Foursquare's notice and a word on the changes passed on with the data.
-fn places(id: &str) -> String {
-    // Who is in one region's rows and not in all of them.
-    let more = match id {
-        "denia" => "",
-        "barcelona" => ", OpenTravel Alliance",
-        "hamburg" => ", Krick",
-        _ => return String::new(),
+/// Places from Overture Maps in search.bin. The licences want their texts, Foursquare's notice and a word on the
+/// changes passed on with the data.
+fn places(id: &str, def: &RegionDef) -> Res<String> {
+    const CDLA: &str = "Available under CDLA Permissive 2.0.";
+    const CC0: &str = "Available under CC0 1.0. https://creativecommons.org/publicdomain/zero/1.0/";
+    const APACHE: &str = "Available under Apache 2.0.";
+    const FOURSQUARE: &str = "Copyright 2024 Foursquare Labs, Inc. All rights reserved. ";
+    let credits = match &def.places {
+        Some(sources) if sources.is_empty() => return Ok(String::new()),
+        Some(sources) => {
+            let mut by: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+            let mut foursquare = false;
+            for (dataset, licence) in sources {
+                let text = match licence.as_str() {
+                    "CDLA-Permissive-2.0" => CDLA,
+                    "CC0-1.0" => CC0,
+                    "Apache-2.0" => APACHE,
+                    _ => return Err(format!("{id}: no text for the licence {licence} of {dataset}").into()),
+                };
+                match dataset.as_str() {
+                    "Foursquare" => foursquare = true,
+                    // Named in the first line.
+                    "Overture" => {}
+                    "meta" => by.entry(text).or_default().push("Meta"),
+                    other => by.entry(text).or_default().push(other),
+                }
+            }
+            let mut out: String = by.iter().map(|(text, who)| format!("Data from {}. {text}\n", who.join(", "))).collect();
+            if foursquare {
+                out += &format!("Data from Foursquare. {FOURSQUARE}{APACHE}\n");
+            }
+            out
+        }
+        None => {
+            // Who is in one region's rows and not in all of them.
+            let more = match id {
+                "denia" => "",
+                "barcelona" => ", OpenTravel Alliance",
+                "hamburg" => ", Krick",
+                _ => return Ok(String::new()),
+            };
+            format!(
+                "Data from Meta, Microsoft, BrightQuery, DAC, PinMeTo, Uberall{more}. {CDLA}
+Data from AllThePlaces. {CC0}
+Data from Foursquare. {FOURSQUARE}{APACHE}
+"
+            )
+        }
     };
-    format!(
+    Ok(format!(
         "
 Places: Overture Maps Foundation, overturemaps.org (https://docs.overturemaps.org/attribution/).
-Data from Meta, Microsoft, BrightQuery, DAC, PinMeTo, Uberall{more}. Available under CDLA Permissive 2.0.
-Data from AllThePlaces. Available under CC0 1.0. https://creativecommons.org/publicdomain/zero/1.0/
-Data from Foursquare. Copyright 2024 Foursquare Labs, Inc. All rights reserved. Available under Apache 2.0.
-Changed by Longcut: filtered, names, kinds and addresses rewritten, merged with OpenStreetMap into search.bin.
+{credits}Changed by Longcut: filtered, names, kinds and addresses rewritten, merged with OpenStreetMap into search.bin.
 
 --- NOTICE.txt of Foursquare ---
 
@@ -114,10 +168,14 @@ Changed by Longcut: filtered, names, kinds and addresses rewritten, merged with 
         include_str!("../../licences/Foursquare-NOTICE.txt"),
         include_str!("../../licences/CDLA-Permissive-2.0.txt"),
         include_str!("../../licences/Apache-2.0.txt"),
-    )
+    ))
 }
 
 fn notice(id: &str) -> Res<String> {
+    notice_of(id, defs()?.get(id).ok_or_else(|| format!("unknown region id {id}"))?)
+}
+
+fn notice_of(id: &str, def: &RegionDef) -> Res<String> {
     Ok(format!(
         "graph.bin and search.bin are made available under the Open Database License (ODbL) 1.0.
 The two .pmtiles files carry the terms of the sources named at the end.
@@ -141,9 +199,9 @@ CC BY 4.0, sampled along paths. https://creativecommons.org/licenses/by/4.0/
 Map tiles: Protomaps Basemap, © OpenStreetMap, Natural Earth, ESA WorldCover. https://protomaps.com
 Relief: Mapterhorn. https://mapterhorn.com/attribution
 {}{}",
-        addresses(id),
-        terrain(id)?,
-        places(id)
+        addresses(id, def),
+        terrain(id, def)?,
+        places(id, def)?
     ))
 }
 
@@ -187,8 +245,7 @@ fn dated(name: &str, prefix: &str) -> bool {
 }
 
 fn region(id: &str, dir: &Path, osm_date: &str) -> Res<()> {
-    let defs: BTreeMap<String, RegionDef> =
-        serde_json::from_str(include_str!("../../regions.json"))?;
+    let defs = defs()?;
     let def = defs.get(id).ok_or("unknown region id")?;
     let mut head = [0; 8];
     fs::File::open(dir.join("graph.bin"))?.read_exact(&mut head)?;
@@ -379,6 +436,17 @@ mod tests {
         let has = |id: &str, what: &str| notice(id).unwrap().contains(what);
         assert!(has("hamburg", "Data from Foursquare") && has("hamburg", "Apache License") && has("hamburg", "Krick"));
         assert!(!has("denia", "Krick") && !has("prague", "Foursquare"));
+        let asked: RegionDef = serde_json::from_str(
+            r#"{"name": {}, "country": "ES", "bbox": [0, 0, 1, 1], "terrain": ["Terrain: IGN"], "addresses": true,
+                "places": [["meta", "CDLA-Permissive-2.0"], ["Foursquare", "Apache-2.0"], ["New", "CC0-1.0"]]}"#,
+        )
+        .unwrap();
+        let text = notice_of("somewhere", &asked).unwrap();
+        for part in ["Data from Meta. Available under CDLA", "Data from New. Available under CC0", "Data from Foursquare", "Terrain: IGN\n", "House numbers"] {
+            assert!(text.contains(part), "{part}");
+        }
+        let strange = RegionDef { places: Some(vec![("x".into(), "SomethingElse".into())]), ..asked };
+        assert!(notice_of("somewhere", &strange).is_err());
         region("denia", &dir, "2026-01-01").unwrap();
         catalog(&out, &[dir.to_string_lossy().into_owned()]).unwrap();
         let cat = out.join("catalog.json");

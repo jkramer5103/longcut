@@ -76,5 +76,23 @@
     "country": "FR",
     "bbox": [48.72, 2.13, 49.0, 2.57],
     "osm": ["paris"]
+  },
+  "valencia": {
+    "name": {"de": "Valencia", "en": "Valencia", "es": "Valencia"},
+    "country": "ES",
+    "bbox": [39.10, -0.65, 39.68, -0.15],
+    "osm": ["valencia"]
+  },
+  "alicante": {
+    "name": {"de": "Alicante & Elche", "en": "Alicante & Elche", "es": "Alicante y Elche"},
+    "country": "ES",
+    "bbox": [38.15, -0.80, 38.52, -0.30],
+    "osm": ["alicante"]
+  },
+  "madrid": {
+    "name": {"de": "Madrid", "en": "Madrid", "es": "Madrid"},
+    "country": "ES",
+    "bbox": [40.25, -3.95, 40.65, -3.34],
+    "osm": ["madrid"]
   }
 }

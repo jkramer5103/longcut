@@ -20,7 +20,7 @@
 
 ## Region
 `<id>/`: `graph.bin` (`core/src/format.rs`), `search.bin` (`core/src/search.rs`), `map-<date>.pmtiles`, `relief-<date>.pmtiles`, `region.json` (name, data date, sizes, SHA-256), `NOTICE`.
-Extents (south, west, north, east) are in `packer/regions.json`.
+Extents (south, west, north, east) are in `packer/regions.json`; requested regions are only in the catalogue (`docs/CATALOG.md`).
 
 ## Steps in the packer
 1. `osm.rs` reads the extracts, limited to the extent.

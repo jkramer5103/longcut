@@ -1,0 +1,113 @@
+// Tests for the request logic of the "Regions" workflow.
+//   node --test tools/requests-test.mjs
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { MAX_ASSETS, MAX_PER_DAY, MAX_PER_RUN, boxAround, covered, merge, parseMessages, parsePlace, plan, record, request, sound } from './requests.mjs';
+
+const line = (id, message, event = 'message') => JSON.stringify({ id, event, message: typeof message === 'string' ? message : JSON.stringify(message) });
+const empty = { seen: {}, builds: [] };
+const run = (messages, more) => plan({ messages, boxes: [], state: empty, now: 1e9, assets: 0, geocode: async () => [50, 8], ...more });
+// Places far enough apart to be regions of their own.
+const at = (n) => ({ id: `m${n}`, at: [40 + n, 0] });
+
+test('only the two forms get through', () => {
+  const lines = [
+    'not json',
+    '{"event":"open","id":"a"}',
+    line('b', 'hello'),
+    line('c', [1, 2]),
+    line('d', { at: [91, 0] }),
+    line('e', { at: ['38', '0'] }),
+    line('f', { at: [38, 0], q: 'both' }),
+    line('g', { q: 'x' }),
+    line('h', { q: 'x'.repeat(81) }),
+    line('i', { q: 'two\nlines' }),
+    line('j', { q: 'turned\u202eround' }),
+    line('../k', { q: 'Elche' }),
+    line('l', { at: [38.3, -0.5] }),
+    line('m', { q: ' Elche ' }),
+    line('n', { q: 'Elche' }, 'keepalive'),
+    'null',
+  ].join('\n');
+  assert.deepEqual(parseMessages(lines), [{ id: 'l', at: [38.3, -0.5] }, { id: 'm', q: 'Elche' }]);
+  assert.equal(request({ at: [NaN, 0] }), null);
+  assert.equal(request(null), null);
+});
+
+test('text that looks like code stays text', async () => {
+  const evil = '"; rm -rf / $(id) ${{ github.token }}';
+  const asked = [];
+  const got = await run(parseMessages(line('a', { q: evil })), { geocode: async (q) => (asked.push(q), [50, 8]) });
+  assert.deepEqual(asked, [evil]);
+  assert.ok(!JSON.stringify(got).includes('rm -rf'), 'nothing typed reaches the job or the state');
+});
+
+test('a manual place', () => {
+  assert.deepEqual(parsePlace(' 38.35, -0.48 '), { at: [38.35, -0.48] });
+  assert.deepEqual(parsePlace('Elche'), { q: 'Elche' });
+  assert.equal(parsePlace('95, 0'), null);
+});
+
+test('about 40 km around the spot', () => {
+  assert.deepEqual(boxAround([38.35, -0.48]), [38.17, -0.71, 38.53, -0.25]);
+  assert.equal(boxAround([0, 179.95]), null);
+});
+
+test('covered means 5 km inside', async () => {
+  const boxes = [[38, -1, 39, 0]];
+  assert.ok(covered([38.5, -0.5], boxes));
+  assert.ok(!covered([38.99, -0.5], boxes), 'at the northern edge');
+  assert.ok(!covered([38.5, -0.01], boxes), 'at the eastern edge');
+  const got = await run([{ id: 'in', at: [38.5, -0.5] }, { id: 'edge', at: [38.99, -0.5] }], { boxes });
+  assert.deepEqual(got.outcomes, { in: 'covered' });
+  assert.deepEqual(got.items.map((i) => i.request), ['edge']);
+});
+
+test('the same town twice is built once and asked once', async () => {
+  let calls = 0;
+  const got = await run([{ id: 'a', q: 'Elche' }, { id: 'b', q: 'elche' }, { id: 'c', at: [50.01, 8.01] }], {
+    geocode: async () => (calls++, [50, 8]),
+  });
+  assert.equal(calls, 1);
+  assert.deepEqual(got.items.map((i) => i.request), ['a']);
+  assert.deepEqual(got.outcomes, {});
+});
+
+test('limits per run, per day and per release', async () => {
+  const many = [1, 2, 3, 4, 5].map(at);
+  assert.equal((await run(many)).items.length, MAX_PER_RUN);
+  const state = { seen: {}, builds: Array(MAX_PER_DAY - 1).fill(1e9 - 100) };
+  assert.equal((await run(many, { state })).items.length, 1);
+  assert.equal((await run(many, { state: { seen: {}, builds: Array(MAX_PER_DAY).fill(1e9 - 90000) } })).items.length, MAX_PER_RUN);
+  const full = await run([...many, { id: 'q', q: 'Elche' }], { assets: MAX_ASSETS, geocode: () => assert.fail('no room, no call') });
+  assert.deepEqual(full, { items: [], outcomes: {} });
+});
+
+test('built ones are done, failed ones get a second try', async () => {
+  let state = record(empty, { m1: 'built', m2: 'failed' }, 2, 1e9);
+  assert.deepEqual((await run([at(1), at(2)], { state })).items.map((i) => i.request), ['m2']);
+  state = record(state, { m2: 'failed' }, 1, 1e9);
+  assert.deepEqual((await run([at(1), at(2)], { state })).items, []);
+  assert.equal(state.builds.length, 3);
+  assert.deepEqual(record(state, {}, 0, 1e9 + 3 * 86400), { seen: {}, builds: [] });
+});
+
+test('a geocoder that is down leaves the request, one that finds nothing fails it', async () => {
+  const down = await run([{ id: 'a', q: 'Elche' }], { geocode: async () => { throw new Error('503'); } });
+  assert.deepEqual(down, { items: [], outcomes: {} });
+  const none = await run([{ id: 'a', q: 'Nowhereville' }], { geocode: async () => null });
+  assert.deepEqual(none.outcomes, { a: 'failed' });
+});
+
+test('publishing keeps the other regions', () => {
+  const entry = (id, date) => ({ id, size: 1, files: ['NOTICE', 'graph.bin', 'search.bin', `map-${date}.pmtiles`, `relief-${date}.pmtiles`].map((n) => ({ name: `${id}-${n}` })) });
+  const live = { format: 1, regions: [entry('b', 1), entry('d', 1)] };
+  const got = merge(live, [{ entry: entry('d', 2), isNew: false }, { entry: entry('a', 2), isNew: true }, { entry: entry('b', 2), isNew: true }]);
+  assert.deepEqual(got.catalog.regions.map((r) => r.id), ['a', 'b', 'd']);
+  assert.deepEqual(got.catalog.regions[1], live.regions[0], 'a request never replaces a region');
+  assert.deepEqual(got.rejected, ['b']);
+  assert.deepEqual(got.dropped, ['d-map-1.pmtiles', 'd-relief-1.pmtiles']);
+  assert.ok(sound(entry('a', 2)));
+  assert.ok(!sound(entry('../a', 2)));
+  assert.ok(!sound({ id: 'a', files: entry('b', 2).files }));
+});
