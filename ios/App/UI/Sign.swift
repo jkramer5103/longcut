@@ -80,7 +80,8 @@ struct PlateShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let w = rect.width, h = rect.height
-        let d = min(h * 0.28, w * 0.4)
+        // Never deeper than the padding of the text: a tall plate keeps its words on the colour.
+        let d = min(h * 0.28, w * 0.4, 24)
         let x0 = max(left, 0) * d, x1 = w - max(right, 0) * d, y0 = max(top, 0) * d
         let mid = (y0 + h) / 2
         let p = [
