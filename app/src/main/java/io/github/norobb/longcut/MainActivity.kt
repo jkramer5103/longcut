@@ -76,7 +76,8 @@ class MainActivity : ComponentActivity() {
                 val ready = model.settings.welcomed && model.regions != null
                 LaunchedEffect(pending, ready) {
                     if (pending != null && ready) {
-                        launch.pending = null
+                        // A link may have come in since this was composed: it must not go with the one before it.
+                        if (launch.pending === pending) launch.pending = null
                         follow(pending)
                     }
                 }
