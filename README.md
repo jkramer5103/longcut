@@ -230,7 +230,7 @@ Is your area missing? Ask for it on the regions page of the app, or under the re
 2. Open it and allow your browser or file manager to install it. It does not come from the Play Store.
 3. Answer the first questions, then download the region you are in.
 
-**iPhone (alpha).** Releases from 1.2.0 on also carry an unsigned IPA for iOS 17 or newer. The one in 1.2.x is an early sketch; the full port is on the branch `ios` and will come with a later release. Neither has run on a real iPhone, and iOS does not take the file as it is: sign it with your own Apple ID through [SideStore](https://sidestore.io) or [AltStore](https://altstore.io) and refresh it every 7 days. What differs from Android and what is unchecked is in [docs/IOS.md](docs/IOS.md).
+**iPhone (alpha).** Releases from 1.2.0 on also carry an unsigned IPA for iOS 17 or newer. The one in 1.2.x is an early sketch; the full port is the prerelease [`ios-v1.3.0`](https://github.com/norobb/longcut/releases/tag/ios-v1.3.0). Neither has run on a real iPhone, and iOS does not take the file as it is: sign it with your own Apple ID through [SideStore](https://sidestore.io) or [AltStore](https://altstore.io) and refresh it every 7 days. What differs from Android and what is unchecked is in [docs/IOS.md](docs/IOS.md).
 
 > [!TIP]
 > In a car, Android Auto only shows navigation apps that look as if they came from Google Play. Longcut can arrange that itself: Settings → Android Auto. It needs the free helper app [Shizuku](https://shizuku.rikka.app/), asks you to confirm one more installation and keeps your data. After an update, do it again if Shizuku was not running.
