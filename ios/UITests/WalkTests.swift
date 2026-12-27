@@ -115,12 +115,17 @@ final class WalkTests: XCTestCase {
         }
         sleep(4)
         shot(app, "\(tag)-6-guidance")
-        // The first tap only asks, for 4 s: a slow runner takes longer than that between two separate taps.
-        app.buttons["end"].doubleTap()
-
-        // A way long enough to be kept asks how it was, and stands in the look back.
+        // The first tap only asks, for 4 s: a slow runner takes longer than that between two separate taps,
+        // and now and then only one tap of a double tap arrives.
+        let end = app.buttons["end"]
         let close = app.buttons["walk.close"]
-        XCTAssert(close.waitForExistence(timeout: 10), "the way was not kept")
+        for _ in 0..<3 where end.exists {
+            end.doubleTap()
+            if close.waitForExistence(timeout: 10) { break }
+        }
+        // A way long enough to be kept asks how it was, and stands in the look back.
+        XCTAssertFalse(end.exists, "guidance did not end")
+        XCTAssert(close.exists, "the way was not kept")
         shot(app, "\(tag)-6b-ended")
         close.tap()
         app.buttons["walks"].tap()
