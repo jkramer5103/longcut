@@ -28,13 +28,11 @@ struct RoundWidget: Widget {
         }
         .configurationDisplayName("widget_name")
         .description("widget_description")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemMedium])
     }
 }
 
 private struct RoundView: View {
-    @Environment(\.widgetFamily) private var family
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("widget_name")
@@ -42,14 +40,9 @@ private struct RoundView: View {
                 .foregroundStyle(headingTone.color)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
-            if family == .systemSmall { small } else { row }
+            row
         }
         .containerBackground(paperTone.color, for: .widget)
-    }
-
-    /// iOS gives a small widget one target only, so it offers the shortest round.
-    private var small: some View {
-        tile(ROUND_MINUTES[0]).widgetURL(roundURL(ROUND_MINUTES[0]))
     }
 
     private var row: some View {

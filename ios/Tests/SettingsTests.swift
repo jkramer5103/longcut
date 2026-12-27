@@ -12,6 +12,16 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(learnedFeats([Float](repeating: 0.05, count: Feat.count)).less, [])
     }
 
+    #if canImport(Darwin)
+    @MainActor func testTheStoreStaysOutOfBackups() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        _ = Store(dir: dir)
+        let fresh = URL(fileURLWithPath: dir.path)
+        XCTAssertEqual(try fresh.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup, true)
+    }
+    #endif
+
     func testAStoredMuteStaysAndComesBackAsChosen() throws {
         // A file from before the three voice modes.
         let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"voice":false}"#.utf8))

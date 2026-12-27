@@ -5,7 +5,6 @@ import Foundation
 @MainActor final class GuideActivity {
     private var activity: Activity<GuideAttributes>?
     private var shown: GuideNote?
-    private var guiding = false
     /// Updates in the order they were made.
     private var pending: Task<Void, Never>?
 
@@ -20,9 +19,9 @@ import Foundation
     func show(_ state: GuideState?) {
         guard let state else { return end() }
         let note = guideNote(state, now: unixMs())
-        if !guiding {
-            guiding = true
-            // Denied, or stripped by a sideloading tool: guidance goes on without it.
+        if activity == nil {
+            // Denied, or stripped by a sideloading tool: guidance goes on without it. A request refused in the
+            // background (guidance started from the car) is made again with a later state.
             guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
             activity = try? Activity.request(attributes: GuideAttributes(), content: ActivityContent(state: note, staleDate: nil), pushType: nil)
             shown = note
@@ -38,7 +37,6 @@ import Foundation
     }
 
     private func end() {
-        guiding = false
         shown = nil
         guard let ending = activity else { return }
         activity = nil

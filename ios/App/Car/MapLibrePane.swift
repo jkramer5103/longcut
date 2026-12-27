@@ -122,7 +122,8 @@ private let HELD_S = 10.0
         map.whenSized { [weak self, weak map] in
             guard let self, let map else { return }
             if let follow {
-                self.coordinator.follow(follow, inset: MapInset(), on: map)
+                // In the car the zoom is fixed, as on Android.
+                self.coordinator.follow(follow, inset: MapInset(), fixedZoom: follow.autoZoom ? 16 : nil, on: map)
             } else if guiding == nil {
                 self.overview(map, here)
             }

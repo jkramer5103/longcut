@@ -98,7 +98,7 @@ targets:
         # Trip links and destinations. The web page of a trip link needs a paid account to open the app.
         CFBundleURLTypes:
           - CFBundleURLName: io.github.norobb.longcut
-            CFBundleURLSchemes: [longcut, geo]
+            CFBundleURLSchemes: [longcut, geo, google.navigation]
         # CarPlay (App/Car). Phone and car screens are two scenes, hence multiple scenes; the phone's is SwiftUI's own.
         # It only ever connects with the carplay-maps entitlement, which Apple has to grant: a build signed with it
         # but without that right does not install. Once granted, switch it on by adding to this target's

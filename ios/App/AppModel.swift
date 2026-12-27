@@ -1,6 +1,7 @@
 // What the screens show and do: regions, search, the plan, guidance. The twin of ui/AppModel.kt.
 import Foundation
 import Observation
+import UIKit
 
 /// A building tapped on the map: its middle and outline, the outline empty where there is none.
 struct Picked: Equatable {
@@ -160,6 +161,7 @@ final class AppModel {
     var mapCameras: [SpeedCamera] { (guide.state?.cameras ?? []).map { SpeedCamera(at: $0.at) } }
 
     init() {
+        forgetKeysOfAnEarlierInstall()
         // After RegionStore has tidied up.
         core = Core(root: RegionStore.root)
         let host = GuideHost(location: location, store: store)
@@ -179,11 +181,11 @@ final class AppModel {
         camera = CameraRequest(id: moves, camera: to)
     }
 
-    /// The own position if a region holds it, else the first region.
+    /// The own position, without one the first region.
     func home() {
         guard plan == nil, guide.state == nil, picking == nil, mapPlaces.isEmpty else { return }
-        if let at = location.at, metas.contains(where: { $0.covers(at) }) {
-            move(.center(at, zoom: 14))
+        if let at = location.at {
+            move(.center(at, zoom: 15))
         } else if let b = metas.first?.bbox {
             move(.center([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: 11))
         }
@@ -193,6 +195,9 @@ final class AppModel {
     func locate() {
         if let at = location.at, location.precise {
             move(.center(at, zoom: 15))
+        } else if location.status == .denied || location.status == .restricted {
+            // Only the settings can change that now.
+            if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
         } else {
             Task { _ = await location.askPrecise() }
         }
@@ -270,8 +275,6 @@ final class AppModel {
         metas = (try? core.reload()) ?? []
         // Ids only hold until the next map package.
         mapPlaces = []
-        // A received trip holds no ids, and whoever just downloaded its map wants it back.
-        if plan?.received == nil { closePlan() }
         home()
     }
 
@@ -341,7 +344,7 @@ final class AppModel {
 
     /// A long press: the destination, or while picking the point itself.
     func longPress(_ at: LatLon) {
-        if guide.state != nil { return }
+        if guide.state != nil || guide.finished != nil { return }
         if picking != nil {
             picked = Picked(at: at)
             return
@@ -894,4 +897,16 @@ final class AppModel {
         update { $0.learned = learn(forget($0.learned, walk), next) }
         return next
     }
+}
+
+/// The Keychain outlives a deleted app, the Android file does not: a new install starts without keys.
+/// Settings on the disk mean an install from before this mark, whose keys stay.
+private func forgetKeysOfAnEarlierInstall() {
+    let mark = "installed"
+    if UserDefaults.standard.bool(forKey: mark) { return }
+    if !FileManager.default.fileExists(atPath: URL.applicationSupportDirectory.appending(path: "settings.json").path) {
+        KeyVault.ai.delete()
+        KeyVault.tomtom.delete()
+    }
+    UserDefaults.standard.set(true, forKey: mark)
 }

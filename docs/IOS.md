@@ -1,63 +1,56 @@
 # Longcut on the iPhone
 
-A first, small app in `ios/`: SwiftUI, MapLibre Native iOS 7.1.0 and the same Rust core as on Android (`ffi/`, a C ABI with JSON in and out). iOS 17 or newer.
+The port of the Android app in `ios/`: SwiftUI, MapLibre Native iOS 7.1.0 and the same Rust core (`ffi/`, a C ABI with JSON in and out). iOS 17 or newer. Rules, limits, texts and defaults follow the Kotlin code, including what goes on the network out of the box.
 
-**Not tried on a real iPhone.** What CI has seen is listed under "Checked"; everything else is written but untested.
+**Never run on a real iPhone.** CI has seen it in the simulator only.
 
-## What stands
-| Area | Does | Code |
-|---|---|---|
-| Map | Style from the PMTiles files of the installed regions (relief if the region has it), own position | `ios/App/Map/` |
-| Regions | Catalogue of the GitHub release, download with progress, size and SHA-256 check, graph format check, delete; excluded from backup | `ios/App/Data/Regions.swift` |
-| Search | Places, streets and addresses through the core | `AppModel.search` |
-| Routes | Up to three (scenic, balanced, direct) with time, reasons and warnings; walking, cycling, e-scooter, car; round trips of 20 to 60 minutes | `ios/App/UI/HomeView.swift` |
-| Guidance | Next turn and distance, system voice, background location, screen stays on | `ios/App/Nav/` |
+## What is in it
+Welcome with picture pairs, regions (background download with resume, SHA-256 and format check, automatic updates, `.longcut` import, asking for a new map), search (offline, online, voice, AI), places with photos and reviews, routes and round trips with taste, via points and another start, guidance with rerouting, natural or system voice, resume after the app was closed, shared trips and links, live traffic and speed cameras, walk history and learning, favourites and home/work/school, settings, reports, update and crash hints, satellite imagery, easter eggs, Live Activity, home screen widget, CarPlay (switched off, see below). Ten languages, light and dark, Dynamic Type, VoiceOver labels.
 
-German and English, light and dark, Dynamic Type, VoiceOver labels.
+Code: `ios/App/{Core,Data,Map,Nav,Live,Voice,Geo,Car,UI}`, widget and Live Activity in `ios/Widgets/`. Strings and icons come from the Android resources (`tools/ios-strings.py`, `tools/ios-icons.py`); run them after changing `app/src/main/res`.
 
 ## Checked
-In the iPhone simulator, with the region `web/data/new-york` and a simulated position, once in light/English and once in dark/German:
+In the iPhone simulator with the region `web/data/new-york` and a simulated position, in light/English and dark/German: welcome, catalogue from disk, download, delete, map, settings pages, category and search, place page, routes, guidance, end of a way and the look back, round trip at a large text size, the round trip link, a received trip link, the pages for AI keys and the wish.
 
-- Catalogue from disk, download with size and SHA-256 check, delete
-- Map and own position, search, routes on foot, start of guidance with turn plate and remaining time and distance
-- A round trip of 30 minutes and the screens after it at a large text size
-- The Swift types against the core, and that the catalogue refuses file names that are paths
+Logic tests (`ios/Tests`) run there too, against the real core.
 
-**Not checked:** a real download over the network, stopping one or a damaged file; cycling, e-scooter and car; spoken guidance; location with the screen off; arriving and leaving the way; landscape; VoiceOver itself.
+**Not checked anywhere:**
+- A real iPhone: GPS with the screen off, voice over music and during calls, battery, haptics, Live Activity on the lock screen, the widget on the home screen
+- CarPlay (never started, needs the entitlement)
+- The natural voice on iOS (download and playback; the engine itself was run on Linux)
+- A real region download over the network, in the background
+- AI and TomTom with a real key; live sources in the app
+- Landscape, VoiceOver itself, the eight languages besides English and German
+
+## Different from Android
+| Android | iPhone | Why |
+|---|---|---|
+| Installs its own updates, `ci` and debug channels | Shows the release page | iOS installs no packages |
+| Android Auto, instrument cluster | CarPlay with a dashboard scene; three routes to choose from | Needs Apple's `carplay-maps` entitlement: `ios/CarPlay.entitlements` is ready, not switched on (`ios/project.yml`) |
+| Android Auto helper through Shizuku | Missing | Does not exist on iOS |
+| Spoken destination or NAVIGATE intent in the car | Missing | Would need SiriKit |
+| Notification while guiding | Live Activity | |
+| Guidance restarts when the system ends the app | Offered to go on at the next start | iOS does not restart apps |
+| Vibration with the screen off | Only in the foreground | Haptics limit of iOS |
+| `https://norobb.github.io/longcut/go` opens the app | Only `longcut:`, `geo:`, `google.navigation:` | Universal links need the paid developer account |
+| "Other app" asks which | Opens Apple Maps | No chooser |
+| Key page hidden from screenshots | Not hidden | No `FLAG_SECURE` |
+| Speech recognition of the system | Apple's; without on-device support the sound goes to Apple | |
+| Widget | Medium size only | A small one has one target, not three |
+| Natural voice freed after guidance | Freed when memory gets short | |
+| Region and voice downloads in the background | Regions only | |
 
 ## Building without a Mac
-`.github/workflows/ios.yml` does it on a macOS runner (free for public repositories), for pushes to `ios` and for changes of `ios/`, `ffi/` or `core/` on `main` and in pull requests:
-
-1. `ios/build.sh`: core for `aarch64-apple-ios` and `aarch64-apple-ios-sim` as `LongcutCore.xcframework`, the test fixture, then XcodeGen (`ios/project.yml`; no `.xcodeproj` in git).
-2. Tests in the iPhone simulator (see "Checked"); the workflow switches the simulator between light and dark.
-3. Artifacts: `screenshots` and `Longcut-unsigned-ipa` (about 5 MB).
+`.github/workflows/ios.yml` runs on macOS runners (free for public repositories) for pushes to `ios` and for relevant changes on `main` and in pull requests: tests in the simulator (light and dark, with screenshots as artifacts) and the artifact `Longcut-unsigned-ipa`.
 
 On a Mac: `brew install xcodegen`, `ios/build.sh`, open `ios/Longcut.xcodeproj`.
-
-The strings are in `ios/App/Resources/Localizable.xcstrings`; most have the key and wording of the Android app.
 
 ## Installing
 The IPA is **unsigned**; iOS does not run it as it is. These limits are Apple's and were not tried with this build:
 
-- **SideStore or AltStore with a free Apple ID**: they sign the IPA with your ID. The app expires after 7 days and has to be refreshed, and at most 3 such apps can be active.
+- **SideStore or AltStore with a free Apple ID**: they sign the IPA with your ID. The app expires after 7 days and has to be refreshed, and at most 3 such apps can be active. Keep the app extension (widget, Live Activity) when asked; without it guidance works but shows nothing on the lock screen. If the signing tool leaves out the Keychain entitlement, AI and TomTom keys cannot be saved.
 - **TestFlight and the App Store** need the Apple Developer Program, 99 USD a year.
-- **CarPlay** needs an entitlement that Apple grants on request, presumably only to the paid account.
 
-## Missing compared with Android
-- Rerouting when you leave the way (it is only said and shown)
-- Resuming a download, downloads in the background, updating regions by itself, importing a `.longcut` file, asking for a new region
-- Via points, choosing a start other than your position, places around you and their pages
-- Own turn arrows (SF Symbols for now), highlights and their blazes, swinging plates, buildings in 3D
-- Miles and feet; the other eight languages
-- Taste settings and learning, history of walks
-- Carrying on guidance after the app was closed
-- Sharing trips and links, AI search, live traffic and cameras, widget, CarPlay
-- For the App Store: privacy manifest (`PrivacyInfo.xcprivacy`), licence page in the app
-
-## Next steps, in this order
-1. Install on a real iPhone and walk a route: location in the background, voice with the screen off and over music, battery.
-2. Rerouting.
-3. Resumable background downloads, so that a large region survives leaving the app.
-4. Start and via points, places.
-5. Sharing (the core already makes the codes; the app needs the `longcut://` scheme).
-6. Decide about the developer account; after that TestFlight, then CarPlay.
+## Next
+1. Install on a real iPhone and walk a route: location and voice with the screen off, over music, battery, Live Activity, natural voice.
+2. Decide about the developer account; after that TestFlight, CarPlay and the web links.

@@ -309,7 +309,7 @@ struct MapView: UIViewRepresentable {
         }
 
         /// The position sits low, to see far ahead; north up it stays in the middle.
-        func follow(_ f: Follow, inset: MapInset, on map: MLNMapView) {
+        func follow(_ f: Follow, inset: MapInset, fixedZoom: Double? = nil, on map: MLNMapView) {
             if let followed, followed.follow == f, followed.inset == inset { return }
             followed = (f, inset)
             var around = margins(map, inset)
@@ -318,7 +318,7 @@ struct MapView: UIViewRepresentable {
             let shot = logic.next(travel: f.travel, speed: f.speed, heading: f.heading, turnM: f.turnM, step: f.step,
                                   aheadPt: Double(ahead), lat: f.at[0], tilted: f.tilted, headingUp: f.headingUp, autoZoom: f.autoZoom)
             // Reduced motion: the camera jumps instead of swinging.
-            move(map, to: CLLocationCoordinate2D(latitude: f.at[0], longitude: f.at[1]), zoom: shot.zooms ? shot.zoom : map.zoomLevel,
+            move(map, to: CLLocationCoordinate2D(latitude: f.at[0], longitude: f.at[1]), zoom: fixedZoom ?? (shot.zooms ? shot.zoom : map.zoomLevel),
                  pitch: CGFloat(shot.tilt), heading: shot.bearing, padding: around,
                  seconds: UIAccessibility.isReduceMotionEnabled ? 0 : 0.9)
         }

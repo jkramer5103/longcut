@@ -45,7 +45,7 @@ private let APP_NAME = "Longcut"
         template.mapButtons = [
             mapButton("ic_zoom_in") { [weak self] in self?.map.zoom(2) },
             mapButton("ic_zoom_out") { [weak self] in self?.map.zoom(0.5) },
-            mapButton("ic_locate") { [weak self] in self?.template.showPanningInterface(animated: true) },
+            mapButton("arrow.up.and.down.and.arrow.left.and.right") { [weak self] in self?.template.showPanningInterface(animated: true) },
         ]
         ui.setRootTemplate(template, animated: false, completion: nil)
         buttons()
@@ -66,7 +66,7 @@ private let APP_NAME = "Longcut"
 
     private func mapButton(_ icon: String, _ action: @escaping () -> Void) -> CPMapButton {
         let button = CPMapButton { _ in action() }
-        button.image = UIImage(named: icon)
+        button.image = UIImage(named: icon) ?? UIImage(systemName: icon)
         return button
     }
 

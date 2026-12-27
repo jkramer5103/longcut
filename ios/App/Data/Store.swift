@@ -231,6 +231,12 @@ final class Store {
     init(dir: URL = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]) {
         let walks = dir.appendingPathComponent("walks", isDirectory: true)
         try? FileManager.default.createDirectory(at: walks, withIntermediateDirectories: true)
+        // allowBackup="false" of the Android app: ways, home and settings leave the phone in no backup.
+        // On the folder, not the files: an atomic write would drop the mark from a file.
+        var own = dir
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? own.setResourceValues(values)
         self.dir = dir
         walksDir = walks
         settings = Self.read(dir.appendingPathComponent("settings.json")) ?? Settings()
