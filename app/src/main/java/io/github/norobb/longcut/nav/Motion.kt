@@ -39,6 +39,13 @@ fun going(profile: Profile, fix: Fix, route: Double?, old: Double?): Double {
     }
 }
 
+/** Some receivers measure no course. Then the way since the fix [before] tells it, once it is long enough. */
+fun withCourse(fix: Fix, before: Fix?): Fix {
+    if (fix.bearing != null || before == null || (fix.speed ?: 0.0) < 1.0) return fix
+    val way = meters(before.at, fix.at)
+    return if (way < maxOf(5.0, fix.acc / 2) || fix.elapsedMs - before.elapsedMs > 5_000) fix else fix.copy(bearing = heading(before.at, fix.at))
+}
+
 /** Faster than this nobody walks: then the course says where one goes, whatever way the phone is held. */
 private const val WALKS = 2.0
 

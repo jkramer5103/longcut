@@ -39,6 +39,7 @@ import io.github.norobb.longcut.live.AlertStage
 import io.github.norobb.longcut.live.CameraAlerts
 import io.github.norobb.longcut.live.withListed
 import io.github.norobb.longcut.data.Session
+import io.github.norobb.longcut.map.meters
 import io.github.norobb.longcut.map.nearest
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.ui.clock
@@ -217,7 +218,12 @@ class GuideService : Service() {
         try { app.core.navStart(s.route, s.profile, s.state) } catch (_: CoreError) {}
     }
 
-    private suspend fun onFix(fix: Fix) {
+    /** The last fix the course can be told from. */
+    private var before: Fix? = null
+
+    private suspend fun onFix(measured: Fix) {
+        val fix = withCourse(measured, before)
+        if (before?.let { meters(it.at, fix.at) >= 5 || fix.elapsedMs - it.elapsedMs > 5_000 } != false) before = measured
         // Der zuletzt bekannte Standort kann Stunden alt sein.
         if (SystemClock.elapsedRealtime() - fix.elapsedMs > 30_000) return
         lastFix = SystemClock.elapsedRealtime()
@@ -275,7 +281,9 @@ class GuideService : Service() {
         try { app.core.route(app.request(s, fix.at, kind)).routes.firstOrNull() } catch (_: CoreError) { null }
 
     /** Another way to the destination; shortens a scenic one that got far longer. */
-    private suspend fun other(s: GuideState, fix: Fix, kind: Kind = s.session.route.kind): Route? {
+    private suspend fun other(s: GuideState, fix: Fix, kind: Kind, asked: Boolean): Route? {
+        // Whoever asked for this very way or stop gets it, however long it takes: the old way still holds.
+        if (asked) return fresh(s, fix, kind)
         // The core cannot be interrupted; what comes too late is dropped.
         val wish = scope.async { fresh(s, fix, kind) }
         val found = withTimeoutOrNull(PATIENCE_MS) { wish.await() }
@@ -315,7 +323,7 @@ class GuideService : Service() {
         replacing = true
         // Kind des laufenden Jobs: stirbt mit der Führung, hält aber die Standorte nicht auf.
         scope.launch(job!!) {
-            val found = if (back) leadBack(s, fix) else other(s, fix, kind ?: s.session.route.kind)?.let { it to 0.0 }
+            val found = if (back) leadBack(s, fix) else other(s, fix, kind ?: s.session.route.kind, asked = s.view?.offRoute != true)?.let { it to 0.0 }
             nav.withLock {
                 replacing = false
                 rerouteFailures = if (found == null) rerouteFailures + 1 else 0

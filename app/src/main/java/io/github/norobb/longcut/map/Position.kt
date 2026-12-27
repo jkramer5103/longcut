@@ -51,6 +51,7 @@ fun Position(map: MapState, guide: GuideState?, here: Fix?) {
     val ctx = LocalContext.current
     val life = LocalLifecycleOwner.current.lifecycle
     val glide = map.glide
+    val calm = remember { calm(ctx) }
     val now by rememberUpdatedState(guide)
     val fix by rememberUpdatedState(here)
     var looking by remember { mutableStateOf<Double?>(null) }
@@ -71,6 +72,8 @@ fun Position(map: MapState, guide: GuideState?, here: Fix?) {
     LaunchedEffect(guide?.seenAt, guide == null, here.takeIf { guide == null }, looking) {
         val t = SystemClock.elapsedRealtime()
         val g = now
+        // Without movement each fix is shown as it is, not on the way there.
+        if (calm) glide.clear()
         if (g != null) {
             val aim = track?.let { aimOf(g, it) } ?: return@LaunchedEffect
             val foot = g.session.profile == Profile.FOOT
@@ -86,7 +89,6 @@ fun Position(map: MapState, guide: GuideState?, here: Fix?) {
     }
 
     LaunchedEffect(map) {
-        val calm = calm(ctx)
         var drawn: Me? = null
         while (true) {
             val t = withFrameMillis { SystemClock.elapsedRealtime() }

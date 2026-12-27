@@ -37,6 +37,17 @@ class MotionTest {
         assertEquals(90.0, going(Profile.CAR, fix(0.0, null), 90.0, null), 0.0)
     }
 
+    @Test fun aMissingCourseComesFromTheWay() {
+        val a = fix(10.0, null, p(0.0, 0.0))
+        val b = fix(10.0, null, p(10.0, 0.0))
+        assertEquals(90.0, withCourse(b, a).bearing!!, 0.5)
+        assertEquals(45.0, withCourse(b.copy(bearing = 45.0), a).bearing!!, 0.0)
+        assertNull(withCourse(b, null).bearing)
+        assertNull(withCourse(b.copy(speed = 0.0), a).bearing)
+        assertNull(withCourse(b.copy(at = p(2.0, 0.0)), a).bearing)
+        assertNull(withCourse(b.copy(elapsedMs = 9_000), a).bearing)
+    }
+
     @Test fun compassCountsOnFootAndNeverInTheCar() {
         assertEquals(120.0, facing(null, 0.0, 120.0, inCar = false)!!, 0.0)
         assertEquals(120.0, facing(300.0, 1.3, 120.0, inCar = false)!!, 0.0)
