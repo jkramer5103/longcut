@@ -26,8 +26,8 @@ private const val RESUME_MS = 6 * 3_600_000L
 private const val REROUTE_MS = 3_000L
 /** A place without a way out must not keep the phone busy: each failure in a row doubles the wait. */
 private const val RETRY_MS = 5_000L
-/** Longer than this nobody waits for the wished kind of route while driving the wrong way; the direct one comes quicker. */
-const val PATIENCE_MS = 2_500L
+/** Longer than this nobody waits for the wished kind of route while driving the wrong way; the direct one is computed beside it. */
+const val PATIENCE_MS = 1_500L
 const val NO_GPS_MS = 15_000L
 /** From here on a car's position is estimated: fixes come every second. */
 const val COAST_AFTER_MS = 3_000L

@@ -284,10 +284,11 @@ class GuideService : Service() {
     private suspend fun other(s: GuideState, fix: Fix, kind: Kind, asked: Boolean): Route? {
         // Whoever asked for this very way or stop gets it, however long it takes: the old way still holds.
         if (asked) return fresh(s, fix, kind)
-        // The core cannot be interrupted; what comes too late is dropped.
+        // Both at once: if the wished kind takes too long, the direct way is there already. What comes too late is dropped,
+        // since the core cannot be interrupted.
+        val direct = if (kind == Kind.DIRECT) null else scope.async { fresh(s, fix, Kind.DIRECT)?.copy(kind = kind) }
         val wish = scope.async { fresh(s, fix, kind) }
-        val found = withTimeoutOrNull(PATIENCE_MS) { wish.await() }
-            ?: if (wish.isActive) fresh(s, fix, Kind.DIRECT)?.copy(kind = kind) ?: wish.await() else null
+        val found = withTimeoutOrNull(PATIENCE_MS) { wish.await() } ?: direct?.await() ?: wish.await()
         // Wer einmal falsch abbiegt, soll nicht plötzlich doppelt so lange unterwegs sein.
         return if (found?.kind == Kind.SCENIC && tooLong(found.durS, s.view?.leftS)) {
             fresh(s, fix, Kind.BALANCED)?.takeIf { it.durS < found.durS }?.copy(kind = Kind.SCENIC) ?: found
