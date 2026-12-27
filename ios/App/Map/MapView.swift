@@ -270,13 +270,13 @@ struct MapView: UIViewRepresentable {
                 let length = running(chosen).last ?? 0
                 upTo = 0
                 drawing = Task { [weak self, weak map] in
-                    // The camera sets off first.
-                    try? await Task.sleep(for: .milliseconds(300))
-                    for step in 1...30 {
+                    // The camera fits immediately. Start drawing with the first result.
+                    let frames = 8
+                    for step in 1...frames {
                         if Task.isCancelled { return }
                         guard let self, let map else { return }
-                        let rest = 1 - Double(step) / 30
-                        self.upTo = step == 30 ? .greatestFiniteMagnitude : length * (1 - rest * rest * rest)
+                        let rest = 1 - Double(step) / Double(frames)
+                        self.upTo = step == frames ? .greatestFiniteMagnitude : length * (1 - rest * rest * rest)
                         self.draw(map)
                         try? await Task.sleep(for: .milliseconds(30))
                     }

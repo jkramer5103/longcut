@@ -55,11 +55,14 @@ pub unsafe extern "C" fn longcut_open_cells(ptr: *const u8, len: usize) -> i64 {
         return 0;
     }
     std::panic::catch_unwind(|| {
-        let Ok(graph) = longcut_cells::build(bytes) else { return 0 };
+        let Ok(graph) = longcut_cells::build(bytes) else {
+            return 0;
+        };
         let engine = Engine::new(MAX_NODES);
         engine.install_graph(graph, None);
         register(engine)
-    }).unwrap_or(0)
+    })
+    .unwrap_or(0)
 }
 
 /// Check a MicroCache2 record including its four-byte trailer.

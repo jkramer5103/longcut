@@ -441,15 +441,11 @@ final class AppModel {
         closePlaces()
         endPick()
         path = []
-        let start = plan?.from ?? draftStart
-        draftStart = nil
-        compute(Plan(to: hit, from: start))
+        compute(Plan(to: hit, from: plan?.from ?? draftStart))
     }
 
     func roundTrip(_ min: Int, likes: Set<Like> = []) {
-        let start = draftStart
-        draftStart = nil
-        compute(Plan(from: start, roundMin: min, likes: likes))
+        compute(Plan(from: draftStart, roundMin: min, likes: likes))
     }
     private func change(_ make: (Plan) -> Plan) { if let plan, plan.received == nil { compute(make(plan)) } }
     func otherRounds() { change { $0.otherRound() } }
@@ -523,6 +519,7 @@ final class AppModel {
     /// Only the latest request counts.
     private func compute(_ p: Plan) {
         planning?.cancel()
+        draftStart = nil
         var fresh = p
         fresh.status = .locating
         fresh.routes = []
@@ -692,7 +689,7 @@ final class AppModel {
 
     /// The wish page: the service reads the wish, the map finds the destination and the stops.
     func planWish(_ account: AiAccount, _ words: String) async throws -> WishReady {
-        let here = location.at
+        let here = searchOrigin
         let core = core
         var near: [Place] = []
         if let here {
@@ -730,11 +727,13 @@ final class AppModel {
     func goTo(_ hit: Hit, minutes: Int?, likes: Set<Like>, via: [Hit] = []) {
         remember(hit)
         path = []
-        compute(Plan(to: hit, arriveBy: arrival(minutes), likes: likes, via: via))
+        compute(Plan(to: hit, from: draftStart, arriveBy: arrival(minutes), likes: likes, via: via))
     }
 
     /// A wish without a destination: over the stops back to the start.
-    func tour(_ via: [Hit], minutes: Int?, likes: Set<Like>) { compute(Plan(arriveBy: arrival(minutes), likes: likes, via: via)) }
+    func tour(_ via: [Hit], minutes: Int?, likes: Set<Like>) {
+        compute(Plan(from: draftStart, arriveBy: arrival(minutes), likes: likes, via: via))
+    }
 
     private func arrival(_ minutes: Int?) -> Int? { minutes.map { Int(Date().timeIntervalSince1970) + $0 * 60 } }
 

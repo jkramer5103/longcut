@@ -189,7 +189,9 @@ struct SearchPage: View {
         if let lookup, lookup.q == q { return await lookup.task.value }
         let task = Task { await askOnline(q, origin, appLanguage, hits) }
         lookup = (q, task)
-        return await task.value
+        let answer = await task.value
+        if answer.failed && lookup?.task == task { lookup = nil }
+        return answer
     }
 
     private func run() async {
@@ -251,7 +253,7 @@ struct SearchPage: View {
             // If the own map lacks something, enter leads to the hit from the web.
             var remote: [OnlineHit] = []
             if online && needsOnline(q, hits) {
-                if let web, web.q == q, !web.busy {
+                if let web, web.q == q, !web.busy, !web.failed {
                     remote = web.hits
                 } else {
                     let answer = await suggestions(q, hits)
@@ -461,7 +463,7 @@ struct SearchPage: View {
             hitRows(shown.local)
             fromWeb(w, first, shown)
         }
-        if found.hits.isEmpty && found.q == query && (w == nil || w?.busy == false && w?.hits.isEmpty == true) {
+        if found.hits.isEmpty && found.q == query && w?.failed != true && (w == nil || w?.busy == false && w?.hits.isEmpty == true) {
             if noRegion && !online {
                 message("search_no_region", "search_load_region") { model.open(.regions) }
             } else {
@@ -475,7 +477,7 @@ struct SearchPage: View {
             if w.busy {
                 if first?.missing == nil { asking }
             } else if w.failed {
-                note(text("search_online_failed"))
+                message("search_online_failed", "retry") { attempt += 1 }
             } else if !shown.rest.isEmpty {
                 note(text("search_online"))
                 hitRows(shown.rest.map(\.hit)) { shown.rest[$0].source.title }
