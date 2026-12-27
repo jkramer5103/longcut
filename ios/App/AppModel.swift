@@ -92,6 +92,9 @@ final class AppModel {
     @ObservationIgnored private var aiJob: Task<Void, Never>?
 
     private(set) var plan: Plan?
+    /// A manually chosen start survives the transition into destination search.
+    private(set) var draftStart: Hit?
+    var searchOrigin: LatLon? { plan?.from?.at ?? draftStart?.at ?? location.at }
     /// The route whose stretches to push are highlighted; another route lets this lapse by itself.
     private(set) var pushShown: Route?
     private var planning: Task<Void, Never>?
@@ -283,13 +286,13 @@ final class AppModel {
     /// Time zone at `at`; without a fitting region the zone of the device.
     func zone(_ at: LatLon) -> TimeZone { zoneFor(metas.first { $0.covers(at) }?.country ?? "", at[1], .current) }
 
-    /// Everything that is more than an address or a point, and everything outside the regions, has a page of its own.
+    /// Places with details keep their own page. Plain addresses can route immediately.
     func placeWorthy(_ h: Hit) -> Bool {
-        h.id != nil || !["address", "street", "point", "coordinate"].contains(h.kind) || !metas.contains { $0.covers(h.at) }
+        h.id != nil || !["address", "street", "point", "coordinate"].contains(h.kind) || (!store.settings.onlineMap && !metas.contains { $0.covers(h.at) })
     }
 
     func show(_ h: Hit) {
-        if !placeWorthy(h) { return goTo(h) }
+        if !placeWorthy(h) || (store.settings.onlineMap && (draftStart != nil || plan != nil || h.countryCode != nil)) { return goTo(h) }
         remember(h)
         open(.place(id: h.id ?? "", hit: h))
     }
@@ -364,9 +367,9 @@ final class AppModel {
         try await core.place(PlaceReq(id: id, time: time, tzS: tzS))
     }
 
-    func search(_ q: String) async -> Found {
+    func search(_ q: String, near: LatLon?) async -> Found {
         do {
-            return Found(q: q, hits: try await core.search(SearchReq(q: q, near: location.at)).map { $0.named() })
+            return Found(q: q, hits: try await core.search(SearchReq(q: q, near: near)).map { $0.named() })
         } catch {
             return Found(q: q, err: (error as? CoreError)?.err ?? .internal)
         }
@@ -434,18 +437,38 @@ final class AppModel {
         closePlaces()
         endPick()
         path = []
-        compute(Plan(to: hit))
+        let start = plan?.received == nil ? plan?.from ?? draftStart : nil
+        draftStart = nil
+        compute(Plan(to: hit, from: start))
     }
 
-    func roundTrip(_ min: Int, likes: Set<Like> = []) { compute(Plan(roundMin: min, likes: likes)) }
+    func roundTrip(_ min: Int, likes: Set<Like> = []) {
+        let start = draftStart
+        draftStart = nil
+        compute(Plan(from: start, roundMin: min, likes: likes))
+    }
     private func change(_ make: (Plan) -> Plan) { if let plan, plan.received == nil { compute(make(plan)) } }
     func otherRounds() { change { $0.otherRound() } }
     func roundFor(_ min: Int) { change { $0.round(for: min) } }
     func likeForTrip(_ like: Like) { change { $0.toggling(like) } }
     func dropVia(_ i: Int) { change { $0.dropping(via: i) } }
     func startFrom(_ hit: Hit?) {
-        path = []
-        change { $0.starting(from: hit) }
+        if plan != nil {
+            path = []
+            change { $0.starting(from: hit) }
+            return
+        }
+        draftStart = hit
+        category = nil
+        if let at = hit?.at {
+            move(.center(at, zoom: 15))
+            if store.settings.onlineMap && !metas.contains(where: { $0.covers(at) }) {
+                Task { await RoadPlanner.shared.warm(at) }
+            }
+        } else {
+            home()
+        }
+        path = [.search()]
     }
     func arriveBy(_ unix: Int?) { change { $0.arriving(by: unix) } }
     func retry() { change { $0 } }
@@ -520,9 +543,9 @@ final class AppModel {
             do {
                 let answer: Routes
                 if p.roundMin != nil {
-                    answer = try await core.round(p.roundRequest(from: from, settings: settings, now: now))
+                    answer = try await core.round(p.roundRequest(from: from, settings: settings, now: now), online: settings.onlineMap, country: p.roadCountry)
                 } else {
-                    answer = try await core.route(p.routeRequest(from: from, settings: settings, now: now))
+                    answer = try await core.route(p.routeRequest(from: from, settings: settings, now: now), online: settings.onlineMap, country: p.roadCountry)
                 }
                 if Task.isCancelled { return }
                 if answer.routes.isEmpty {
@@ -549,11 +572,11 @@ final class AppModel {
             if p.roundMin != nil {
                 var request = p.roundRequest(from: from, settings: settings, now: now)
                 request.live = jams
-                return try await core.round(request).routes
+                return try await core.round(request, online: settings.onlineMap, country: p.roadCountry).routes
             }
             var request = p.routeRequest(from: from, settings: settings, now: now)
             request.live = jams
-            return try await core.route(request).routes
+            return try await core.route(request, online: settings.onlineMap, country: p.roadCountry).routes
         }
         guard let better, !Task.isCancelled, var shown = plan else { return }
         shown.routes = better

@@ -174,7 +174,7 @@ struct RootView: View {
         case .walks: WalksPage(model: model)
         case .walkDetail(let id): WalkPage(model: model, id: id)
         case .regions: RegionsPage(model: model)
-        case .search(let start, let spot): SearchPage(model: model, start: start, setting: spot)
+        case .search(let start, let spot): SearchPage(model: model, start: start, setting: spot).id(start)
         case .place(let id, let hit): PlacePage(model: model, id: id, hit: hit)
         case .keys: KeysPage(model: model)
         case .keyService(let service): KeyPage(model: model, service: service)

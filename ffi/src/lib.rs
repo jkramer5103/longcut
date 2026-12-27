@@ -28,11 +28,52 @@ pub unsafe extern "C" fn longcut_open(root: *const c_char) -> i64 {
     let Ok(engine) = std::panic::catch_unwind(|| Engine::open(root.into(), MAX_NODES)) else {
         return 0;
     };
+    register(engine)
+}
+
+fn register(engine: Engine) -> i64 {
     let mut open = open_engines();
     open.0 += 1;
     let handle = open.0;
     open.1.insert(handle, Arc::new(engine));
     handle
+}
+
+/// Open a transient engine for a single corridor. Never install it alongside
+/// downloaded regions, which also supply search and guidance metadata.
+///
+/// # Safety
+/// `ptr` points to `len` readable bytes for the duration of this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn longcut_open_cells(ptr: *const u8, len: usize) -> i64 {
+    if ptr.is_null() || !(4..=24_000_000).contains(&len) {
+        return 0;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    // Only RD5. The native format is for trusted, locally packed files.
+    if bytes[0] != 0 || bytes[3] > 3 {
+        return 0;
+    }
+    std::panic::catch_unwind(|| {
+        let Ok(graph) = longcut_cells::build(bytes) else { return 0 };
+        let engine = Engine::new(MAX_NODES);
+        engine.install_graph(graph, None);
+        register(engine)
+    }).unwrap_or(0)
+}
+
+/// Check a MicroCache2 record including its four-byte trailer.
+///
+/// # Safety
+/// `ptr` points to `len` readable bytes for the duration of this call.
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn longcut_valid_cell(ptr: *const u8, len: usize) -> i32 {
+    if ptr.is_null() || !(5..=2_097_152).contains(&len) {
+        return 0;
+    }
+    let bytes = unsafe { std::slice::from_raw_parts(ptr, len) };
+    let (body, trailer) = bytes.split_at(len - 4);
+    i32::from((!crc32fast::hash(body) ^ 2).to_be_bytes() == trailer)
 }
 
 /// # Safety

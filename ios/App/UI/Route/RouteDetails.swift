@@ -55,7 +55,7 @@ struct SharedBody: View {
     var body: some View {
         if let route = plan.route {
             RouteChoice(model: model, plan: plan)
-            if noMap {
+            if noMap && !model.store.settings.onlineMap {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(text("trip_no_map")).park(.headline, 700)
                     PlainButton(action: { model.open(.regions) }) {

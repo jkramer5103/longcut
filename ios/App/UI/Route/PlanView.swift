@@ -338,7 +338,10 @@ struct PlanView: View {
             Text(text(problem)).park(.headline, 700)
         }
         .accessibilityElement(children: .combine)
-        if err == nil || err == .internal {
+        if err == .roads {
+            action("home_regions", "ic_download", filled: false) { model.open(.regions) }
+        }
+        if err == nil || err == .internal || err == .roads {
             action("retry", "ic_refresh", filled: true) { model.retry() }
         }
         if err == nil || err == .noWayStart || (err == .outsideRegion && way) {

@@ -39,7 +39,7 @@ jobs:
             files=$(git ls-files)
           fi
           touched() { grep -qE "$2" <<<"$files" && echo "$1=true" || echo "$1=false"; }
-          core='^(core|jni|wasm|packer)/|^Cargo|^rust-toolchain|^\.github/workflows/ci\.yml'
+          core='^(core|jni|cells|wasm|packer)/|^Cargo|^rust-toolchain|^\.github/workflows/ci\.yml'
           { touched core "$core"; touched web "$core|^(web|tools)/"; touched app "$core|^(app|gradle)/|gradle|^tools/app-native"; } | tee -a "$GITHUB_OUTPUT"
 
   core:

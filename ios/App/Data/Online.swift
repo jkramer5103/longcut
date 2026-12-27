@@ -129,7 +129,7 @@ func parsePhoton(_ bytes: Data) -> [Hit] {
         for part in [address == name ? nil : address, word("city") ?? word("district") ?? word("county"), word("country")].compactMap({ $0 }) where !area.contains(part) {
             area.append(part)
         }
-        return Hit(name: name, area: clean(area.joined(separator: ", ")), kind: kind, at: at)
+        return Hit(name: name, area: clean(area.joined(separator: ", ")), kind: kind, at: at, countryCode: word("countrycode"))
     }
 }
 
@@ -154,7 +154,7 @@ func parseCarto(_ bytes: Data, _ wanted: HouseNumber, _ near: LatLon?) -> [Hit] 
         let ext = clean(o["extension"] as? String, max: 4).uppercased()
         var address = clean(o["address"] as? String)
         if let comma = address.lastIndex(of: ",") { address = String(address[..<comma]) }
-        return (ext, Hit(name: titled(address), area: muni, kind: "address", at: at))
+        return (ext, Hit(name: titled(address), area: muni, kind: "address", at: at, countryCode: "ES"))
     }
     let exact = found.filter { $0.ext == wanted.suffix }
     let chosen = (exact.isEmpty ? found.enumerated().sorted { ($0.element.ext, $0.offset) < ($1.element.ext, $1.offset) }.map(\.element) : exact).map(\.hit)

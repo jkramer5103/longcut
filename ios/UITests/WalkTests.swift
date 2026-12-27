@@ -16,6 +16,43 @@ final class WalkTests: XCTestCase {
     func testLightEnglish() throws { try walk("light-en", "en") }
     func testDarkGerman() throws { try walk("dark-de", "de") }
 
+    /// Two explicit endpoints on a fresh install, without granting location or installing a region.
+    func testAddressPair() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment = ["LONGCUT_RESET": "1"]
+        app.launch()
+        XCTAssert(app.buttons["welcome.skip"].waitForExistence(timeout: 60))
+        app.buttons["welcome.skip"].tap()
+        XCTAssert(app.buttons["search.start"].waitForExistence(timeout: 15))
+        sleep(3)
+        shot(app, "light-en-live-home")
+        app.buttons["search.start"].tap()
+        func select(_ point: String) {
+            let field = app.textFields["search"]
+            XCTAssert(field.waitForExistence(timeout: 10))
+            field.tap()
+            field.typeText(point)
+            let result = app.buttons.matching(NSPredicate(format: "identifier == 'hit' AND label CONTAINS %@", point)).firstMatch
+            XCTAssert(result.waitForExistence(timeout: 15))
+            result.tap()
+        }
+        select("52.51627, 13.37770")
+        XCTAssert(app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Search destination")).firstMatch.waitForExistence(timeout: 10))
+        select("52.52193, 13.41320")
+        XCTAssert(app.buttons["plan.start"].waitForExistence(timeout: 15))
+        XCTAssert(app.buttons["plan.start"].label.contains("52.51627"))
+        XCTAssert(app.buttons["plan.dest"].label.contains("52.52193"))
+        // The remote data source may be unavailable in CI. The core tests
+        // exercise routing across a pair of fixed cells without the network.
+        if app.buttons["start"].waitForExistence(timeout: 15) {
+            sleep(3)
+            shot(app, "light-en-live-routes")
+        } else {
+            shot(app, "light-en-live-unavailable")
+        }
+    }
+
     /// A link as it arrives from a message: the received way is shown, without any region for it.
     func testTripLink() {
         let code = "AQFLALT_AAAAC0JyeWFudCBQYXJrlAXtCgwIRgAGsMTxA6uShwfnAtsBhwT7Ar8C5AXwAYgE1AKYAgEAOKgKAAAB7wbXBKcEFAAEcGFyawEBb_Y"
@@ -172,8 +209,8 @@ final class WalkTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'delete.new-york'", word)).firstMatch.tap()
         XCTAssert(app.descendants(matching: .any)["installed.new-york"].waitForNonExistence(timeout: 20), "region not deleted")
         back(app)
-        // The core has let go of it: no round trip is offered any more.
-        XCTAssert(app.buttons["round.menu"].waitForNonExistence(timeout: 20), "the core still holds the region")
+        // Live planning remains available after deleting the last offline map.
+        XCTAssert(app.buttons["round.menu"].waitForExistence(timeout: 20))
         sleep(3)
         shot(app, "\(tag)-8-deleted-large-text")
 

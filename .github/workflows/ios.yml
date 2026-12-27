@@ -7,6 +7,9 @@ on:
     paths:
       - ios/**
       - ffi/**
+      - cells/**
+      - packer/src/access.rs
+      - web/licenses/BRouter-MIT.txt
       - core/**
       - Cargo.*
       - rust-toolchain.toml
@@ -17,6 +20,9 @@ on:
     paths:
       - ios/**
       - ffi/**
+      - cells/**
+      - packer/src/access.rs
+      - web/licenses/BRouter-MIT.txt
       - core/**
       - Cargo.*
       - rust-toolchain.toml

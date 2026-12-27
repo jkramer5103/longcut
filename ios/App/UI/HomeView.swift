@@ -40,25 +40,39 @@ struct HomeView: View {
         }
     }
 
-    /// Looks like a field and opens the search page.
+    private var live: Bool { model.store.settings.onlineMap }
+
     private var searchButton: some View {
-        Button { model.open(.search()) } label: {
+        VStack(spacing: 0) {
+            endpoint(start: true)
+            Divider().padding(.leading, 50)
+            endpoint(start: false)
+        }
+        .background {
+            RoundedRectangle(cornerRadius: 14).fill(Sign.sheet.color).hardShadow()
+        }
+    }
+
+    private func endpoint(start: Bool) -> some View {
+        let origin = model.draftStart?.name ?? text(model.location.at == nil ? "search_hint_start" : "route_my_location")
+        return Button { model.open(.search(start: start)) } label: {
             HStack(spacing: 12) {
-                Icon("ic_search")
-                Text(text("search_hint")).park().multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
+                Icon(start ? "ic_locate" : "ic_place")
+                    .foregroundStyle(start ? Sign.water.color : Sign.moss.color)
+                Text(start ? origin : text("search_hint"))
+                    .park(.body, start ? 500 : 700)
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if !start { Icon("ic_search", 21) }
             }
             .foregroundStyle(Sign.ink.color)
             .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .frame(minHeight: 56)
-            .background {
-                RoundedRectangle(cornerRadius: 12).fill(Sign.sheet.color).hardShadow()
-            }
+            .frame(minHeight: 50)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier("search.open")
+        .accessibilityLabel(start ? text("route_start", origin) : text("search_hint"))
+        .accessibilityIdentifier(start ? "search.start" : "search.open")
     }
 
     private var top: some View {
@@ -109,7 +123,7 @@ struct HomeView: View {
     private var found: Access { model.positionAccess }
 
     @ViewBuilder private var noticeBar: some View {
-        if let n = notice(found, model.location.fix, model.metas, model.dismissed) {
+        if let n = notice(found, model.location.fix, model.metas, model.dismissed, live: live) {
             if n == .searching {
                 HStack(spacing: 12) {
                     Waiting()
@@ -148,8 +162,12 @@ struct HomeView: View {
 
     private func note(_ n: Notice) -> some View {
         let said = words(n)
-        // Without a region nothing works, this hint stays.
-        let close: (() -> Void)? = n == .noRegion ? nil : { model.dismiss(n) }
+        if n == .noRegion || n == .outside {
+            return card(text("live_hint"), text("live_map"), filled: true, act: {
+                model.update { $0.onlineMap = true }
+            }, close: { model.dismiss(n) })
+        }
+        let close: () -> Void = { model.dismiss(n) }
         return card(said.text, said.action.map { text($0) }, filled: true, act: { act(n) }, close: close)
     }
 
@@ -197,7 +215,7 @@ struct HomeView: View {
                     MapButton(icon: "ic_locate", label: "home_locate", tint: found == .found ? Sign.ink : Sign.post) { model.locate() }
                         .accessibilityIdentifier("locate")
                 }
-                if !model.metas.isEmpty { roundMenu }
+                if live || !model.metas.isEmpty { roundMenu }
             }
             toolBoard.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.mapInset = MapInset(top: model.mapInset.top, bottom: $0 + 8) }
         }
@@ -238,7 +256,7 @@ struct HomeView: View {
     private func round(_ min: Int) {
         menuOpen = false
         // Without a position there would only be "no position"; rather offer the way to it.
-        if found == .found || found == .searching { model.roundTrip(min) } else { model.locate() }
+        if model.draftStart != nil || found == .found || found == .searching { model.roundTrip(min) } else { model.locate() }
     }
 
     /// The tools as a board. Too narrow for four profiles and three pages side by side: two rows.

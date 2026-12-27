@@ -1,0 +1,10 @@
+[package]
+name = "longcut-cells"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+longcut-core.workspace = true
+bytemuck.workspace = true

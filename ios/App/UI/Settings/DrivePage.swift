@@ -113,7 +113,6 @@ struct DrivePage: View {
 
     @ViewBuilder private var online: some View {
         PageHeader(title: text("drive_online"))
-        toggle("drive_map", "drive_map_who", \.onlineMap)
         toggle("drive_traffic", "drive_traffic_who", \.liveTraffic)
     }
 

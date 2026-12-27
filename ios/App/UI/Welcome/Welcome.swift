@@ -181,9 +181,10 @@ struct WelcomePage: View {
     }
 
     @ViewBuilder private var regionStep: some View {
-        WelcomeHead(title: "welcome_region_title", words: "welcome_region_body")
+        WelcomeHead(title: "live_map", words: "live_hint")
+        ToggleRow(title: text("drive_map"), on: settings.onlineMap) { v in model.update { $0.onlineMap = v } }
+        WelcomeHead(title: "offline_maps", words: "welcome_region_body")
         RegionList(model: model)
-        if model.metas.isEmpty { Text(text("welcome_region_without")).park(.subheadline) }
     }
 
     @ViewBuilder private var keyStep: some View {

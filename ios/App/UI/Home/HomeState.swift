@@ -18,8 +18,9 @@ func access(fine: Bool, coarse: Bool, blocked: Bool, enabled: Bool, hasFix: Bool
 let INACCURATE_M = 100.0
 
 /// `regions == nil`: not read yet, so claim nothing.
-func notice(_ access: Access, _ here: Fix?, _ regions: [Meta]?, _ dismissed: Set<Notice>) -> Notice? {
+func notice(_ access: Access, _ here: Fix?, _ regions: [Meta]?, _ dismissed: Set<Notice>, live: Bool = false) -> Notice? {
     var all: [Notice] = []
+    if live { return access == .found && (here?.acc ?? 0) > INACCURATE_M && !dismissed.contains(.inaccurate) ? .inaccurate : nil }
     if regions?.isEmpty == true { all.append(.noRegion) }
     switch access {
     case .ask: all.append(.ask)

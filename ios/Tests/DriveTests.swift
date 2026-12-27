@@ -62,7 +62,8 @@ final class DriveTests: XCTestCase {
         var s = Settings()
         for c in ["DE", "FR", "CH", "IT", "XX", ""] { XCTAssertFalse(s.warnsAt(c), c) }
         XCTAssertTrue(s.warnsAt("ES"))
-        XCTAssertFalse(s.liveTraffic || s.onlineMap)
+        XCTAssertFalse(s.liveTraffic)
+        XCTAssertTrue(s.onlineMap)
         s.cameraWarn = ["DE": true]
         XCTAssertTrue(s.warnsAt("DE"))
     }
