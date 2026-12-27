@@ -115,9 +115,8 @@ final class WalkTests: XCTestCase {
         }
         sleep(4)
         shot(app, "\(tag)-6-guidance")
-        // The first tap only asks.
-        app.buttons["end"].tap()
-        app.buttons["end"].tap()
+        // The first tap only asks, for 4 s: a slow runner takes longer than that between two separate taps.
+        app.buttons["end"].doubleTap()
 
         // A way long enough to be kept asks how it was, and stands in the look back.
         let close = app.buttons["walk.close"]
