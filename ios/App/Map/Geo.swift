@@ -1,6 +1,28 @@
 // Geometry on routes and the GeoJSON the map reads, the twin of map/Geo.kt.
 import Foundation
 
+/// A north-up camera for the part of the map left between the controls.
+/// MapLibre uses a 512-point world at zoom zero. Offset the centre in
+/// projected space so the sheet can cover more than half of the screen.
+func routeCamera(_ points: [LatLon], bounds: CGRect, visible: CGRect) -> (center: LatLon, zoom: Double)? {
+    guard !points.isEmpty, visible.width > 0, visible.height > 0 else { return nil }
+    var west = 1.0, east = 0.0, north = 1.0, south = 0.0
+    for p in points {
+        let x = (p[1] + 180) / 360
+        let y = (1 - asinh(tan(min(85, max(-85, p[0])) * .pi / 180)) / .pi) / 2
+        west = min(west, x)
+        east = max(east, x)
+        north = min(north, y)
+        south = max(south, y)
+    }
+    let scale = min(Double(visible.width) / max(east - west, 1e-10), Double(visible.height) / max(south - north, 1e-10))
+    let zoom = min(18, max(1.5, log2(scale / 512)))
+    let world = 512 * exp2(zoom)
+    let x = (west + east) / 2 + Double(bounds.midX - visible.midX) / world
+    let y = (north + south) / 2 + Double(bounds.midY - visible.midY) / world
+    return ([atan(sinh(.pi * (1 - 2 * y))) * 180 / .pi, x * 360 - 180], zoom)
+}
+
 /// Metres; for the short distances on a route the flat approximation is enough.
 func meters(_ a: LatLon, _ b: LatLon) -> Double {
     hypot(a[0] - b[0], (a[1] - b[1]) * cos((a[0] + b[0]) / 2 * .pi / 180)) * 111_195

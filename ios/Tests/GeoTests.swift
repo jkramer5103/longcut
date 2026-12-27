@@ -29,6 +29,22 @@ final class GeoTests: XCTestCase {
 
     func testLength() { XCTAssertEqual(at[4], 444.8, accuracy: 0.5) }
 
+    func testBerlinRouteFitsAboveSheetAndBesideLandscapePanel() throws {
+        let points = [[52.51627, 13.37770], [52.5146, 13.386], [52.52193, 13.41320]]
+        let layouts = [(CGRect(x: 0, y: 0, width: 402, height: 874), CGRect(x: 32, y: 220, width: 338, height: 160)),
+                       (CGRect(x: 0, y: 0, width: 874, height: 402), CGRect(x: 438, y: 56, width: 340, height: 300))]
+        for (bounds, visible) in layouts {
+            let fit = try XCTUnwrap(routeCamera(points, bounds: bounds, visible: visible))
+            let world = 512 * exp2(fit.zoom)
+            func y(_ lat: Double) -> Double { log(tan(.pi / 4 + lat * .pi / 360)) }
+            for p in points {
+                let x = bounds.midX + world * (p[1] - fit.center[1]) / 360
+                let yPoint = bounds.midY - world * (y(p[0]) - y(fit.center[0])) / (2 * .pi)
+                XCTAssertTrue(visible.insetBy(dx: -0.01, dy: -0.01).contains(CGPoint(x: x, y: yPoint)))
+            }
+        }
+    }
+
     func testCut() {
         let c = cut(line, at, 50, 250)
         XCTAssertEqual(running(c).last!, 200, accuracy: 0.01)
@@ -75,6 +91,6 @@ final class GeoTests: XCTestCase {
     func testStyleDrawsThePlan() throws {
         let style = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(MapStyle.json(dark: false, regions: []).utf8)) as? [String: Any])
         let ids = try XCTUnwrap(style["layers"] as? [[String: Any]]).compactMap { $0["id"] as? String }
-        for id in ["r-other", "r-edge", "r-main", "r-push", "m-poi", "m-pin"] { XCTAssertTrue(ids.contains(id), id) }
+        for id in ["r-other", "r-edge", "r-main", "r-push", "m-poi", "m-pin", "m-dot-start", "m-dot-pin"] { XCTAssertTrue(ids.contains(id), id) }
     }
 }

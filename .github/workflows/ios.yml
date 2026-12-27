@@ -52,7 +52,7 @@ jobs:
           - look: light
             tests: -skip-testing:LongcutUITests/WalkTests/testDarkGerman
           - look: dark
-            tests: -only-testing:LongcutUITests/WalkTests/testDarkGerman
+            tests: -only-testing:LongcutUITests/WalkTests/testDarkGerman -only-testing:LongcutUITests/WalkTests/testAddressPair
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2

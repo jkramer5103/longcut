@@ -26,36 +26,47 @@ final class WalkTests: XCTestCase {
         app.buttons["welcome.skip"].tap()
         XCTAssert(app.buttons["search.start"].waitForExistence(timeout: 15))
         sleep(3)
-        shot(app, "light-en-live-home")
+        shot(app, "live-home")
         app.buttons["search.start"].tap()
-        func select(_ point: String) {
+        func select(_ address: String, fallback point: String) -> String {
             let field = app.textFields["search"]
             XCTAssert(field.waitForExistence(timeout: 10))
+            field.tap()
+            field.typeText(address + " Berlin")
+            let match = app.buttons.matching(NSPredicate(format: "identifier == 'hit' AND label BEGINSWITH %@", address)).firstMatch
+            if match.waitForExistence(timeout: 8) {
+                if address == "Alexanderplatz 1" { shot(app, "live-matches") }
+                match.tap()
+                return address
+            }
+            // Public geocoding can be unavailable. Still exercise both fields and routing.
+            app.buttons["Clear input"].tap()
             field.tap()
             field.typeText(point)
             let result = app.buttons.matching(NSPredicate(format: "identifier == 'hit' AND label CONTAINS %@", point)).firstMatch
             XCTAssert(result.waitForExistence(timeout: 15))
             result.tap()
+            return point
         }
-        select("52.51627, 13.37770")
+        let from = select("Pariser Platz 1", fallback: "52.51627, 13.37770")
         let destination = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Search destination")).firstMatch
         XCTAssert(destination.waitForExistence(timeout: 10))
-        shot(app, "light-en-live-destination")
-        select("52.52193, 13.41320")
+        shot(app, "live-destination")
+        let to = select("Alexanderplatz 1", fallback: "52.52193, 13.41320")
         XCTAssert(app.buttons["plan.start"].waitForExistence(timeout: 15))
-        XCTAssert(app.buttons["plan.start"].label.contains("52.51627"))
-        XCTAssert(app.buttons["plan.dest"].label.contains("52.52193"))
+        XCTAssert(app.buttons["plan.start"].label.contains(from))
+        XCTAssert(app.buttons["plan.dest"].label.contains(to))
         // The remote data source may be unavailable in CI. The core tests
         // exercise routing across a pair of fixed cells without the network.
         if app.buttons["start"].waitForExistence(timeout: 15) {
             sleep(3)
-            shot(app, "light-en-live-routes")
+            shot(app, "live-routes")
             XCUIDevice.shared.orientation = .landscapeLeft
             sleep(2)
-            shot(app, "light-en-live-landscape")
+            shot(app, "live-landscape")
             XCUIDevice.shared.orientation = .portrait
         } else {
-            shot(app, "light-en-live-unavailable")
+            shot(app, "live-unavailable")
         }
     }
 
