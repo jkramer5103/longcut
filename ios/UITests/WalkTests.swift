@@ -149,6 +149,15 @@ final class WalkTests: XCTestCase {
         sleep(6)
         shot(app, "\(tag)-7-round-large-text")
 
+        // The link of the home screen widget plans a round trip.
+        if tag == "light-en" {
+            app.buttons["clear"].tap()
+            app.open(URL(string: "longcut://round/30")!)
+            XCTAssert(app.buttons["route.round"].firstMatch.waitForExistence(timeout: 60), "no round trip from the link")
+            sleep(6)
+            shot(app, "\(tag)-7b-round-link")
+        }
+
         // Delete the region again: the app is as new.
         app.buttons["clear"].tap()
         app.buttons["regions"].tap()

@@ -1,4 +1,4 @@
-// The widget extension: the Live Activity of a running guidance.
+// The widget extension: the Live Activity of a running guidance and the home screen widget.
 import ActivityKit
 import AppIntents
 import SwiftUI
@@ -9,10 +9,11 @@ import WidgetKit
 struct LongcutWidgets: WidgetBundle {
     var body: some Widget {
         GuideLiveActivity()
+        RoundWidget()
     }
 }
 
-private func park(_ style: UIFont.TextStyle, _ weight: Int) -> Font {
+func park(_ style: UIFont.TextStyle, _ weight: Int) -> Font {
     let base = parkFont(style, weight)
     // The lock screen gives a fixed height: large type grows only so far.
     let font = UIFontMetrics(forTextStyle: style).scaledFont(for: base, maximumPointSize: base.pointSize * 1.3)

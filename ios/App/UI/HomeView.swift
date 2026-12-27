@@ -12,7 +12,6 @@ extension Profile {
     }
 }
 
-private let roundMinutes = [30, 60, 90]
 
 struct HomeView: View {
     @Bindable var model: AppModel
@@ -212,7 +211,7 @@ struct HomeView: View {
             if menuOpen {
                 FitScroll(most: max(120, height - 220)) {
                     PostColumn {
-                        ForEach(Array(roundMinutes.enumerated()), id: \.offset) { i, min in
+                        ForEach(Array(ROUND_MINUTES.enumerated()), id: \.offset) { i, min in
                             Button { round(min) } label: {
                                 Plate {
                                     Icon("ic_clock")

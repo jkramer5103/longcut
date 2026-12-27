@@ -34,6 +34,8 @@ private func aiSources(_ core: Core, _ lang: String, _ online: Bool) -> AiSource
 
 @MainActor @Observable
 final class AppModel {
+    /// One for the phone screen and the car.
+    static let shared = AppModel()
     let store = Store()
     let regions = RegionStore.live()
     @ObservationIgnored private let network = Reachability()
@@ -761,6 +763,19 @@ final class AppModel {
         move(.center(location.at ?? route.line[0], zoom: 17))
     }
 
+    /// The car's route choice starts the same guidance; false if it did not start.
+    func startFromCar(_ route: Route, to: Hit?) -> Bool {
+        if !carStart(guide, route, to: to) { return false }
+        guided()
+        return true
+    }
+
+    /// What the car screens ask before guidance.
+    func carTrips() -> AppTrips {
+        let location = location
+        return AppTrips(core: core, store: store, position: { await location.position() }, last: { location.at })
+    }
+
     private func guided() {
         following = true
         closePlan()
@@ -790,6 +805,15 @@ final class AppModel {
 
     /// A trip or destination link from outside or pasted into the search; false if `s` is none.
     @discardableResult func follow(_ s: String) -> Bool {
+        if let min = roundLinkMinutes(s) {
+            path = []
+            // An interrupted guidance goes on first, so that it does not close the new plan.
+            Task {
+                await goOn()
+                roundTrip(min)
+            }
+            return true
+        }
         if let code = linkCode(s) {
             path = []
             openLink(code)

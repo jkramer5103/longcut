@@ -62,6 +62,13 @@ func askOnline(_ q: String, _ near: LatLon?, _ lang: String, _ local: [Hit], fet
     }
 }
 
+extension Spot {
+    var label: String { "spot_\(rawValue)" }
+    /// Words the search finds the place by, besides its name.
+    var words: String { "spot_\(rawValue)_words" }
+    var icon: String { "ic_\(rawValue)" }
+}
+
 /// Which saved places the input means: from three letters on the start of a word in `names`.
 func matchSpots(_ q: String, _ names: [Spot: String]) -> [Spot] {
     let typed = q.trimmingCharacters(in: .whitespaces).lowercased()

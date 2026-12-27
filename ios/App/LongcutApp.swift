@@ -10,7 +10,8 @@ struct LongcutApp: App {
         // Before the model reads anything.
         if ProcessInfo.processInfo.environment["LONGCUT_RESET"] != nil { startAsNew() }
         #endif
-        let model = AppModel()
+        // The car may have made it already.
+        let model = AppModel.shared
         _model = State(initialValue: model)
         CrashLog.shared.keep { model.crashFound() }
         // Also when iOS starts the app for a button of the Live Activity.

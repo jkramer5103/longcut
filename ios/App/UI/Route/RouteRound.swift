@@ -1,7 +1,6 @@
 // The round trip: duration, likes for this trip and the suggestions, the twin of ui/route/RouteRound.kt.
 import SwiftUI
 
-private let durations = [30, 60, 90]
 
 struct RoundChoice: View {
     let min: Int
@@ -9,7 +8,7 @@ struct RoundChoice: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let options = durations.map { Option(value: $0, label: text("route_minutes_option", $0)) }
+        let options = ROUND_MINUTES.map { Option(value: $0, label: text("route_minutes_option", $0)) }
         BoardPicker(options: options, selected: min, column: typeSize >= .accessibility3) { if $0 != min { round($0) } }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(text("route_duration"))
