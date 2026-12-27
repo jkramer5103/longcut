@@ -108,9 +108,9 @@ final class WalkTests: XCTestCase {
         app.buttons["start"].tap()
         let turn = app.descendants(matching: .any)["turnPlate"].firstMatch
         XCTAssert(turn.waitForExistence(timeout: 20), "guidance did not start")
-        // A few steps, so that fixes arrive; over 100 m in all, so that the way is kept.
-        for i in 1...4 {
-            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.0003 * Double(i), longitude: start.longitude - 0.000125 * Double(i)), speed: 12)
+        // Over 100 m in all, so that the way is kept, and no faster than one can walk: the core drops jumps.
+        for i in 1...12 {
+            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.00012 * Double(i), longitude: start.longitude - 0.00005 * Double(i)), speed: 4)
             sleep(3)
         }
         sleep(4)
@@ -121,18 +121,17 @@ final class WalkTests: XCTestCase {
 
         // A way long enough to be kept asks how it was, and stands in the look back.
         let close = app.buttons["walk.close"]
-        if close.waitForExistence(timeout: 10) {
-            shot(app, "\(tag)-6b-ended")
-            close.tap()
-            app.buttons["walks"].tap()
-            let row = app.buttons["walk.row"].firstMatch
-            XCTAssert(row.waitForExistence(timeout: 20), "the way is not in the look back")
-            shot(app, "\(tag)-6c-walks")
-            row.tap()
-            XCTAssert(app.buttons["walk.delete"].waitForExistence(timeout: 20), "no page of the way")
-            sleep(5)
-            shot(app, "\(tag)-6d-walk")
-        }
+        XCTAssert(close.waitForExistence(timeout: 10), "the way was not kept")
+        shot(app, "\(tag)-6b-ended")
+        close.tap()
+        app.buttons["walks"].tap()
+        let row = app.buttons["walk.row"].firstMatch
+        XCTAssert(row.waitForExistence(timeout: 20), "the way is not in the look back")
+        shot(app, "\(tag)-6c-walks")
+        row.tap()
+        XCTAssert(app.buttons["walk.delete"].waitForExistence(timeout: 20), "no page of the way")
+        sleep(5)
+        shot(app, "\(tag)-6d-walk")
 
         // The same at a large text size, region kept.
         app.terminate()
