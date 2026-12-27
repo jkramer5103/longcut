@@ -39,7 +39,6 @@ import io.github.norobb.longcut.live.AlertStage
 import io.github.norobb.longcut.live.CameraAlerts
 import io.github.norobb.longcut.live.withListed
 import io.github.norobb.longcut.data.Session
-import io.github.norobb.longcut.map.meters
 import io.github.norobb.longcut.map.nearest
 import io.github.norobb.longcut.data.fixes
 import io.github.norobb.longcut.ui.clock
@@ -223,7 +222,7 @@ class GuideService : Service() {
 
     private suspend fun onFix(measured: Fix) {
         val fix = withCourse(measured, before)
-        if (before?.let { meters(it.at, fix.at) >= 5 || fix.elapsedMs - it.elapsedMs > 5_000 } != false) before = measured
+        if (startsCourse(fix, before)) before = fix
         // Der zuletzt bekannte Standort kann Stunden alt sein.
         if (SystemClock.elapsedRealtime() - fix.elapsedMs > 30_000) return
         lastFix = SystemClock.elapsedRealtime()

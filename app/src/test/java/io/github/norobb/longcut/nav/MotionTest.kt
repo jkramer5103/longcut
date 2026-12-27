@@ -45,6 +45,13 @@ class MotionTest {
         assertNull(withCourse(b, null).bearing)
         assertNull(withCourse(b.copy(speed = 0.0), a).bearing)
         assertNull(withCourse(b.copy(at = p(2.0, 0.0)), a).bearing)
+        // The same place twice: the course just found still holds, but not for long.
+        val first = withCourse(b.copy(elapsedMs = 1_000), a)
+        assertTrue(startsCourse(first, a))
+        val again = first.copy(bearing = null, elapsedMs = 2_000)
+        assertFalse(startsCourse(again, first))
+        assertEquals(90.0, withCourse(again, first).bearing!!, 0.5)
+        assertNull(withCourse(again.copy(elapsedMs = 5_000), first).bearing)
         assertNull(withCourse(b.copy(elapsedMs = 9_000), a).bearing)
     }
 

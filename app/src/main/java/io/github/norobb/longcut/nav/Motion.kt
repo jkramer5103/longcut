@@ -39,12 +39,26 @@ fun going(profile: Profile, fix: Fix, route: Double?, old: Double?): Double {
     }
 }
 
-/** Some receivers measure no course. Then the way since the fix [before] tells it, once it is long enough. */
+/** A course derived from the way holds this long while the receiver repeats itself. */
+private const val COURSE_MS = 3_000L
+
+/**
+ * Some receivers measure no course. Then the way since [before] tells it, once it is long enough; until then the last
+ * one still holds. A fix without any would make the core forget that one is leaving the route.
+ */
 fun withCourse(fix: Fix, before: Fix?): Fix {
     if (fix.bearing != null || before == null || (fix.speed ?: 0.0) < 1.0) return fix
-    val way = meters(before.at, fix.at)
-    return if (way < maxOf(5.0, fix.acc / 2) || fix.elapsedMs - before.elapsedMs > 5_000) fix else fix.copy(bearing = heading(before.at, fix.at))
+    val age = fix.elapsedMs - before.elapsedMs
+    return when {
+        age > 5_000 -> fix
+        meters(before.at, fix.at) >= maxOf(5.0, fix.acc / 2) -> fix.copy(bearing = heading(before.at, fix.at))
+        age <= COURSE_MS -> fix.copy(bearing = before.bearing)
+        else -> fix
+    }
 }
+
+/** Whether the next course is to be told from [fix] on rather than from [before]. */
+fun startsCourse(fix: Fix, before: Fix?) = before == null || meters(before.at, fix.at) >= maxOf(5.0, fix.acc / 2) || fix.elapsedMs - before.elapsedMs > 5_000
 
 /** Faster than this nobody walks: then the course says where one goes, whatever way the phone is held. */
 private const val WALKS = 2.0
