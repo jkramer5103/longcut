@@ -338,6 +338,13 @@ struct PlanView: View {
             Text(text(problem)).park(.headline, 700)
         }
         .accessibilityElement(children: .combine)
+        if err == .outsideRegion && !model.store.settings.onlineMap {
+            Text(text("live_hint")).park(.subheadline)
+            action("live_map", "ic_map", filled: true) {
+                model.update { $0.onlineMap = true }
+                model.retry()
+            }
+        }
         if err == .roads {
             action("home_regions", "ic_download", filled: false) { model.open(.regions) }
         }

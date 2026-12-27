@@ -86,7 +86,7 @@ struct WelcomePage: View {
             if step == WELCOME_STEPS - 1 { model.endWelcome() } else { go(step + 1) }
         } label: {
             Plate {
-                Text(text(welcomeNext(step, noTaste: noTaste, noRegion: model.metas.isEmpty, hasKey: hasKey)))
+                Text(text(welcomeNext(step, noTaste: noTaste, noRegion: model.metas.isEmpty && !settings.onlineMap, hasKey: hasKey)))
                     .park(.headline, 700)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)

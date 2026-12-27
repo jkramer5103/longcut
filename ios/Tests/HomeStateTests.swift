@@ -15,6 +15,13 @@ final class HomeStateTests: XCTestCase {
         XCTAssertEqual(access(fine: true, coarse: true, blocked: false, enabled: true, hasFix: true), .found)
     }
 
+    func testLivePlanningDoesNotRequireDownloadsOrGPS() {
+        XCTAssertNil(notice(.ask, nil, [], [], live: true))
+        XCTAssertNil(notice(.blocked, nil, [], [], live: true))
+        XCTAssertNil(notice(.found, fix(53.55, 9.99), denia, [], live: true))
+        XCTAssertEqual(notice(.found, fix(53.55, 9.99, 500), [], [], live: true), .inaccurate)
+    }
+
     func testOnlyTheMostImportantNotice() {
         XCTAssertEqual(notice(.ask, nil, [], []), .noRegion)
         XCTAssertEqual(notice(.ask, nil, [], [.noRegion]), .ask)

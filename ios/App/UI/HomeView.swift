@@ -139,13 +139,12 @@ struct HomeView: View {
 
     private func words(_ n: Notice) -> (text: String, action: String?) {
         switch n {
-        case .noRegion: (text("home_no_region"), "home_load_region")
+        case .noRegion, .outside: (text("live_hint"), "live_map")
         case .ask: (text("home_ask"), "home_allow")
         case .blocked: (text("home_blocked"), "home_app_settings")
         case .approximate: (text("home_approximate"), "home_allow_precise")
         case .off: (text("home_off"), "home_turn_on")
         case .searching: (text("home_searching"), nil)
-        case .outside: (text("home_outside"), "home_regions_show")
         case .inaccurate: (text("home_inaccurate", distance(model.location.fix?.acc ?? 0)), nil)
         case .longPress: (text("home_long_press"), nil)
         }
@@ -153,7 +152,7 @@ struct HomeView: View {
 
     private func act(_ n: Notice) {
         switch n {
-        case .noRegion, .outside: model.open(.regions)
+        case .noRegion, .outside: model.update { $0.onlineMap = true }
         case .blocked, .off:
             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
         default: model.locate()
@@ -162,13 +161,7 @@ struct HomeView: View {
 
     private func note(_ n: Notice) -> some View {
         let said = words(n)
-        if n == .noRegion || n == .outside {
-            return card(text("live_hint"), text("live_map"), filled: true, act: {
-                model.update { $0.onlineMap = true }
-            }, close: { model.dismiss(n) })
-        }
-        let close: () -> Void = { model.dismiss(n) }
-        return card(said.text, said.action.map { text($0) }, filled: true, act: { act(n) }, close: close)
+        return card(said.text, said.action.map { text($0) }, filled: true, act: { act(n) }, close: { model.dismiss(n) })
     }
 
     private var crashNote: some View {

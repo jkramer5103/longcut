@@ -25,7 +25,7 @@ struct RoadCell: Hashable, Sendable {
     /// Follow each leg, including intermediate stops. A diagonal trip doesn't
     /// need the whole rectangle between its ends.
     static func corridor(_ points: [LatLon], loopRadius: Double? = nil, wide: Bool = false) throws -> [RoadCell] {
-        guard let first = points.first, points.count <= 12 else { throw CoreError(err: .badRequest) }
+        guard let first = points.first, points.count <= 12, loopRadius?.isFinite != false else { throw CoreError(err: .badRequest) }
         for p in points { _ = try containing(p) }
         var cells = Set<RoadCell>()
         var a = first
@@ -107,6 +107,7 @@ actor RoadStore {
             var headers = ["Range": "bytes=\(span)", "Accept-Encoding": "identity"]
             headers["If-Match"] = etag
             let reply = try await fetch("https://brouter.de/brouter/segments4/" + file, headers, size)
+            if start == 0 && reply.status == 404 { return reply } // open water
             guard reply.status == 206, reply.body.count == size,
                   reply.headers["content-range"]?.hasPrefix("bytes \(span)/") == true,
                   let version = reply.headers["etag"], !version.isEmpty, etag == nil || etag == version else {
@@ -127,6 +128,7 @@ actor RoadStore {
     func cell(_ id: RoadCell) async throws -> Data {
         let file = id.file
         let head = try await read(file, 0, 200)
+        if head.status == 404 { return Data() }
         guard head.body.bigEndian(0, 2) == 11 else { throw HttpError() }
         let version = head.headers["etag"]
         func degreeEnd(_ i: Int) -> Int { i < 0 ? 200 : head.body.bigEndian(8 * i + 2, 6) }

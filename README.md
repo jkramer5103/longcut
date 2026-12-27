@@ -940,7 +940,8 @@ No account, no tracker, no server of ours. Routes are computed on the phone. The
 | Ask for a missing map, in the app or the web navigator | when you send it | [ntfy.sh](https://ntfy.sh), from where a workflow on GitHub builds the map and adds it | The town you typed, or the place rounded to 0.01° (about 1 km; app only). No name. Public there |
 | Natural voice | on request | GitHub (sherpa-onnx release) | An ordinary request |
 | Reviews on Google Maps | on tap | Google, in your browser | The place's name and address |
-| Streamed map | off | [OpenFreeMap](https://openfreemap.org) | Which map tiles you look at |
+| Streamed map | on for new iPhone installs, off on Android | [OpenFreeMap](https://openfreemap.org) | Which map tiles you look at |
+| On-demand roads outside installed regions | with the iPhone live map | [BRouter](https://brouter.de) | Byte ranges for road sections near a chosen start and along the trip. These reveal the approximate area |
 | Satellite view | off | EOX, USGS, IGN (France and Spain), PDOK, GUGiK, ČÚZK, Hamburg LGV | Which map tiles you look at |
 | Traffic and closures, car only | off | Autobahn GmbH, DGT, NDW, NYC Open Data, TomTom with your key | Motorway numbers or, for TomTom, the area |
 | AI wish | your key | Gemini, OpenAI, Anthropic or your compatible service | Your sentence, names and kinds of places nearby; for a wish about a planned way, of places along it, with roughly how far along and off it they lie. No coordinates |

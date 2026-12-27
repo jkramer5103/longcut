@@ -20,7 +20,11 @@ let INACCURATE_M = 100.0
 /// `regions == nil`: not read yet, so claim nothing.
 func notice(_ access: Access, _ here: Fix?, _ regions: [Meta]?, _ dismissed: Set<Notice>, live: Bool = false) -> Notice? {
     var all: [Notice] = []
-    if live { return access == .found && (here?.acc ?? 0) > INACCURATE_M && !dismissed.contains(.inaccurate) ? .inaccurate : nil }
+    // Manual starts need neither location permission nor regional coverage.
+    if live {
+        guard access == .found, let here, here.acc > INACCURATE_M, !dismissed.contains(.inaccurate) else { return nil }
+        return .inaccurate
+    }
     if regions?.isEmpty == true { all.append(.noRegion) }
     switch access {
     case .ask: all.append(.ask)

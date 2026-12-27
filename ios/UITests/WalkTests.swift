@@ -38,7 +38,9 @@ final class WalkTests: XCTestCase {
             result.tap()
         }
         select("52.51627, 13.37770")
-        XCTAssert(app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Search destination")).firstMatch.waitForExistence(timeout: 10))
+        let destination = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Search destination")).firstMatch
+        XCTAssert(destination.waitForExistence(timeout: 10))
+        shot(app, "light-en-live-destination")
         select("52.52193, 13.41320")
         XCTAssert(app.buttons["plan.start"].waitForExistence(timeout: 15))
         XCTAssert(app.buttons["plan.start"].label.contains("52.51627"))
@@ -48,6 +50,10 @@ final class WalkTests: XCTestCase {
         if app.buttons["start"].waitForExistence(timeout: 15) {
             sleep(3)
             shot(app, "light-en-live-routes")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            shot(app, "light-en-live-landscape")
+            XCUIDevice.shared.orientation = .portrait
         } else {
             shot(app, "light-en-live-unavailable")
         }

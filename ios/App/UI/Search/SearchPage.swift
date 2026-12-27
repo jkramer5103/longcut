@@ -43,6 +43,7 @@ struct SearchPage: View {
     @State private var query = ""
     @State private var found: Found? = nil
     @State private var web: Web? = nil
+    @State private var lookup: (q: String, task: Task<Web, Never>)?
     @State private var attempt = 0
     @State private var done: SearchKey? = nil
     @State private var recents: [Hit] = []
@@ -74,10 +75,16 @@ struct SearchPage: View {
             .task(id: nearKey) { await loadNearby() }
             .task(id: AskKey(q: asked, account: model.modelAccount)) { await askByItself() }
             .onAppear { recents = model.store.recents() }
-            .onDisappear { entering?.cancel() }
+            .onDisappear {
+                entering?.cancel()
+                lookup?.task.cancel()
+                lookup = nil
+            }
             .onChange(of: model.searchText, initial: true) { takeLinkText() }
             .onChange(of: query) { old, new in
                 entering?.cancel()
+                lookup?.task.cancel()
+                lookup = nil
                 pasted(old, new)
             }
             .confirmationDialog(dialog.map { text($0.label) } ?? "", isPresented: spotAsked, titleVisibility: .visible, presenting: dialog) { spot in
@@ -177,6 +184,14 @@ struct SearchPage: View {
 
     private func isGeo(_ q: String) -> Bool { parseGeo(q.trimmingCharacters(in: .whitespacesAndNewlines)) != nil }
 
+    /// Submitting the field shares any suggestion request already in flight.
+    private func suggestions(_ q: String, _ hits: [Hit]) async -> Web {
+        if let lookup, lookup.q == q { return await lookup.task.value }
+        let task = Task { await askOnline(q, origin, appLanguage, hits) }
+        lookup = (q, task)
+        return await task.value
+    }
+
     private func run() async {
         let key = SearchKey(q: query, attempt: attempt, online: online)
         if done == key { return }
@@ -201,7 +216,7 @@ struct SearchPage: View {
             // Only once the typing rests does the text go online.
             try? await Task.sleep(for: .milliseconds(180))
             if Task.isCancelled { return }
-            let answer = await askOnline(key.q, origin, appLanguage, local.hits)
+            let answer = await suggestions(key.q, local.hits)
             if Task.isCancelled { return }
             web = answer
         }
@@ -239,7 +254,7 @@ struct SearchPage: View {
                 if let web, web.q == q, !web.busy {
                     remote = web.hits
                 } else {
-                    let answer = await askOnline(q, origin, appLanguage, hits)
+                    let answer = await suggestions(q, hits)
                     if Task.isCancelled { return }
                     web = answer
                     remote = answer.hits
@@ -257,7 +272,7 @@ struct SearchPage: View {
             if let hit { model.store.setSpot(setting, hit) }
             model.back()
         } else if start {
-            if let hit { model.remember(hit) }
+            if let hit { model.remember(hit) } else if !model.location.allowed { model.locate() }
             model.startFrom(hit)
         } else if let hit {
             model.show(hit)

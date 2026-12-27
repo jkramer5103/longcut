@@ -134,6 +134,9 @@ final class AppModel {
         let shown = g?.session.route ?? guide.finished?.route ?? plan?.route
         let to = g != nil ? g?.session.to : plan?.to
         var marks = routeMarks(shown?.pois ?? [], passed: g?.view?.state.m)
+        if g == nil, guide.finished == nil, let at = plan?.from?.at ?? draftStart?.at {
+            marks.append(Mark(at: at, icon: "start"))
+        }
         if let at = to?.at ?? picked?.at { marks.append(Mark(at: at, icon: "pin", pin: true)) }
         marks += browsingPlaces.map(placeMark)
         marks += (g != nil ? [] : plan?.via ?? []).map { Mark(at: $0.at, icon: "poi-attraction", name: $0.name) }
@@ -187,7 +190,7 @@ final class AppModel {
     /// The own position, without one the first region.
     func home() {
         guard plan == nil, guide.state == nil, picking == nil, mapPlaces.isEmpty else { return }
-        if let at = location.at {
+        if let at = draftStart?.at ?? location.at {
             move(.center(at, zoom: 15))
         } else if let b = metas.first?.bbox {
             move(.center([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2], zoom: 11))
@@ -292,7 +295,8 @@ final class AppModel {
     }
 
     func show(_ h: Hit) {
-        if !placeWorthy(h) || (store.settings.onlineMap && (draftStart != nil || plan != nil || h.countryCode != nil)) { return goTo(h) }
+        let choosingDestination = draftStart != nil || plan != nil
+        if !placeWorthy(h) || (store.settings.onlineMap && choosingDestination) { return goTo(h) }
         remember(h)
         open(.place(id: h.id ?? "", hit: h))
     }
@@ -437,7 +441,7 @@ final class AppModel {
         closePlaces()
         endPick()
         path = []
-        let start = plan?.received == nil ? plan?.from ?? draftStart : nil
+        let start = plan?.from ?? draftStart
         draftStart = nil
         compute(Plan(to: hit, from: start))
     }
@@ -508,6 +512,7 @@ final class AppModel {
         if push.isEmpty {
             points = plan.roundMin != nil ? route.line : plan.routes.flatMap(\.line)
             if let to = plan.to?.at { points.append(to) }
+            if let from = plan.from?.at { points.append(from) }
         } else {
             // A short stretch alone would zoom to the paving stones: keep about 100 m around it.
             points = push.flatMap { [[$0[0] - 0.001, $0[1] - 0.001], [$0[0] + 0.001, $0[1] + 0.001]] }
@@ -871,6 +876,7 @@ final class AppModel {
     /// The received trip on the plan page, in place of whatever was there.
     func show(_ trip: SharedTrip) {
         planning?.cancel()
+        draftStart = nil
         guide.finished = nil
         endPick()
         closePlaces()

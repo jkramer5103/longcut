@@ -23,7 +23,7 @@ enum License: CaseIterable {
         }
     }
 
-    /// The file in app/src/main/assets; project.yml bundles the same one.
+    /// The shared licence file bundled by project.yml.
     var asset: String {
         switch self {
         case .odbl: "licenses/ODbL-1.0.txt"

@@ -100,7 +100,7 @@ private let SIGHT_VALUES: Set<String> = [
     "cafe", "restaurant", "fast_food", "bar", "bakery", "supermarket", "pharmacy", "toilets", "station", "waterfall",
 ]
 
-func parsePhoton(_ bytes: Data) -> [Hit] {
+func parsePhoton(_ bytes: Data, number: HouseNumber? = nil) -> [Hit] {
     let root = (try? JSONSerialization.jsonObject(with: bytes)) as? [String: Any]
     return (root?["features"] as? [Any] ?? []).compactMap { f -> Hit? in
         let feature = f as? [String: Any]
@@ -113,10 +113,14 @@ func parsePhoton(_ bytes: Data) -> [Hit] {
         }
         let joined = [word("street"), word("housenumber")].compactMap { $0 }.joined(separator: " ")
         let address: String? = joined.isEmpty ? nil : joined
-        guard let name = word("name") ?? address else { return nil }
+        // Photon can rank a business with a similar name above the requested building.
+        let numbered = number != nil && word("housenumber").flatMap(houseNumber) == number && word("street") != nil
+        guard let name = numbered ? address : (word("name") ?? address) else { return nil }
         let value = word("osm_value")
         let kind: String
-        if word("type") == "street" {
+        if numbered {
+            kind = "address"
+        } else if word("type") == "street" {
             kind = "street"
         } else if let value, SIGHT_VALUES.contains(value) {
             kind = value
@@ -177,8 +181,11 @@ func online(_ q: String, _ near: LatLon?, _ lang: String, _ local: [Hit] = [], f
             return nil
         }
     }
-    let photon = try await ask(photonUrl(q, near, lang)).map(parsePhoton) ?? []
     let number = houseNumber(q)
+    // Keep the street's local spelling for numbered addresses. A translated
+    // street (e.g. Rathausmarkt) would no longer match the typed words.
+    let url = photonUrl(q, near, number == nil ? lang : "", limit: number == nil ? 6 : 12)
+    let photon = try await ask(url).map { parsePhoton($0, number: number) } ?? []
     let spain = near.map(inSpain) == true || photon.first.map { inSpain($0.at) } == true || local.first.map { inSpain($0.at) } == true
     var carto: [Hit] = []
     if let number, spain {
@@ -192,6 +199,10 @@ func online(_ q: String, _ near: LatLon?, _ lang: String, _ local: [Hit] = [], f
     // Official house numbers first.
     // A street comes once per section, shops of the same name at two places both stay.
     var seen: Set<[String]> = []
-    let distinct = photon.filter { h in seen.insert(h.kind == "street" ? [h.name, h.area] : h.at.map { String($0) }).inserted }
-    return carto.map { OnlineHit(hit: $0, source: .carto) } + distinct.map { OnlineHit(hit: $0, source: .photon) }
+    let exact = photon.filter { number != nil && $0.kind == "address" && houseNumber($0.name) == number && covers(q, $0) }
+    let distinct = (exact + photon).filter { h in
+        let key = ["street", "address"].contains(h.kind) ? [h.name, h.area] : h.at.map { String($0) }
+        return seen.insert(key).inserted
+    }
+    return carto.map { OnlineHit(hit: $0, source: .carto) } + distinct.prefix(6).map { OnlineHit(hit: $0, source: .photon) }
 }
