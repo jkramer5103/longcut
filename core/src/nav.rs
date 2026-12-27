@@ -59,8 +59,10 @@ const STILL: f64 = 0.4;
 const COURSE: f64 = 2.5;
 /// Degrees between course and route from which on one drives elsewhere.
 const ELSEWHERE: f64 = 40.0;
-/// How long a clearly wrong course has to last, seconds: with a fix per second the second one tells.
+/// How long a clearly wrong course has to last, seconds: with a fix per second the second one tells, with
+/// middling GPS (from `VAGUE` metres on) the third.
 const STRAY_S: f64 = 0.9;
+const VAGUE: f64 = 9.0;
 
 pub struct Nav {
     route: Route,
@@ -238,7 +240,7 @@ impl Nav {
         s.last_t = fix.t;
         // Someone who drives past a turn is not "near" for another 50 m.
         let stray = s.said_stage > 0 && !still && speed.is_some_and(|v| v > self.rule.stray_v)
-            && foot.d > self.rule.stray_m.max(if self.rule.coasts { 1.8 } else { 2.6 } * acc) && heading.is_some_and(|h| turn(h, toward).abs() > ELSEWHERE);
+            && foot.d > self.rule.stray_m.max(if self.rule.coasts { 2.0 } else { 2.6 } * acc) && heading.is_some_and(|h| turn(h, toward).abs() > ELSEWHERE);
         let near = !stray && foot.d <= if was_off { limit * 0.6 } else { limit };
         if near {
             if jumped {
@@ -258,7 +260,7 @@ impl Nav {
         } else if still && !was_off {
             s.off_since = None;
         } else if s.off_since.is_none() || (dt * 1000.0 > WEAK_MS as f64 && !was_off) {
-            let spent = if stray { self.rule.off_s - STRAY_S } else { 0.0 };
+            let spent = if stray { self.rule.off_s - STRAY_S - if acc > VAGUE { 1.0 } else { 0.0 } } else { 0.0 };
             s.off_since = Some(fix.t - (spent * 1000.0) as i64);
         } else if !was_off {
             // Parallel to the route it is more likely GPS offset than a wrong way: the grace period runs slower.
