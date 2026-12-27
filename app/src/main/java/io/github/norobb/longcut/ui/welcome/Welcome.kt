@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.R
+import io.github.norobb.longcut.ui.sign.SwitchRow
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.data.Like
 import io.github.norobb.longcut.data.Settings
@@ -105,6 +106,7 @@ data class WelcomeState(
     val hasKey: Boolean = false,
     /** Null = es gibt noch keine Region für echte Beispielwege. */
     val examples: List<Example>? = null,
+    val live: Boolean = true,
 )
 
 class WelcomeActions(
@@ -116,6 +118,7 @@ class WelcomeActions(
     val done: () -> Unit = {},
     val keys: () -> Unit = {},
     val regions: RegionActions = RegionActions(),
+    val live: (Boolean) -> Unit = {},
 )
 
 @Composable
@@ -148,7 +151,7 @@ fun WelcomePage(m: AppModel) {
     val examples by produceState<List<Example>?>(null, m.regions, m.settings.profile) { value = examples(m) }
     BackHandler(step > 0) { step-- }
     WelcomeContent(
-        WelcomeState(step, m.settings.profile, m.settings.likes, regions, location, notifications, m.settings.taste, m.ai != null || m.tomtom != null, examples),
+        WelcomeState(step, m.settings.profile, m.settings.likes, regions, location, notifications, m.settings.taste, m.ai != null || m.tomtom != null, examples, m.settings.onlineMap),
         WelcomeActions(
             step = { step = it },
             profile = { p -> m.update { it.copy(profile = p) } },
@@ -158,6 +161,7 @@ fun WelcomePage(m: AppModel) {
             done = { m.update { it.copy(welcomed = true) } },
             keys = { keys = true },
             regions = regionActions,
+            live = { v -> m.update { it.copy(onlineMap = v) } },
         ),
         pairs = { TastePairs { w -> m.update { it.copy(pictures = w) } } },
     )
@@ -201,7 +205,6 @@ fun WelcomeContent(s: WelcomeState, a: WelcomeActions, pairs: (@Composable () ->
                     val next = when {
                         s.step == STEPS - 1 -> R.string.welcome_done
                         s.step == 1 && s.taste.all { it == 0f } -> R.string.welcome_skip_likes
-                        s.step == 3 && s.regions.rows.none { it.installed } -> R.string.welcome_skip_region
                         s.step == 4 && !s.hasKey -> R.string.welcome_skip_keys
                         else -> R.string.welcome_next
                     }
@@ -296,9 +299,9 @@ private fun Taste(taste: List<Float>) {
 
 @Composable
 private fun RegionStep(s: WelcomeState, a: WelcomeActions) {
-    Head(R.string.welcome_region_title, R.string.welcome_region_body)
+    SwitchRow(stringResource(R.string.live_map), s.live, a.live, Modifier.fillMaxWidth(), stringResource(R.string.live_hint))
+    Head(R.string.offline_maps, R.string.welcome_region_body)
     RegionList(s.regions, a.regions)
-    if (s.regions.rows.none { it.installed }) Text(stringResource(R.string.welcome_region_without), style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable

@@ -105,6 +105,18 @@ fun exactOnline(q: String, first: Hit?, web: List<OnlineHit>): List<OnlineHit> {
     }
 }
 
+internal fun enterTarget(q: String, local: List<Hit>, remote: List<OnlineHit>): Hit? {
+    val first = local.firstOrNull()
+    exactOnline(q, first, remote).firstOrNull()?.let { return it.hit }
+    if (first?.kind == "coordinate") return first
+    val number = houseNumber(q)
+    if (number != null && remote.isNotEmpty()) {
+        return remote.firstOrNull { it.hit.kind == "address" && houseNumber(it.hit.name) == number && covers(q, it.hit) }?.hit
+    }
+    if (first?.partial == true || first?.missing != null) return remote.firstOrNull { covers(q, it.hit) }?.hit
+    return remote.firstOrNull()?.hit ?: first
+}
+
 fun order(q: String, local: List<Hit>, web: Web?): Ordered {
     // While the web is still being asked for a number, the neighbours would pass for the answer.
     if (web?.busy == true && local.firstOrNull()?.missing != null) return Ordered(emptyList(), emptyList(), emptyList())
@@ -187,9 +199,9 @@ fun SearchContent(
                     q.isBlank() && nearby != null && !noRegion -> nearbyList(nearby, on.openNow, on.place, on.onMap, on.retry)
                     q.isBlank() && nearby != null -> message(R.string.search_no_region, R.string.search_load_region, on.regions)
                     q.isBlank() -> {
-                        idle(field, recents, start, setting, spots, favourites, on)
+                        idle(field, recents, start, setting, spots, favourites, on, !noRegion && !start)
                         // Ohne Region und ohne Onlinesuche findet die Seite nichts.
-                        if (noRegion) message(if (online) null else R.string.search_no_region, R.string.search_load_region, on.regions)
+                        if (noRegion && !online) message(R.string.search_no_region, R.string.search_load_region, on.regions)
                     }
                     else -> {
                         ai?.let { aiResults(it, found?.hits.orEmpty().isNotEmpty(), on) }
@@ -231,7 +243,7 @@ private fun LazyListScope.results(q: String, found: Found?, web: Web?, noRegion:
         when {
             w == null -> {}
             w.busy -> if (first?.missing == null) asking()
-            w.failed -> note { stringResource(R.string.search_online_failed) }
+            w.failed -> message(R.string.search_online_failed, R.string.retry, on.retry)
             shown.rest.isNotEmpty() -> {
                 note { stringResource(R.string.search_online) }
                 hits(shown.rest.map { it.hit }, on.pick) { shown.rest[it].source.title }
@@ -249,7 +261,8 @@ private fun LazyListScope.results(q: String, found: Found?, web: Web?, noRegion:
         online()
     }
     if (found.hits.isEmpty() && found.q == q && (w == null || !w.busy && w.hits.isEmpty())) {
-        if (noRegion) message(if (online) R.string.search_none else R.string.search_no_region, R.string.search_load_region, on.regions)
+        if (w?.failed == true) return
+        if (noRegion && !online) message(R.string.search_no_region, R.string.search_load_region, on.regions)
         else message(R.string.search_none)
     }
 }
@@ -359,7 +372,7 @@ private fun Field(field: TextFieldState, hint: Int, on: SearchActions) {
     )
 }
 
-private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start: Boolean, setting: Spot?, spots: Map<Spot, Hit>, favourites: List<Hit>, on: SearchActions) {
+private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start: Boolean, setting: Spot?, spots: Map<Spot, Hit>, favourites: List<Hit>, on: SearchActions, categories: Boolean) {
     if (start) item {
         Plate(Modifier.fillMaxWidth().padding(bottom = 8.dp), onClick = { on.pick(null) }) {
             Icon(painterResource(R.drawable.ic_locate), null)
@@ -368,7 +381,7 @@ private fun LazyListScope.idle(field: TextFieldState, recents: List<Hit>, start:
     }
     if (setting == null) {
         spotRows(Spot.entries, spots, favourites, on)
-        item { Categories(on.category, SIGHTS.map { (label, _) -> stringResource(label) }) { field.setTextAndPlaceCursorAtEnd(it) } }
+        if (categories) item { Categories(on.category, SIGHTS.map { (label, _) -> stringResource(label) }) { field.setTextAndPlaceCursorAtEnd(it) } }
     }
     if (recents.isEmpty()) return
     item {

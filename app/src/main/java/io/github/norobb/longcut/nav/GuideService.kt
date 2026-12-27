@@ -266,6 +266,7 @@ class GuideService : Service() {
                 System.currentTimeMillis() / 1000, only = kind, heading = fix.bearing, live = liveFor(s.traffic), via = openVias(s.session),
                 avoid = app.store.settings().avoiding(s.session.profile),
             ),
+            online = app.store.settings().onlineMap, country = s.session.to?.countryCode.orEmpty(),
         ).routes.firstOrNull()
     } catch (_: CoreError) {
         null
@@ -295,6 +296,7 @@ class GuideService : Service() {
                 System.currentTimeMillis() / 1000, only = Kind.DIRECT, heading = fix.bearing, live = liveFor(s.traffic),
                 avoid = app.store.settings().avoiding(session.profile),
             ),
+            online = app.store.settings().onlineMap, country = s.session.to?.countryCode.orEmpty(),
         ).routes.firstOrNull()?.let { spliced(it, rest) to it.lenM }
     } catch (_: CoreError) {
         null

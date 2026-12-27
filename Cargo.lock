@@ -469,6 +469,7 @@ name = "longcut-jni"
 version = "1.0.0"
 dependencies = [
  "jni",
+ "longcut-cells",
  "longcut-core",
 ]
 

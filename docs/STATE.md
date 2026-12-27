@@ -25,10 +25,11 @@ Read first: `BRIEF.md`, `DESIGN-LANGUAGE.md`, `ARCHITECTURE.md`. Evidence in `re
 - iPhone app: the port of the Android app in `ios/` with the core through `ffi/`, built and tested by `ios.yml` in the simulator only, released on its own as prerelease `ios-v1.3.0` (not "latest", so the Android updater does not see it; the tag does not start CI), never tried on an iPhone. What differs and what is unchecked: `IOS.md`. A feature added to Android belongs in `ios/` too.
 - Way wish (`data/WayWish.kt`): on a planned way, say or type how you would like to go ("rather by the sea"). Simple wishes are understood without AI, others need it. The points come from the region's map and the core routes over them.
 - AI search (`data/AiSearch.kt`): the AI turns a sentence into search texts, a kind and a town; the hits always come from the region's map and Photon. The core understands plain sentences without AI too (`find` in `core/src/search.rs`).
-- `tools/serve.mjs` (`tools/serve.md`): the web navigator without regions, for local use only. Its road cells come from brouter.de, whose owner does not want products on that server; the app needs an own copy of the files before it can do the same.
+- `tools/serve.mjs` (`tools/serve.md`): the web navigator without regions, for local use only. Its road cells come from brouter.de, whose owner does not want products on that server ([issue 1002](https://github.com/abrensch/brouter/issues/1002)).
+- Live planning on Android (`data/RoadCells.kt`) and iPhone (`ios/App/Data/RoadCells.swift`) reads the same files from brouter.de, decodes them with `cells/` and routes on the phone. **Open before a wide release:** host an own copy of the RD5 files and change the address in both. Access can end without notice; installed regions keep working.
 - Vehicles on the map are drawn in code (`map/Vehicles.kt`). Favourites are in `favourites.json`, home, work and school still in `spots.json`.
 - `avoid` (toll, motorway, ferry, unpaved) in route and round trip requests is a surcharge, not a ban.
-- On by default: online search, photos and reviews, update check. Everything else on the network is off by default. README and website say so; update them there when this changes.
+- On by default: live map and routes on new installs, online search, photos and reviews, update check. Everything else on the network is off by default. README and website say so; update them there when this changes.
 
 ## Route selection
 - “Most scenic” looks for detours via scenic places. By car at most 1.4 · t + 5 min, otherwise 1.6 · t + 15 min, never more than 45 min extra.

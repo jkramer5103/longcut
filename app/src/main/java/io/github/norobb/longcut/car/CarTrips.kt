@@ -44,17 +44,17 @@ class AppTrips(private val ctx: Context) : CarTrips {
     override suspend fun online(text: String, local: List<Hit>): List<OnlineHit> {
         if (!app.store.settings().onlineSearch || text.trim().length < 3 || !needsOnline(text, local)) return emptyList()
         // As on the phone: the text only leaves once typing rests.
-        delay(450)
+        delay(180)
         return askOnline(text, last(), ctx.resources.configuration.locales[0].language, local).hits
     }
 
-    override suspend fun hasRegion() = try { app.core.regions().isNotEmpty() } catch (_: CoreError) { true }
+    override suspend fun hasRegion() = app.store.settings().onlineMap || try { app.core.regions().isNotEmpty() } catch (_: CoreError) { true }
 
     override suspend fun routes(from: LatLon, to: Hit?, roundMin: Int?): List<Route> {
         val s = app.store.settings()
         val now = System.currentTimeMillis() / 1000
-        return if (to == null) app.core.round(RoundReq(from, Profile.CAR, s.taste, now, roundMin!! * 60.0, avoid = s.avoiding(Profile.CAR))).routes
-        else app.core.route(RouteReq(from, to.at, Profile.CAR, s.taste, now, avoid = s.avoiding(Profile.CAR))).routes
+        return if (to == null) app.core.round(RoundReq(from, Profile.CAR, s.taste, now, roundMin!! * 60.0, avoid = s.avoiding(Profile.CAR)), s.onlineMap).routes
+        else app.core.route(RouteReq(from, to.at, Profile.CAR, s.taste, now, avoid = s.avoiding(Profile.CAR)), s.onlineMap, to.countryCode.orEmpty()).routes
     }
 }
 

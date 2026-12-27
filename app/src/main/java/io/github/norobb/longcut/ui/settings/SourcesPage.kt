@@ -43,6 +43,7 @@ enum class License(val title: String, val asset: String) {
     OFL_NOTO("SIL Open Font License 1.1, Noto Sans", "fonts/OFL-NotoSans.txt"),
     APACHE("Apache License 2.0", "licenses/Apache-2.0.txt"),
     BSD_MAPLIBRE("BSD 2-Clause, MapLibre", "licenses/BSD-2-MapLibre.txt"),
+    MIT_BROUTER("MIT License, BRouter", "licenses/BRouter-MIT.txt"),
     MIT_FST("MIT License, fst", "licenses/MIT-fst.txt"),
     MITNC("MITNC-1.0", "licenses/MITNC-1.0.txt"),
     OPENRAIL("BigScience Open RAIL-M License", "licenses/OpenRAIL-M-Supertonic.txt"),
@@ -60,6 +61,7 @@ private val groups: List<Pair<Int, List<Source>>> = listOf(
     R.string.sources_map to listOf(
         Source("OpenStreetMap", R.string.sources_osm, "© OpenStreetMap contributors, ODbL 1.0", "https://www.openstreetmap.org/copyright", License.ODBL),
         Source("Protomaps Basemap", R.string.sources_protomaps, "Protomaps, © OpenStreetMap, Natural Earth, ESA WorldCover", "https://protomaps.com"),
+        Source("BRouter", R.string.live_map, "© BRouter contributors, © OpenStreetMap contributors, ODbL 1.0", "https://brouter.de/", License.MIT_BROUTER),
         Source("OpenFreeMap", R.string.sources_openfreemap, "OpenFreeMap © OpenMapTiles Data from OpenStreetMap", "https://openfreemap.org"),
         Source(
             "ESA WorldCover 2021", R.string.sources_worldcover,

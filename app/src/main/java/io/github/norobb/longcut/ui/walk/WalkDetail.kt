@@ -81,7 +81,7 @@ fun WalkPage(m: AppModel, id: Long) {
         if (walk == null) m.back()
     }
     WalkContent(
-        walk, m.maps,
+        walk, m.maps, onlineMap = m.settings.onlineMap,
         onBack = m::back,
         onRate = { liked -> walk?.let { walk = m.rate(it, liked) } },
         onShare = { sharing = true },
@@ -93,7 +93,7 @@ fun WalkPage(m: AppModel, id: Long) {
 }
 
 @Composable
-fun WalkContent(walk: Walk?, maps: List<MapFiles>, onBack: () -> Unit, onRate: (Boolean) -> Unit, onShare: () -> Unit, onDelete: () -> Unit) {
+fun WalkContent(walk: Walk?, maps: List<MapFiles>, onBack: () -> Unit, onRate: (Boolean) -> Unit, onShare: () -> Unit, onDelete: () -> Unit, onlineMap: Boolean = false) {
     var confirm by rememberSaveable { mutableStateOf(false) }
     Surface(Modifier.fillMaxSize()) {
         BoxWithConstraints {
@@ -101,7 +101,7 @@ fun WalkContent(walk: Walk?, maps: List<MapFiles>, onBack: () -> Unit, onRate: (
             val mapHeight = maxHeight * 0.42f
             val map: @Composable (Modifier) -> Unit = { modifier ->
                 Box(modifier) {
-                    if (walk != null) WalkMap(walk, maps, wide)
+                    if (walk != null) WalkMap(walk, maps, wide, onlineMap)
                     Text(
                         stringResource(R.string.map_credit),
                         Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing.only(if (wide) WindowInsetsSides.Start + WindowInsetsSides.Bottom else WindowInsetsSides.Start))
@@ -138,7 +138,7 @@ fun WalkContent(walk: Walk?, maps: List<MapFiles>, onBack: () -> Unit, onRate: (
 }
 
 @Composable
-private fun WalkMap(walk: Walk, maps: List<MapFiles>, wide: Boolean) {
+private fun WalkMap(walk: Walk, maps: List<MapFiles>, wide: Boolean, onlineMap: Boolean) {
     val line = walk.route.line
     val state = remember(walk.id) { MapState(line.first(), 14.0) }
     val density = LocalDensity.current
@@ -154,7 +154,7 @@ private fun WalkMap(walk: Walk, maps: List<MapFiles>, wide: Boolean) {
         state.fit(line, 1)
     }
     LongcutMap(
-        state, maps, Modifier.fillMaxSize(),
+        state, maps, Modifier.fillMaxSize(), onlineMap = onlineMap,
         routes = remember(walk.route) { listOf(MapRoute(walk.route, true)) },
         marks = remember(walk.route) {
             walk.route.pois.map { Mark(it.at, "poi-${it.kind}", it.name) } + Mark(line.last(), "pin", pin = true) + Mark(line.first(), "start")
