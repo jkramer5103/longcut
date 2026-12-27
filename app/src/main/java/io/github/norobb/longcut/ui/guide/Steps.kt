@@ -35,7 +35,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.norobb.longcut.App
 import io.github.norobb.longcut.R
-import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.nav.Guide
@@ -68,14 +67,14 @@ private enum class Part { TURNS, WAYS, STOPS }
 @Composable
 fun MoreSheet(s: GuideState, onClose: () -> Unit, onShare: () -> Unit, onStep: (Int) -> Unit) {
     var part by rememberSaveable { mutableStateOf<Part?>(null) }
-    val swaps = !s.session.shared && s.session.route.kind != Kind.ROUND
+    val swaps = s.session.swappable
     ModalBottomSheet(onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             when (part) {
                 null -> {
                     item { Entry(R.drawable.ic_list, stringResource(R.string.steps_all)) { part = Part.TURNS } }
                     if (swaps) item { Entry(R.drawable.ic_route, stringResource(R.string.car_ways)) { part = Part.WAYS } }
-                    if (!s.session.shared) item { Entry(R.drawable.ic_place, stringResource(R.string.car_ahead)) { part = Part.STOPS } }
+                    if (swaps) item { Entry(R.drawable.ic_place, stringResource(R.string.car_ahead)) { part = Part.STOPS } }
                     item { Entry(R.drawable.ic_share, stringResource(R.string.share_link)) { onClose(); onShare() } }
                 }
                 Part.TURNS -> {

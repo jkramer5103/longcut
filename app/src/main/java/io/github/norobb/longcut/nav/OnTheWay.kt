@@ -81,7 +81,7 @@ fun openVias(s: Session) = remainingVias(s.route.line, s.via, s.state?.m ?: 0.0)
 /** The ways one could still take from here. Empty for round trips and shared routes, which are not to be swapped. */
 suspend fun App.alternatives(s: GuideState): List<Route> {
     val at = s.fix?.at ?: return emptyList()
-    if (s.session.shared || s.session.route.kind == Kind.ROUND) return emptyList()
+    if (!s.session.swappable) return emptyList()
     return try { core.route(request(s, at, null)).routes.sortedBy { it.kind } } catch (_: CoreError) { emptyList() }
 }
 

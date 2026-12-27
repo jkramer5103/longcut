@@ -320,7 +320,7 @@ class CarRouteScreen(ctx: CarContext, private val trips: CarTrips, private val t
             list.addItem(item.build())
         }
         val running = Guide.state.value?.session
-        if (to != null && running != null && !running.shared) list.addItem(
+        if (to != null && running?.swappable == true) list.addItem(
             row(res.getString(R.string.car_add_stop)) {
                 Guide.stopAt(carContext, to.at)
                 carContext.toGuidance()
@@ -372,7 +372,7 @@ class CarGuideScreen(ctx: CarContext, private val trips: CarTrips = AppTrips(ctx
         val strip = ActionStrip.Builder()
             .addAction(carContext.button(R.drawable.ic_search) { screenManager.push(CarSearchScreen(carContext, trips)) })
             .addAction(carContext.button(R.drawable.ic_fuel) { screenManager.push(CarAheadScreen(carContext, trips)) })
-        if (s != null && !s.session.shared && s.session.route.kind != Kind.ROUND) strip.addAction(carContext.button(R.drawable.ic_route) { screenManager.push(CarWaysScreen(carContext, trips)) })
+        if (s?.session?.swappable == true) strip.addAction(carContext.button(R.drawable.ic_route) { screenManager.push(CarWaysScreen(carContext, trips)) })
         else strip.addAction(carContext.button(R.drawable.ic_settings) { screenManager.push(CarSettingsScreen(carContext)) })
         strip.addAction(Action.Builder().setTitle(carContext.getString(R.string.guide_end)).setOnClickListener { Guide.stop(carContext) }.build())
         return guideTemplate(carContext, s, strip.build())

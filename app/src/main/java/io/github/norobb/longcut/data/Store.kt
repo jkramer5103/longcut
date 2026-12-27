@@ -11,6 +11,7 @@ import io.github.norobb.longcut.core.Feat
 import io.github.norobb.longcut.core.Hit
 import io.github.norobb.longcut.core.LatLon
 import io.github.norobb.longcut.core.NavState
+import io.github.norobb.longcut.core.Kind
 import io.github.norobb.longcut.core.Profile
 import io.github.norobb.longcut.core.Route
 import io.github.norobb.longcut.live.CameraLaw
@@ -163,6 +164,8 @@ data class Session(
     /** What was wished for this trip only; a reroute asks for it again. */
     val likes: Set<Like> = emptySet(),
 ) {
+    /** Another way or a stop makes sense. A round trip has no destination to lead to, and a shared route stays as it was sent. */
+    val swappable get() = !shared && route.kind != Kind.ROUND
     val walkedM get() = ((state?.walkedM ?: 0.0) - skippedM).coerceAtLeast(0.0)
 }
 

@@ -357,13 +357,13 @@ class GuideService : Service() {
 
     private fun choose(kind: Kind) {
         val s = Guide.state.value ?: return
-        if (s.session.shared || s.session.route.kind == Kind.ROUND || kind == Kind.ROUND) return
+        if (!s.session.swappable || kind == Kind.ROUND) return
         replace(s.fix ?: return, kind = kind) { true }
     }
 
     private fun stopAt(at: LatLon) {
         val s = Guide.state.value ?: return
-        if (s.session.shared) return
+        if (!s.session.swappable) return
         replace(s.fix ?: return, via = withStop(s.session.route.line, openVias(s.session), at, s.session.state?.m ?: 0.0)) { true }
     }
 
@@ -422,7 +422,7 @@ class GuideService : Service() {
         baselineS = minOf(baselineS, here.delayS)
         if (s.offer != null && here.known.isEmpty() && here.delayS < 120) Guide.state.value = with.copy(offer = null)
         // Ein Rundweg hat kein Ziel, zu dem man anders käme.
-        if (s.session.route.kind == Kind.ROUND || s.session.shared || s.offer != null) return
+        if (!s.session.swappable || s.offer != null) return
         val sudden = worthAsking(here, baselineS, known, view.leftS)
         if (!sudden && !worthLooking(here)) return
         val other = fresh(with, fix) ?: return

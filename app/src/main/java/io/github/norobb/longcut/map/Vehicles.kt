@@ -28,7 +28,7 @@ private fun paint(c: Color, shadow: Boolean = false) =
 
 /**
  * MapLibre sizes an image by the density noted in it, and Android notes the phone's. On a car screen of 160 dpi the
- * marker of a 420 dpi phone would shrink to a third, so the density it is drawn for has to stand in it.
+ * marker of a 420 dpi phone would shrink to well under half, so the density it is drawn for has to stand in it.
  */
 internal fun blank(w: Int, h: Int, density: Float): Bitmap =
     Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).apply { this.density = (density * 160).roundToInt() }
