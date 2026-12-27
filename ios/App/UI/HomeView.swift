@@ -32,7 +32,10 @@ struct HomeView: View {
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.mapInset.top = $0 + 8 }
                 Spacer(minLength: 0)
-                bottom.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { bottomHeight = $0 }
+                bottom.onGeometryChange(for: CGFloat.self) { $0.size.height } action: {
+                    bottomHeight = $0
+                    model.mapInset = MapInset(top: model.mapInset.top, bottom: $0 + 8)
+                }
             }
             .frame(maxWidth: 600)
             .padding(.horizontal, 12)
@@ -210,7 +213,7 @@ struct HomeView: View {
                 }
                 if live || !model.metas.isEmpty { roundMenu }
             }
-            toolBoard.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { model.mapInset = MapInset(top: model.mapInset.top, bottom: $0 + 8) }
+            toolBoard
         }
     }
 

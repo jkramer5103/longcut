@@ -162,9 +162,12 @@ final class WalkTests: XCTestCase {
         app.buttons["start"].tap()
         let turn = app.descendants(matching: .any)["turnPlate"].firstMatch
         XCTAssert(turn.waitForExistence(timeout: 20), "guidance did not start")
-        // Over 100 m in all, so that the way is kept, and no faster than one can walk: the core drops jumps.
-        for i in 1...12 {
-            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.00012 * Double(i), longitude: start.longitude - 0.00005 * Double(i)), speed: 4)
+        // Allow for a late first fix and dropped samples. The core filters
+        // jumps and the walk is kept only after 100 m of recorded progress.
+        move(to: start, speed: 3.5)
+        sleep(3)
+        for i in 1...20 {
+            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.00009 * Double(i), longitude: start.longitude - 0.00004 * Double(i)), speed: 3.5)
             sleep(3)
         }
         sleep(4)

@@ -277,6 +277,10 @@ struct PlanView: View {
     /// Everything a way asked for has; a received one cannot be changed.
     private var asked: some View {
         VStack(alignment: .leading, spacing: 16) {
+            if plan.status == .ready && plan.roundMin == nil {
+                if let closed { Text(closedText(closed)).park(.headline, 700).foregroundStyle(Sign.rowan.color) }
+                RouteChoice(model: model, plan: plan)
+            }
             AvoidRow(avoid: model.store.settings.avoid, profile: model.profile) { model.toggleAvoid($0) }
             if plan.to != nil || plan.roundMin != nil || !plan.via.isEmpty {
                 WayWishRow(model: model, plan: plan) { expanded = $0 }
@@ -286,7 +290,7 @@ struct PlanView: View {
                 if plan.roundMin != nil {
                     RoundBody(model: model, plan: plan, sunset: sunset, showPush: showPush)
                 } else {
-                    RouteBody(model: model, plan: plan, closed: closed.map { closedText($0) }, showPush: showPush)
+                    RouteBody(model: model, plan: plan, showPush: showPush)
                     if let to = plan.to { saveButton(to) }
                 }
             case .failed: failed
