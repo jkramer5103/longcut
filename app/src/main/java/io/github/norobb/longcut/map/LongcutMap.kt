@@ -337,7 +337,7 @@ private fun building(m: MapLibreMap, at: LatLng, here: LatLon): List<LatLon>? {
 }
 
 /** Blendet Netzkacheln und Gebäudekörper je nach Ausschnitt ein. Unsichtbare Ebenen lädt MapLibre nicht. */
-private class Shown {
+internal class Shown {
     var allowed = false
     var boxes = emptyList<DoubleArray>()
     var satellite = false

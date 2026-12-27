@@ -102,6 +102,20 @@ final class OnlineTests: XCTestCase {
         XCTAssertFalse(asked.urls.contains { $0.contains("cartociudad") })
     }
 
+    func testExactAddressBeatsNamedBusinessesAndKeepsCountry() async throws {
+        let data = Data("""
+        {"features":[
+         {"geometry":{"coordinates":[13.41,52.52]},"properties":{"name":"Alexanderplatz","street":"Dircksenstraße","housenumber":"2","city":"Berlin"}},
+         {"geometry":{"coordinates":[13.42,52.52]},"properties":{"street":"Alexanderplatz","housenumber":"1","name":"Shop","countrycode":"DE","city":"Berlin"}}
+        ]}
+        """.utf8)
+        let q = "Alexanderplatz 1 Berlin"
+        let hits = try await online(q, nil, "de") { _ in data }
+        XCTAssertEqual(hits.first?.hit.name, "Alexanderplatz 1")
+        XCTAssertEqual(enterTarget(q, [], hits)?.countryCode, "DE")
+        XCTAssertNil(enterTarget(q, [], Array(hits.dropFirst())))
+    }
+
     func testStreetSectionsAppearOnce() async throws {
         let street = #"{"geometry":{"coordinates":[0.1,38.8]},"properties":{"name":"Calle Mayor","type":"street","city":"Villa"}}"#
         let answer = Data(#"{"features":[\#(street),\#(street.replacingOccurrences(of: "38.8", with: "38.9"))]}"#.utf8)

@@ -117,8 +117,7 @@ struct PlacePage: View {
 
     @ViewBuilder private func content(_ p: Place) -> some View {
         head(p)
-        // Without a region there is no way there.
-        if away {
+        if away && !model.store.settings.onlineMap {
             OutsideRegion(model: model, place: p, open: open)
         } else {
             go(p)
@@ -179,7 +178,7 @@ struct PlacePage: View {
     }
 
     private func go(_ p: Place) -> some View {
-        Button { model.goTo(p.hit) } label: {
+        Button { model.goTo(hit ?? p.hit) } label: {
             Plate {
                 VStack(alignment: .leading, spacing: 0) {
                     Text(text("places_route")).park(.title3, 750)

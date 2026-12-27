@@ -61,7 +61,7 @@ export function corridor(p, region, wide = false) {
   return [...cells.values()];
 }
 
-// Binary framing shared with wasm/src/cells.rs. Native cells carry original
+// Binary framing shared with cells/src/cells.rs. Native cells carry original
 // Longcut edge IDs; RD5 cells share junctions by exact microdegree coordinates.
 export function pack(cells, native, country, profile) {
   const bytes = new Uint8Array(4 + cells.reduce((n, c) => n + 12 + c.data.length, 0));

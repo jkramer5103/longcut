@@ -41,7 +41,10 @@ import io.github.norobb.longcut.data.AiSearch
 import io.github.norobb.longcut.data.AiSources
 import io.github.norobb.longcut.data.Spot
 import io.github.norobb.longcut.data.aiCall
-import io.github.norobb.longcut.data.covers
+import androidx.compose.runtime.DisposableEffect
+import io.github.norobb.longcut.ui.home.Access
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
 import io.github.norobb.longcut.data.get
 import io.github.norobb.longcut.data.isSentence
 import io.github.norobb.longcut.data.linkCode
@@ -82,8 +85,9 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
     val scope = rememberCoroutineScope()
     val res = LocalResources.current
 
+    val here = if (start) m.here?.at else m.searchOrigin
     suspend fun search(q: String) = try {
-        Found(q, m.core.search(SearchReq(q, m.here?.at)).map { it.named(res) })
+        Found(q, m.core.search(SearchReq(q, here)).map { it.named(res) })
     } catch (e: CoreError) {
         Found(q, err = e.err)
     }
@@ -99,8 +103,14 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
         field.setTextAndPlaceCursorAtEnd(address)
     }
     val lang = LocalConfiguration.current.locales[0].language
+    // IME submit skips the debounce and joins the same request as suggestions.
+    val localQuery = remember(q, attempt, online, start) { scope.async(start = CoroutineStart.LAZY) { search(q) } }
+    val remoteQuery = remember(localQuery) {
+        scope.async(start = CoroutineStart.LAZY) { askOnline(q, here, lang, localQuery.await().hits) }
+    }
+    DisposableEffect(localQuery) { onDispose { localQuery.cancel(); remoteQuery.cancel() } }
     // Jede Eingabe bricht die vorige Suche ab, es zählt also nur die neueste.
-    LaunchedEffect(q, attempt, online) {
+    LaunchedEffect(localQuery) {
         web = null
         // A pasted trip link is opened, and never sent to a search service: it holds the whole route.
         val link = linkCode(q)
@@ -109,13 +119,12 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
             found = null
             return@LaunchedEffect
         }
-        delay(150)
-        val local = search(q).also { found = it }
+        val local = localQuery.await().also { found = it }
         if (!online || q.trim().length < 3 || !needsOnline(q, local.hits)) return@LaunchedEffect
         web = Web(q, busy = true)
         // Erst wenn das Tippen ruht, geht der Text ins Netz.
-        delay(450)
-        web = askOnline(q, m.here?.at, lang, local.hits)
+        delay(180)
+        web = remoteQuery.await()
     }
 
     val spots = m.store.spots().mapValues { it.value.named(res) }
@@ -127,11 +136,17 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
     // Die nächsten Orte zur gewählten Art; `null` = lädt noch.
     val category = m.category
     var near by remember(category, m.openNow) { mutableStateOf<NearbyResult?>(null) }
-    val here = m.here?.at
     // Without a position: around the middle of the map if a region covers it, else the middle of the region.
     val around = here ?: center?.takeIf { c -> m.regions.orEmpty().any { it.contains(c) } }
         ?: m.regions?.firstOrNull()?.let { listOf((it.bbox[0] + it.bbox[2]) / 2, (it.bbox[1] + it.bbox[3]) / 2) }
     val step = rememberLocationStep(m)
+    var choosingLocation by remember { mutableStateOf(false) }
+    LaunchedEffect(step.access, choosingLocation) {
+        if (choosingLocation && step.access in listOf(Access.FOUND, Access.SEARCHING) && m.pages.last() == Page.Search(start = true)) {
+            choosingLocation = false
+            m.startFrom(null)
+        }
+    }
 
     // The AI search: offered from two words on, asked by itself for a sentence once typing rests.
     val account = m.ai?.takeIf { it.model.isNotBlank() }
@@ -181,6 +196,10 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
             hit?.let { m.store.setSpot(setting, it) }
             m.back()
         } else if (!start) m.show(hit!!) else {
+            if (hit == null && step.access !in listOf(Access.FOUND, Access.SEARCHING)) {
+                choosingLocation = true
+                return step.go()
+            }
             hit?.let { m.store.remember(it.copy(id = null)) }
             m.startFrom(hit)
         }
@@ -196,7 +215,7 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
     }
 
     SearchContent(
-        field, found, recents.map { it.named(res) }, start, m.regions?.isEmpty() == true,
+        field, found?.takeIf { it.q == q }, recents.map { it.named(res) }, start, m.regions?.isEmpty() == true,
         spots = spots, matched = matchSpots(q, names), web = web, setting = setting, online = m.settings.onlineSearch, quiet = private,
         nearby = category?.let { Nearby(it, m.openNow, here != null, near, step) },
         ai = aiPanel, aiHint = aiHint,
@@ -217,14 +236,11 @@ fun SearchPage(m: AppModel, start: Boolean, setting: Spot? = null, center: LatLo
                         focusManager.clearFocus()
                         return@launch askAi(again = true)
                     }
-                    val local = found?.takeIf { it.q == q } ?: search(q).also { found = it }
-                    // Fehlt etwas in der eigenen Karte, führt Eingabe zum Treffer aus dem Netz.
-                    val remote = if (online && needsOnline(q, local.hits)) (web?.takeIf { it.q == q && !it.busy } ?: askOnline(q, m.here?.at, lang, local.hits).also { web = it }).hits else emptyList()
-                    // The very address first; a hit that only matches part of the words is never opened blindly.
-                    val best = exactOnline(q, local.hits.firstOrNull(), remote).firstOrNull()?.hit
-                        ?: if (local.hits.firstOrNull()?.partial == true) remote.firstOrNull { covers(q, it.hit) }?.hit
-                        else remote.firstOrNull()?.hit ?: local.hits.firstOrNull()
-                    best?.let(::pick)
+                    val local = localQuery.await()
+                    val remote = if (online && needsOnline(q, local.hits)) remoteQuery.await() else null
+                    if (field.text.toString() != q || m.pages.last() != Page.Search(start, setting)) return@launch
+                    web = remote
+                    enterTarget(q, local.hits, remote?.hits.orEmpty())?.let(::pick)
                 }
             },
             retry = { found = null; attempt++ },

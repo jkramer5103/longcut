@@ -1,0 +1,6 @@
+<resources>
+    <string name="live_map">Mapa i trasy online</string>
+    <string name="live_hint">OpenFreeMap widzi przeglądany obszar, a BRouter pobierane odcinki dróg. Telefon oblicza trasy. Pobierz region, aby korzystać z niego offline.</string>
+    <string name="offline_maps">Mapy offline</string>
+    <string name="err_roads">Nie udało się wczytać dróg. Sprawdź połączenie lub użyj mapy offline.</string>
+</resources>

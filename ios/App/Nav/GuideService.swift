@@ -150,7 +150,7 @@ private let NEVER = -1_000_000_000
             only: kind ?? s.session.route.kind, heading: fix.bearing, live: liveFor(s.traffic), via: openVias(s.session),
             avoid: store.settings.avoiding(s.session.profile)
         )
-        return (try? await core.route(request))?.routes.first
+        return (try? await core.route(request, online: store.settings.onlineMap, country: s.session.to?.countryCode ?? ""))?.routes.first
     }
 
     /// Another way to the destination; shortens a scenic one that got far longer.
@@ -180,7 +180,7 @@ private let NEVER = -1_000_000_000
                 from: fix.at, to: start, profile: session.profile, taste: taste(session), time: guide.wall() / 1000,
                 only: .direct, heading: fix.bearing, live: liveFor(s.traffic), avoid: store.settings.avoiding(session.profile)
             )
-            guard let there = try await core.route(request).routes.first else { return nil }
+            guard let there = try await core.route(request, online: store.settings.onlineMap, country: s.session.to?.countryCode ?? "").routes.first else { return nil }
             return (spliced(there, rest), there.lenM)
         } catch {
             return nil

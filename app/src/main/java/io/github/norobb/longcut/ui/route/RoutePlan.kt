@@ -7,7 +7,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -62,7 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -107,9 +106,7 @@ import io.github.norobb.longcut.ui.home.contains
 import io.github.norobb.longcut.ui.label
 import io.github.norobb.longcut.ui.walk.ShareSheet
 import io.github.norobb.longcut.ui.text
-import kotlin.coroutines.coroutineContext
 import java.util.Locale
-import kotlinx.coroutines.delay
 import io.github.norobb.longcut.ui.sign.Plate
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.Waiting
@@ -136,6 +133,7 @@ class PlanActions(
     val avoid: (Avoid) -> Unit = {},
     /** Save the destination under an own name. */
     val save: () -> Unit = {},
+    val live: () -> Unit = {},
 )
 
 @Composable
@@ -149,7 +147,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
         }
     }
     val profile = plan.received ?: m.settings.profile
-    val noMap = remember(plan.received, plan.route, m.regions) {
+    val noMap = !m.settings.onlineMap && remember(plan.received, plan.route, m.regions) {
         plan.received != null && m.regions?.let { r -> plan.route?.line?.any { p -> r.none { it.contains(p) } } } == true
     }
     var sharing by rememberSaveable { mutableStateOf(false) }
@@ -167,6 +165,7 @@ fun PlanOverlay(m: AppModel, map: MapState) {
     val language = LocalConfiguration.current.locales[0].language
     val actions = remember(m, account, profile, language) {
         PlanActions(
+            live = { m.update { it.copy(onlineMap = true) }; m.retry() },
             close = m::closePlan, search = { m.open(Page.Search(it)) }, retry = m::retry, pick = m::pick,
             arriveBy = { m.arriveBy(it) }, start = m::start, round = m::roundFor, otherRounds = m::otherRounds, like = m::likeForTrip,
             showPush = { m.pushShown = m.plan?.route.takeIf { it !== m.pushShown } },
@@ -197,9 +196,7 @@ fun rememberReveal(plan: Plan?): Double {
     val drawn = remember(route) { Animatable(0f) }
     LaunchedEffect(drawn) {
         if (route == null) return@LaunchedEffect
-        // Die Kamera fährt zuerst los; ohne Bewegung entfällt auch die Pause.
-        if ((coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f) > 0f) delay(300)
-        drawn.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 30f, visibilityThreshold = 0.002f))
+        drawn.animateTo(1f, tween(220))
     }
     return if (route == null || drawn.value >= 1f) Double.MAX_VALUE else drawn.value * length
 }
@@ -259,7 +256,7 @@ fun PlanContent(
                 if (shown.isEmpty() || (expanded && !wide)) return@LaunchedEffect
                 // Never while the sheet still moves: the map would be fitted into what is left halfway, then again.
                 if (!wide) snapshotFlow { max.value }.first { it == target }
-                delay(120) // erst wenn das Panel seine Höhe gefunden hat
+                if (wide && panelW == 0 || !wide && (headerH == 0 || panelH == 0)) return@LaunchedEffect
                 val edge = with(density) { 28.dp.roundToPx() }
                 // The destination flag stands on its point: it needs its own height above the way.
                 val flag = with(density) { 56.dp.roundToPx() }
@@ -267,9 +264,9 @@ fun PlanContent(
                 else intArrayOf(edge, headerH + flag, edge, panelH + edge)
                 val push = plan.route?.takeIf { pushShown }?.let { pushLines(it).flatten() }.orEmpty()
                 // A short stretch alone would zoom to the paving stones: keep about 100 m around it.
-                val points = if (push.isEmpty()) shown.flatMap { it.line } + listOfNotNull(plan.to?.at) else push.flatMap { listOf(listOf(it[0] - 0.001, it[1] - 0.001), listOf(it[0] + 0.001, it[1] + 0.001)) }
+                val points = if (push.isEmpty()) shown.flatMap { it.line } + listOfNotNull(plan.from?.at, plan.to?.at) else push.flatMap { listOf(listOf(it[0] - 0.001, it[1] - 0.001), listOf(it[0] + 0.001, it[1] + 0.001)) }
                 val view = points to map.inset.toList()
-                if (view != fitted) map.fit(points)
+                if (view != fitted) map.fit(points, ms = 200)
                 fitted = view
             }
             DisposableEffect(map) { onDispose { map.inset = intArrayOf(0, 0, 0, 0) } }
@@ -418,7 +415,7 @@ private fun ColumnScope.Body(
         RoundChoice(it, actions.round)
         TripLikes(likes, plan.likes, actions.like)
     }
-    Box(Modifier.padding(horizontal = 16.dp)) { Column { options() } }
+    if (plan.roundMin != null) Box(Modifier.padding(horizontal = 16.dp)) { Column { options() } }
     val spatial = MaterialTheme.motionScheme.slowSpatialSpec<androidx.compose.ui.unit.IntOffset>()
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
     AnimatedContent(
@@ -434,7 +431,9 @@ private fun ColumnScope.Body(
                 status == PlanStatus.FAILED -> Failed(plan, actions)
                 else -> Loading(plan)
             }
+            if (status == PlanStatus.FAILED && plan.roundMin == null) options()
             if (status == PlanStatus.READY && status == plan.status) {
+                if (plan.roundMin == null) options()
                 if (plan.roundMin == null && plan.received == null && plan.to != null) TextButton(actions.save) {
                     Text(if (favourite == null) stringResource(R.string.fav_save) else stringResource(R.string.fav_saved, favourite))
                 }
@@ -470,14 +469,15 @@ private fun Failed(plan: Plan, actions: PlanActions) {
         val text = when {
             err == null -> R.string.route_no_location
             err == Err.NO_ROUTE && plan.roundMin != null -> R.string.route_err_round
-            err == Err.OUTSIDE_REGION && plan.roundMin == null -> R.string.route_err_two_regions
+            err == Err.OUTSIDE_REGION -> R.string.live_hint
             else -> err.text
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(painterResource(R.drawable.ic_warning), null, Modifier.padding(top = 2.dp), tint = MaterialTheme.colorScheme.error)
             Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
         }
-        if (err == null || err == Err.INTERNAL) Action(R.string.retry, R.drawable.ic_refresh) { actions.retry() }
+        if (err == Err.OUTSIDE_REGION) Action(R.string.live_map, R.drawable.ic_map) { actions.live() }
+        if (err == null || err == Err.INTERNAL || err == Err.ROADS) Action(R.string.retry, R.drawable.ic_refresh) { actions.retry() }
         if (err == null || err == Err.NO_WAY_START || err == Err.OUTSIDE_REGION && plan.roundMin == null) Action(R.string.route_choose_start, R.drawable.ic_search, tonal = true) { actions.search(true) }
         if (plan.roundMin == null && err in listOf(Err.NO_WAY_END, Err.OUTSIDE_REGION, Err.NO_ROUTE, Err.TOO_CLOSE, Err.TOO_FAR)) {
             Action(R.string.route_other_dest, R.drawable.ic_search, tonal = true) { actions.search(false) }

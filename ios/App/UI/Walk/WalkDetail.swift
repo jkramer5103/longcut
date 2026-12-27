@@ -64,9 +64,9 @@ struct WalkPage: View {
                 outline: [], places: [], onPlace: { _ in }, onPick: nil, onLongPress: { _ in }, onIdle: { _ in },
                 reveal: false, camera: CameraRequest(id: 1, camera: .fit(walk.route.line)), follow: nil, following: false, me: nil,
                 vehicle: model.store.settings.vehicle, vehicleColour: model.store.settings.vehicleColour,
-                satellite: false, onlineMap: false, onMoved: {}, onSpace: {}, inset: MapInset())
+                satellite: false, onlineMap: model.store.settings.onlineMap, onMoved: {}, onSpace: {}, inset: MapInset())
             .overlay(alignment: .bottomLeading) {
-                Text(text("map_credit"))
+                Text(map.online ? "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" : text("map_credit"))
                     .park(.caption2)
                     .foregroundStyle(Sign.ink.color)
                     .padding(.horizontal, 8)

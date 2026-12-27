@@ -37,9 +37,10 @@ import Foundation
         let avoid = s.avoiding(.car)
         guard let to else {
             return try await core.round(RoundReq(from: from, profile: .car, taste: s.taste, time: now,
-                                                 durS: Double(roundMin ?? 30) * 60, avoid: avoid)).routes
+                                                 durS: Double(roundMin ?? 30) * 60, avoid: avoid), online: s.onlineMap).routes
         }
-        return try await core.route(RouteReq(from: from, to: to.at, profile: .car, taste: s.taste, time: now, avoid: avoid)).routes
+        return try await core.route(RouteReq(from: from, to: to.at, profile: .car, taste: s.taste, time: now, avoid: avoid),
+                                    online: s.onlineMap, country: to.countryCode ?? "").routes
     }
 }
 

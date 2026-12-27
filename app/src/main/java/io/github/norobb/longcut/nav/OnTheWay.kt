@@ -73,6 +73,10 @@ fun App.request(s: GuideState, from: LatLon, kind: Kind?): RouteReq = RouteReq(
     only = kind, heading = s.fix?.bearing, live = liveFor(s.traffic), via = openVias(s.session), avoid = store.settings().avoiding(s.session.profile),
 )
 
+/** Asks the core for ways from [from]; outside the regions with road data from the network where that is allowed. */
+suspend fun App.ask(s: GuideState, from: LatLon, kind: Kind?): List<Route> =
+    core.route(request(s, from, kind), online = store.settings().onlineMap, country = s.session.to?.countryCode.orEmpty()).routes
+
 fun App.taste(s: Session) = store.settings().let { it.copy(likes = it.likes + s.likes) }.taste
 
 /** Die Zwischenziele, die noch vor einem liegen. */
@@ -82,7 +86,7 @@ fun openVias(s: Session) = remainingVias(s.route.line, s.via, s.state?.m ?: 0.0)
 suspend fun App.alternatives(s: GuideState): List<Route> {
     val at = s.fix?.at ?: return emptyList()
     if (!s.session.swappable) return emptyList()
-    return try { core.route(request(s, at, null)).routes.sortedBy { it.kind } } catch (_: CoreError) { emptyList() }
+    return try { ask(s, at, null).sortedBy { it.kind } } catch (_: CoreError) { emptyList() }
 }
 
 /** [stop] among the stops still ahead, in the order the route passes them. */

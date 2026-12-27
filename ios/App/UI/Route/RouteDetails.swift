@@ -4,16 +4,11 @@ import SwiftUI
 struct RouteBody: View {
     let model: AppModel
     let plan: Plan
-    let closed: String?
     let showPush: () -> Void
 
     var body: some View {
         if let route = plan.route {
-            if let closed { Text(closed).park(.headline, 700).foregroundStyle(Sign.rowan.color) }
-            VStack(alignment: .leading, spacing: 8) {
-                RouteChoice(model: model, plan: plan)
-                ArriveBy(by: plan.arriveBy) { model.arriveBy($0) }
-            }
+            ArriveBy(by: plan.arriveBy) { model.arriveBy($0) }
             Warnings(route: route, pushShown: model.pushShown == route, showPush: showPush)
             Details(route: route, round: false)
             if model.modelAccount != nil { DescribeWay(model: model, route: route).id(plan.picked) }
@@ -22,7 +17,7 @@ struct RouteBody: View {
 }
 
 /// Scenic, balanced, direct as plates on the post; the chosen one points on.
-private struct RouteChoice: View {
+struct RouteChoice: View {
     let model: AppModel
     let plan: Plan
 
@@ -55,7 +50,7 @@ struct SharedBody: View {
     var body: some View {
         if let route = plan.route {
             RouteChoice(model: model, plan: plan)
-            if noMap {
+            if noMap && !model.store.settings.onlineMap {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(text("trip_no_map")).park(.headline, 700)
                     PlainButton(action: { model.open(.regions) }) {

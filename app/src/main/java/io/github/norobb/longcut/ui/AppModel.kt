@@ -333,6 +333,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** The received trip on the plan page, in place of whatever was there. */
     fun show(trip: SharedTrip) {
         planning?.cancel()
+        draftStart = null
         Guide.finished.value = null
         picking = null
         mapPlaces = emptyList()
@@ -353,16 +354,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         locating = if (on) viewModelScope.launch { fixes(getApplication(), 1_000).collect { here = it } } else null
     }
 
+    var draftStart by mutableStateOf<Hit?>(null)
+        private set
+    val searchOrigin get() = draftStart?.at ?: plan?.from?.at ?: here?.at
     var plan by mutableStateOf<Plan?>(null)
         private set
     /** The route whose stretches to push are highlighted; a new route is a new object, so this lapses by itself. */
     var pushShown by mutableStateOf<Route?>(null)
     private var planning: Job? = null
 
-    /** Alles, was mehr als eine Anschrift oder ein Punkt ist, und alles außerhalb der Regionen hat eine eigene Seite. */
-    fun placeWorthy(h: Hit) = h.id != null || h.kind !in setOf("address", "street", "point", "coordinate") || regions?.none { it.contains(h.at) } == true
+    fun placeWorthy(h: Hit) = h.id != null || h.kind !in setOf("address", "street", "point", "coordinate") || !settings.onlineMap && regions?.none { it.contains(h.at) } == true
     fun show(h: Hit) {
-        if (!placeWorthy(h)) return goTo(h)
+        if (draftStart != null || plan != null || !placeWorthy(h)) return goTo(h)
         remember(h)
         open(Page.Place(h.id.orEmpty(), h))
     }
@@ -376,7 +379,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         mapPlaces = emptyList()
         category = null
         pages.retainAll { it == Page.Home }
-        compute(Plan(to = hit))
+        compute(Plan(from = draftStart ?: plan?.from, to = hit))
     }
     /** Ziel per langem Druck: Name aus der Umgebung, sonst nur der Punkt. */
     fun goTo(at: LatLon) {
@@ -385,15 +388,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             goTo((near?.named(getApplication<App>().resources) ?: Hit(getApplication<App>().getString(R.string.map_point), kind = "point", at = at)).copy(at = at))
         }
     }
-    fun roundTrip(min: Int, likes: Set<Like> = emptySet()) = compute(Plan(roundMin = min, likes = likes))
+    fun roundTrip(min: Int, likes: Set<Like> = emptySet()) = compute(Plan(from = draftStart, roundMin = min, likes = likes))
     /** Ein bestätigter Wunsch: Ziel, wahlweise mit Dauer, Zwischenzielen und Vorlieben nur für diese Planung. */
     fun goTo(hit: Hit, minutes: Int?, likes: Set<Like>, via: List<Hit> = emptyList()) {
         store.remember(hit.copy(id = null))
         pages.retainAll { it == Page.Home }
-        compute(Plan(to = hit, arriveBy = arrival(minutes), likes = likes, via = via))
+        compute(Plan(from = draftStart ?: plan?.from, to = hit, arriveBy = arrival(minutes), likes = likes, via = via))
     }
     /** Ein Wunsch ohne Ziel: über die Zwischenziele zurück zum Start. */
-    fun tour(via: List<Hit>, minutes: Int?, likes: Set<Like>) = compute(Plan(arriveBy = arrival(minutes), likes = likes, via = via))
+    fun tour(via: List<Hit>, minutes: Int?, likes: Set<Like>) = compute(Plan(from = draftStart, arriveBy = arrival(minutes), likes = likes, via = via))
     private fun arrival(minutes: Int?) = minutes?.let { System.currentTimeMillis() / 1000 + it * 60L }
     fun otherRounds() { plan?.let { compute(it.copy(seed = it.seed + 1)) } }
     /** Another duration keeps the start and what was chosen for this trip. */
@@ -409,7 +412,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         )
     }
     fun dropVia(i: Int) { plan?.let { p -> compute(p.copy(via = p.via.filterIndexed { n, _ -> n != i })) } }
-    fun startFrom(hit: Hit?) { plan?.let { pages.retainAll { p -> p == Page.Home }; compute(it.copy(from = hit)) } }
+    fun startFrom(hit: Hit?) {
+        pages.retainAll { it == Page.Home }
+        plan?.let { return compute(it.copy(from = hit)) }
+        draftStart = hit
+        if (hit != null && settings.onlineMap && regions.orEmpty().none { it.contains(hit.at) }) {
+            viewModelScope.launch { core.warm(hit.at) }
+        }
+        open(Page.Search())
+    }
     fun arriveBy(unix: Long?) { plan?.let { compute(it.copy(arriveBy = unix)) } }
     fun retry() { plan?.let { compute(it) } }
     fun pick(i: Int) { plan = plan?.copy(picked = i) }
@@ -417,6 +428,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun closePlan() { planning?.cancel(); plan = null }
 
     private fun compute(p: Plan) {
+        draftStart = null
         planning?.cancel()
         plan = p.copy(status = PlanStatus.LOCATING, routes = emptyList(), picked = 0, err = null, skipped = emptyList())
         planning = viewModelScope.launch {
@@ -425,9 +437,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 plan = plan?.copy(status = PlanStatus.LOADING)
                 val now = System.currentTimeMillis() / 1000
                 val s = settings.let { it.copy(likes = it.likes + p.likes) }
+                val country = p.from?.countryCode ?: p.to?.countryCode.orEmpty()
                 val ask: suspend (List<Live>) -> Routes = { live ->
-                    if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed, live, s.avoiding(s.profile)))
-                    else core.route(RouteReq(from, p.to?.at ?: from, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }, via = p.via.map { it.at }, live = live, avoid = s.avoiding(s.profile)))
+                    if (p.roundMin != null) core.round(RoundReq(from, s.profile, s.taste, now, p.roundMin * 60.0, p.seed, live, s.avoiding(s.profile)), s.onlineMap, country)
+                    else core.route(RouteReq(from, p.to?.at ?: from, s.profile, s.taste, now, p.arriveBy?.let { (it - now).toDouble().coerceAtLeast(0.0) }, via = p.via.map { it.at }, live = live, avoid = s.avoiding(s.profile)), s.onlineMap, country)
                 }
                 val r = ask(emptyList())
                 plan = if (r.routes.isEmpty()) p.copy(status = PlanStatus.FAILED, err = Err.NO_ROUTE)
@@ -441,9 +454,12 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun position(): LatLon? =
-        here?.takeIf { SystemClock.elapsedRealtime() - it.elapsedMs < 120_000 }?.at
+    private suspend fun position(): LatLon? {
+        // With location disabled the flow never emits. Offer manual start immediately.
+        if (!canLocate(getApplication())) return null
+        return here?.takeIf { SystemClock.elapsedRealtime() - it.elapsedMs < 120_000 }?.at
             ?: freshFix(getApplication(), 12_000)?.also { here = it }?.at
+    }
 
     /** Die Führung braucht den genauen Standort; [Root] fragt danach und sagt, wenn er fehlt. */
     var locationAsk by mutableStateOf(LocationAsk.NONE)

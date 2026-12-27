@@ -1,8 +1,20 @@
 # Longcut on the iPhone
 
-The port of the Android app in `ios/`: SwiftUI, MapLibre Native iOS 7.1.0 and the same Rust core (`ffi/`, a C ABI with JSON in and out). iOS 17 or newer. Rules, limits, texts and defaults follow the Kotlin code, including what goes on the network out of the box.
+The port of the Android app in `ios/`: SwiftUI, MapLibre Native iOS 7.1.0 and the same Rust core (`ffi/`, a C ABI with JSON in and out). iOS 17 or newer. A new installation enables live maps and on-device routing outside downloaded regions. An upgrade keeps the saved online map setting.
 
 **Never run on a real iPhone.** CI has seen it in the simulator only.
+
+## Plan without a download
+
+Tap the start field, choose an address or coordinates, then choose the destination. You can also start from your current location. The phone computes alternatives as soon as both points are set. Change either endpoint above the map to plan again. Use the map button at the bottom to download regions for offline use.
+
+In **Settings → Internet**, **Live map and routes** controls OpenFreeMap tiles and on-demand roads. **Online search** controls address lookup separately. A search that needs the web sends the query and, if available, a coarse location rounded to 0.1° to Photon. Spanish house numbers may also use CartoCiudad. Coordinate pairs can be resolved locally.
+
+The app tries the installed routing graphs first. Outside their coverage, it reads fixed 1/32-degree road sections directly from BRouter over HTTPS. A manual start can preload one section. The requested byte ranges can reveal the approximate trip area. The phone checks the file version and checksums, joins the sections using the shared Rust decoder in `cells/` and runs Longcut's own router. There is no routing API. Guidance and rerouting use the same local engine.
+
+A planning attempt loads up to 96 sections and 24 MB, with six concurrent reads. A wider corridor can help with river crossings or other detours. Very long trips or detours can exceed those limits. The in-memory road cache lasts up to an hour. New areas need connectivity. Downloaded regions offer richer scenery, local place search and street names for directions. On-demand routes estimate scenery from road attributes and lack spoken street names.
+
+For an optional live latency check, set `LONGCUT_LIVE_TEST=1` in the Xcode test scheme and run `RoadCellsTests/testLivePlanningTime`. It prints the time for two public address lookups plus planning, then repeats the route on the warm cache. Use a release build on an iPhone to evaluate the two-second target. Network and trip length affect the result.
 
 ## What is in it
 Welcome with picture pairs, regions (background download with resume, SHA-256 and format check, automatic updates, `.longcut` import, asking for a new map), search (offline, online, voice, AI), places with photos and reviews, routes and round trips with taste, via points and another start, guidance with rerouting, natural or system voice, resume after the app was closed, shared trips and links, live traffic and speed cameras, walk history and learning, favourites and home/work/school, settings, reports, update and crash hints, satellite imagery, easter eggs, Live Activity, home screen widget, CarPlay (switched off, see below). Ten languages, light and dark, Dynamic Type, VoiceOver labels.

@@ -27,6 +27,8 @@ import io.github.norobb.longcut.map.FRAME_MS
 import io.github.norobb.longcut.map.FollowLogic
 import io.github.norobb.longcut.map.MapFiles
 import io.github.norobb.longcut.map.MapRoute
+import io.github.norobb.longcut.map.Shown
+import io.github.norobb.longcut.map.tileBounds
 import io.github.norobb.longcut.map.Mark
 import io.github.norobb.longcut.map.Me
 import io.github.norobb.longcut.map.SRC_CAMERAS
@@ -87,6 +89,7 @@ class MapLibrePane(private val ctx: Context, private val dpi: Float = ctx.resour
     private var map: MapLibreMap? = null
     private var style: Style? = null
     private var files: List<MapFiles>? = null
+    private val net = Shown()
     private var dark = false
     private var state: GuideState? = null
     private var area = Rect()
@@ -139,6 +142,7 @@ class MapLibrePane(private val ctx: Context, private val dpi: Float = ctx.resour
         mapView.getMapAsync { m ->
             m.uiSettings.apply { isLogoEnabled = false; isAttributionEnabled = false; isCompassEnabled = false }
             map = m
+            m.addOnCameraIdleListener { coverage(m) }
             load()
         }
         scope.launch {
@@ -163,14 +167,24 @@ class MapLibrePane(private val ctx: Context, private val dpi: Float = ctx.resour
         load()
     }
 
+    private fun coverage(m: MapLibreMap) {
+        net.look(m, often = state != null)
+        net.solid(m, state != null)
+        credit.text = if (net.wanted) "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" else ctx.getString(R.string.map_credit)
+    }
+
     private fun load() {
         val m = map ?: return
         val maps = files ?: return
         val colors = if (dark) Night else Day
         style = null
-        m.setStyle(Style.Builder().fromJson(mapStyle(mapColors(colors), maps, ctx.resources.configuration.locales[0].language))) { s ->
+        net.allowed = app.store.settings().onlineMap
+        net.boxes = maps.mapNotNull { tileBounds(it.map) }
+        m.setStyle(Style.Builder().fromJson(mapStyle(mapColors(colors), maps, ctx.resources.configuration.locales[0].language, net.allowed, net.boxes))) { s ->
             icons(ctx, colors).forEach { (k, b) -> s.addImage(k, b) }
             style = s
+            net.loaded(s)
+            coverage(m)
             vehicle = null
             lines = null
             points = null
@@ -295,6 +309,7 @@ class MapLibrePane(private val ctx: Context, private val dpi: Float = ctx.resour
         val m = map ?: return
         val s = style ?: return
         val set = app.store.settings()
+        if (net.allowed != set.onlineMap) return load()
         if (vehicle != set.vehicle to set.vehicleColour) {
             vehicle = set.vehicle to set.vehicleColour
             val colors = if (dark) Night else Day

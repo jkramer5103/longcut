@@ -94,7 +94,7 @@ fun WishPage(m: AppModel) {
             cancel(WishState.Busy)
             job = scope.launch {
                 state = try {
-                    val here = m.here?.at
+                    val here = m.searchOrigin
                     val near = here?.let {
                         val now = System.currentTimeMillis() / 1000
                         around(m.core, it, now, m.zone(it).offsetAt(now))

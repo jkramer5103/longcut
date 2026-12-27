@@ -16,6 +16,60 @@ final class WalkTests: XCTestCase {
     func testLightEnglish() throws { try walk("light-en", "en") }
     func testDarkGerman() throws { try walk("dark-de", "de") }
 
+    /// Two explicit endpoints on a fresh install, without granting location or installing a region.
+    func testAddressPair() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment = ["LONGCUT_RESET": "1"]
+        app.launch()
+        XCTAssert(app.buttons["welcome.skip"].waitForExistence(timeout: 60))
+        app.buttons["welcome.skip"].tap()
+        XCTAssert(app.buttons["search.start"].waitForExistence(timeout: 15))
+        sleep(3)
+        shot(app, "live-home")
+        app.buttons["search.start"].tap()
+        func select(_ address: String, fallback point: String) -> String {
+            let field = app.textFields["search"]
+            XCTAssert(field.waitForExistence(timeout: 10))
+            field.tap()
+            field.typeText(address + " Berlin")
+            let match = app.buttons.matching(NSPredicate(format: "identifier == 'hit' AND label BEGINSWITH %@", address)).firstMatch
+            if match.waitForExistence(timeout: 8) {
+                if address == "Alexanderplatz 1" { shot(app, "live-matches") }
+                match.tap()
+                return address
+            }
+            // Public geocoding can be unavailable. Still exercise both fields and routing.
+            app.buttons["Clear input"].tap()
+            field.tap()
+            field.typeText(point)
+            let result = app.buttons.matching(NSPredicate(format: "identifier == 'hit' AND label CONTAINS %@", point)).firstMatch
+            XCTAssert(result.waitForExistence(timeout: 15))
+            result.tap()
+            return point
+        }
+        let from = select("Pariser Platz 1", fallback: "52.51627, 13.37770")
+        let destination = app.textFields.matching(NSPredicate(format: "placeholderValue == %@", "Search destination")).firstMatch
+        XCTAssert(destination.waitForExistence(timeout: 10))
+        shot(app, "live-destination")
+        let to = select("Alexanderplatz 1", fallback: "52.52193, 13.41320")
+        XCTAssert(app.buttons["plan.start"].waitForExistence(timeout: 15))
+        XCTAssert(app.buttons["plan.start"].label.contains(from))
+        XCTAssert(app.buttons["plan.dest"].label.contains(to))
+        // The remote data source may be unavailable in CI. The core tests
+        // exercise routing across a pair of fixed cells without the network.
+        if app.buttons["start"].waitForExistence(timeout: 15) {
+            sleep(3)
+            shot(app, "live-routes")
+            XCUIDevice.shared.orientation = .landscapeLeft
+            sleep(2)
+            shot(app, "live-landscape")
+            XCUIDevice.shared.orientation = .portrait
+        } else {
+            shot(app, "live-unavailable")
+        }
+    }
+
     /// A link as it arrives from a message: the received way is shown, without any region for it.
     func testTripLink() {
         let code = "AQFLALT_AAAAC0JyeWFudCBQYXJrlAXtCgwIRgAGsMTxA6uShwfnAtsBhwT7Ar8C5AXwAYgE1AKYAgEAOKgKAAAB7wbXBKcEFAAEcGFyawEBb_Y"
@@ -108,9 +162,12 @@ final class WalkTests: XCTestCase {
         app.buttons["start"].tap()
         let turn = app.descendants(matching: .any)["turnPlate"].firstMatch
         XCTAssert(turn.waitForExistence(timeout: 20), "guidance did not start")
-        // Over 100 m in all, so that the way is kept, and no faster than one can walk: the core drops jumps.
-        for i in 1...12 {
-            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.00012 * Double(i), longitude: start.longitude - 0.00005 * Double(i)), speed: 4)
+        // Allow for a late first fix and dropped samples. The core filters
+        // jumps and the walk is kept only after 100 m of recorded progress.
+        move(to: start, speed: 3.5)
+        sleep(3)
+        for i in 1...20 {
+            move(to: CLLocationCoordinate2D(latitude: start.latitude - 0.00009 * Double(i), longitude: start.longitude - 0.00004 * Double(i)), speed: 3.5)
             sleep(3)
         }
         sleep(4)
@@ -172,8 +229,8 @@ final class WalkTests: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'delete.new-york'", word)).firstMatch.tap()
         XCTAssert(app.descendants(matching: .any)["installed.new-york"].waitForNonExistence(timeout: 20), "region not deleted")
         back(app)
-        // The core has let go of it: no round trip is offered any more.
-        XCTAssert(app.buttons["round.menu"].waitForNonExistence(timeout: 20), "the core still holds the region")
+        // Live planning remains available after deleting the last offline map.
+        XCTAssert(app.buttons["round.menu"].waitForExistence(timeout: 20))
         sleep(3)
         shot(app, "\(tag)-8-deleted-large-text")
 

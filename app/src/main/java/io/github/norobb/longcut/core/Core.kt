@@ -1,6 +1,13 @@
 package io.github.norobb.longcut.core
 
+import io.github.norobb.longcut.data.RoadCell
+import io.github.norobb.longcut.data.RoadStore
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -40,10 +47,70 @@ class Core(root: File) {
     suspend fun navFix(fix: Fix) = call("nav_fix", enc(Fix.serializer(), fix), NavView.serializer())
     suspend fun navStop() { call("nav_stop", NONE, JsonElement.serializer().nullable) }
 
-    suspend fun route(r: RouteReq) = call("route", enc(RouteReq.serializer(), r), Routes.serializer())
+    suspend fun route(r: RouteReq, online: Boolean = false, country: String = "") =
+        plan("route", enc(RouteReq.serializer(), r), online, listOf(r.from) + r.via + listOf(r.to), r.profile, country)
     /** Kennt die Bibliothek das noch nicht, ist es ein [CoreError]. */
     suspend fun cameras(r: CameraReq) = call("cameras", enc(CameraReq.serializer(), r), ListSerializer(Camera.serializer()))
-    suspend fun round(r: RoundReq) = call("round", enc(RoundReq.serializer(), r), Routes.serializer())
+    suspend fun round(r: RoundReq, online: Boolean = false, country: String = ""): Routes {
+        val speed = when (r.profile) { Profile.FOOT -> 0.48; Profile.BIKE, Profile.SCOOTER -> 1.15; Profile.CAR -> 2.2 }
+        return plan("round", enc(RoundReq.serializer(), r), online, listOf(r.from), r.profile, country, r.durS * speed)
+    }
+
+    private val roads = RoadStore()
+    private val lock = Mutex()
+    private var previous: ByteArray? = null
+    private var transient = 0L
+
+    suspend fun warm(at: LatLon) {
+        try {
+            withContext(Dispatchers.Default) { roads.cell(RoadCell.containing(at)) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // Speculative. The actual trip can retry if the connection recovers.
+        }
+    }
+
+    private suspend fun plan(
+        method: String, params: JsonElement, online: Boolean, points: List<LatLon>, profile: Profile, country: String, radius: Double? = null,
+    ): Routes = withContext(Dispatchers.Default) {
+        try {
+            return@withContext call(method, params, Routes.serializer())
+        } catch (e: CoreError) {
+            if (!online || e.err != Err.OUTSIDE_REGION) throw e
+        }
+        val req = request(method, params)
+        for (wide in listOf(false, true)) {
+            currentCoroutineContext().ensureActive()
+            val ids = RoadCell.corridor(points, radius, wide)
+            try {
+                val packet = roads.packet(ids, profile, country)
+                // Never swap the graph under another caller. Navigation keeps its own installed engine.
+                val bytes = lock.withLock {
+                    currentCoroutineContext().ensureActive()
+                    if (!packet.contentEquals(previous)) {
+                        if (transient != 0L) Native.close(transient)
+                        previous = null
+                        transient = Native.openCells(packet)
+                        if (transient == 0L) throw CoreError(Err.ROADS)
+                        previous = packet
+                    }
+                    currentCoroutineContext().ensureActive()
+                    Native.call(transient, req) ?: throw CoreError(Err.INTERNAL)
+                }
+                val result = decode(bytes, Routes.serializer())
+                if (result.routes.isEmpty()) throw CoreError(Err.NO_ROUTE)
+                return@withContext result
+            } catch (e: CoreError) {
+                if (wide || e.err !in listOf(Err.NO_ROUTE, Err.NO_WAY_START, Err.NO_WAY_END)) throw e
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                throw CoreError(Err.ROADS)
+            }
+        }
+        throw CoreError(Err.NO_ROUTE)
+    }
 
     /** The code for a link. */
     suspend fun share(r: ShareReq) = withContext(Dispatchers.Default) { call("share", enc(ShareReq.serializer(), r), Code.serializer()).code }
@@ -51,11 +118,12 @@ class Core(root: File) {
     suspend fun openShare(code: String) = call("open_share", enc(Code.serializer(), Code(code)), SharedTrip.serializer())
 
     private suspend fun <T> call(method: String, p: JsonElement, out: KSerializer<T>): T = withContext(Dispatchers.Default) {
-        val req = buildJsonObject { put("m", method); put("p", p) }.toString().encodeToByteArray()
+        val req = request(method, p)
         decode(raw(req) ?: throw CoreError(Err.INTERNAL), out)
     }
 
     companion object {
+        private fun request(method: String, p: JsonElement) = buildJsonObject { put("m", method); put("p", p) }.toString().encodeToByteArray()
         private val NONE = JsonObject(emptyMap())
         private fun place(at: LatLon) = buildJsonObject { put("at", enc(ListSerializer(kotlinx.serialization.serializer<Double>()), at)) }
         private fun <T> enc(s: KSerializer<T>, v: T) = AppJson.encodeToJsonElement(s, v)

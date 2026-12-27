@@ -43,6 +43,7 @@ struct SearchPage: View {
     @State private var query = ""
     @State private var found: Found? = nil
     @State private var web: Web? = nil
+    @State private var lookup: (q: String, task: Task<Web, Never>)?
     @State private var attempt = 0
     @State private var done: SearchKey? = nil
     @State private var recents: [Hit] = []
@@ -58,6 +59,7 @@ struct SearchPage: View {
 
     private var blank: Bool { query.trimmingCharacters(in: .whitespaces).isEmpty }
     private var noRegion: Bool { model.metas.isEmpty }
+    private var origin: LatLon? { start ? model.location.at : model.searchOrigin }
     private var online: Bool { model.store.settings.onlineSearch }
     private var spots: [Spot: Hit] { model.store.spots.mapValues { $0.named() } }
     private var names: [Spot: String] {
@@ -73,9 +75,18 @@ struct SearchPage: View {
             .task(id: nearKey) { await loadNearby() }
             .task(id: AskKey(q: asked, account: model.modelAccount)) { await askByItself() }
             .onAppear { recents = model.store.recents() }
-            .onDisappear { entering?.cancel() }
+            .onDisappear {
+                entering?.cancel()
+                lookup?.task.cancel()
+                lookup = nil
+            }
             .onChange(of: model.searchText, initial: true) { takeLinkText() }
-            .onChange(of: query) { old, new in pasted(old, new) }
+            .onChange(of: query) { old, new in
+                entering?.cancel()
+                lookup?.task.cancel()
+                lookup = nil
+                pasted(old, new)
+            }
             .confirmationDialog(dialog.map { text($0.label) } ?? "", isPresented: spotAsked, titleVisibility: .visible, presenting: dialog) { spot in
                 spotActions(spot)
             }
@@ -151,7 +162,7 @@ struct SearchPage: View {
     /// Focus set while the page still slides in is lost.
     private func focus() async {
         if focused { return }
-        try? await Task.sleep(for: .milliseconds(600))
+        try? await Task.sleep(for: .milliseconds(300))
         if Task.isCancelled { return }
         focused = true
         if query.isEmpty && model.category == nil { typing = true }
@@ -173,6 +184,16 @@ struct SearchPage: View {
 
     private func isGeo(_ q: String) -> Bool { parseGeo(q.trimmingCharacters(in: .whitespacesAndNewlines)) != nil }
 
+    /// Submitting the field shares any suggestion request already in flight.
+    private func suggestions(_ q: String, _ hits: [Hit]) async -> Web {
+        if let lookup, lookup.q == q { return await lookup.task.value }
+        let task = Task { await askOnline(q, origin, appLanguage, hits) }
+        lookup = (q, task)
+        let answer = await task.value
+        if answer.failed && lookup?.task == task { lookup = nil }
+        return answer
+    }
+
     private func run() async {
         let key = SearchKey(q: query, attempt: attempt, online: online)
         if done == key { return }
@@ -189,15 +210,15 @@ struct SearchPage: View {
         }
         try? await Task.sleep(for: .milliseconds(150))
         if Task.isCancelled { return }
-        let local = await model.search(key.q)
+        let local = await model.search(key.q, near: origin)
         if Task.isCancelled { return }
         found = local
         if key.online && key.q.trimmingCharacters(in: .whitespaces).count >= 3 && needsOnline(key.q, local.hits) {
             web = Web(q: key.q, busy: true)
             // Only once the typing rests does the text go online.
-            try? await Task.sleep(for: .milliseconds(450))
+            try? await Task.sleep(for: .milliseconds(180))
             if Task.isCancelled { return }
-            let answer = await askOnline(key.q, model.location.at, appLanguage, local.hits)
+            let answer = await suggestions(key.q, local.hits)
             if Task.isCancelled { return }
             web = answer
         }
@@ -224,7 +245,7 @@ struct SearchPage: View {
             }
             var local = found
             if local?.q != q {
-                local = await model.search(q)
+                local = await model.search(q, near: origin)
                 if Task.isCancelled { return }
                 found = local
             }
@@ -232,10 +253,10 @@ struct SearchPage: View {
             // If the own map lacks something, enter leads to the hit from the web.
             var remote: [OnlineHit] = []
             if online && needsOnline(q, hits) {
-                if let web, web.q == q, !web.busy {
+                if let web, web.q == q, !web.busy, !web.failed {
                     remote = web.hits
                 } else {
-                    let answer = await askOnline(q, model.location.at, appLanguage, hits)
+                    let answer = await suggestions(q, hits)
                     if Task.isCancelled { return }
                     web = answer
                     remote = answer.hits
@@ -253,7 +274,7 @@ struct SearchPage: View {
             if let hit { model.store.setSpot(setting, hit) }
             model.back()
         } else if start {
-            if let hit { model.remember(hit) }
+            if let hit { model.remember(hit) } else if !model.location.allowed { model.locate() }
             model.startFrom(hit)
         } else if let hit {
             model.show(hit)
@@ -289,7 +310,7 @@ struct SearchPage: View {
         } else if blank {
             idle
             // Without a region and without the online search the page finds nothing.
-            if noRegion { message(online ? nil : "search_no_region", "search_load_region") { model.open(.regions) } }
+            if noRegion && !online { message("search_no_region", "search_load_region") { model.open(.regions) } }
         } else {
             aiBlock
             keyHint
@@ -311,7 +332,7 @@ struct SearchPage: View {
         }
         if setting == nil {
             spotRows(Spot.allCases, model.store.favourites)
-            categories
+            if !noRegion && !start { categories }
         }
         if !recents.isEmpty {
             HStack {
@@ -442,9 +463,9 @@ struct SearchPage: View {
             hitRows(shown.local)
             fromWeb(w, first, shown)
         }
-        if found.hits.isEmpty && found.q == query && (w == nil || w?.busy == false && w?.hits.isEmpty == true) {
-            if noRegion {
-                message(online ? "search_none" : "search_no_region", "search_load_region") { model.open(.regions) }
+        if found.hits.isEmpty && found.q == query && w?.failed != true && (w == nil || w?.busy == false && w?.hits.isEmpty == true) {
+            if noRegion && !online {
+                message("search_no_region", "search_load_region") { model.open(.regions) }
             } else {
                 message("search_none")
             }
@@ -456,7 +477,7 @@ struct SearchPage: View {
             if w.busy {
                 if first?.missing == nil { asking }
             } else if w.failed {
-                note(text("search_online_failed"))
+                message("search_online_failed", "retry") { attempt += 1 }
             } else if !shown.rest.isEmpty {
                 note(text("search_online"))
                 hitRows(shown.rest.map(\.hit)) { shown.rest[$0].source.title }

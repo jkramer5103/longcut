@@ -49,6 +49,8 @@ func request(_ url: String, headers: [String: String] = [:], max: Int, redirects
     var reply = HttpReply(status: answer?.statusCode ?? 0)
     for (name, value) in answer?.allHeaderFields ?? [:] { reply.headers["\(name)".lowercased()] = "\(value)" }
     if !(200...299).contains(reply.status) { return reply }
+    // Never consume an entire road file if an intermediary ignores the byte range.
+    if headers["Range"] != nil && reply.status != 206 { throw HttpError() }
     #if canImport(FoundationNetworking)
     guard data.count <= max else { throw HttpTooLarge() }
     reply.body = data

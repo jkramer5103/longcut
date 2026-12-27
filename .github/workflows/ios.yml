@@ -7,6 +7,9 @@ on:
     paths:
       - ios/**
       - ffi/**
+      - cells/**
+      - packer/src/access.rs
+      - web/licenses/BRouter-MIT.txt
       - core/**
       - Cargo.*
       - rust-toolchain.toml
@@ -17,6 +20,9 @@ on:
     paths:
       - ios/**
       - ffi/**
+      - cells/**
+      - packer/src/access.rs
+      - web/licenses/BRouter-MIT.txt
       - core/**
       - Cargo.*
       - rust-toolchain.toml
@@ -36,7 +42,7 @@ concurrency:
 jobs:
   test:
     name: Test ${{ matrix.look }}
-    runs-on: macos-latest
+    runs-on: ${{ github.repository_owner == 'jkramertech' && 'warp-macos-26-arm64-6x' || 'macos-latest' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -46,7 +52,7 @@ jobs:
           - look: light
             tests: -skip-testing:LongcutUITests/WalkTests/testDarkGerman
           - look: dark
-            tests: -only-testing:LongcutUITests/WalkTests/testDarkGerman
+            tests: -only-testing:LongcutUITests/WalkTests/testDarkGerman -only-testing:LongcutUITests/WalkTests/testAddressPair
     steps:
       - uses: actions/checkout@v7
       - uses: Swatinem/rust-cache@v2
@@ -89,7 +95,7 @@ jobs:
             ios/build/*.xcresult
   ipa:
     name: Unsigned IPA
-    runs-on: macos-latest
+    runs-on: ${{ github.repository_owner == 'jkramertech' && 'warp-macos-26-arm64-6x' || 'macos-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7

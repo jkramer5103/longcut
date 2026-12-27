@@ -14030,6 +14030,71 @@
     }
    }
   },
+  "err_roads": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "No s’han pogut carregar les vies. Comprova la connexió o fes servir un mapa sense connexió."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Straßen konnten nicht geladen werden. Prüfe deine Verbindung oder nutze eine Offline-Karte."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Couldn’t load the roads. Check your connection or use an offline map."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "No se han podido cargar las vías. Comprueba tu conexión o usa un mapa sin conexión."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Impossible de charger les routes. Vérifie ta connexion ou utilise une carte hors ligne."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Impossibile caricare le strade. Controlla la connessione o usa una mappa offline."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "De wegen konden niet worden geladen. Controleer je verbinding of gebruik een offline kaart."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Nie udało się wczytać dróg. Sprawdź połączenie lub użyj mapy offline."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Não foi possível carregar as vias. Verifica a ligação ou usa um mapa offline."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Yollar yüklenemedi. Bağlantını kontrol et veya çevrimdışı bir harita kullan."
+     }
+    }
+   }
+  },
   "err_too_close": {
    "extractionState": "manual",
    "localizations": {
@@ -22545,6 +22610,71 @@
     }
    }
   },
+  "live_hint": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap veu la zona que consultes i BRouter els trams que carregues. El telèfon calcula les rutes. Baixa una regió per fer-la servir sense connexió."
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap sieht den Kartenausschnitt, BRouter die geladenen Straßenabschnitte. Dein Telefon berechnet die Routen. Für die Offline-Nutzung kannst du eine Region herunterladen."
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap sees the area you view. BRouter sees which road sections you load. Your phone calculates the routes. Download a region for offline use."
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap ve la zona que consultas y BRouter los tramos que descargas. Tu teléfono calcula las rutas. Descarga una región para usarla sin conexión."
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap voit la zone consultée et BRouter les tronçons chargés. Ton téléphone calcule les itinéraires. Télécharge une région pour une utilisation hors ligne."
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap vede la zona che guardi e BRouter i tratti di strada scaricati. Il telefono calcola i percorsi. Scarica una regione per usarla offline."
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap ziet het gebied dat je bekijkt en BRouter de wegdelen die je laadt. Je telefoon berekent de routes. Download een regio voor offline gebruik."
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap widzi przeglądany obszar, a BRouter pobierane odcinki dróg. Telefon oblicza trasy. Pobierz region, aby korzystać z niego offline."
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "O OpenFreeMap vê a área que consultas e o BRouter os troços que descarregas. O telemóvel calcula as rotas. Descarrega uma região para a usar offline."
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "OpenFreeMap görüntülediğin alanı, BRouter ise yüklediğin yol kesimlerini görür. Rotaları telefonun hesaplar. Çevrimdışı kullanım için bir bölge indir."
+     }
+    }
+   }
+  },
   "live_jam": {
    "extractionState": "manual",
    "localizations": {
@@ -22606,6 +22736,71 @@
      "stringUnit": {
       "state": "translated",
       "value": "Trafik sıkışıklığı"
+     }
+    }
+   }
+  },
+  "live_map": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapa i rutes en línia"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Live-Karte und Routen"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Live map and routes"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapa y rutas en línea"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Carte et itinéraires en ligne"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mappa e percorsi online"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Livekaart en routes"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapa i trasy online"
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapa e rotas online"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Canlı harita ve rotalar"
      }
     }
    }
@@ -23516,6 +23711,71 @@
      "stringUnit": {
       "state": "translated",
       "value": "Bir hedefi ya da dileği yazmak yerine söylemek için."
+     }
+    }
+   }
+  },
+  "offline_maps": {
+   "extractionState": "manual",
+   "localizations": {
+    "ca": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapes sense connexió"
+     }
+    },
+    "de": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Offline-Karten"
+     }
+    },
+    "en": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Offline maps"
+     }
+    },
+    "es": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapas sin conexión"
+     }
+    },
+    "fr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Cartes hors ligne"
+     }
+    },
+    "it": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mappe offline"
+     }
+    },
+    "nl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Offline kaarten"
+     }
+    },
+    "pl": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapy offline"
+     }
+    },
+    "pt": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Mapas offline"
+     }
+    },
+    "tr": {
+     "stringUnit": {
+      "state": "translated",
+      "value": "Çevrimdışı haritalar"
      }
     }
    }

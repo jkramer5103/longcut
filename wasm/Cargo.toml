@@ -9,6 +9,7 @@ publish.workspace = true
 crate-type = ["cdylib"]
 
 [dependencies]
+longcut-cells = { path = "../cells" }
 longcut-core.workspace = true
 serde_json.workspace = true
 bytemuck.workspace = true

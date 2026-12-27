@@ -435,6 +435,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
+name = "longcut-cells"
+version = "1.0.0"
+dependencies = [
+ "bytemuck",
+ "longcut-core",
+]
+
+[[package]]
 name = "longcut-core"
 version = "1.0.0"
 dependencies = [
@@ -451,6 +459,8 @@ dependencies = [
 name = "longcut-ffi"
 version = "1.0.0"
 dependencies = [
+ "crc32fast",
+ "longcut-cells",
  "longcut-core",
 ]
 
@@ -459,6 +469,7 @@ name = "longcut-jni"
 version = "1.0.0"
 dependencies = [
  "jni",
+ "longcut-cells",
  "longcut-core",
 ]
 
@@ -481,6 +492,7 @@ name = "longcut-wasm"
 version = "1.0.0"
 dependencies = [
  "bytemuck",
+ "longcut-cells",
  "longcut-core",
  "serde_json",
 ]

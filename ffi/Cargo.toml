@@ -9,4 +9,6 @@ publish.workspace = true
 crate-type = ["staticlib", "rlib"]
 
 [dependencies]
+longcut-cells = { path = "../cells" }
+crc32fast = "1"
 longcut-core.workspace = true

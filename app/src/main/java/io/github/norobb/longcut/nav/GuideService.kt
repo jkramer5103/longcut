@@ -277,7 +277,7 @@ class GuideService : Service() {
     }
 
     private suspend fun fresh(s: GuideState, fix: Fix, kind: Kind = s.session.route.kind): Route? =
-        try { app.core.route(app.request(s, fix.at, kind)).routes.firstOrNull() } catch (_: CoreError) { null }
+        try { app.ask(s, fix.at, kind).firstOrNull() } catch (_: CoreError) { null }
 
     /** Another way to the destination; shortens a scenic one that got far longer. */
     private suspend fun other(s: GuideState, fix: Fix, kind: Kind, asked: Boolean): Route? {
@@ -309,6 +309,7 @@ class GuideService : Service() {
                 System.currentTimeMillis() / 1000, only = Kind.DIRECT, heading = fix.bearing, live = liveFor(s.traffic),
                 avoid = app.store.settings().avoiding(session.profile),
             ),
+            online = app.store.settings().onlineMap, country = s.session.to?.countryCode.orEmpty(),
         ).routes.firstOrNull()?.let { spliced(it, rest) to it.lenM }
     } catch (_: CoreError) {
         null

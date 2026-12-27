@@ -165,6 +165,7 @@ struct MapView: UIViewRepresentable {
 
         coordinator.guide(follow != nil, on: map)
         if let follow {
+            map.refit = nil
             // Only once the controls are measured, else the position lands in the wrong place.
             if following && (inset.bottom > 0 || inset.left > 0) {
                 map.whenSized { coordinator.follow(follow, inset: inset, on: map) }
@@ -177,8 +178,15 @@ struct MapView: UIViewRepresentable {
             if camera.id != coordinator.moved || refit {
                 coordinator.moved = camera.id
                 coordinator.inset = inset
-                map.whenSized { apply(camera.camera, to: map) }
+                if case .fit = camera.camera {
+                    map.refit = { apply(camera.camera, to: $0) }
+                } else {
+                    map.refit = nil
+                    map.whenSized { apply(camera.camera, to: map) }
+                }
             }
+        } else {
+            map.refit = nil
         }
     }
 
@@ -188,12 +196,6 @@ struct MapView: UIViewRepresentable {
             move(map, to: CLLocationCoordinate2D(latitude: at[0], longitude: at[1]), zoom: zoom, pitch: map.camera.pitch,
                  heading: map.direction, padding: margins(map, inset))
         case .fit(let points):
-            guard let lat = points.map({ $0[0] }).min(), let north = points.map({ $0[0] }).max(),
-                  let lon = points.map({ $0[1] }).min(), let east = points.map({ $0[1] }).max() else { return }
-            let bounds = MLNCoordinateBounds(sw: CLLocationCoordinate2D(latitude: lat, longitude: lon),
-                                             ne: CLLocationCoordinate2D(latitude: north, longitude: east))
-            // Flat and north up, and no padding left over: the margin belongs to the fit alone.
-            move(map, to: map.centerCoordinate, zoom: map.zoomLevel, pitch: 0, heading: 0, padding: .zero)
             // The destination flag stands on its point: it needs its own height above the way.
             var above = map.safeAreaInsets.top + inset.top + 56
             var below = map.safeAreaInsets.bottom + inset.bottom + 28
@@ -204,9 +206,11 @@ struct MapView: UIViewRepresentable {
                 above *= k
                 below *= k
             }
-            let left = min(inset.left + 28, map.bounds.width * 0.6)
-            let padding = UIEdgeInsets(top: above, left: left, bottom: below, right: 28)
-            map.setVisibleCoordinateBounds(bounds, edgePadding: padding, animated: false, completionHandler: nil)
+            let left = min(map.safeAreaInsets.left + inset.left + 32, map.bounds.width * 0.65)
+            let padding = UIEdgeInsets(top: above, left: left, bottom: below, right: map.safeAreaInsets.right + 32)
+            guard let fit = routeCamera(points, bounds: map.bounds, visible: map.bounds.inset(by: padding)) else { return }
+            move(map, to: CLLocationCoordinate2D(latitude: fit.center[0], longitude: fit.center[1]),
+                 zoom: fit.zoom, pitch: 0, heading: 0, padding: .zero)
         }
     }
 
@@ -259,6 +263,8 @@ struct MapView: UIViewRepresentable {
 
         func show(_ new: [MapRoute], reveal: Bool, on map: MLNMapView) {
             if new == routes { return }
+            // Endpoints may have changed while search covered the map.
+            if routes.isEmpty && !new.isEmpty { drawMarks(map) }
             routes = new
             let chosen = new.first { $0.selected }?.route.line ?? []
             if !reveal || chosen != line {
@@ -270,13 +276,13 @@ struct MapView: UIViewRepresentable {
                 let length = running(chosen).last ?? 0
                 upTo = 0
                 drawing = Task { [weak self, weak map] in
-                    // The camera sets off first.
-                    try? await Task.sleep(for: .milliseconds(300))
-                    for step in 1...30 {
+                    // The camera fits immediately. Start drawing with the first result.
+                    let frames = 8
+                    for step in 1...frames {
                         if Task.isCancelled { return }
                         guard let self, let map else { return }
-                        let rest = 1 - Double(step) / 30
-                        self.upTo = step == 30 ? .greatestFiniteMagnitude : length * (1 - rest * rest * rest)
+                        let rest = 1 - Double(step) / Double(frames)
+                        self.upTo = step == frames ? .greatestFiniteMagnitude : length * (1 - rest * rest * rest)
                         self.draw(map)
                         try? await Task.sleep(for: .milliseconds(30))
                     }
@@ -716,6 +722,17 @@ private func shopGlyph(_ kind: String, ink: UIColor) {
 /// Camera moves wait until the view has a size.
 final class SignMapView: MLNMapView {
     private var pending: (() -> Void)?
+    // SwiftUI can deliver the new insets before UIKit has resized the map.
+    // Refit on layout and on rotation, leaving ordinary pans and zooms alone.
+    private var fittedSize: CGSize = .zero
+    var refit: ((SignMapView) -> Void)? {
+        didSet {
+            if refit != nil {
+                fittedSize = .zero
+                setNeedsLayout()
+            }
+        }
+    }
 
     func whenSized(_ action: @escaping () -> Void) {
         if bounds.width > 0 { action() } else { pending = action }
@@ -726,6 +743,10 @@ final class SignMapView: MLNMapView {
         if bounds.width > 0, let action = pending {
             pending = nil
             action()
+        }
+        if let refit, bounds.width > 0, bounds.height > 0, bounds.size != fittedSize {
+            fittedSize = bounds.size
+            refit(self)
         }
     }
 }

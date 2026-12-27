@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,7 +89,6 @@ private val ROUND_MINUTES = listOf(30, 60, 90)
 data class HomeUi(
     val profile: Profile,
     val notice: Notice? = null,
-    /** Ohne Region gibt es keinen Rundweg. */
     val hasRegion: Boolean = true,
     /** Genauigkeit in Metern, nur für [Notice.INACCURATE]. */
     val accuracy: Double = 0.0,
@@ -103,9 +103,13 @@ data class HomeUi(
     /** Places saved under own names. */
     val favourites: List<Hit> = emptyList(),
     val parked: Boolean = false,
+    /** Places come from a region on the phone; the live map alone has none. */
+    val places: Boolean = true,
+    val start: Hit? = null,
 )
 
 class HomeActions(
+    val start: () -> Unit = {},
     val search: () -> Unit = {},
     val profile: (Profile) -> Unit = {},
     val locate: () -> Unit = {},
@@ -143,7 +147,11 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
         if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { open = false } })
 
         val top: @Composable () -> Unit = {
-            SearchPlate(!open, on.search)
+            val origin = ui.start?.name ?: stringResource(if (ui.found) R.string.route_my_location else R.string.search_hint_start)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                SearchPlate(origin, R.drawable.ic_locate, false, on.start)
+                SearchPlate(stringResource(R.string.search_hint), R.drawable.ic_search, !open, on.search)
+            }
             if (ui.spots.isNotEmpty() || ui.favourites.isNotEmpty()) SpotRow(ui.spots, ui.favourites, on.spot)
             if (ui.wish) PlainButton({ on.open(Page.Wish) }, Modifier.widthIn(max = 600.dp).fillMaxWidth().background(Sign.sheet, RoundedCornerShape(12.dp))) {
                 Text(stringResource(R.string.ai_wish_title))
@@ -160,7 +168,7 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
                 // Two by two: in a single row they would push the round trips off a narrow screen.
                 if (!open) {
                     Column {
-                        if (ui.hasRegion) MapButton(R.drawable.ic_restaurant, stringResource(R.string.point_around), on.places, Modifier.padding(end = 12.dp, bottom = 12.dp))
+                        if (ui.places) MapButton(R.drawable.ic_restaurant, stringResource(R.string.point_around), on.places, Modifier.padding(end = 12.dp, bottom = 12.dp))
                         MapButton(
                             R.drawable.ic_satellite, stringResource(if (ui.satellite) R.string.map_plain else R.string.map_satellite), on.satellite,
                             Modifier.padding(end = 12.dp, bottom = 12.dp), tint = if (ui.satellite) Sign.water else Sign.ink,
@@ -224,14 +232,14 @@ fun HomeContent(ui: HomeUi, on: HomeActions, menuOpen: Boolean = false) {
 
 /** Die Suche führt irgendwohin, also ein Schild. Solange die Rundwege offen sind, tritt es zurück. */
 @Composable
-private fun SearchPlate(lead: Boolean, onClick: () -> Unit) {
+private fun SearchPlate(label: String, icon: Int, lead: Boolean, onClick: () -> Unit) {
     Plate(
         Modifier.widthIn(max = 600.dp).fillMaxWidth(),
         color = if (lead) Sign.blaze else Sign.sheet, contentColor = if (lead) Sign.onBlaze else Sign.ink,
-        onClick = onClick, padding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+        onClick = onClick, padding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
     ) {
-        Icon(painterResource(R.drawable.ic_search), null, Modifier.size(28.dp))
-        Text(stringResource(R.string.home_search), Modifier.weight(1f))
+        Icon(painterResource(icon), null, Modifier.size(24.dp))
+        Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -256,24 +264,24 @@ private fun SpotRow(spots: Map<Spot, Hit>, favourites: List<Hit>, go: (Hit) -> U
 }
 
 private fun Notice.text() = when (this) {
-    Notice.NO_REGION -> R.string.home_no_region
+    Notice.NO_REGION -> R.string.live_hint
     Notice.ASK -> R.string.home_ask
     Notice.BLOCKED -> R.string.home_blocked
     Notice.APPROXIMATE -> R.string.home_approximate
     Notice.OFF -> R.string.home_off
     Notice.SEARCHING -> R.string.home_searching
-    Notice.OUTSIDE -> R.string.home_outside
+    Notice.OUTSIDE -> R.string.live_hint
     Notice.INACCURATE -> R.string.home_inaccurate
     Notice.LONG_PRESS -> R.string.home_long_press
 }
 
 private fun Notice.action() = when (this) {
-    Notice.NO_REGION -> R.string.home_load_region
+    Notice.NO_REGION -> R.string.live_map
     Notice.ASK -> R.string.home_allow
     Notice.BLOCKED -> R.string.home_app_settings
     Notice.APPROXIMATE -> R.string.home_allow_precise
     Notice.OFF -> R.string.home_turn_on
-    Notice.OUTSIDE -> R.string.home_regions_show
+    Notice.OUTSIDE -> R.string.live_map
     Notice.SEARCHING, Notice.INACCURATE, Notice.LONG_PRESS -> null
 }
 
@@ -297,8 +305,7 @@ private fun NoticeBar(ui: HomeUi, on: HomeActions) {
                 base,
                 if (n == Notice.INACCURATE) stringResource(n.text(), res.distance(ui.accuracy)) else stringResource(n.text()),
                 n.action()?.let { stringResource(it) }, { on.act(n) },
-                // Ohne Region geht nichts, dieser Hinweis bleibt.
-                if (n != Notice.NO_REGION) ({ on.dismiss(n) }) else null,
+                { on.dismiss(n) },
             )
         }
     }

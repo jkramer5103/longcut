@@ -94,7 +94,7 @@ fun PlacePage(m: AppModel, id: String, hit: Hit? = null) {
         }
     }
     val p = ui.place
-    val away = p != null && m.regions?.none { it.contains(p.at) } == true
+    val away = !m.settings.onlineMap && p != null && m.regions?.none { it.contains(p.at) } == true
     val loader = (ctx.applicationContext as App).regionLoader
     var media by remember { mutableStateOf<Media?>(null) }
     val wanted = m.settings.onlinePlaces
@@ -124,7 +124,7 @@ fun PlacePage(m: AppModel, id: String, hit: Hit? = null) {
     PlaceContent(
         ui, back = m::back,
         favourite = favourite?.name, onFavourite = { naming = true },
-        go = { ui.place?.let { m.goTo(it.hit(res)) } },
+        go = { ui.place?.let { m.goTo(hit ?: it.hit(res)) } },
         call = { open(ctx, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", it, null))) },
         web = { open(ctx, Intent(Intent.ACTION_VIEW, Uri.parse(it))) },
         outside = if (away) Outside(
@@ -133,6 +133,7 @@ fun PlacePage(m: AppModel, id: String, hit: Hit? = null) {
         ) else null,
         media = media,
         extra = ExtraActions(
+            live = { m.update { it.copy(onlineMap = true) } },
             look = loader::refresh,
             download = { loader.onChange = { m.reloadRegions() }; loader.start(it); m.open(Page.Regions) },
             otherApp = {

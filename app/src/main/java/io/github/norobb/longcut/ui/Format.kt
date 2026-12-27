@@ -126,6 +126,7 @@ fun placeIcon(kind: String) = when (kind) {
 
 @get:StringRes
 val Err.text get() = when (this) {
+    Err.ROADS -> R.string.err_roads
     Err.OUTSIDE_REGION -> R.string.err_outside; Err.NO_WAY_START -> R.string.err_no_way_start; Err.NO_WAY_END -> R.string.err_no_way_end
     Err.NO_ROUTE -> R.string.err_no_route; Err.TOO_CLOSE -> R.string.err_too_close; Err.TOO_FAR -> R.string.err_too_far
     Err.BAD_REQUEST, Err.INTERNAL -> R.string.err_internal

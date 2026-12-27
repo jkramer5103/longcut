@@ -58,11 +58,17 @@ final class DriveTests: XCTestCase {
         XCTAssertEqual(countryAt([Meta(id: "h", name: "Hamburg", country: "DE", bbox: [53.3, 9.5, 53.8, 10.4])], line[0]), "DE")
     }
 
+    func testAnOfflineChoiceSurvivesUpgrade() throws {
+        let old = try JSONDecoder().decode(Settings.self, from: Data(#"{"onlineMap":false}"#.utf8))
+        XCTAssertFalse(old.onlineMap)
+    }
+
     func testWarningsStayOffWhereForbidden() {
         var s = Settings()
         for c in ["DE", "FR", "CH", "IT", "XX", ""] { XCTAssertFalse(s.warnsAt(c), c) }
         XCTAssertTrue(s.warnsAt("ES"))
-        XCTAssertFalse(s.liveTraffic || s.onlineMap)
+        XCTAssertFalse(s.liveTraffic)
+        XCTAssertTrue(s.onlineMap)
         s.cameraWarn = ["DE": true]
         XCTAssertTrue(s.warnsAt("DE"))
     }

@@ -17,6 +17,16 @@ class MapStyleTest {
     private fun layers(json: String) = Json.parseToJsonElement(json).jsonObject["layers"]!!.jsonArray.map { it.jsonObject }
     private fun JsonObject.text(key: String) = get(key)!!.jsonPrimitive.content
 
+    @Test fun liveMapShowsBothEndpointsEvenBeforeSymbolsLoad() {
+        val style = layers(mapStyle(mapColors(Day), emptyList(), "en", online = true))
+        for (icon in listOf("start", "pin")) {
+            val dot = style.single { it.text("id") == "m-dot-$icon" }
+            assertEquals("circle", dot.text("type"))
+            assertEquals(SRC_PLACES, dot.text("source"))
+            assertEquals(icon, dot["filter"]!!.jsonArray.last().jsonPrimitive.content)
+        }
+    }
+
     @Test fun offlineStyleNamesNoServer() {
         val json = mapStyle(mapColors(Day), regions, "de")
         assertFalse(json.contains("http"))

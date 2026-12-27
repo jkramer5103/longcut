@@ -80,6 +80,7 @@ struct SettingsPage: View {
 
     @ViewBuilder private var internet: some View {
         PageHeader(title: text("settings_internet"))
+        toggle("live_map", "live_hint", \.onlineMap)
         toggle("settings_online", "settings_online_hint", \.onlineSearch)
         toggle("settings_places", "settings_places_hint", \.onlinePlaces)
         toggle("settings_auto_update", "settings_auto_update_hint", \.autoUpdate)

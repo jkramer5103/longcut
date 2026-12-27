@@ -42,7 +42,11 @@ struct OutsideRegion: View {
     var body: some View {
         let store = model.regions
         VStack(alignment: .leading, spacing: 8) {
-            Text(text("place_outside")).park(.headline, 600).padding(.horizontal, 4)
+            Text(text("live_hint")).park(.subheadline).padding(.horizontal, 4)
+            PlainButton(filled: true, action: { model.update { $0.onlineMap = true } }) {
+                Text(text("live_map")).frame(maxWidth: .infinity)
+            }
+            Text(text("offline_maps")).park(.headline, 600).padding(.horizontal, 4)
             if store.catalog == .loading {
                 Waiting().frame(maxWidth: .infinity).padding(8)
             } else if let offer = store.offers.first(where: { !$0.tooNew && $0.covers(place.at) }) {

@@ -446,6 +446,13 @@ private fun overlayMarks(c: MapColors): List<Map<String, Any>> = listOf(
     ),
 )
 
+// Keep endpoints visible while the renderer is still preparing text and icons.
+private fun endpoint(icon: String, color: Color, stroke: Color) = mapOf(
+    "id" to "m-dot-$icon", "type" to "circle", "source" to SRC_PLACES,
+    "filter" to e("==", e("get", "icon"), icon),
+    "paint" to mapOf("circle-radius" to 7, "circle-color" to color, "circle-stroke-width" to 3, "circle-stroke-color" to stroke),
+)
+
 private fun marks(c: MapColors): List<Map<String, Any>> = listOf(
     mapOf(
         "id" to "m-acc", "type" to "fill", "source" to SRC_ME, "filter" to e("==", e("geometry-type"), "Polygon"),
@@ -459,6 +466,8 @@ private fun marks(c: MapColors): List<Map<String, Any>> = listOf(
         ),
         "paint" to mapOf("text-color" to c.text, "text-halo-color" to c.halo, "text-halo-width" to 1.6),
     ),
+    endpoint("start", c.me, c.light),
+    endpoint("pin", c.alert, c.light),
     mapOf(
         "id" to "m-me", "type" to "symbol", "source" to SRC_ME, "filter" to e("==", e("geometry-type"), "Point"),
         "layout" to mapOf(

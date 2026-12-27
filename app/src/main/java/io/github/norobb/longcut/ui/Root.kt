@@ -83,7 +83,7 @@ private enum class Mode { BROWSE, PICK, PLAN, GUIDE, ARRIVED }
 @Composable
 fun Root(m: AppModel) {
     if (!m.settings.welcomed) return WelcomePage(m)
-    val map = remember { MapState(listOf(38.8409, 0.1059), 12.0) }
+    val map = remember { MapState(m.draftStart?.at ?: listOf(30.0, 0.0), if (m.draftStart == null) 1.5 else 14.0) }
     val guide by Guide.state.collectAsState()
     val finished by Guide.finished.collectAsState()
     val plan = m.plan
@@ -142,10 +142,10 @@ fun Root(m: AppModel) {
                 Mode.PLAN -> plan!!.routes.mapIndexed { i, r -> MapRoute(r, i == plan.picked, to = if (i == plan.picked) reveal else Double.MAX_VALUE, push = r === m.pushShown) }
                 Mode.BROWSE, Mode.PICK -> emptyList()
             },
-            marks = remember(shown, to, places, choice, plan?.via, own, point, look, guide?.session?.via) {
+            marks = remember(shown, to, places, choice, plan?.via, own, point, look, guide?.session?.via, plan?.from, m.draftStart) {
                 shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + own.filter { o -> o.at != to?.at && o.at != point?.at || o.icon == "parked" } +
                     listOfNotNull((to?.at ?: choice?.first ?: point?.at)?.let { Mark(it, "pin", pin = true) }, look?.let { Mark(it, "look") }) + guide?.session?.via.orEmpty().map { Mark(it, "stop") } +
-                    places.map(::placeMark) + plan?.via.orEmpty().map { Mark(it.at, "poi-attraction", it.name) }
+                    listOfNotNull((plan?.from ?: m.draftStart)?.let { Mark(it.at, "start") }) + places.map(::placeMark) + plan?.via.orEmpty().map { Mark(it.at, "poi-attraction", it.name) }
             },
             onMark = { icon, at ->
                 // The tile's coordinates are rounded: the place is the one next to the tap.

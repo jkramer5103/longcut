@@ -187,6 +187,9 @@ fun SettingsContent(
         header { stringResource(R.string.settings_internet) }
         val line = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
         item {
+            SwitchRow(stringResource(R.string.live_map), settings.onlineMap, { v -> onChange { it.copy(onlineMap = v) } }, line, stringResource(R.string.live_hint))
+        }
+        item {
             SwitchRow(stringResource(R.string.settings_online), settings.onlineSearch, { v -> onChange { it.copy(onlineSearch = v) } }, line, stringResource(R.string.settings_online_hint))
         }
         item {

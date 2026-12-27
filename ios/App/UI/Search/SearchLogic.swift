@@ -49,6 +49,11 @@ func order(_ q: String, _ local: [Hit], _ web: Web?) -> Ordered {
 /// What enter opens. The very address first; a hit that only matches part of the words is never opened blindly.
 func enterTarget(_ q: String, _ local: [Hit], _ remote: [OnlineHit]) -> Hit? {
     if let exact = exactOnline(q, local.first, remote).first { return exact.hit }
+    if local.first?.kind == "coordinate" { return local.first }
+    if let number = houseNumber(q), !remote.isEmpty {
+        // Leave ambiguous suggestions visible instead of starting at an unrelated house.
+        return remote.first { $0.hit.kind == "address" && houseNumber($0.hit.name) == number && covers(q, $0.hit) }?.hit
+    }
     if local.first?.partial == true { return remote.first { covers(q, $0.hit) }?.hit }
     return remote.first?.hit ?? local.first
 }

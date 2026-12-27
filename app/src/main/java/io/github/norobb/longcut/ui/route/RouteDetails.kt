@@ -1,6 +1,8 @@
 package io.github.norobb.longcut.ui.route
 
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.clickable
 import io.github.norobb.longcut.ui.height
 import androidx.compose.foundation.Canvas
@@ -72,7 +74,6 @@ import io.github.norobb.longcut.ui.sign.IconTap
 import io.github.norobb.longcut.ui.sign.KindPlate
 import io.github.norobb.longcut.ui.sign.PlainButton
 import io.github.norobb.longcut.ui.sign.PostColumn
-import io.github.norobb.longcut.ui.sign.swingIn
 
 @Composable
 internal fun RouteBody(plan: Plan, actions: PlanActions, startTimeOpen: Boolean, closed: String? = null, pushShown: Boolean = false) {
@@ -109,16 +110,18 @@ internal fun SharedBody(plan: Plan, actions: PlanActions, noMap: Boolean, pushSh
 @Composable
 private fun Choice(plan: Plan, pick: (Int) -> Unit) {
     PostColumn(Modifier.selectableGroup(), gap = 0.dp) {
-        Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        val short = LocalConfiguration.current.screenHeightDp < 480 && LocalDensity.current.fontScale <= 1.3f
+        val gap = if (short) 4.dp else 8.dp
+        Column(Modifier.padding(vertical = gap), verticalArrangement = Arrangement.spacedBy(gap)) {
             plan.routes.forEachIndexed { i, route ->
-                KindPlate(route.kind, i == plan.picked, { pick(i) }, Modifier.swingIn(i, plan.routes)) { Option(route, plan.routes) }
+                KindPlate(route.kind, i == plan.picked, { pick(i) }, compact = true) { Option(route, plan.routes, short) }
             }
         }
     }
 }
 
 @Composable
-private fun RowScope.Option(route: Route, all: List<Route>) {
+private fun RowScope.Option(route: Route, all: List<Route>, short: Boolean) {
     val res = LocalResources.current
     val ctx = LocalContext.current
     val arrival = remember(route) { clock(ctx, System.currentTimeMillis() + (route.durS * 1000).toLong()) }
@@ -126,10 +129,11 @@ private fun RowScope.Option(route: Route, all: List<Route>) {
     val spoken = stringResource(R.string.route_arrive_at, arrival)
     val name: @Composable () -> Unit = { Text(stringResource(route.kind.label), style = MaterialTheme.typography.titleMedium) }
     val way: @Composable () -> Unit = {
-        Text(res.distance(route.lenM), style = MaterialTheme.typography.bodyMedium)
-        // Lange Schiebestücke gehören schon beim Wählen auf das Schild.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(res.distance(route.lenM), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.route_at, arrival), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodyMedium)
+        }
         if (route.pushM >= 50) Text(stringResource(R.string.route_push_dist, res.distance(route.pushM)), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.route_at, arrival), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodyMedium)
     }
     val time: @Composable () -> Unit = {
         BigTime(res.minutes(route.durS))
@@ -137,8 +141,11 @@ private fun RowScope.Option(route: Route, all: List<Route>) {
             Text(if (it <= 0) stringResource(R.string.route_same) else stringResource(R.string.route_extra, res.minutes(it * 60.0)), style = MaterialTheme.typography.titleSmall)
         }
     }
-    // Bei großer Schrift untereinander, sonst zerbricht der Name.
-    if (LocalDensity.current.fontScale > 1.3f) {
+    if (short && route.pushM < 50) {
+        Text(stringResource(route.kind.label), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+        Text(res.distance(route.lenM), style = MaterialTheme.typography.bodyMedium)
+        Text(res.minutes(route.durS), Modifier.semantics { stateDescription = spoken }, style = MaterialTheme.typography.titleMedium)
+    } else if (LocalDensity.current.fontScale > 1.3f) {
         Column(Modifier.weight(1f)) {
             name()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), itemVerticalAlignment = Alignment.CenterVertically) { time() }

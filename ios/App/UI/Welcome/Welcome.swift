@@ -86,7 +86,7 @@ struct WelcomePage: View {
             if step == WELCOME_STEPS - 1 { model.endWelcome() } else { go(step + 1) }
         } label: {
             Plate {
-                Text(text(welcomeNext(step, noTaste: noTaste, noRegion: model.metas.isEmpty, hasKey: hasKey)))
+                Text(text(welcomeNext(step, noTaste: noTaste, noRegion: model.metas.isEmpty && !settings.onlineMap, hasKey: hasKey)))
                     .park(.headline, 700)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
@@ -181,9 +181,10 @@ struct WelcomePage: View {
     }
 
     @ViewBuilder private var regionStep: some View {
-        WelcomeHead(title: "welcome_region_title", words: "welcome_region_body")
+        WelcomeHead(title: "live_map", words: "live_hint")
+        ToggleRow(title: text("drive_map"), on: settings.onlineMap) { v in model.update { $0.onlineMap = v } }
+        WelcomeHead(title: "offline_maps", words: "welcome_region_body")
         RegionList(model: model)
-        if model.metas.isEmpty { Text(text("welcome_region_without")).park(.subheadline) }
     }
 
     @ViewBuilder private var keyStep: some View {

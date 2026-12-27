@@ -11,6 +11,7 @@ private let HELD_S = 10.0
     private let dashboard: Bool
     private let coordinator = MapView.Coordinator()
     private var map: SignMapView?
+    private let credit = UILabel()
     private var heldUntil = Date.distantPast
     private var closed = false
     /// The car's day or night; nil = as the window says.
@@ -47,14 +48,14 @@ private let HELD_S = 10.0
         view.addSubview(map)
         self.map = map
 
-        let credit = UILabel()
-        credit.text = text("map_credit")
+        credit.numberOfLines = 2
         credit.font = .preferredFont(forTextStyle: .caption2)
         credit.textColor = .label
         credit.backgroundColor = .systemBackground.withAlphaComponent(0.7)
         credit.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(credit)
         NSLayoutConstraint.activate([
+            credit.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -4),
             credit.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 4),
             credit.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -4),
         ])
@@ -81,12 +82,13 @@ private let HELD_S = 10.0
     }
 
     private var styleKey: MapView.StyleKey {
-        MapView.StyleKey(dark: dark, regions: model.mapFiles, satellite: false, online: false)
+        MapView.StyleKey(dark: dark, regions: model.mapFiles, satellite: false, online: model.store.settings.onlineMap)
     }
 
     private func draw() {
         guard let map, !closed else { return }
         let key = styleKey
+        credit.text = key.online ? "OpenFreeMap © OpenMapTiles Data from OpenStreetMap" : text("map_credit")
         if coordinator.style != key {
             coordinator.prepare(key)
             map.styleJSON = coordinator.json(key)

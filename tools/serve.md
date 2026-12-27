@@ -14,7 +14,7 @@ Use HTTP on a trusted LAN. Traffic to this server is unencrypted. Browsers gener
 - The worker can prefetch one cell at the first pin. It requests a narrow strip of cells along the trip or an area around a loop start. If roads fail to connect, it tries a wider area. The LAN server sees the requested cell IDs. For worldwide coverage, it fetches only the relevant index entries and compressed 1/32-degree cells from BRouter's RD5 files using HTTP byte ranges. The provider can infer the general area. The server rejects whole-file responses, checks the cell checksum and keeps up to 640 index or cell entries in memory for an hour.
 - The worker keeps up to 96 cells in memory and loads up to six at once. Each planning attempt is limited to 96 cells and 24 MB of cell payload. Long trips and large detours may fail or omit alternatives. New areas, address searches and missing map tiles need connectivity. A loaded road network can support local recalculation during an outage.
 
-BRouter's data server is [fine for testing, not for a product](https://github.com/abrensch/brouter/issues/1002): its owner asks products to run their own. That is why neither the website nor the app uses this mode.
+BRouter's data server is [fine for testing, not for a product](https://github.com/abrensch/brouter/issues/1002): its owner asks products to run their own. The website does not use this mode. The live planning in the Android and iPhone apps does read from the same server, so it needs an own copy of the files before a wide release.
 
 ## Optional local road data
 
