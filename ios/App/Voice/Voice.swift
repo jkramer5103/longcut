@@ -31,7 +31,16 @@ struct VoiceLine: Equatable {
     func close()
 }
 
-/// The voice computed ahead (stage 9: sherpa-onnx).
+/// Mono samples in -1...1, what both voices hand to the player.
+struct Pcm: Sendable {
+    var samples: [Float]
+    var rate: Int
+}
+
+/// Languages of ours that Supertonic 3 speaks; Catalan is missing.
+let NEURAL_LANGUAGES: Set<String> = ["en", "de", "es", "fr", "it", "pt", "nl", "pl", "tr"]
+
+/// The voice computed ahead (Supertonic).
 @MainActor protocol NeuralOutput: AnyObject {
     /// `then` always comes, even if nothing could be computed.
     func prepare(_ line: VoiceLine, _ then: @escaping @MainActor () -> Void)
@@ -39,14 +48,6 @@ struct VoiceLine: Equatable {
     func play(_ line: VoiceLine, _ done: @escaping @MainActor () -> Void) -> Bool
     func stop()
     func close()
-}
-
-/// No natural voice installed.
-final class NoNeural: NeuralOutput {
-    func prepare(_ line: VoiceLine, _ then: @escaping @MainActor () -> Void) { then() }
-    func play(_ line: VoiceLine, _ done: @escaping @MainActor () -> Void) -> Bool { false }
-    func stop() {}
-    func close() {}
 }
 
 /// Order, fallback and audio focus, without the system.

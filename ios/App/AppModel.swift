@@ -377,7 +377,7 @@ final class AppModel {
     }
 
     /// The sample sentence in the chosen voice.
-    func tryVoice() { host?.announcer.say(text("drive_voice_sample"), urgent: true) }
+    func tryVoice() { host?.announcer.tryOut(text("drive_voice_sample")) }
 
     /// MetricKit delivered a crash of an earlier run.
     func crashFound() {

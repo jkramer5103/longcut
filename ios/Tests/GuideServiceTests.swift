@@ -14,6 +14,7 @@ import XCTest
         func end() { running = false }
         func say(_ text: String, urgent: Bool) { said.append(text) }
         func prepare(_ text: String) {}
+        func tryOut(_ text: String) {}
         func hush() {}
         func buzz(_ b: Buzz) {}
     }

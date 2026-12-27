@@ -1,5 +1,6 @@
 // What data/Regions.kt gets from Android, from Apple: a session that goes on without the app,
-// SHA-256, inflate, and whether the network costs money.
+// SHA-256, inflate, bzip2, and whether the network costs money. Also the transfer of the natural voice.
+import CBz2
 import Compression
 import CryptoKit
 import Foundation
@@ -17,6 +18,89 @@ import Network
     // `.zlib` here means deflate without the zlib header, as ZIP has it.
     let filter = try InputFilter<Data>(.decompress, using: .zlib) { (_: Int) -> Data? in try next() }
     while let block = try filter.readData(ofLength: 1 << 16) { try sink(block) }
+}
+
+@Sendable func bunzip2(_ url: URL, _ sink: (Data) throws -> Void) throws {
+    let input = try FileHandle(forReadingFrom: url)
+    defer { try? input.close() }
+    // libbz2 remembers the address of the stream, so it must not move.
+    let stream = UnsafeMutablePointer<bz_stream>.allocate(capacity: 1)
+    stream.initialize(to: bz_stream())
+    defer { stream.deallocate() }
+    guard BZ2_bzDecompressInit(stream, 0, 0) == BZ_OK else { throw LoadError.corrupt }
+    defer { BZ2_bzDecompressEnd(stream) }
+    var out = [CChar](repeating: 0, count: 1 << 16)
+    var status = BZ_OK
+    while status != BZ_STREAM_END {
+        guard let block = try input.read(upToCount: 1 << 16), !block.isEmpty else { throw LoadError.corrupt }
+        var bytes = block.map { CChar(bitPattern: $0) }
+        try bytes.withUnsafeMutableBufferPointer { source in
+            stream.pointee.next_in = source.baseAddress
+            stream.pointee.avail_in = UInt32(source.count)
+            repeat {
+                let n = out.withUnsafeMutableBufferPointer { target -> Int in
+                    stream.pointee.next_out = target.baseAddress
+                    stream.pointee.avail_out = UInt32(target.count)
+                    status = BZ2_bzDecompress(stream)
+                    return target.count - Int(stream.pointee.avail_out)
+                }
+                guard status == BZ_OK || status == BZ_STREAM_END else { throw LoadError.corrupt }
+                if n > 0 { try out.withUnsafeBytes { try sink(Data($0.prefix(n))) } }
+            } while status == BZ_OK && (stream.pointee.avail_in > 0 || stream.pointee.avail_out == 0)
+        }
+    }
+}
+
+/// The resumable download of the voice model, `fetch` of data/Regions.kt. https only.
+@Sendable func fetchModel(_ url: URL, _ part: URL, _ size: Int64, _ at: @escaping @Sendable (Int64) -> Void) async throws {
+    let fm = FileManager.default
+    if fileLength(part) > size { try? fm.removeItem(at: part) }
+    let have = fileLength(part)
+    if have == size { return }
+    var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60)
+    request.setValue(AGENT, forHTTPHeaderField: "User-Agent")
+    request.setValue("*", forHTTPHeaderField: "Accept-Language")
+    request.setValue("identity", forHTTPHeaderField: "Accept-Encoding")
+    if have > 0 { request.setValue("bytes=\(have)-", forHTTPHeaderField: "Range") }
+    let session = URLSession(configuration: .ephemeral)
+    defer { session.invalidateAndCancel() }
+    let (bytes, response) = try await session.bytes(for: request)
+    guard let answer = response as? HTTPURLResponse, answer.url?.scheme == "https" else { throw LoadError.net }
+    var done: Int64
+    do {
+        done = try partStart(status: answer.statusCode, range: answer.value(forHTTPHeaderField: "Content-Range"), have: have)
+    } catch LoadError.corrupt {
+        try? fm.removeItem(at: part)
+        throw LoadError.corrupt
+    }
+    if done == 0 { try Data().write(to: part) }
+    let out = try FileHandle(forWritingTo: part)
+    defer { try? out.close() }
+    try out.seekToEnd()
+    var block = [UInt8]()
+    block.reserveCapacity(1 << 16)
+    func flush() throws {
+        if done + Int64(block.count) > size {
+            try? fm.removeItem(at: part)
+            throw LoadError.corrupt
+        }
+        try out.write(contentsOf: block)
+        done += Int64(block.count)
+        block.removeAll(keepingCapacity: true)
+        at(done)
+    }
+    for try await byte in bytes {
+        block.append(byte)
+        if block.count == 1 << 16 { try flush() }
+    }
+    try flush()
+    if done < size { throw LoadError.net }
+}
+
+extension VoiceDownload {
+    static let shared = VoiceDownload(root: VoiceModel.root) { root, progress in
+        try await VoiceModel.download(root, free: importantSpace, fetch: fetchModel, hash: sha256, bunzip: bunzip2, progress: progress)
+    }
 }
 
 /// Room for something important, which counts what the system would clear; 0 = it does not say.

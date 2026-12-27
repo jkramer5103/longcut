@@ -19,6 +19,8 @@ import UIKit
 
     func prepare(_ text: String) { voice.prepare(text, locale) }
 
+    func tryOut(_ text: String) { voice.tryOut(text, locale) }
+
     /// Muting works at once.
     func hush() { voice.stop() }
 

@@ -3,8 +3,7 @@ import Foundation
 
 /// A licence text in the app bundle.
 enum License: CaseIterable {
-    case odbl, ccBy, dlDe, oflPark, oflNoto, apache, bsdMapLibre, mitFst, mitnc
-    // Stage 9: the Open RAIL-M licence of Supertonic and the MIT ones of Supertonic and ONNX Runtime.
+    case odbl, ccBy, dlDe, oflPark, oflNoto, apache, bsdMapLibre, mitFst, mitnc, openRail, mitSupertonic, mitOnnx
 
     var title: String {
         switch self {
@@ -17,6 +16,9 @@ enum License: CaseIterable {
         case .bsdMapLibre: "BSD 2-Clause, MapLibre"
         case .mitFst: "MIT License, fst"
         case .mitnc: "MITNC-1.0"
+        case .openRail: "BigScience Open RAIL-M License"
+        case .mitSupertonic: "MIT License, Supertonic"
+        case .mitOnnx: "MIT License, ONNX Runtime"
         }
     }
 
@@ -32,6 +34,9 @@ enum License: CaseIterable {
         case .bsdMapLibre: "licenses/BSD-2-MapLibre.txt"
         case .mitFst: "licenses/MIT-fst.txt"
         case .mitnc: "licenses/MITNC-1.0.txt"
+        case .openRail: "licenses/OpenRAIL-M-Supertonic.txt"
+        case .mitSupertonic: "licenses/MIT-Supertonic.txt"
+        case .mitOnnx: "licenses/MIT-onnxruntime.txt"
         }
     }
 
@@ -123,7 +128,14 @@ let SOURCE_GROUPS: [(title: String, sources: [AboutSource])] = [
                url: "https://maplibre.org", license: .bsdMapLibre),
         AboutSource(name: "serde, memmap2, bytemuck", what: "sources_rust", credit: "Apache 2.0", license: .apache),
         AboutSource(name: "fst", what: "sources_fst", credit: "© 2015 Andrew Gallant, MIT", license: .mitFst),
-        // Stage 9: Supertonic 3 (model and code), sherpa-onnx and ONNX Runtime.
+        AboutSource(name: "Supertonic 3, model", what: "sources_voice_model", credit: "Copyright (c) 2026 Supertone Inc., BigScience Open RAIL-M",
+               url: "https://huggingface.co/Supertone/supertonic-3", license: .openRail),
+        AboutSource(name: "Supertonic, code", what: "sources_voice_code", credit: "Copyright (c) 2025 Supertone Inc., MIT",
+               url: "https://github.com/supertone-inc/supertonic", license: .mitSupertonic),
+        AboutSource(name: "sherpa-onnx", what: "sources_sherpa", credit: "k2-fsa, Apache 2.0", url: "https://github.com/k2-fsa/sherpa-onnx",
+               license: .apache),
+        AboutSource(name: "ONNX Runtime", what: "sources_onnx", credit: "Copyright (c) Microsoft Corporation, MIT",
+               url: "https://github.com/microsoft/onnxruntime", license: .mitOnnx),
     ]),
     ("sources_own", [AboutSource(name: "Longcut", what: "sources_longcut", credit: "Copyright (c) 2026 norobb, MITNC-1.0", license: .mitnc)]),
 ]

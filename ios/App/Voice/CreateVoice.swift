@@ -1,23 +1,32 @@
 // The twin of voice/CreateVoice.kt: the audio session around the voices.
 import AVFoundation
 import CallKit
+import UIKit
 
-/// The system voice; stage 9 puts the natural one in place of `NoNeural`. Lives as long as the app.
+/// The natural voice where the model is loaded and ready in time, else the system's. Lives as long as the app.
 @MainActor func createVoice(_ settings: @escaping () -> Settings) -> any Voice {
     let session = AVAudioSession.sharedInstance()
     // Other audio gets quieter, spoken audio pauses while we speak.
     try? session.setCategory(.playback, mode: .voicePrompt, options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
     let calls = CXCallObserver()
-    // shortcut: iOS gives no amplifier for speech, so `loud` equals `normal`; the natural voice (stage 9) can boost.
-    let system = SystemTts(gender: { settings().gender }, gain: { settings().volume == .soft ? 0.4 : 1 })
+    let gender = { settings().gender }
+    let volume: () -> Float = { settings().volume == .soft ? 0.4 : 1 }
+    // Louder than full volume only through our own player, see Voice/Playback.swift.
+    let loud = { settings().volume == .loud }
+    let system = SystemTts(gender: gender, gain: volume, loud: loud)
+    let neural = Supertonic(root: VoiceModel.root, gender: gender, gain: volume, loud: loud)
     let speaker = Speaker(
         system: system,
-        neural: NoNeural(),
+        neural: neural,
         duck: { on in try? session.setActive(on, options: on ? [] : .notifyOthersOnDeactivation) },
         // During a call (VoIP too) only if wanted; iOS may still refuse to activate the audio.
         allowed: { settings().speakInCalls || !calls.calls.contains { !$0.hasEnded } }
     )
     let center = NotificationCenter.default
+    // The model takes a few hundred MB; the next line loads it again.
+    _ = center.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+        MainActor.assumeIsolated { neural.trim() }
+    }
     // A call or Siri takes the audio: the running line is gone, the next one activates again.
     _ = center.addObserver(forName: AVAudioSession.interruptionNotification, object: session, queue: .main) { note in
         let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt

@@ -5,6 +5,7 @@ import UIKit
 struct DrivePage: View {
     let model: AppModel
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var ask = false
 
     private var settings: Settings { model.store.settings }
     private var large: Bool { typeSize.isAccessibilitySize }
@@ -17,6 +18,7 @@ struct DrivePage: View {
             online
             cameras
         }
+        .sheet(isPresented: $ask) { VoiceNotice(size: voiceSize) { VoiceDownload.shared.start() } }
     }
 
     // MARK: Voice
@@ -39,7 +41,46 @@ struct DrivePage: View {
         }
         .padding(.top, 8)
         .accessibilityIdentifier("drive.try")
-        // Stage 9: the natural voice (state, download, delete) goes here.
+        natural
+        naturalButton
+    }
+
+    // MARK: Natural voice
+
+    private var voiceSize: String { VoiceModel.downloadBytes.formatted(.byteCount(style: .file)) }
+
+    private var natural: some View {
+        let download = VoiceDownload.shared
+        return VStack(alignment: .leading, spacing: 4) {
+            Text(text(download.installed ? "drive_model_on" : "drive_model_off")).park(.headline, 700)
+            if let p = download.progress { Bar(progress: p).padding(.vertical, 8) }
+            if let error = download.error { Text(text(voiceError(error))).park(.subheadline, 700).foregroundStyle(Sign.rowan.color) }
+            if !download.installed { Text(text("drive_model_about")).park(.subheadline).foregroundStyle(Sign.post.color) }
+        }
+        .row()
+        .padding(.top, 8)
+    }
+
+    @ViewBuilder private var naturalButton: some View {
+        let download = VoiceDownload.shared
+        if download.progress != nil {
+            PlainButton(action: { download.cancel() }) { Text(text("cancel")).frame(maxWidth: .infinity) }
+                .accessibilityIdentifier("drive.voice.cancel")
+        } else if download.installed {
+            PlainButton(danger: true, action: { download.delete() }) { Text(text("drive_model_delete")).frame(maxWidth: .infinity) }
+                .accessibilityIdentifier("drive.voice.delete")
+        } else {
+            PlainButton(action: { ask = true }) { Text(text("drive_model_load", voiceSize)).frame(maxWidth: .infinity) }
+                .accessibilityIdentifier("drive.voice.load")
+        }
+    }
+
+    private func voiceError(_ error: LoadError) -> String {
+        switch error {
+        case .space: "drive_error_space"
+        case .corrupt: "drive_error_corrupt"
+        default: "drive_error_net"
+        }
     }
 
     private var modes: [Option<VoiceMode>] {
@@ -111,6 +152,54 @@ struct DrivePage: View {
         case .fixedOnly: text("drive_law_fixed", source)
         case .prohibited: text("drive_law_forbidden", source)
         case .unsubstantiated: text("drive_law_unknown")
+        }
+    }
+}
+
+/// What downloading the voice means, before anything is fetched.
+private struct VoiceNotice: View {
+    let size: String
+    let load: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var licence: [String] = []
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView { words }
+            buttons
+        }
+        .background(Sign.ground.color)
+        .onAppear { licence = Self.read() }
+    }
+
+    private var words: some View {
+        LazyVStack(alignment: .leading, spacing: 12) {
+            Text(text("drive_notice_title")).park(.title2, 700).accessibilityAddTraits(.isHeader)
+            Text(text("drive_notice_who", size)).park()
+            // The licence stays in the original.
+            ForEach(Array(licence.enumerated()), id: \.offset) { _, part in
+                Text(part).park(.footnote).frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(16)
+    }
+
+    private var buttons: some View {
+        VStack(spacing: 8) {
+            PlainButton(filled: true, action: { load(); dismiss() }) {
+                Text(text("drive_model_load", size)).frame(maxWidth: .infinity)
+            }
+            .accessibilityIdentifier("drive.voice.agree")
+            PlainButton(action: { dismiss() }) { Text(text("cancel")).frame(maxWidth: .infinity) }
+        }
+        .padding(16)
+    }
+
+    private static func read() -> [String] {
+        ["Supertonic-NOTICE", "OpenRAIL-M-Supertonic"].flatMap { name -> [String] in
+            guard let url = Bundle.main.url(forResource: name, withExtension: "txt"),
+                  let all = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+            return paragraphs(all)
         }
     }
 }

@@ -62,6 +62,8 @@ struct Offer: Equatable {
     func say(_ text: String, urgent: Bool)
     /// Computes the next line ahead, so that the natural voice is ready in time.
     func prepare(_ text: String)
+    /// Says it right away, but waits for the natural voice where there is one.
+    func tryOut(_ text: String)
     /// Muting works at once.
     func hush()
     func buzz(_ b: Buzz)

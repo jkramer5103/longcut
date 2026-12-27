@@ -1,0 +1,6 @@
+// libbz2 of the system, for the archive of the natural voice (Data/Transfer.swift).
+module CBz2 [system] {
+    header "CBz2.h"
+    link "bz2"
+    export *
+}

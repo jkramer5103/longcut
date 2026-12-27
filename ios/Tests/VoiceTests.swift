@@ -1,7 +1,7 @@
 import XCTest
 @testable import Longcut
 
-/// The cases of VoiceTest.kt that are not about the model download of the natural voice.
+/// The order of the voices, from VoiceTest.kt.
 // Async, as XCTest on Linux cannot run synchronous tests of the main actor.
 @MainActor final class VoiceTests: XCTestCase {
     /// Instead of sound: what would be spoken lands in the log.
@@ -126,4 +126,125 @@ import XCTest
         all.remove(at: 4)
         XCTAssertEqual(pickVoice(all, german, .male)?.name, "de-de-x-plain")
     }
+}
+
+/// The download cases of VoiceTest.kt, with the transfer handed in; bzip2 is left out, so the archive is a plain tar.
+final class VoiceModelTests: XCTestCase {
+    private var root: URL!
+
+    override func setUp() {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    }
+
+    override func tearDown() { try? FileManager.default.removeItem(at: root) }
+
+    /// What the server was asked for: how much of the part was already there.
+    private final class Server: @unchecked Sendable {
+        var from: [Int64] = []
+    }
+
+    private func tar(_ paths: [String]) -> Data {
+        var out = Data()
+        for path in paths {
+            let body = Data(path.utf8)
+            var header = [UInt8](repeating: 0, count: 512)
+            header.replaceSubrange(0..<path.utf8.count, with: Array(path.utf8))
+            let size = String(body.count, radix: 8)
+            header.replaceSubrange(124..<(124 + size.utf8.count), with: Array(size.utf8))
+            header[156] = 0x30
+            out.append(contentsOf: header)
+            out.append(body)
+            out.append(Data(count: (512 - body.count % 512) % 512))
+        }
+        out.append(Data(count: 1024))
+        return out
+    }
+
+    private var archive: Data { tar(VoiceModel.files.sorted().map { "model/\($0)" } + ["model/../evil", "/etc/other"]) }
+
+    private func load(_ data: Data, _ server: Server, sha: String = "right", free: Int64 = .max) async throws {
+        try await VoiceModel.download(
+            root, size: Int64(data.count), sha: sha, free: { _ in free },
+            fetch: { _, part, _, at in
+                let have = fileLength(part)
+                server.from.append(have)
+                var all = (try? Data(contentsOf: part)) ?? Data()
+                all.append(data.dropFirst(Int(have)))
+                try all.write(to: part)
+                at(Int64(all.count))
+            },
+            hash: { url in (try? Data(contentsOf: url)) == data ? "right" : "wrong" },
+            // Small pieces, so that headers and bodies are cut.
+            bunzip: { url, sink in
+                let all = try Data(contentsOf: url)
+                for i in stride(from: 0, to: all.count, by: 700) { try sink(all[i..<min(i + 700, all.count)]) }
+            })
+    }
+
+    private func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: root.appendingPathComponent(path).path) }
+
+    private func failure(_ run: () async throws -> Void) async -> LoadError? {
+        do { try await run() } catch { return error as? LoadError }
+        return nil
+    }
+
+    func testInstallsOnlyWithMatchingChecksumAndResumes() async throws {
+        let data = archive
+        let server = Server()
+        let error = await failure { try await self.load(data, server, sha: String(repeating: "0", count: 64)) }
+        XCTAssertEqual(error, .corrupt)
+        XCTAssertFalse(VoiceModel.installed(root))
+        XCTAssertFalse(exists("voice/model.part"))
+
+        try data.prefix(10).write(to: root.appendingPathComponent("voice/model.part"))
+        try await load(data, server)
+        XCTAssertEqual(server.from.last, 10)
+        XCTAssertTrue(VoiceModel.installed(root))
+        XCTAssertFalse(exists("voice/model.part"))
+        XCTAssertFalse(exists("voice/model.tmp"))
+        XCTAssertFalse(exists("voice/evil"))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: VoiceModel.dir(root).path).sorted(), VoiceModel.files.sorted())
+        XCTAssertEqual(try Data(contentsOf: VoiceModel.dir(root).appendingPathComponent("voice.bin")), Data("model/voice.bin".utf8))
+
+        VoiceModel.delete(root)
+        XCTAssertFalse(VoiceModel.installed(root))
+    }
+
+    func testNoSpaceFetchesNothing() async {
+        let server = Server()
+        let error = await failure { try await self.load(self.archive, server, free: VoiceModel.installedBytes) }
+        XCTAssertEqual(error, .space)
+        XCTAssertEqual(server.from, [])
+    }
+
+    func testAnArchiveThatLacksAFileIsNotInstalled() async {
+        let data = tar(["model/voice.bin", "model/voice.bin.exe"])
+        let error = await failure { try await self.load(data, Server()) }
+        XCTAssertEqual(error, .corrupt)
+        XCTAssertFalse(VoiceModel.installed(root))
+        XCTAssertFalse(exists("voice/model.tmp"))
+    }
+
+    func testRangeAnswers() {
+        XCTAssertEqual(try partStart(status: 200, range: nil, have: 10), 0)
+        XCTAssertEqual(try partStart(status: 206, range: "bytes 10-19/20", have: 10), 10)
+        for (status, range, want) in [(206, "bytes 0-19/20", LoadError.corrupt), (416, "", .corrupt), (503, "", .net)] {
+            XCTAssertThrowsError(try partStart(status: status, range: range, have: 10)) { XCTAssertEqual($0 as? LoadError, want) }
+        }
+    }
+
+    #if !os(Linux)
+    /// The system's libbz2 with a real stream: "natural voice" and a new line.
+    func testBunzip() throws {
+        let packed = Data(base64Encoded: "QlpoOTFBWSZTWfXgbxsAAARRgAAQQAAqJZcAIAAimmJsjQgGgCPkAEhJ0tF3JFOFCQ9eBvGw")!
+        let file = root.appendingPathComponent("a.bz2")
+        try packed.write(to: file)
+        var out = Data()
+        try bunzip2(file) { out.append($0) }
+        XCTAssertEqual(String(decoding: out, as: UTF8.self), "natural voice\n")
+        try packed.dropLast(6).write(to: file)
+        XCTAssertThrowsError(try bunzip2(file) { _ in })
+    }
+    #endif
 }
