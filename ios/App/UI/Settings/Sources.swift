@@ -3,7 +3,7 @@ import Foundation
 
 /// A licence text in the app bundle.
 enum License: CaseIterable {
-    case odbl, ccBy, dlDe, oflPark, oflNoto, apache, bsdMapLibre, mitFst, mitnc, openRail, mitSupertonic, mitOnnx
+    case odbl, ccBy, dlDe, oflPark, oflNoto, apache, bsdMapLibre, mitFst, mitnc, openRail, mitSupertonic, mitOnnx, brouter
 
     var title: String {
         switch self {
@@ -18,11 +18,12 @@ enum License: CaseIterable {
         case .mitnc: "MITNC-1.0"
         case .openRail: "BigScience Open RAIL-M License"
         case .mitSupertonic: "MIT License, Supertonic"
+        case .brouter: "MIT License, BRouter"
         case .mitOnnx: "MIT License, ONNX Runtime"
         }
     }
 
-    /// The file in app/src/main/assets; project.yml bundles the same one.
+    /// The shared licence file bundled by project.yml.
     var asset: String {
         switch self {
         case .odbl: "licenses/ODbL-1.0.txt"
@@ -36,6 +37,7 @@ enum License: CaseIterable {
         case .mitnc: "licenses/MITNC-1.0.txt"
         case .openRail: "licenses/OpenRAIL-M-Supertonic.txt"
         case .mitSupertonic: "licenses/MIT-Supertonic.txt"
+        case .brouter: "licenses/BRouter-MIT.txt"
         case .mitOnnx: "licenses/MIT-onnxruntime.txt"
         }
     }
@@ -68,6 +70,8 @@ let SOURCE_GROUPS: [(title: String, sources: [AboutSource])] = [
                url: "https://www.openstreetmap.org/copyright", license: .odbl),
         AboutSource(name: "Protomaps Basemap", what: "sources_protomaps", credit: "Protomaps, © OpenStreetMap, Natural Earth, ESA WorldCover",
                url: "https://protomaps.com"),
+        AboutSource(name: "BRouter", what: "live_map", credit: "© BRouter contributors, © OpenStreetMap contributors, ODbL 1.0",
+               url: "https://brouter.de", license: .brouter),
         AboutSource(name: "OpenFreeMap", what: "sources_openfreemap", credit: "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
                url: "https://openfreemap.org"),
         AboutSource(name: "ESA WorldCover 2021", what: "sources_worldcover",

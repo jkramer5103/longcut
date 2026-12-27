@@ -28,14 +28,14 @@ fun HomeOverlay(m: AppModel, map: MapState) {
     val here = m.here
     val step = rememberLocationStep(m)
     val access = step.access
-    val notice = notice(access, here, m.regions, dismissed.toSet())
+    val notice = notice(access, here, m.regions, dismissed.toSet(), m.settings.onlineMap)
     fun locate() {
         if (access == Access.SEARCHING || access == Access.FOUND) here?.let { map.go(it.at, 15.0) } else step.go()
     }
 
     var inset by remember { mutableStateOf<List<Int>?>(null) }
     LaunchedEffect(here != null, inset != null) {
-        if (here != null && inset != null && centered.get() !== map) {
+        if (m.draftStart == null && here != null && inset != null && centered.get() !== map) {
             centered = WeakReference(map)
             map.go(here.at, 15.0)
         }
@@ -44,17 +44,20 @@ fun HomeOverlay(m: AppModel, map: MapState) {
     // A hint that appears or grows must not sit on one's own position.
     LaunchedEffect(inset) {
         delay(900) // after the first move to the position has finished
-        m.here?.at?.let { if (map.covered(it)) map.go(it) }
+        if (m.draftStart == null) m.here?.at?.let { if (map.covered(it)) map.go(it) }
     }
 
     // A chosen region, or without a position any region: the map never opens on empty land.
-    LaunchedEffect(inset != null, m.mapTarget, m.regions) {
+    LaunchedEffect(inset != null, m.mapTarget, m.regions, m.draftStart) {
         if (inset == null) return@LaunchedEffect
         val target = m.mapTarget
+        val start = m.draftStart
         if (target != null) {
             centered = WeakReference(map)
             map.go(target, if (target == m.here?.at) 15.0 else 12.0)
             m.mapTarget = null
+        } else if (start != null) {
+            map.go(start.at, 14.0)
         } else if (m.here == null && placed.get() !== map) {
             val regions = m.regions?.takeIf { it.isNotEmpty() } ?: return@LaunchedEffect
             while (map.center == null) delay(100)
@@ -65,15 +68,16 @@ fun HomeOverlay(m: AppModel, map: MapState) {
     }
 
     HomeContent(
-        HomeUi(m.settings.profile, notice, m.regions?.isEmpty() != true, here?.acc ?: 0.0, access == Access.FOUND, m.ai != null, m.store.spots(), m.settings.satellite, m.crashHint, m.store.favourites()),
+        HomeUi(m.settings.profile, notice, m.settings.onlineMap || m.regions?.isEmpty() != true, here?.acc ?: 0.0, access == Access.FOUND, m.ai != null, m.store.spots(), m.settings.satellite, m.crashHint, m.store.favourites(), m.draftStart),
         HomeActions(
+            start = { m.open(Page.Search(start = true)) },
             search = { m.open(Page.Search()) },
             profile = { p -> m.update { it.copy(profile = p) } },
             locate = ::locate,
             // Ohne Standort gäbe es nur „kein Standort“; dann lieber gleich den Weg dorthin anbieten.
-            round = { if (access == Access.FOUND || access == Access.SEARCHING) m.roundTrip(it) else locate() },
+            round = { if (m.draftStart != null || access == Access.FOUND || access == Access.SEARCHING) m.roundTrip(it) else locate() },
             open = m::open,
-            act = { if (it == Notice.NO_REGION || it == Notice.OUTSIDE) m.open(Page.Regions) else locate() },
+            act = { if (it == Notice.NO_REGION || it == Notice.OUTSIDE) m.update { s -> s.copy(onlineMap = true) } else locate() },
             dismiss = {
                 dismissed = dismissed + it
                 if (it == Notice.LONG_PRESS) prefs.edit().putBoolean("hint", true).apply()

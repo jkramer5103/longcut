@@ -7,7 +7,7 @@ use longcut_core::engine::Engine;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-/// More nodes the phone cannot manage in reasonable time; then the server helps.
+/// Bound the work for both installed and temporary graphs.
 const MAX_NODES: usize = 1_500_000;
 
 /// Open engines by number. Java can send any number: unknown and already closed
@@ -30,8 +30,14 @@ fn engine(handle: jlong) -> Option<Arc<Engine>> {
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_norobb_longcut_core_Native_open(mut env: JNIEnv, _: JClass, root: JString) -> jlong {
-    let Ok(root) = env.get_string(&root) else { return 0 };
+pub extern "system" fn Java_io_github_norobb_longcut_core_Native_open(
+    mut env: JNIEnv,
+    _: JClass,
+    root: JString,
+) -> jlong {
+    let Ok(root) = env.get_string(&root) else {
+        return 0;
+    };
     let root = String::from(root).into();
     match std::panic::catch_unwind(|| Engine::open(root, MAX_NODES)) {
         Ok(e) => register(e),
@@ -39,16 +45,58 @@ pub extern "system" fn Java_io_github_norobb_longcut_core_Native_open(mut env: J
     }
 }
 
+/// Keep temporary graphs separate from installed maps and navigation state.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_norobb_longcut_core_Native_call(env: JNIEnv, _: JClass, handle: jlong, req: JByteArray) -> jbyteArray {
-    let null = std::ptr::null_mut();
-    let Some(engine) = engine(handle) else { return null };
-    let Ok(req) = env.convert_byte_array(&req) else { return null };
-    env.byte_array_from_slice(&engine.call(&req)).map_or(null, |a| a.into_raw())
+pub extern "system" fn Java_io_github_norobb_longcut_core_Native_openCells(
+    env: JNIEnv,
+    _: JClass,
+    packet: JByteArray,
+) -> jlong {
+    if !matches!(env.get_array_length(&packet), Ok(4..=24_000_000)) {
+        return 0;
+    }
+    let Ok(bytes) = env.convert_byte_array(&packet) else {
+        return 0;
+    };
+    // Only RD5. Native-format packets require trusted, locally packed files.
+    if bytes[0] != 0 || bytes[3] > 3 {
+        return 0;
+    }
+    std::panic::catch_unwind(|| {
+        let Ok(graph) = longcut_cells::build(&bytes) else {
+            return 0;
+        };
+        let engine = Engine::new(MAX_NODES);
+        engine.install_graph(graph, None);
+        register(engine)
+    })
+    .unwrap_or(0)
 }
 
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_io_github_norobb_longcut_core_Native_close(_: JNIEnv, _: JClass, handle: jlong) {
+pub extern "system" fn Java_io_github_norobb_longcut_core_Native_call(
+    env: JNIEnv,
+    _: JClass,
+    handle: jlong,
+    req: JByteArray,
+) -> jbyteArray {
+    let null = std::ptr::null_mut();
+    let Some(engine) = engine(handle) else {
+        return null;
+    };
+    let Ok(req) = env.convert_byte_array(&req) else {
+        return null;
+    };
+    env.byte_array_from_slice(&engine.call(&req))
+        .map_or(null, |a| a.into_raw())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_github_norobb_longcut_core_Native_close(
+    _: JNIEnv,
+    _: JClass,
+    handle: jlong,
+) {
     // Release the lock first, then free.
     let gone = open_engines().1.remove(&handle);
     drop(gone);

@@ -204,8 +204,7 @@ fun DriveContent(
         item { Toggle(2, 3, R.string.drive_zoom, stringResource(R.string.drive_zoom_hint), settings.autoZoom) { v -> onChange { it.copy(autoZoom = v) } } }
 
         header { stringResource(R.string.drive_online) }
-        item { Toggle(0, 2, R.string.drive_map, stringResource(R.string.drive_map_who), settings.onlineMap) { v -> onChange { it.copy(onlineMap = v) } } }
-        item { Toggle(1, 2, R.string.drive_traffic, stringResource(R.string.drive_traffic_who), settings.liveTraffic) { v -> onChange { it.copy(liveTraffic = v) } } }
+        item { Toggle(0, 1, R.string.drive_traffic, stringResource(R.string.drive_traffic_who), settings.liveTraffic) { v -> onChange { it.copy(liveTraffic = v) } } }
 
         header { stringResource(R.string.drive_cameras) }
         item { Text(stringResource(R.string.drive_cameras_about), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.bodyMedium) }

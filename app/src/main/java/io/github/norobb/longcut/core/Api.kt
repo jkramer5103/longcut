@@ -224,6 +224,7 @@ data class Routes(
 
 @Serializable
 enum class Err {
+    @SerialName("roads") ROADS,
     @SerialName("outside_region") OUTSIDE_REGION,
     @SerialName("no_way_start") NO_WAY_START,
     @SerialName("no_way_end") NO_WAY_END,
@@ -250,6 +251,7 @@ data class Hit(
     val missing: String? = null,
     /** An essential query word matches nothing here ("Hamburg" for a town hall in Dénia). */
     val partial: Boolean = false,
+    @SerialName("country_code") val countryCode: String? = null,
 )
 
 @Serializable

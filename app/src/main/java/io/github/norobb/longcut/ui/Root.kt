@@ -76,7 +76,7 @@ private enum class Mode { BROWSE, PICK, PLAN, GUIDE, ARRIVED }
 @Composable
 fun Root(m: AppModel) {
     if (!m.settings.welcomed) return WelcomePage(m)
-    val map = remember { MapState(listOf(38.8409, 0.1059), 12.0) }
+    val map = remember { MapState(m.draftStart?.at ?: listOf(30.0, 0.0), if (m.draftStart == null) 1.5 else 14.0) }
     val guide by Guide.state.collectAsState()
     val finished by Guide.finished.collectAsState()
     val plan = m.plan
@@ -125,9 +125,9 @@ fun Root(m: AppModel) {
                 Mode.PLAN -> plan!!.routes.mapIndexed { i, r -> MapRoute(r, i == plan.picked, to = if (i == plan.picked) reveal else Double.MAX_VALUE, push = r === m.pushShown) }
                 Mode.BROWSE, Mode.PICK -> emptyList()
             },
-            marks = remember(shown, to, places, choice, plan?.via) {
+            marks = remember(shown, to, places, choice, plan?.via, plan?.from, m.draftStart) {
                 shown?.pois.orEmpty().map { Mark(it.at, "poi-${it.kind}", it.name) } + listOfNotNull((to?.at ?: choice?.first)?.let { Mark(it, "pin", pin = true) }) +
-                    places.map(::placeMark) + plan?.via.orEmpty().map { Mark(it.at, "poi-attraction", it.name) }
+                    listOfNotNull((plan?.from ?: m.draftStart)?.let { Mark(it.at, "start") }) + places.map(::placeMark) + plan?.via.orEmpty().map { Mark(it.at, "poi-attraction", it.name) }
             },
             me = guide?.let { g -> g.view?.let { v -> Me(if (g.aside) g.fix?.at ?: v.at else v.at, g.fix?.acc ?: 0.0, g.heading, g.session.profile == Profile.CAR) } } ?: m.here?.let { Me(it.at, it.acc, it.bearing) },
             onLongPress = { if (mode == Mode.BROWSE || mode == Mode.PLAN) m.goTo(it) else if (mode == Mode.PICK) choice = it to emptyList() },

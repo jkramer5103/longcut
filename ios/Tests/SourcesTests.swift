@@ -8,7 +8,8 @@ final class SourcesTests: XCTestCase {
     func testEveryLicenseTextIsBundled() throws {
         for license in License.allCases {
             #if os(Linux)
-            XCTAssertFalse(try repoFile("app/src/main/assets/\(license.asset)").isEmpty, license.asset)
+            let base = license == .brouter ? "web" : "app/src/main/assets"
+            XCTAssertFalse(try repoFile("\(base)/\(license.asset)").isEmpty, license.asset)
             #else
             let url = try XCTUnwrap(license.url, license.asset)
             XCTAssertFalse(try Data(contentsOf: url).isEmpty, license.asset)

@@ -23,7 +23,7 @@ const val INACCURATE_M = 100.0
 fun Meta.contains(at: List<Double>) = at[0] in bbox[0]..bbox[2] && at[1] in bbox[1]..bbox[3]
 
 /** `regions == null`: noch nicht gelesen, also nichts behaupten. */
-fun notice(access: Access, here: Fix?, regions: List<Meta>?, dismissed: Set<Notice>): Notice? = listOfNotNull(
+fun notice(access: Access, here: Fix?, regions: List<Meta>?, dismissed: Set<Notice>, live: Boolean = false): Notice? = listOfNotNull(
     Notice.NO_REGION.takeIf { regions?.isEmpty() == true },
     when (access) {
         Access.ASK -> Notice.ASK
@@ -36,4 +36,4 @@ fun notice(access: Access, here: Fix?, regions: List<Meta>?, dismissed: Set<Noti
     Notice.OUTSIDE.takeIf { access == Access.FOUND && here != null && !regions.isNullOrEmpty() && regions.none { it.contains(here.at) } },
     Notice.INACCURATE.takeIf { access == Access.FOUND && here != null && here.acc > INACCURATE_M },
     Notice.LONG_PRESS.takeIf { !regions.isNullOrEmpty() },
-).firstOrNull { it !in dismissed }
+).firstOrNull { it !in dismissed && (!live || it == Notice.INACCURATE) }

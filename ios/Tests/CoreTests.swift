@@ -21,7 +21,8 @@ final class CoreTests: XCTestCase {
 
         let from = [53.55002, 9.99002], to = [53.55998, 10.0], time = 1_782_040_000
         let taste = [Float](repeating: 0, count: Feat.count)
-        let routes = try await core.route(RouteReq(from: from, to: to, profile: .foot, taste: taste, time: time, only: .direct))
+        let routes = try await core.route(RouteReq(from: from, to: to, profile: .foot, taste: taste, time: time, only: .direct), online: true)
+        XCTAssertEqual(routes.region, "test")
         let expected: Routes = try XCTUnwrap(Core.decode(Data(fixture.expected[1].utf8)))
         XCTAssertEqual(routes.routes, expected.routes)
         XCTAssertEqual(routes.routes.first?.kind, .direct)

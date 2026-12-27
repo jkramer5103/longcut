@@ -218,7 +218,7 @@ struct Routes: Codable, Sendable {
 enum Err: String, Codable, Sendable {
     case outsideRegion = "outside_region", noWayStart = "no_way_start", noWayEnd = "no_way_end"
     case noRoute = "no_route", tooClose = "too_close", tooFar = "too_far", badRequest = "bad_request"
-    case `internal`
+    case `internal`, roads
 }
 
 struct SearchReq: Encodable, Sendable {
@@ -239,6 +239,8 @@ struct Hit: Codable, Sendable, Hashable {
     var missing: String? = nil
     /// An essential query word matches nothing here.
     @Or var partial = false
+    /// Country rules for on-demand roads when the search source knows them.
+    var countryCode: String? = nil
 }
 
 struct PlacesReq: Encodable, Sendable {

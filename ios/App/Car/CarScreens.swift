@@ -96,9 +96,9 @@ private let APP_NAME = "Longcut"
 
     // MARK: Before guidance
 
-    /// Without the position or a region nothing works; both are dealt with on the phone.
+    /// Live planning needs a fix but no installed region.
     private func ready() -> Bool {
-        guard let message = carBlock(precise: model.location.precise, region: !model.metas.isEmpty) else { return true }
+        guard let message = carBlock(precise: model.location.precise, region: model.store.settings.onlineMap || !model.metas.isEmpty) else { return true }
         var actions: [CPAlertAction] = []
         if !model.location.precise {
             actions.append(CPAlertAction(title: text("home_allow"), style: .default) { [weak self] _ in

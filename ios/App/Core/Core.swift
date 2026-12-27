@@ -11,6 +11,10 @@ final class Core: Sendable {
 
     /// `root` holds one folder per region.
     init(root: URL) { handle = longcut_open(root.path(percentEncoded: false)) }
+    fileprivate init(packet: Data) throws {
+        handle = packet.withUnsafeBytes { longcut_open_cells($0.bindMemory(to: UInt8.self).baseAddress, $0.count) }
+        guard handle != 0 else { throw CoreError(err: .roads) }
+    }
     deinit { longcut_close(handle) }
 
     // MARK: Methods
@@ -32,9 +36,24 @@ final class Core: Sendable {
     func navFix(_ fix: Fix) throws -> NavView { try need(ask("nav_fix", fix)) }
     func navStop() throws { let _: Nothing? = try ask("nav_stop", Nothing()) }
 
-    func route(_ r: RouteReq) async throws -> Routes { try await call("route", r) }
+    func route(_ r: RouteReq, online: Bool = false, country: String = "") async throws -> Routes {
+        do { return try await call("route", r) }
+        catch let e as CoreError where online && e.err == .outsideRegion {
+            return try await RoadPlanner.shared.plan(points: [r.from] + r.via + [r.to], profile: r.profile, country: country) {
+                try await $0.route(r)
+            }
+        }
+    }
     func cameras(_ r: CameraReq) async throws -> [Camera] { try await call("cameras", r) }
-    func round(_ r: RoundReq) async throws -> Routes { try await call("round", r) }
+    func round(_ r: RoundReq, online: Bool = false, country: String = "") async throws -> Routes {
+        do { return try await call("round", r) }
+        catch let e as CoreError where online && e.err == .outsideRegion {
+            let speed: Double = switch r.profile { case .foot: 0.48; case .bike, .scooter: 1.15; case .car: 2.2 }
+            return try await RoadPlanner.shared.plan(points: [r.from], profile: r.profile, country: country, radius: r.durS * speed) {
+                try await $0.round(r)
+            }
+        }
+    }
 
     /// The code for a link.
     func share(_ r: ShareReq) async throws -> String {
@@ -91,5 +110,51 @@ final class Core: Sendable {
 
     private func call<P: Encodable & Sendable, R: Decodable & Sendable>(_ method: String, _ p: P) async throws -> R {
         try need(await maybe(method, p))
+    }
+}
+
+/// Only the previous temporary graph is kept. Each call retains its own engine
+/// even if another plan replaces it while the Rust search is running.
+actor RoadPlanner {
+    static let shared = RoadPlanner()
+    let store: RoadStore
+    private var previous: (Data, Core)?
+
+    init(store: RoadStore = RoadStore()) { self.store = store }
+
+    func warm(_ at: LatLon) async {
+        guard let id = try? RoadCell.containing(at) else { return }
+        _ = try? await store.cell(id)
+    }
+
+    func plan(points: [LatLon], profile: Profile, country: String, radius: Double? = nil,
+              run: @Sendable (Core) async throws -> Routes) async throws -> Routes {
+        for wide in [false, true] {
+            try Task.checkCancellation()
+            let cells = try RoadCell.corridor(points, loopRadius: radius, wide: wide)
+            do {
+                let packet = try await store.packet(cells, profile: profile, country: country)
+                try Task.checkCancellation()
+                let engine: Core
+                if let previous, previous.0 == packet {
+                    engine = previous.1
+                } else {
+                    previous = nil
+                    engine = try Core(packet: packet)
+                    previous = (packet, engine)
+                }
+                try Task.checkCancellation()
+                let answer = try await run(engine)
+                guard !answer.routes.isEmpty else { throw CoreError(err: .noRoute) }
+                return answer
+            } catch let e as CoreError {
+                // A river, railway or one-way system can force a longer detour.
+                if wide || ![Err.noRoute, .noWayStart, .noWayEnd].contains(e.err) { throw e }
+            } catch {
+                try Task.checkCancellation()
+                throw CoreError(err: .roads)
+            }
+        }
+        throw CoreError(err: .noRoute)
     }
 }

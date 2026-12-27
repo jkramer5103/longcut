@@ -139,7 +139,7 @@ fun Plate(
                     else -> Modifier.clickable(press, ripple(), onClickLabel = onClickLabel, role = Role.Button, onClick = onClick)
                 },
             )
-            .defaultMinSize(minHeight = 56.dp)
+            .defaultMinSize(minHeight = if (selected == null) 56.dp else 48.dp)
             .padding(start = if (point == Point.LEFT) tip else 0.dp, end = if (point == Point.RIGHT) tip else 0.dp, top = if (point == Point.AHEAD) tip else 0.dp)
             .padding(padding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -168,7 +168,7 @@ fun Modifier.swingIn(index: Int, key: Any?): Modifier {
 
 /** Wahl einer Route: Schild mit Wegzeichen am Pfosten, das gewählte ist gelb und zeigt los. */
 @Composable
-fun KindPlate(kind: Kind, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun KindPlate(kind: Kind, on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false, content: @Composable RowScope.() -> Unit) {
     Plate(
         modifier.fillMaxWidth().padding(start = 14.dp),
         point = if (on) Point.RIGHT else Point.NONE,
@@ -176,6 +176,7 @@ fun KindPlate(kind: Kind, on: Boolean, onClick: () -> Unit, modifier: Modifier =
         contentColor = if (on) Sign.onBlaze else Sign.ink,
         onClick = onClick,
         selected = on,
+        padding = PaddingValues(horizontal = 16.dp, vertical = if (compact) 6.dp else 12.dp),
     ) {
         Blaze(kind, color = LocalContentColor.current)
         content()

@@ -314,7 +314,9 @@ private func labels(_ c: MapColors, _ lang: String, _ s: Schema) -> [J] {
     out.append(label("l-quarter", s.quarter, linear(12, 11, 15, 14), c.textSoft, 12, regular, ["text-letter-spacing": 0.05]))
     out.append(label("l-hamlet", s.hamlet, linear(12, 11, 16, 14), c.textSoft, 12.5))
     let townSize = linear(8, e("case", s.bigCity, 17, 12), 14, e("case", s.bigCity, 25, 18))
-    out.append(label("l-town", s.town, townSize, c.text, 6, medium, ["symbol-sort-key": s.townRank]))
+    var town = label("l-town", s.town, townSize, c.text, 6, medium, ["symbol-sort-key": s.townRank])
+    town["maxzoom"] = 12 // At neighbourhood scale a city label can cover the whole trip.
+    out.append(town)
     // Far out: the big cities and the countries, so the map says where one is looking.
     var far = label("l-city-far", s.farCity, 14, c.text, 3, medium, ["symbol-sort-key": s.townRank])
     far["maxzoom"] = 6
@@ -402,6 +404,13 @@ private func overlayMarks(_ c: MapColors) -> [J] {
 }
 
 private func marks(_ c: MapColors) -> [J] {
+    // Keep both endpoints visible even when the style has no symbol images yet.
+    func endpoint(_ icon: String, _ color: UInt32) -> J {
+        let paint: J = ["circle-radius": 7, "circle-color": css(color),
+                        "circle-stroke-width": 3, "circle-stroke-color": css(c.light)]
+        return ["id": "m-dot-\(icon)", "type": "circle", "source": placeSource,
+                "filter": e("==", e("get", "icon"), icon), "paint": paint]
+    }
     let accuracy: J = ["id": "m-acc", "type": "fill", "source": meSource, "filter": polygon,
                        "paint": ["fill-color": css(c.me), "fill-opacity": 0.16] as J]
     var poi = namedMark(c, "m-poi", placeSource, 1.3)
@@ -411,7 +420,7 @@ private func marks(_ c: MapColors) -> [J] {
     let me: J = ["id": "m-me", "type": "symbol", "source": meSource, "filter": point, "layout": meLayout]
     let pinLayout: J = ["icon-image": e("get", "icon"), "icon-anchor": "bottom", "icon-allow-overlap": true, "icon-ignore-placement": true]
     let pin: J = ["id": "m-pin", "type": "symbol", "source": placeSource, "filter": e("==", e("get", "role"), "pin"), "layout": pinLayout]
-    return [accuracy, poi, me, pin]
+    return [accuracy, poi, endpoint("start", c.me), endpoint("pin", c.alert), me, pin]
 }
 
 private func placed(_ l: J, _ tag: String, _ source: String) -> J {

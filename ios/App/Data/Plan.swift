@@ -29,6 +29,8 @@ struct Plan: Equatable {
     /// A route received in a link, with the profile it was made for: shown as it is and never recalculated.
     var received: Profile? = nil
 
+    var roadCountry: String { from?.countryCode ?? to?.countryCode ?? "" }
+
     var route: Route? { routes.indices.contains(picked) ? routes[picked] : nil }
 
     private func changed(_ change: (inout Plan) -> Void) -> Plan {

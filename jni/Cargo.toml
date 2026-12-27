@@ -11,4 +11,5 @@ crate-type = ["cdylib"]
 
 [dependencies]
 longcut-core.workspace = true
+longcut-cells = { path = "../cells" }
 jni = { version = "0.21", default-features = false }

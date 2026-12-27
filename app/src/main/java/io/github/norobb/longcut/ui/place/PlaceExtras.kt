@@ -79,6 +79,7 @@ data class Media(val photos: List<Photo>? = null, val reviews: List<Review>? = n
 
 class ExtraActions(
     val look: () -> Unit = {},
+    val live: () -> Unit = {},
     val download: (String) -> Unit = {},
     val otherApp: () -> Unit = {},
     val google: () -> Unit = {},
@@ -89,7 +90,9 @@ internal fun LazyListScope.outside(o: Outside, on: ExtraActions) {
     item {
         val wide = Modifier.fillMaxWidth()
         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.place_outside), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.live_hint), Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium)
+            PlainButton(on.live, wide, filled = true) { Text(stringResource(R.string.live_map)) }
+            Text(stringResource(R.string.offline_maps), style = MaterialTheme.typography.titleMedium)
             val offer = o.offer
             when {
                 o.catalog == Catalog.LOADING -> Box(wide.padding(8.dp), Alignment.Center) { Waiting() }
